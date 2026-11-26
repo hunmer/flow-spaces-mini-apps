@@ -1,0 +1,17 @@
+{
+  "id": "cover-generator",
+  "name": "封面制作工具",
+  "description": "上传参考图并通过工作流生成封面图",
+  "version": "1.0.0",
+  "type": "react",
+  "tags": [
+    "封面",
+    "图片生成",
+    "工作流"
+  ],
+  "mainFile": "index.jsx",
+  "enabledPlugins": [
+    "@agent-spaces/builtin"
+  ],
+  "icon": "🖼️"
+}

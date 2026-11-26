@@ -1,0 +1,17 @@
+{
+  "id": "copywriting",
+  "name": "copywriting",
+  "description": "文案库",
+  "version": "1.0.1",
+  "type": "react",
+  "tags": [],
+  "mainFile": "index.jsx",
+  "enabledPlugins": [
+    "@flow-spaces/builtin"
+  ],
+  "createdAt": "2026-06-12T10:29:24.362Z",
+  "icon": "✍️",
+  "storeUrl": "http://localhost:3101/mini-app/copywriting.zip",
+  "storeChecksum": "ac59766d402fe6250a20ab5a90859816",
+  "enableAgents": true
+}

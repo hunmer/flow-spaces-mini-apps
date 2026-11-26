@@ -1,0 +1,19 @@
+{
+  "id": "tts",
+  "name": "tts",
+  "version": "1.0.0",
+  "type": "react",
+  "tags": [],
+  "mainFile": "index.jsx",
+  "createdAt": "2026-06-08T05:18:45.999Z",
+  "enabledPlugins": [
+    "workflow.minimax",
+    "workflow.fish-audio",
+    "workflow.qianyin",
+    "workflow.fetch"
+  ],
+  "agentConfigId": "f98bd9a7-ddda-4766-a6d1-59a94ed4f7e4",
+  "description": "配音界面",
+  "icon": "🗣️",
+  "avatarUrl": ""
+}

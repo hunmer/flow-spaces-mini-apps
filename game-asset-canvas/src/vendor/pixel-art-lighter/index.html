@@ -1,0 +1,1074 @@
+<!doctype html>
+<!--
+MIT License
+
+Copyright (c) 2026 Red Hat Sprite
+
+Permission is hereby granted, free of charge, to any person obtaining a copy 
+of this software and associated documentation files (the "Software"), to deal 
+in the Software without restriction, including without limitation the rights 
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell 
+copies of the Software, and to permit persons to whom the Software is 
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all 
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, 
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE 
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER 
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, 
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE 
+SOFTWARE.
+-->
+
+<!-- TODO: consider add option to invert channels for normal export -->
+
+<html lang="en"
+  ><head
+    ><meta charset="utf-8" /><meta
+      name="viewport"
+      content="width=device-width, initial-scale=1"
+    /><title>Pixel Art Lighter v 3.6.1</title
+    ><meta name="author" content="Red Hat Sprite" /><meta
+      name="application-name"
+      content="Pixel Art Lighter"
+    /><meta name="version" content="3.6.1" /><meta name="license" content="MIT" /><meta
+      name="description"
+      content="Lighting preview and normal and Light Mask map generation designed specifically for pixel art. Developed for Moonfell RPG."
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body
+    ><main
+      ><header
+        ><div class="tool-heading"
+          ><button
+            id="tool-info-open"
+            class="info-button"
+            type="button"
+            aria-label="About Pixel Art Lighter"
+            title="About Pixel Art Lighter."
+            ><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAACXBIWXMAAC4jAAAuIwF4pT92AAAFyWlUWHRYTUw6Y29tLmFkb2JlLnhtcAAAAAAAPD94cGFja2V0IGJlZ2luPSLvu78iIGlkPSJXNU0wTXBDZWhpSHpyZVN6TlRjemtjOWQiPz4gPHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgOS4xLWMwMDIgNzkuZGJhM2RhMywgMjAyMy8xMi8xMy0wNTowNjo0OSAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiB4bWxuczp4bXBNTT0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL21tLyIgeG1sbnM6c3RFdnQ9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9zVHlwZS9SZXNvdXJjZUV2ZW50IyIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiB4bWxuczpwaG90b3Nob3A9Imh0dHA6Ly9ucy5hZG9iZS5jb20vcGhvdG9zaG9wLzEuMC8iIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIDI1LjcgKFdpbmRvd3MpIiB4bXA6Q3JlYXRlRGF0ZT0iMjAyNi0xMS0xNFQxMToxNzo1NCswOTowMCIgeG1wOk1ldGFkYXRhRGF0ZT0iMjAyNi0xMS0xNFQxMToxNzo1NCswOTowMCIgeG1wOk1vZGlmeURhdGU9IjIwMjYtMTEtMTRUMTE6MTc6NTQrMDk6MDAiIHhtcE1NOkluc3RhbmNlSUQ9InhtcC5paWQ6ZmU4MTYyZGItNmNlYi0zNTQwLThmMzQtZTZmN2E4NWM4YTYzIiB4bXBNTTpEb2N1bWVudElEPSJhZG9iZTpkb2NpZDpwaG90b3Nob3A6MjlkYWY2ZjMtM2U1Yy1hZjQ0LTk0NmQtMWU4YjQxYjIxZDBmIiB4bXBNTTpPcmlnaW5hbERvY3VtZW50SUQ9InhtcC5kaWQ6NzEyODhhZDEtYTFhNC00NDQyLThmODUtZjNhYWFiYjU5ZWFjIiBkYzpmb3JtYXQ9ImltYWdlL3BuZyIgcGhvdG9zaG9wOkNvbG9yTW9kZT0iMyI+IDx4bXBNTTpIaXN0b3J5PiA8cmRmOlNlcT4gPHJkZjpsaSBzdEV2dDphY3Rpb249ImNyZWF0ZWQiIHN0RXZ0Omluc3RhbmNlSUQ9InhtcC5paWQ6NzEyODhhZDEtYTFhNC00NDQyLThmODUtZjNhYWFiYjU5ZWFjIiBzdEV2dDp3aGVuPSIyMDI2LTExLTE0VDExOjE3OjU0KzA5OjAwIiBzdEV2dDpzb2Z0d2FyZUFnZW50PSJBZG9iZSBQaG90b3Nob3AgMjUuNyAoV2luZG93cykiLz4gPHJkZjpsaSBzdEV2dDphY3Rpb249InNhdmVkIiBzdEV2dDppbnN0YW5jZUlEPSJ4bXAuaWlkOmZlODE2MmRiLTZjZWItMzU0MC04ZjM0LWU2ZjdhODVjOGE2MyIgc3RFdnQ6d2hlbj0iMjAyNi0xMS0xNFQxMToxNzo1NCswOTowMCIgc3RFdnQ6c29mdHdhcmVBZ2VudD0iQWRvYmUgUGhvdG9zaG9wIDI1LjcgKFdpbmRvd3MpIiBzdEV2dDpjaGFuZ2VkPSIvIi8+IDwvcmRmOlNlcT4gPC94bXBNTTpIaXN0b3J5PiA8L3JkZjpEZXNjcmlwdGlvbj4gPC9yZGY6UkRGPiA8L3g6eG1wbWV0YT4gPD94cGFja2V0IGVuZD0iciI/PvSxYMYAAAB3SURBVDiNzVRBDsAgCCtk//8yO2mwA4LGw5p4otRaUTEzJIgKEhGfojlqCGssYtlu1LzwdEOAxeZxh0gmYG6lQhoUt6GFiw4EgF1z8g+RaNg8Wlkp6M4J1RWPulzNpHKTYY6Gz0TwnZksk4XHwXpHx6/YE9r/yQsByx0rpVo//AAAAABJRU5ErkJggg==" width="17" height="17" alt="" aria-hidden="true"></button
+          ><h1><span class="tool-wordmark"><span class="tool-wordmark-label">Pixel Art Lighter</span><img src="data:image/png;base64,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" width="246" height="32" alt="" aria-hidden="true"></span><span class="tool-version-stack"><span class="version">v 3.6.1</span><button type="button" id="tool-changelog-open" aria-haspopup="dialog" aria-controls="tool-changelog-dialog">Changelog</button></span></h1></div
+        ><div class="watch-controls"
+          ><small id="watch-status" role="status" aria-live="polite"></small></div
+      ></header>
+      <section class="texture-controls" aria-label="Textures">
+        <div class="texture"
+          ><div class="texture-heading"
+            ><label for="albedo-file">Albedo</label
+            ><small id="albedo-info" class="texture-info"></small></div
+          ><div class="texture-actions"
+            ><button
+              id="open-albedo"
+              class="browse-button"
+              type="button"
+              title="Browse or drop an Albedo texture file (PNG)."
+              ><svg
+                class="action-icon"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2 6V4h6l2 2h8v3M2 6h13l-2 12H2z" />
+                <circle cx="16" cy="14" r="4" />
+                <path d="m19 17 3 3" /></svg
+              >Browse</button
+            ><button id="clear-albedo" type="button"
+              ><svg
+                class="action-icon"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7" /></svg
+              >Remove</button
+            ></div
+          ><input id="albedo-file" type="file" accept=".png,image/png" hidden
+        /></div>
+        <div class="texture"
+          ><div class="texture-heading"
+            ><label for="normal-file">Normal</label
+            ><small id="normal-info" class="texture-info"></small></div
+          ><div class="texture-actions"
+            ><button
+              id="open-normal"
+              class="browse-button"
+              type="button"
+              title="Browse or drop a Normal Map texture file (PNG)."
+              ><svg
+                class="action-icon"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2 6V4h6l2 2h8v3M2 6h13l-2 12H2z" />
+                <circle cx="16" cy="14" r="4" />
+                <path d="m19 17 3 3" /></svg
+              >Browse</button
+            ><button id="clear-normal" type="button"
+              ><svg
+                class="action-icon"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7" /></svg
+              >Remove</button
+            ></div
+          ><div class="generation-buttons"
+            ><button type="button" id="generate-normal"
+              ><svg
+                class="action-icon"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="m4 20 12-12 3 3L7 23zM13 11l3 3M6 2v6M3 5h6M19 1v4M17 3h4M21 16v6M18 19h6"
+                /></svg
+              >Create</button
+            ><button type="button" id="modify-normal"
+              ><svg
+                class="action-icon"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 4h10M3 4v16h16v-9M9 15l1-4L18 3l3 3-8 8-4 1zM16 5l3 3" /></svg
+              >Modify</button
+            ><button type="button" id="export-normal"
+              ><svg
+                class="action-icon"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 2v13M7 10l5 5 5-5M4 15v6h16v-6" /></svg
+              >Export</button
+            ></div
+          ><input id="normal-file" type="file" accept=".png,image/png" hidden
+        /></div>
+        <div class="texture"
+          ><div class="texture-heading"
+            ><label for="mask-file">Light Mask</label
+            ><small id="mask-info" class="texture-info"></small></div
+          ><div class="texture-actions"
+            ><button
+              id="open-mask"
+              class="browse-button"
+              type="button"
+              title="Browse or drop a Light Mask texture file (PNG)."
+              ><svg
+                class="action-icon"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2 6V4h6l2 2h8v3M2 6h13l-2 12H2z" />
+                <circle cx="16" cy="14" r="4" />
+                <path d="m19 17 3 3" /></svg
+              >Browse</button
+            ><button id="clear-mask" type="button"
+              ><svg
+                class="action-icon"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7" /></svg
+              >Remove</button
+            ></div
+          ><div class="generation-buttons"
+            ><button type="button" id="generate-mask"
+              ><svg
+                class="action-icon"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="m4 20 12-12 3 3L7 23zM13 11l3 3M6 2v6M3 5h6M19 1v4M17 3h4M21 16v6M18 19h6"
+                /></svg
+              >Create</button
+            ><button type="button" id="modify-mask"
+              ><svg
+                class="action-icon"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 4h10M3 4v16h16v-9M9 15l1-4L18 3l3 3-8 8-4 1zM16 5l3 3" /></svg
+              >Modify</button
+            ><button type="button" id="export-mask"
+              ><svg
+                class="action-icon"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 2v13M7 10l5 5 5-5M4 15v6h16v-6" /></svg
+              >Export</button
+            ></div
+          ><input id="mask-file" type="file" accept=".png,image/png" hidden
+        /></div>
+      </section>
+
+      <section class="preview-toolbar" aria-label="Preview">
+        <label class="view-field"
+          >View<select id="view"
+            ><option value="lit">Final</option
+            ><option value="albedo">Albedo</option
+            ><option value="normal">Normal</option
+            ><option value="mask">Light Mask</option></select
+          ></label
+        >
+        <label class="color-field"
+          >Light Color<input id="light-color" type="color" value="#ffffff"
+        /></label>
+        <label class="cursor-field"
+          >Light Cursor<select id="show-marker"
+            ><option value="simple">Simple</option
+            ><option value="advanced" selected>Advanced</option
+            ><option value="off">Off</option></select
+          ></label
+        ><label class="toggle follow-mouse"
+          ><input id="follow-mouse" aria-keyshortcuts="F" type="checkbox" checked />Follow
+          Mouse</label
+        >
+        <div class="background-controls"
+          ><label class="color-field"
+            >BG Color<input id="bg-color" type="color" value="#2b7ca7" /></label
+          ><button id="detect-bg" type="button">Detect BG</button
+          ><label class="toggle"><input id="hide-bg" type="checkbox" />Hide BG</label></div
+        >
+      </section>
+      <section class="slider-controls" aria-label="Lighting">
+        <label for="power"><span class="slider-heading"
+            ><span
+              >Brightness
+              <button type="button" class="reset" data-slider="power" aria-label="Reset Brightness"
+                >↺</button
+              ></span
+            ><output id="power-value">2.5</output></span
+          ><input id="power" type="range" min="0" max="25" step="0.1" value="2.5"
+        /></label>
+        <label for="falloff"><span class="slider-heading"
+            ><span
+              >Falloff
+              <button type="button" class="reset" data-slider="falloff" aria-label="Reset Falloff"
+                >↺</button
+              ></span
+            ><output id="falloff-value">70 px</output></span
+          ><input id="falloff" type="range" min="10" max="200" value="70"
+        /></label>
+        <label for="height"><span class="slider-heading"
+            ><span
+              >Height
+              <button type="button" class="reset" data-slider="height" aria-label="Reset Height"
+                >↺</button
+              ></span
+            ><output id="height-value">25 px</output></span
+          ><input id="height" type="range" min="5" max="200" value="25"
+        /></label>
+        <label for="ambient"><span class="slider-heading"
+            ><span
+              >Ambient
+              <button type="button" class="reset" data-slider="ambient" aria-label="Reset Ambient"
+                >↺</button
+              ></span
+            ><output id="ambient-value">15%</output></span
+          ><input id="ambient" type="range" min="0" max="100" value="15"
+        /></label>
+        <label for="mask-strength"><span class="slider-heading"
+            ><span
+              >Light Mask
+              <button
+                type="button"
+                class="reset"
+                data-slider="mask-strength"
+                aria-label="Reset Light Mask"
+                >↺</button
+              ></span
+            ><output id="mask-value">100%</output></span
+          ><input id="mask-strength" type="range" min="0" max="100" value="100"
+        /></label>
+      </section>
+      <div class="image-status"><span id="resolution"></span><span id="loaded-status"></span></div
+      >
+      <div class="stage"
+        ><div class="viewport-shell"
+          ><canvas id="scrollbar-underlay" aria-hidden="true"></canvas
+          ><button
+            type="button"
+            id="export-canvas"
+            aria-label="Export Final lighting as PNG"
+            title="Save Final lighting as a PNG file."
+            ><svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 2v13M7 10l5 5 5-5M4 15v6h16v-6" /></svg></button
+          ><div id="canvas-viewport"
+            ><div id="canvas-content"
+              ><canvas
+                id="canvas"
+                width="250"
+                height="200"
+                role="img"
+                aria-label="Interactive texture lighting preview"
+              ></canvas></div></div
+          ><canvas id="cursor-overlay" aria-hidden="true"></canvas
+          ><canvas id="hint-cursor-overlay" aria-hidden="true"></canvas></div
+        ><div class="zoom-controls" aria-label="Canvas zoom"
+          ><svg class="zoom-icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+            <circle
+              cx="6.5"
+              cy="6.5"
+              r="4.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+            />
+            <path
+              d="m10 10 4 4"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+            /></svg
+          ><button type="button" id="zoom-minus" aria-label="Zoom out"
+            ><svg
+              width="10"
+              height="10"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M3 8h10" /></svg></button
+          ><input
+            id="zoom-slider"
+            type="range"
+            min="10"
+            max="1600"
+            value="100"
+            aria-label="Zoom"
+          /><button type="button" id="zoom-plus" aria-label="Zoom in"
+            ><svg
+              width="10"
+              height="10"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M3 8h10M8 3v10" /></svg></button
+          ><small class="pan-hint" hidden>Hold Space to Pan</small
+          ><div class="zoom-right"
+            ><span class="zoom-percent">%</span
+            ><input
+              id="zoom-value"
+              type="number"
+              step="any"
+              value="100"
+              aria-label="Zoom percent"
+            /><button type="button" id="zoom-fit">Fit</button></div
+          ></div
+        ></div
+      >
+
+      <dialog id="texture-mismatch" aria-labelledby="texture-mismatch-title"
+        ><h2 id="texture-mismatch-title">New Image Detected</h2
+        ><p>This image's dimensions do not match existing maps.</p
+        ><p>Loading this image will clear previous maps.</p
+        ><div class="generator-actions"
+          ><button type="button" data-resolution-choice="continue">Continue</button
+          ><button type="button" data-resolution-choice="cancel">Cancel</button></div
+        ></dialog
+      >
+      <dialog id="generator" aria-labelledby="generator-title">
+        <div class="generator-heading"
+          ><h2 id="generator-title">Create Normal Map</h2
+          ><button type="button" id="generator-close" aria-label="Cancel creation"
+            ><svg
+              width="12"
+              height="12"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="m3 3 10 10M13 3 3 13" /></svg></button
+        ></div>
+        <label class="normal-option"
+          >Preset<select id="gen-preset"
+            ><option value="architecture">Architecture</option
+            ><option value="character">Character</option
+            ><option value="object" selected>Object</option
+            ><option value="terrain">Terrain</option></select
+          ></label
+        >
+        <label class="normal-option toggle"
+          ><input id="gen-merge" type="checkbox" checked />Merge Outlines</label
+        >
+        <label id="gen-strength-label"
+          >Shape Strength <output id="gen-strength-value"></output
+          ><input id="gen-strength" type="range" min="0" max="200" value="100"
+        /></label>
+        <label class="normal-option"
+          >Normal Strength <output id="gen-normal-strength-value"></output
+          ><input id="gen-normal-strength" type="range" min="0" max="300" value="100" /></label
+        ><label class="normal-option"
+          >Edge Width <output id="gen-edge-width-value"></output
+          ><input id="gen-edge-width" type="range" min="0" max="6" step="1" value="3"
+        /></label>
+        <label class="normal-option"
+          >Facet Splitting <output id="gen-facets-value"></output
+          ><input id="gen-facets" type="range" min="0" max="100" value="35"
+        /></label>
+        <label class="mask-option"
+          >Darkest Value <output id="gen-floor-value"></output
+          ><input id="gen-floor" type="range" min="0" max="255" value="20"
+        /></label>
+        <label class="mask-option"
+          >Lightest Value <output id="gen-ceiling-value"></output
+          ><input id="gen-ceiling" type="range" min="0" max="255" value="255"
+        /></label>
+        <label class="mask-option"
+          >Cavity Darkening <output id="gen-cavity-value"></output
+          ><input id="gen-cavity" type="range" min="0" max="100" value="35"
+        /></label>
+
+        <small id="generator-status" role="status"></small>
+        <label class="toggle"
+          ><input id="generator-show-texture" aria-keyshortcuts="S" type="checkbox" checked />Show
+          Texture</label
+        ><div class="generator-actions"
+          ><button type="button" id="generator-cancel">Cancel</button
+          ><button
+            type="button"
+            id="generator-apply"
+            title="Apply changes (Enter)"
+            data-shortcut-tooltip
+            aria-keyshortcuts="Enter"
+            >Apply</button
+          ></div
+        >
+      </dialog>
+      <dialog id="modifier" aria-labelledby="modifier-title"
+        ><div class="generator-heading"
+          ><h2 id="modifier-title">Modify Normal Map</h2
+          ><button type="button" id="modifier-close" aria-label="Cancel modification"
+            ><svg
+              width="12"
+              height="12"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="m3 3 10 10M13 3 3 13" /></svg></button></div
+        ><section class="hint-panel">
+          <div class="normal-option"
+            ><div class="normal-direction-layout"
+              ><div class="normal-direction-buttons"
+                ><div class="direction-label">Apply Direction</div
+                ><div class="direction-selector" role="group" aria-label="Surface direction"
+                  ><button
+                    type="button"
+                    data-direction="up-left"
+                    aria-label="Up left"
+                    title="Up left"
+                    ><svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <g transform="rotate(315 12 12)">
+                        <path d="M12 19V5m-5 5 5-5 5 5" />
+                      </g></svg></button
+                  ><button type="button" data-direction="up" aria-label="Up" title="Up"
+                    ><svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <g transform="rotate(0 12 12)">
+                        <path d="M12 19V5m-5 5 5-5 5 5" />
+                      </g></svg></button
+                  ><button
+                    type="button"
+                    data-direction="up-right"
+                    aria-label="Up right"
+                    title="Up right"
+                    ><svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <g transform="rotate(45 12 12)">
+                        <path d="M12 19V5m-5 5 5-5 5 5" />
+                      </g></svg></button
+                  ><button type="button" data-direction="left" aria-label="Left" title="Left"
+                    ><svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <g transform="rotate(270 12 12)">
+                        <path d="M12 19V5m-5 5 5-5 5 5" />
+                      </g></svg></button
+                  ><button type="button" data-direction="front" aria-label="Front" title="Front"
+                    ><svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="12" cy="12" r="2.3" fill="currentColor" /></svg></button
+                  ><button type="button" data-direction="right" aria-label="Right" title="Right"
+                    ><svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <g transform="rotate(90 12 12)">
+                        <path d="M12 19V5m-5 5 5-5 5 5" />
+                      </g></svg></button
+                  ><button
+                    type="button"
+                    data-direction="down-left"
+                    aria-label="Down left"
+                    title="Down left"
+                    ><svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <g transform="rotate(225 12 12)">
+                        <path d="M12 19V5m-5 5 5-5 5 5" />
+                      </g></svg></button
+                  ><button type="button" data-direction="down" aria-label="Down" title="Down"
+                    ><svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <g transform="rotate(180 12 12)">
+                        <path d="M12 19V5m-5 5 5-5 5 5" />
+                      </g></svg></button
+                  ><button
+                    type="button"
+                    data-direction="down-right"
+                    aria-label="Down right"
+                    title="Down right"
+                    ><svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <g transform="rotate(135 12 12)">
+                        <path d="M12 19V5m-5 5 5-5 5 5" />
+                      </g></svg></button></div
+                ><button
+                  type="button"
+                  class="same-angle"
+                  data-direction="auto"
+                  title="Apply one averaged direction to the selection."
+                  >Average Angle</button
+                ></div
+              ><figure class="normal-direction-indicator"
+                ><div class="direction-label">Face Angle</div
+                ><svg
+                  id="normal-direction-sphere"
+                  viewBox="0 0 128 128"
+                  role="group"
+                  aria-label="Selected normal direction"
+                ></svg
+                ><figcaption id="normal-direction-readout"></figcaption></figure></div
+            ><select id="hint-direction" hidden aria-hidden="true"
+              ><option value="none">No angle applied</option
+              ><option value="existing">Existing directions</option
+              ><option value="facet">Sphere facet</option
+              ><option value="auto">Average Angle</option
+              ><option value="front">Front</option
+              ><option value="left">Left</option
+              ><option value="right">Right</option
+              ><option value="up">Up</option
+              ><option value="down">Down</option
+              ><option value="up-left">Up left</option
+              ><option value="up-right">Up right</option
+              ><option value="down-left">Down left</option
+              ><option value="down-right">Down right</option></select
+            ></div
+          >
+
+          <div class="selection-controls"
+            ><div
+              ><label class="normal-option" id="hint-tilt-label"
+                ><span class="slider-heading"
+                  ><span>Angle Strength <output id="hint-tilt-value">45°</output></span></span
+                ><input id="hint-tilt" type="range" min="0" max="85" value="45" /></label
+              ><label class="normal-option"
+                ><span class="slider-heading"
+                  ><span
+                    >Normal Strength <output id="modifier-normal-strength-value">100%</output></span
+                  ></span
+                ><input
+                  id="modifier-normal-strength"
+                  type="range"
+                  min="0"
+                  max="300"
+                  value="100" /></label
+              ><label class="mask-option"
+                ><span class="slider-heading"
+                  ><span
+                    ><span id="hint-brightness-label">Brightness</span>
+                    <output id="hint-brightness-value">100%</output></span
+                  ></span
+                ><input
+                  id="hint-brightness"
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="any"
+                  value="100" /></label></div
+          ></div>
+          <label class="mask-option"
+            >Brightness Adjustment<select id="hint-relative"
+              ><option value="relative" selected>Relative</option
+              ><option value="fixed">Fixed</option></select
+            ></label
+          ><div class="selection-source-row"
+            ><label class="selection-source-field"
+              >Wand Source<select id="hint-selection-source"
+                ><option value="albedo" selected>Albedo</option
+                ><option value="normal">Normal Map</option
+                ><option value="mask">Light Mask</option></select
+              ></label
+            ><label class="selection-color"
+              ><input
+                id="hint-color"
+                aria-label="Selection color"
+                title="Set the hint color."
+                type="color"
+                value="#6d99c5" /></label></div
+          ><ul id="hint-help"
+            ><li>Click - Select/deselect pixel cluster</li
+            ><li>Shift+Click - Add to selection</li
+            ><li>Alt+Click - Remove from selection</li></ul
+          ><div class="hint-actions"
+            ><button
+              type="button"
+              id="hint-undo"
+              class="hint-undo-icon"
+              aria-label="Undo"
+              title="Undo the previous edit. (Ctrl+Z)"
+              aria-keyshortcuts="Control+z Meta+z"
+              ><svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m9 5-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2" /></svg></button
+            ><button
+              type="button"
+              id="hint-redo"
+              class="hint-undo-icon"
+              aria-label="Redo"
+              title="Redo the previous edit. (Ctrl+Shift+Z)"
+              aria-keyshortcuts="Control+Shift+z Meta+Shift+z"
+              ><svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m15 5 6 6-6 6M21 11H10a6 6 0 0 0-6 6v2" /></svg></button
+            ><button
+              type="button"
+              id="hint-clear"
+              title="Clears the current selection. (Ctrl+D)"
+              aria-keyshortcuts="Control+d"
+              >Clear Selection</button
+            ><button
+              type="button"
+              id="hint-fill-holes"
+              title="Fill enclosed selection gaps of up to four pixels. (Ctrl+F)"
+              aria-keyshortcuts="Control+f"
+              >Fill Holes</button
+            ><button
+              type="button"
+              id="hint-merge-outlines"
+              title="Attempt to include pixel art outlines into selections. (Ctrl+M)"
+              aria-keyshortcuts="Control+m"
+              >Merge Outlines</button
+            ></div
+          > </section
+        ><small id="modifier-status" role="status"></small
+        ><div class="modifier-view-options"
+          ><label class="toggle"
+            ><input id="modifier-show-texture" aria-keyshortcuts="S" type="checkbox" checked />Show
+            Texture</label
+          ><label class="toggle"
+            ><input
+              id="hint-contiguous"
+              aria-keyshortcuts="C"
+              type="checkbox"
+              checked
+            />Contiguous</label
+          ></div
+        ><div class="modifier-footer"
+          ><div class="selection-tool-buttons" role="group" aria-label="Selection tool"
+            ><button
+              type="button"
+              data-selection-tool="wand"
+              aria-label="Wand"
+              title="Wand (W)"
+              data-shortcut-tooltip
+              aria-keyshortcuts="W"
+              ><svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m5 8 12 12 3-3L8 5zM7 2v4M5 4h4M11 9l-2 2" /></svg></button
+            ><button
+              type="button"
+              data-selection-tool="pencil"
+              aria-label="Pencil"
+              title="Pencil (B)"
+              data-shortcut-tooltip
+              aria-keyshortcuts="B"
+              ><svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m4 16-1 5 5-1L20 8l-5-5zM13 5l5 5M4 16l4 4" /></svg></button
+            ><button
+              type="button"
+              data-selection-tool="marquee"
+              aria-label="Marquee"
+              title="Marquee (M)"
+              data-shortcut-tooltip
+              aria-keyshortcuts="M"
+              ><svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path stroke-dasharray="3 2" d="M3 4h18v16H3z" /></svg></button></div
+          ><div class="generator-actions"
+            ><button type="button" id="modifier-cancel">Cancel</button
+            ><button
+              type="button"
+              id="modifier-apply"
+              title="Apply changes (Enter)"
+              data-shortcut-tooltip
+              aria-keyshortcuts="Enter"
+              >Apply</button
+            ></div
+          ></div
+        ></dialog
+      ><dialog id="tool-changelog-dialog" aria-labelledby="tool-changelog-title"><div class="generator-heading"><h2 id="tool-changelog-title">Changelog</h2><button id="tool-changelog-close" type="button" aria-label="Close changelog"
+            ><svg
+              width="12"
+              height="12"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="m3 3 10 10M13 3 3 13" /></svg></button></div><div id="tool-changelog-content"><section class="changelog-release"><h3>v3.6.1<span>11-11-2026</span></h3><ul><li>Add new tool logo</li><li>Add changelog to online and downloadble tool versions</li><li>Adopted SemVer for public release (historical version numbers are preserved)</li><li>Various UI tweaks</li></ul></section><section class="changelog-release"><h3>v3.6.0<span>07-11-2026</span></h3><ul><li>Replaced all tool versions with refactored code</li><li>Split the editor controller into components</li><li>Reduced the main controller to coordination</li><li>More fixes on stylesheet and removal of repeated rules</li><li>Grouped responsive styles and shared theme colors</li><li>Cleanup various CSS</li></ul></section><section class="changelog-release"><h3>v3.5.25<span>07-11-2026</span></h3><ul><li>Minor fixes</li></ul></section><section class="changelog-release"><h3>v3.5.24<span>07-11-2026</span></h3><ul><li>Raised the generation limit to 2k textures</li><li>Updates to info page</li></ul></section><section class="changelog-release"><h3>v3.5.23<span>06-11-2026</span></h3><ul><li>Removed redundant CSS slider polling/duplicate processes</li><li>Consolidated shortcut handling and export helpers</li><li>Minor fixes</li></ul></section><section class="changelog-release"><h3>v3.5.22<span>05-11-2026</span></h3><ul><li>Final preperations for public release</li><li>Added Lightest Value for limiting generated highlights</li><li>Improved shortcut handling around controls and dialogs</li><li>Added wand stroke handling for dragged selections</li><li>Continued major refactor and cleanup work on separate version</li></ul></section><section class="changelog-release"><h3>v3.5.21<span>27-10-2026</span></h3><ul><li>Updated shortcuts and tooltips</li><li>Replaced stale luminance and luminosity labels</li><li>Testing on functionality break for refactor and cleanup</li><li>Various minor fixes and improvements</li></ul></section><section class="changelog-release"><h3>v3.5.2<span>19-10-2026</span></h3><ul><li>Tweak interactive normal direction sphere and direction readout</li><li>Refined normal map modification</li><li>Several adjustments to the editor</li><li>Kept Hide BG off by default when loading images</li><li>More shortcut support</li><li>Documented refactor requirements and planning</li></ul></section><section class="changelog-release"><h3>v3.5.18<span>16-10-2026</span></h3><ul><li>Bug fix</li></ul></section><section class="changelog-release"><h3>v3.5.17<span>16-10-2026</span></h3><ul><li>Adjusted editor controls</li></ul></section><section class="changelog-release"><h3>v3.5.16<span>16-10-2026</span></h3><ul><li>Various fixes and patching</li></ul></section><section class="changelog-release"><h3>v3.5.15<span>16-10-2026</span></h3><ul><li>Removed auto update toggle</li><li>Renamed Light Mask as map name</li></ul></section><section class="changelog-release"><h3>v3.5.14<span>16-10-2026</span></h3><ul><li>Minor fixes</li></ul></section><section class="changelog-release"><h3>v3.5.13<span>15-10-2026</span></h3><ul><li>Add hint color option on modify windows</li></ul></section><section class="changelog-release"><h3>v3.5.12<span>15-10-2026</span></h3><ul><li>UI tweaks</li><li>Bug fix</li></ul></section><section class="changelog-release"><h3>v3.5.11<span>15-10-2026</span></h3><ul><li>Improved marquee tool</li></ul></section><section class="changelog-release"><h3>v3.5.1<span>15-10-2026</span></h3><ul><li>Test pencil tool</li></ul></section><section class="changelog-release"><h3>v3.5.0<span>15-10-2026</span></h3><ul><li>Implemented the normal direction sphere</li><li>Implement normal direction buttons</li><li>Add Average Angle calculation for normal apply</li><li>Improved marquee tool</li><li>Added a direction readout for inspection</li><li>Improved feedback during editing</li><li>Added checks of saved PNG contents during map export and overwrite</li></ul></section><section class="changelog-release"><h3>v3.4.1<span>14-10-2026</span></h3><ul><li>Various shortcuts added</li></ul></section><section class="changelog-release"><h3>v3.4.0<span>14-10-2026</span></h3><ul><li>Added canvas view export</li><li>Kept exported dimensions aligned with the canvas</li><li>Minor export fixes</li><li>Added selection source choices for Albedo Normal and Luminance Mask</li><li>Refined wand pencil and rectangular selection workflows</li><li>Updated selection handling</li><li>Prepared to split online version and download version without encoded samples</li></ul></section><section class="changelog-release"><h3>v3.3.2<span>13-10-2026</span></h3><ul><li>Added new button icons</li></ul></section><section class="changelog-release"><h3>v3.3.1<span>13-10-2026</span></h3><ul><li>Added new button icons</li><li>Minor fixes</li></ul></section><section class="changelog-release"><h3>v3.3.0<span>13-10-2026</span></h3><ul><li>Added contiguous selection</li><li>Various work done on modify tools</li><li>Added better handling for loaded textures with mismatched dimensions</li><li>Improved selection consistency</li><li>Add MIT license requirements</li><li>Bug fixes</li></ul></section><section class="changelog-release"><h3>v3.2.8<span>12-10-2026</span></h3><ul><li>Improved outline merging for normals</li><li>Added fixed and relative brightness adjustment</li><li>UI cleanup for online showcase</li></ul></section><section class="changelog-release"><h3>v3.2.7<span>07-10-2026</span></h3><ul><li>Reworked top texture load section and its buttons</li><li>Add simple light cursor and off options</li><li>Add dropdown for Light Cursor type selection</li></ul></section><section class="changelog-release"><h3>v3.2.6<span>07-10-2026</span></h3><ul><li>Reworked the point light visualization</li><li>Various UI adjustments</li></ul></section><section class="changelog-release"><h3>v3.2.5<span>06-10-2026</span></h3><ul><li>Reworked the UI</li><li>Add custom value input support on more parameters</li></ul></section><section class="changelog-release"><h3>v3.2.4<span>06-10-2026</span></h3><ul><li>Refined map modification controls</li><li>Implement selection add/subtract functionality</li><li>Add marching ants template for selections</li><li>Improved selection undo and texture overlay handling</li><li>Minor fixes and required refactor logging</li></ul></section><section class="changelog-release"><h3>v3.2.3<span>05-10-2026</span></h3><ul><li>Add different custom colour picker</li><li>Display image dimensions above canvas</li><li>Various fix patches</li></ul></section><section class="changelog-release"><h3>v3.2.2<span>04-10-2026</span></h3><ul><li>Added the built in info page</li><li>Added version nr to UI</li><li>Updated supporting text</li></ul></section><section class="changelog-release"><h3>v3.2.1<span>04-10-2026</span></h3><ul><li>Added brightness adjustment</li><li>Refined the lighting and occlusion controls</li><li>Various improvements on texture modify tool</li></ul></section><section class="changelog-release"><h3>v3.2.0<span>03-10-2026</span></h3><ul><li>Add Modify buttons</li><li>Implement magic wand tool for cluster selection</li><li>Added map modification with surface direction tilt and basic controls</li><li>Added basic undo support for texture modifications</li><li>Updated normal strength and edge width generation controls</li><li>Add buttons for BG controls</li><li>Add manual BG color selection</li><li>Replace web default color picker with custom template</li><li>UI Changes</li><li>Minor fixes</li></ul></section><section class="changelog-release"><h3>v3.1.22<span>02-10-2026</span></h3><ul><li>Added early selection and modification workflow</li><li>Improved the generator controls</li></ul></section><section class="changelog-release"><h3>v3.1.21<span>01-10-2026</span></h3><ul><li>Add toggle for Auto updating loaded textures</li><li>Improved texture loading and map viewing</li><li>Minor fixes</li></ul></section><section class="changelog-release"><h3>v3.1.2<span>01-10-2026</span></h3><ul><li>Rework colour selection dialogs</li><li>Improved texture inspection</li><li>Updated zoom fit and automatic texture updating</li><li>Test automatic file update refresh in browsers</li></ul></section><section class="changelog-release"><h3>v3.1.1<span>19-09-2026</span></h3><ul><li>Added separate map views and a combined lighting preview</li><li>Generated and exported Normal and Light Mask maps</li><li>Added new normal preset, adjusted existing preset parameters</li><li>Improve shape strength outline merging facet splitting darkest value and cavity darkening controls</li><li>Added background color detection and Hide BG button</li><li>Started documenting required refactoring of quick patches</li></ul></section><section class="changelog-release"><h3>v3.1.0<span>04-09-2026</span></h3><ul><li>Named tool Pixel Art Lighter</li><li>Updates to the Luminance Mask workflow</li><li>Allowed shadow and occlusion decisions to be edited independently of surface direction</li><li>Implement experimental map editing tool and button from v2</li><li>Improve shape strength edge handling facet splitting and outline treatment</li><li>Fixes on shared pixel coordinates for source textures generated maps and preview</li><li>Started the Architecture Character Object and Terrain presets</li><li>Began the downloadable single file edition and online demo</li><li>Various UI changes</li><li>Bug fixes</li></ul></section><section class="changelog-release"><h3>v3.0.0<span>03-09-2026</span></h3><ul><li>Prepared a standalone HTML browser build and converted v2 project</li><li>Combined earlier generator and lighting preview experiments into the first named application</li><li>Added the Albedo Normal and Luminance Mask workspace</li><li>Improved preset based normal generation and live point light preview</li><li>Separated map inspection from the final lighting view</li><li>Implement Figma dark navy UI template</li><li>Improved the responsive editor layout</li><li>Added more consistent canvas sizing</li><li>Added independent texture loading removal map viewing and PNG export</li><li>Improved the browser canvas renderer</li><li>Various UI and layout changes</li><li>Various adjustments to the workspace</li><li>Anchored wheel zoom at the cursor</li><li>Added middle mouse panning alongside Space drag</li></ul></section><section class="changelog-release"><h3>v2.6.0<span>23-06-2026</span></h3><ul><li>Combined the normal map generator and original lighting test project</li><li>Added a reusable texture record with dimensions pixel data and alpha</li><li>Added dimension checks before applying generated maps</li><li>Added checks for dimension changes on file load</li><li>Standardised PNG output dimensions to the source texture</li><li>Experimental Merge Outlines function to reduce lighting seams</li><li>Add support for custom value input</li><li>Adjusted the allowed ranges for various parameters</li><li>Renamed Luminosity to Luminance mask</li></ul></section><section class="changelog-release"><h3>v2.5.2<span>20-06-2026</span></h3><ul><li>Refactor</li><li>Minor fixes</li></ul></section><section class="changelog-release"><h3>v2.5.1<span>19-06-2026</span></h3><ul><li>Refined preset values for surface estimation</li><li>Adjusted normal strength and shape response</li><li>Minor processing changes</li><li>Minor UI tweaks</li></ul></section><section class="changelog-release"><h3>v2.5.0<span>12-06-2026</span></h3><ul><li>Added Architecture/Character/Object normal presets</li><li>Tested Shape Strength and Normal Strength controls</li><li>Added Edge Width and Facet Splitting controls</li><li>Added Darkest Value for limiting minimum light reception</li><li>Improved default settings for both map generations</li><li>Various prototyping for texture modification and edit tools</li></ul></section><section class="changelog-release"><h3>v2.4.1<span>04-06-2026</span></h3><ul><li>Improved handling of isolated color clusters</li><li>Refined transparent edge processing</li><li>Various fixes</li></ul></section><section class="changelog-release"><h3>v2.4.0<span>28-05-2026</span></h3><ul><li>Worked on connected color region processing</li><li>Added a better cavity darkening pass</li><li>Support preserved alpha during normal map generation and export</li><li>Added safeguards for transparent pixels and sprite edges</li></ul></section><section class="changelog-release"><h3>v2.3.2<span>18-05-2026</span></h3><ul><li>Refined luminosity mask parameters</li><li>Adjusted preview response</li><li>Minor fixes</li></ul></section><section class="changelog-release"><h3>v2.3.1<span>18-05-2026</span></h3><ul><li>Add UI icon</li><li>Bug fixes</li></ul></section><section class="changelog-release"><h3>v2.3.0<span>17-05-2026</span></h3><ul><li>Added basic editable Luminosity Mask pass based on source brightness</li><li>Added minimum light and cavity darkening parameters</li><li>Added a combined preview using texture normal direction and light reception</li><li>Test light colour ambient contribution height falloff and power controls</li><li>Added draggable point light placement and reset to centre</li><li>Fix fit to canvas</li><li>Add zoom slider controls</li><li>Implement point light follow cursor option</li></ul></section><section class="changelog-release"><h3>v2.2.2<span>30-04-2026</span></h3><ul><li>Refined facet boundaries and border handling</li><li>Improved small region cleanup</li><li>Various general adjustments</li></ul></section><section class="changelog-release"><h3>v2.2.1<span>29-04-2026</span></h3><ul><li>Minor fixes</li></ul></section><section class="changelog-release"><h3>v2.2.0<span>28-04-2026</span></h3><ul><li>Added better faceted normal generation based on estimated height and sprite silhouette</li><li>Improve broad gradients with quantised surface direction replacement</li><li>Tested new border facet handling</li><li>Merged small normal regions</li><li>Several UI changes and improvement</li><li>Tested a comparison switch for the original and faceted passes</li><li>Add new checks</li></ul></section><section class="changelog-release"><h3>v2.1.4<span>02-04-2026</span></h3><ul><li>Improved neighbourhood sampling</li><li>Adjusted direction quantisation</li><li>Minor bug fixes</li></ul></section><section class="changelog-release"><h3>v2.1.3<span>01-04-2026</span></h3><ul><li>Test outline inclusion into normal map clusters</li></ul></section><section class="changelog-release"><h3>v2.1.2<span>22-03-2026</span></h3><ul><li>Tested experimental batch processing for sprite to normal map and luminosity conversion</li><li>Added neighbourhood sampling and direction quantisation</li><li>Test an outline aware pass</li><li>Added encoded sample sprites for comparison</li></ul></section><section class="changelog-release"><h3>v2.1.1<span>01-03-2026</span></h3><ul><li>Refined the point light preview</li><li>Add remove texture buttons</li><li>Adjusted the normal map clustering</li><li>General cleanup &amp; minor fixes</li></ul></section><section class="changelog-release"><h3>v2.1.0<span>14-02-2026</span></h3><ul><li>Established the second generation faceted normal prototype</li><li>Added a structured source image and normal map pipeline</li><li>Update point light preview with drag positioning</li><li>Update albedo and normal map preview modes</li><li>Added better controls for light and ambient illumination</li><li>Revisited the v1 lighting experiment to better retain pixel art edges and limited palettes</li><li>Compared brightness based surface estimates with silhouette and cluster based estimates</li><li>Tested normal vector quantisation and simplified facet boundaries</li><li>Improve outline merging and small region cleanup</li><li>Added offline point light test page</li></ul></section><section class="changelog-release"><h3>v2.0.2<span>29-01-2026</span></h3><ul><li>Various fixes</li></ul></section><section class="changelog-release"><h3>v2.0.1<span>28-01-2026</span></h3><ul><li>Tested simplified surface directions</li><li>Added early facet grouping</li><li>Adjusted the preview calculations</li></ul></section><section class="changelog-release"><h3>v2.0.0<span>20-01-2026</span></h3><ul><li>Implement new faceted normal generation</li><li>Added better texture view switching</li><li>Added initial image comparison</li><li>Remove directional light support due to issues</li><li>Fixes on normal export</li><li>UI updates and improvements</li><li>Various fixes and patching improvements</li></ul></section><section class="changelog-release"><h3>v1.5.1<span>29-12-2025</span></h3><ul><li>Added ambient contribution and slider control</li><li>Refined ambient contribution and light elevation</li><li>Improved the normal inspection view</li><li>Minor fixes</li></ul></section><section class="changelog-release"><h3>v1.5.0<span>19-12-2025</span></h3><ul><li>Added a more stable light preview calculation</li><li>Improve adjustable light elevation</li><li>Added new texture switch dropdown</li><li>Added basic luminosity mask implementation</li><li>Add active filename display</li><li>Added texture reload for externally edited sprites</li><li>Added slider reset to default buttons</li><li>UI updates</li><li>Various fixes and improvements</li></ul></section><section class="changelog-release"><h3>v1.4.1<span>08-12-2025</span></h3><ul><li>Improved image fit behavior</li><li>Added zoom controls</li><li>Adjusted source and normal alignment</li><li>Add directional light</li><li>Add point light falloff setting</li><li>General cleanup</li></ul></section><section class="changelog-release"><h3>v1.4.0<span>29-11-2025</span></h3><ul><li>Work on click and drag placement for point light</li><li>Added light elevation slider</li><li>Added image fit for differently sized sprites to canvas</li><li>Improved source and normal alignment at native dimensions</li></ul></section><section class="changelog-release"><h3>v1.3.2<span>20-11-2025</span></h3><ul><li>Various fixes</li></ul></section><section class="changelog-release"><h3>v1.3.1<span>19-11-2025</span></h3><ul><li>Improved normal decoding</li><li>Adjusted diffuse and ambient response</li><li>Update light color picker</li><li>Added more error checks</li><li>Minor fixes</li></ul></section><section class="changelog-release"><h3>v1.3.0<span>08-11-2025</span></h3><ul><li>Update normal map input and CPU based lighting for previews</li><li>Work on RGB normal decoding into surface direction vectors</li><li>Work on light response</li><li>Fixed neutral material mode causing incorrect light calculations</li><li>Added checks for missing or differently sized images</li><li>Add file drag and drop support</li><li>Add project to game git for version control</li><li>Implement better light falloff</li><li>Minor fixes</li></ul></section><section class="changelog-release"><h3>v1.2.1<span>28-10-2025</span></h3><ul><li>Improved canvas scaling</li><li>Refined transparency display</li><li>Implement updates from albedo to normal conversion</li><li>General adjustments</li></ul></section><section class="changelog-release"><h3>v1.2.0<span>18-10-2025</span></h3><ul><li>Added new basic texture preview and separate normal map preview</li><li>Support local PNG loading</li><li>Update canvas renderer with nearest-neighbour scaling</li><li>Fix zoom to fit and checkerboard transparency</li><li>Update source and normal comparison</li><li>Minor fixes</li></ul></section><section class="changelog-release"><h3>v1.1.1<span>04-10-2025</span></h3><ul><li>Improved the lighting test canvas</li><li>Implement scroll and zoom function</li><li>Adjusted light controls</li><li>Minor fixes</li></ul></section><section class="changelog-release"><h3>v1.1.0<span>27-09-2025</span></h3><ul><li>Added normal map visualisation and directional lighting</li><li>Added light direction and color controls</li><li>Added a test texture for comparing flat and varied normal directions</li><li>Rename color texture to Albedo</li><li>Bug fixes</li></ul></section><section class="changelog-release"><h3>v1.0.3<span>18-09-2025</span></h3><ul><li>Adjust the initial preview</li><li>Improved normal data inspection</li><li>Add normal export function</li><li>Implement new color to normal algorithm</li></ul></section><section class="changelog-release"><h3>v1.0.2<span>12-09-2025</span></h3><ul><li>Added basic canvas preview using source texture and normal map</li><li>Added a static preview light</li><li>Added neutral preview mode</li></ul></section><section class="changelog-release"><h3>v1.0.1<span>09-09-2025</span></h3><ul><li>Various improvements and fixes</li></ul></section><section class="changelog-release"><h3>v1.0.0<span>08-09-2025</span></h3><ul><li>Initial prototype for converting a sprite to normal map</li><li>Added a basic surface normal lighting pass</li><li>Added direct inspection of normal map data</li></ul></section><section class="changelog-release"><h3>v0.3.0<span>22-08-2025</span></h3><ul><li>Tested basic surface direction estimates from sprite brightness</li><li>Comparing various lighting responses</li><li>Early internal work</li></ul></section><section class="changelog-release"><h3>v0.2.0<span>05-08-2025</span></h3><ul><li>Tested normal map colours and simple light calculations</li><li>Added a small preview page</li></ul></section><section class="changelog-release"><h3>v0.1.0<span>19-07-2025</span></h3><ul><li>Initial experiments with sprite lighting</li><li>Basic image loading and pixel inspection</li><li>Early prototype work</li></ul></section></div></dialog><dialog id="tool-info-dialog" aria-labelledby="tool-info-title"
+        ><div class="generator-heading"
+          ><h2 id="tool-info-title"><span class="tool-wordmark"><span class="tool-wordmark-label">Pixel Art Lighter</span><img src="data:image/png;base64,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" width="246" height="32" alt="" aria-hidden="true"></span> <span class="version">v 3.6.1</span></h2
+          ><button id="tool-info-close" type="button" aria-label="Close information"
+            ><svg
+              width="12"
+              height="12"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="m3 3 10 10M13 3 3 13" /></svg></button></div
+        ><div id="tool-info-content">
+          <!-- INFO WINDOW CONTENT: edit below. Engine notes: Use in a game engine. -->
+          <p>Pixel Art Lighter is a <strong>free tool</strong> for generating, editing and previewing normal maps and light masks for pixel art. It was developed for the indie game <a href="https://www.moonfell-rpg.com/" target="_blank" rel="noopener noreferrer">Moonfell RPG</a>.</p>
+          <h3>Why I built it</h3>
+          <p>Normal maps are traditionally used to add surface detail to low-poly 3D models. The same tech can be utilized for 2D art, allowing dynamic lighting on an otherwise static image.</p>
+          <p>For my indie game, I wanted to add lighting to pixel art without losing its distinct style.</p>
+          <p>Available tools repeatedly caused the same issue: generated normal maps made the original sprite look bad. The reason for this seemed fairly simple: depth estimation introduces information not present in the original art. This typically results in blobby-looking sprites that destroy the original aesthetic.</p>
+          <p>Eventually, I decided to research and test how to dynamically light sprites while preserving their original appeal. This led to a custom lighting system for my game and this tool to speed up map creation and editing.</p>
+          <h3>Why it is specific to pixel art</h3>
+          <p>In pixel art, a change in color can represent shading, an outline, a material boundary or fine detail. It does not necessarily represent a change in depth. Converting every contrast edge into surface relief can produce unwanted ridges and noisy or overly smooth lighting.</p>
+          <p>For example, since objects in the real world do not contain drawn outlines, we should consider them a stylistic choice. It's best not to treat them as part of a sprite’s suggested geometry, but instead give them the normal direction of their associated surface.</p>
+          <p>This tool uses connected color clusters as working regions, limits generated normal directions and handles outlines, keeping the final map faceted rather than smoothly shaded. The approach suits artwork built from deliberate pixel shapes and limited palettes.</p>
+          <h3>How the maps work</h3>
+          <p>The <em>albedo</em> (your original sprite/artwork) provides the color and alpha.<br>The <em>normal map</em> describes the direction each pixel’s surface faces.<br>The <em>light mask</em> controls how much direct light each pixel receives.</p>
+          <p>Lighting sprites works reasonably well with either map alone, but combining them provides clear benefits; normal maps make dynamic lights react to intended geometry, while light masks protect areas that should remain dark, whether from natural occlusion or for artistic purposes.</p>
+          <h3>Normal map generation</h3>
+          <p>A common normal-map workflow derives surface directions from a height map or 3D model. Other tools use algorithms to estimate shapes from a provided color map, which leads to physically inaccurate albeit serviceable maps.</p>
+          <p>Pixel Art Lighter uses an <em>estimated height field</em> and belongs to the latter category. It groups connected pixels of the same color, estimates surface shape from image brightness and silhouette, then assigns simplified surface directions to those groups.</p>
+          <p>Larger groups can be split into multiple clean facets. Optional outline merging tries to carry nearby surface directions into dark outlines.</p>
+          <h3>Light mask generation</h3>
+          <p>The light mask starts from your albedo’s brightness, with controls for minimum light reception and additional darkening of enclosed dark regions.</p>
+          <p class="info-note">Light masks are much easier to create in traditional image editing software, but generation is included here for speed and convenience. It supports the same editing tools as normal maps.</p>
+          <h3>How to use</h3>
+          <h4>Main</h4>
+          <ul>
+          <li><strong>Load maps:</strong> Browse or drop PNG files for Albedo, Normal and Light Mask. Start with your albedo and load or generate matching maps. Linked files can reload automatically in supported browsers.</li>
+          <li><strong>Preview lighting:</strong> Move the point light by dragging, or enable Follow Mouse. Adjust light color, height, falloff, brightness, ambient light and Light Mask influence. View switches between the final lighting and individual maps.</li>
+          <li><strong>Background:</strong> Set BG Color or use Detect BG to sample the image border. Hide BG hides matching pixels.</li>
+          <li><strong>Navigation:</strong> Use the zoom controls, pinch or Ctrl-wheel to zoom. Fit shows the whole image. Hold Space and drag, or middle mouse drag, to pan when zoomed in. </li>
+          </ul>
+          <h4>Create maps</h4>
+          <ul>
+          <li><strong>Normal:</strong> Choose a preset, then adjust Shape Strength, Normal Strength, Edge Width and Facet Splitting. Merge Outlines attempts to include outlines in nearby surfaces.</li>
+          <li><strong>Light Mask:</strong> Adjust Shading Strength, Darkest Value, Lightest Value and Cavity Darkening to control light reception.</li>
+          </ul>
+          <h4>Modify maps</h4>
+          <p>Both maps can be corrected manually. Click <strong>Modify</strong> under the map you want to edit. The lighting preview updates as changes are made.</p>
+          <ul>
+          <li><strong>Wand (W):</strong> Click a pixel color cluster to select/deselect it. Shift-click adds clusters; Alt-click removes them. Drag to use as quick selection tool. Wand Source chooses which map supplies the selection colors. Contiguous limits selection to connected pixels; turn it off to select matching colors across the image.</li>
+          <li><strong>Pencil (B) and Marquee (M):</strong> Draw a pixel selection or drag a rectangle. Shift adds to the selection; Alt removes from it.</li>
+          <li><strong>Options:</strong> Fill Holes fills small enclosed gaps. Merge Outlines to include outlines in the selection. Selection Color changes its display color. Toggle Show Texture to compare the edited map with its lighting result. </li>
+          <li><strong>Normal:</strong> Assign a direction using Apply Direction or click a facet in Face Angle sphere. Adjust Angle Strength to change the tilt. Average Angle averages the existing normals across selected pixels. Normal Strength adjusts the entire map.</li>
+          <li><strong>Light Mask:</strong> Adjust selected regions using Relative brightness changes or set them to a Fixed value.</li>
+          </ul>
+          <h4>Export</h4>
+          <p>Use Export under Normal or Light Mask to save that map as a PNG. The download button over the canvas saves the final lighting as a PNG.</p>
+          <h3>Using in a game engine</h3>
+          <h4>Godot 4</h4>
+          <p>Assign a CanvasTexture to Sprite2D. Set Diffuse to the albedo, Normal Map to the normal texture, and Specular to the light mask; add a PointLight2D. Adjust Specular Color and Shininess as needed.</p>
+          <h4>Unity (URP 2D)</h4>
+          <p>Use Sprite-Lit-Default material. In Sprite Editor &gt; Secondary Textures, assign the normal texture as _NormalMap. Enable normal-map use on Light 2D. The light mask needs a custom Sprite Lit shader that multiplies direct lighting by its red channel; the built-in _MaskTex uses blend-style channels.</p>
+          <h4>GameMaker</h4>
+          <p>Use a custom lighting shader. Draw the albedo with shader_set(); bind normal and mask textures with shader_get_sampler_index() and texture_set_stage(). Decode normals from RGB to -1..1, calculate diffuse lighting, and multiply direct light by the mask red channel. Call shader_reset() after drawing.</p>
+          <p>Invert the green channel in the shader if the lighting appears reversed.</p>
+          <p>References: <a href="https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/canvas_item_shader.html" target="_blank" rel="noopener noreferrer">Godot</a> · <a href="https://docs.unity.com/en-us/engine/6000.0/manual/unity2d/2d-urp/2d-index/secondary-textures" target="_blank" rel="noopener noreferrer">Unity</a> · <a href="https://manual.gamemaker.io/beta/en/GameMaker_Language/GML_Reference/Drawing/Textures/texture_set_stage.htm" target="_blank" rel="noopener noreferrer">GameMaker</a></p>
+          <h3>Limitations</h3>
+          <h4>Normal Maps</h4>
+          <ul>
+          <li>Generated normal maps are estimates. Manual correction is expected where the inferred shape does not match the artwork, particularly on large, complex or hard-surface subjects.</li>
+          <li>The tool cannot reliably distinguish painted shading from material color or recover an object’s actual geometry.</li>
+          </ul>
+          <p class="info-note">I’m hoping to introduce more advanced shape estimation and welcome any help or insight.</p>
+          <h4>Light Masks</h4>
+          <ul>
+          <li>The light mask is an <em>artistic control</em> for pixel light reception. It does not calculate cast shadows or physical occlusion.</li>
+          <li>The generated mask is derived entirely from the brightness of the albedo texture.</li>
+          </ul>
+          <h4>Performance</h4>
+          <ul>
+          <li>To keep the tool lightweight and the code simple, lighting and map generation run on <strong>CPU</strong> in your browser’s main JavaScript thread. It does not use WebGL at this time.</li>
+          <li>Generation is limited to 2048×2048 (or equivalent dimensions). Large/complex images use more memory and may pause the interface during generation. Preview speed depends on image size and hardware.</li>
+          <li>The tool is suited to pixel art assets, not high-resolution textures.</li>
+          </ul>
+          <h3>Compatibility</h3>
+          <p>Chrome and Edge are recommended for automatic file refresh if you are editing and saving in a third party app. Brave supports automatic updates if File System Access API is enabled. Not tested in other browsers. </p>
+          <p class="info-note">Copyright © 2026 Red Hat Sprite.<br>Free and open source under the MIT License.<br><a href="https://x.com/moonfell_rpg" target="_blank" rel="noopener noreferrer">Suggestions</a> are welcome. Enjoy and have fun :)</p>
+        </div></dialog
+      ><div id="art-color-picker" role="dialog" aria-label="Color picker" hidden
+        ><div id="picker-sv" tabindex="0" role="slider" aria-label="Saturation and brightness"
+          ><span id="picker-dot"></span></div
+        ><div class="picker-panel"
+          ><div class="picker-color-row"
+            ><button
+              id="picker-eyedropper"
+              type="button"
+              aria-label="Sample screen color"
+              title="Sample screen color."
+              ><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M15 3l6 6-3 3-2-2-9 9H3v-4l9-9-2-2 3-3 2 2z"
+                  fill="currentColor"
+                /></svg></button
+            ><span id="picker-preview"></span
+            ><input id="picker-hue" type="range" min="0" max="359" step="1" aria-label="Hue" /></div
+          ><div id="picker-fields"></div
+          ><select id="picker-mode" aria-label="Color value format"
+            ><option value="rgb">RGB</option
+            ><option value="hsl">HSL</option
+            ><option value="hex">HEX</option></select
+          ><small id="picker-status" role="status"></small></div></div
+    ></main>
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>

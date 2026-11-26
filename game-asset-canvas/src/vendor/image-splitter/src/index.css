@@ -1,0 +1,70 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root,
+[data-theme="light"] {
+  --background: #ffffff;
+  --surface: #f8fafc;
+  --foreground: #0f172a;
+  --muted-foreground: #64748b;
+  --border: #e2e8f0;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-foreground: #ffffff;
+  --accent: #eff6ff;
+  --destructive: #dc2626;
+  --canvas-bg: #f1f5f9;
+  --checker-a: #ffffff;
+  --checker-b: #e2e8f0;
+  --slice-stroke: #2563eb;
+  --slice-active: #1d4ed8;
+  --slice-muted: #64748b;
+}
+
+.dark,
+[data-theme="dark"] {
+  --background: #0f172a;
+  --surface: #1e293b;
+  --foreground: #e2e8f0;
+  --muted-foreground: #94a3b8;
+  --border: #334155;
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --primary-foreground: #ffffff;
+  --accent: #1e293b;
+  --destructive: #ef4444;
+  --canvas-bg: #090d16;
+  --checker-a: #1e293b;
+  --checker-b: #0f172a;
+  --slice-stroke: #60a5fa;
+  --slice-active: #3b82f6;
+  --slice-muted: #94a3b8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: "Plus Jakarta Sans", "DM Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+
+input,
+textarea,
+select {
+  user-select: text;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,512 @@
+[
+  {
+    "value": "walk",
+    "label": "Walk",
+    "category": "Movement",
+    "group": "Walking"
+  },
+  {
+    "value": "walk-1",
+    "label": "Walk (Alt 1)",
+    "category": "Movement",
+    "group": "Walking"
+  },
+  {
+    "value": "walk-2",
+    "label": "Walk (Alt 2)",
+    "category": "Movement",
+    "group": "Walking"
+  },
+  {
+    "value": "walking",
+    "label": "Walking",
+    "category": "Movement",
+    "group": "Walking"
+  },
+  {
+    "value": "walking-2",
+    "label": "Walking (Alt 1)",
+    "category": "Movement",
+    "group": "Walking"
+  },
+  {
+    "value": "walking-3",
+    "label": "Walking (Alt 2)",
+    "category": "Movement",
+    "group": "Walking"
+  },
+  {
+    "value": "walking-4",
+    "label": "Walking (Alt 3)",
+    "category": "Movement",
+    "group": "Walking"
+  },
+  {
+    "value": "walking-5",
+    "label": "Walking (Alt 4)",
+    "category": "Movement",
+    "group": "Walking"
+  },
+  {
+    "value": "walking-6",
+    "label": "Walking (Alt 5)",
+    "category": "Movement",
+    "group": "Walking"
+  },
+  {
+    "value": "walking-7",
+    "label": "Walking (Alt 6)",
+    "category": "Movement",
+    "group": "Walking"
+  },
+  {
+    "value": "walking-8",
+    "label": "Walking (Alt 7)",
+    "category": "Movement",
+    "group": "Walking"
+  },
+  {
+    "value": "walking-9",
+    "label": "Walking (Alt 8)",
+    "category": "Movement",
+    "group": "Walking"
+  },
+  {
+    "value": "walking-10",
+    "label": "Walking (Alt 9)",
+    "category": "Movement",
+    "group": "Walking"
+  },
+  {
+    "value": "walking-4-frames",
+    "label": "Walking (4 frames)",
+    "category": "Movement",
+    "group": "Walking"
+  },
+  {
+    "value": "walking-6-frames",
+    "label": "Walking (6 frames)",
+    "category": "Movement",
+    "group": "Walking"
+  },
+  {
+    "value": "walking-8-frames",
+    "label": "Walking (8 frames)",
+    "category": "Movement",
+    "group": "Walking"
+  },
+  {
+    "value": "running-4-frames",
+    "label": "Running (4 frames)",
+    "category": "Movement",
+    "group": "Running"
+  },
+  {
+    "value": "running-6-frames",
+    "label": "Running (6 frames)",
+    "category": "Movement",
+    "group": "Running"
+  },
+  {
+    "value": "running-8-frames",
+    "label": "Running (8 frames)",
+    "category": "Movement",
+    "group": "Running"
+  },
+  {
+    "value": "running-slide",
+    "label": "Slide (beta)",
+    "category": "Movement",
+    "group": null
+  },
+  {
+    "value": "crouched-walking",
+    "label": "Crouched Walking",
+    "category": "Movement",
+    "group": "Walking"
+  },
+  {
+    "value": "crouching",
+    "label": "Crouching",
+    "category": "Movement",
+    "group": null
+  },
+  {
+    "value": "sad-walk",
+    "label": "Sad Walk (beta)",
+    "category": "Movement",
+    "group": "Walking"
+  },
+  {
+    "value": "scary-walk",
+    "label": "Scary Walk (beta)",
+    "category": "Movement",
+    "group": "Walking"
+  },
+  {
+    "value": "breathing-idle",
+    "label": "Breathing Idle",
+    "category": "Movement",
+    "group": "Idle"
+  },
+  {
+    "value": "fight-stance-idle-8-frames",
+    "label": "Fight Stance Idle (8 frames)",
+    "category": "Movement",
+    "group": "Idle"
+  },
+  {
+    "value": "backflip",
+    "label": "Backflip (beta)",
+    "category": "Movement",
+    "group": null
+  },
+  {
+    "value": "front-flip",
+    "label": "Front Flip (beta)",
+    "category": "Movement",
+    "group": null
+  },
+  {
+    "value": "getting-up",
+    "label": "Getting Up (beta)",
+    "category": "Movement",
+    "group": null
+  },
+  {
+    "value": "jumping-1",
+    "label": "Jumping (Alt 1)",
+    "category": "Movement",
+    "group": "Jumping"
+  },
+  {
+    "value": "jumping-2",
+    "label": "Jumping (Alt 2)",
+    "category": "Movement",
+    "group": "Jumping"
+  },
+  {
+    "value": "running-jump",
+    "label": "Running Jump",
+    "category": "Movement",
+    "group": "Jumping"
+  },
+  {
+    "value": "two-footed-jump",
+    "label": "Two-Footed Jump",
+    "category": "Movement",
+    "group": "Jumping"
+  },
+  {
+    "value": "cross-punch",
+    "label": "Cross Punch (beta)",
+    "category": "Combat",
+    "group": "Punching"
+  },
+  {
+    "value": "lead-jab",
+    "label": "Lead Jab (beta)",
+    "category": "Combat",
+    "group": "Punching"
+  },
+  {
+    "value": "surprise-uppercut",
+    "label": "Surprise Uppercut (beta)",
+    "category": "Combat",
+    "group": "Punching"
+  },
+  {
+    "value": "hurricane-kick",
+    "label": "Hurricane Kick (beta)",
+    "category": "Combat",
+    "group": "Kicking"
+  },
+  {
+    "value": "roundhouse-kick",
+    "label": "Roundhouse Kick (beta)",
+    "category": "Combat",
+    "group": "Kicking"
+  },
+  {
+    "value": "high-kick",
+    "label": "High Kick (beta)",
+    "category": "Combat",
+    "group": "Kicking"
+  },
+  {
+    "value": "flying-kick",
+    "label": "Flying Kick (beta)",
+    "category": "Combat",
+    "group": "Kicking"
+  },
+  {
+    "value": "leg-sweep",
+    "label": "Leg Sweep (beta)",
+    "category": "Combat",
+    "group": "Kicking"
+  },
+  {
+    "value": "fireball",
+    "label": "Fireball (beta)",
+    "category": "Combat",
+    "group": null
+  },
+  {
+    "value": "taking-punch",
+    "label": "Taking Punch (beta)",
+    "category": "Combat",
+    "group": "Reactions"
+  },
+  {
+    "value": "falling-back-death",
+    "label": "Falling Back Death (beta)",
+    "category": "Combat",
+    "group": "Reactions"
+  },
+  {
+    "value": "drinking",
+    "label": "Drinking (beta)",
+    "category": "Interactions",
+    "group": null
+  },
+  {
+    "value": "picking-up",
+    "label": "Picking Up (beta)",
+    "category": "Interactions",
+    "group": null
+  },
+  {
+    "value": "pull-heavy-object",
+    "label": "Pull Object",
+    "category": "Interactions",
+    "group": null
+  },
+  {
+    "value": "pushing",
+    "label": "Push Object",
+    "category": "Interactions",
+    "group": null
+  },
+  {
+    "value": "throw-object",
+    "label": "Throw Object (beta)",
+    "category": "Interactions",
+    "group": null
+  },
+  {
+    "value": "wave-hello",
+    "label": "Wave Hello",
+    "category": "Custom",
+    "group": "Emotes"
+  },
+  {
+    "value": "head-shake",
+    "label": "Head Shake",
+    "category": "Custom",
+    "group": "Emotes"
+  },
+  {
+    "value": "bow",
+    "label": "Bow",
+    "category": "Custom",
+    "group": "Emotes"
+  },
+  {
+    "value": "cheer-jump",
+    "label": "Cheer Jump",
+    "category": "Custom",
+    "group": "Celebration"
+  },
+  {
+    "value": "taichi-cloud-hands",
+    "label": "Taichi Cloud Hands",
+    "category": "Custom",
+    "group": "Celebration"
+  },
+  {
+    "value": "archery-shot",
+    "label": "Archery Shot",
+    "category": "Custom",
+    "group": "Weapons"
+  },
+  {
+    "value": "spin-jump-cheer",
+    "label": "Spin Jump Cheer",
+    "category": "Custom",
+    "group": "Celebration"
+  },
+  {
+    "value": "spear-thrust-combo",
+    "label": "Spear Thrust Combo",
+    "category": "Custom",
+    "group": "Weapons"
+  },
+  {
+    "value": "machete-slash",
+    "label": "Machete Slash",
+    "category": "Custom",
+    "group": "Weapons"
+  },
+  {
+    "value": "pistol-aim-shoot",
+    "label": "Pistol Aim Shoot",
+    "category": "Custom",
+    "group": "Weapons"
+  },
+  {
+    "value": "greatsword-heavy-cleave",
+    "label": "Greatsword Heavy Cleave",
+    "category": "Custom",
+    "group": "Weapons"
+  },
+  {
+    "value": "shield-block-counter",
+    "label": "Shield Block Counter",
+    "category": "Custom",
+    "group": "Weapons"
+  },
+  {
+    "value": "rifle-burst-sweep",
+    "label": "Rifle Burst Sweep",
+    "category": "Custom",
+    "group": "Weapons"
+  },
+  {
+    "value": "staff-spell-cast",
+    "label": "Staff Spell Cast",
+    "category": "Custom",
+    "group": "Weapons"
+  },
+  {
+    "value": "dual-dagger-flurry",
+    "label": "Dual Dagger Flurry",
+    "category": "Custom",
+    "group": "Weapons"
+  },
+  {
+    "value": "guard-hold",
+    "label": "Guard Hold",
+    "category": "Custom",
+    "group": "BattleStates"
+  },
+  {
+    "value": "spell-chant",
+    "label": "Spell Chant",
+    "category": "Custom",
+    "group": "BattleStates"
+  },
+  {
+    "value": "low-hp-idle",
+    "label": "Low-HP Idle",
+    "category": "Custom",
+    "group": "BattleStates"
+  },
+  {
+    "value": "status-dizzy",
+    "label": "Dizzy Stunned",
+    "category": "Custom",
+    "group": "BattleStates"
+  },
+  {
+    "value": "use-item",
+    "label": "Use Item",
+    "category": "Custom",
+    "group": "BattleStates"
+  },
+  {
+    "value": "defeat-kneel",
+    "label": "Defeat Kneel",
+    "category": "Custom",
+    "group": "BattleStates"
+  },
+  {
+    "value": "heal-pray",
+    "label": "Heal Pray",
+    "category": "Custom",
+    "group": "BattleStates"
+  },
+  {
+    "value": "backstep-dodge",
+    "label": "Backstep Dodge",
+    "category": "Custom",
+    "group": "BattleStates"
+  },
+  {
+    "value": "limit-break-charge",
+    "label": "Limit Break Charge",
+    "category": "Custom",
+    "group": "BattleStates"
+  },
+  {
+    "value": "sword-three-combo",
+    "label": "Sword 3-Hit Combo",
+    "category": "Custom",
+    "group": "Weapons"
+  },
+  {
+    "value": "hammer-ground-slam",
+    "label": "Hammer Ground Slam",
+    "category": "Custom",
+    "group": "Weapons"
+  },
+  {
+    "value": "open-chest",
+    "label": "Open Chest",
+    "category": "Custom",
+    "group": "Explore"
+  },
+  {
+    "value": "climb-ladder",
+    "label": "Climb Ladder",
+    "category": "Custom",
+    "group": "Explore"
+  },
+  {
+    "value": "pull-lever",
+    "label": "Pull Lever",
+    "category": "Custom",
+    "group": "Explore"
+  },
+  {
+    "value": "sit-rest",
+    "label": "Sit Rest",
+    "category": "Custom",
+    "group": "Explore"
+  },
+  {
+    "value": "mining-gather",
+    "label": "Mining Gather",
+    "category": "Custom",
+    "group": "Explore"
+  },
+  {
+    "value": "nod-yes",
+    "label": "Nod Yes",
+    "category": "Custom",
+    "group": "Emotes"
+  },
+  {
+    "value": "shock-surprised",
+    "label": "Shock Surprised",
+    "category": "Custom",
+    "group": "Emotes"
+  },
+  {
+    "value": "shrug-helpless",
+    "label": "Shrug Helpless",
+    "category": "Custom",
+    "group": "Emotes"
+  },
+  {
+    "value": "clap-applause",
+    "label": "Clap Applause",
+    "category": "Custom",
+    "group": "Emotes"
+  },
+  {
+    "value": "point-forward",
+    "label": "Point Forward",
+    "category": "Custom",
+    "group": "Emotes"
+  }
+]

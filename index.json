@@ -1,0 +1,250 @@
+[
+  {
+    "id": "ai_image_video",
+    "name": "ai_image_video",
+    "type": "react",
+    "icon": "📷",
+    "hasIntro": true,
+    "version": "1.0.0",
+    "tags": [],
+    "zipUrl": "mini-app/ai_image_video.zip",
+    "md5": "d2d15d583fc373fc898e9ed5ada47c5f",
+    "updatedAt": "2026-11-26T16:05:08.614Z"
+  },
+  {
+    "id": "ai_music",
+    "name": "ai_music",
+    "type": "react",
+    "icon": "🎵",
+    "hasIntro": true,
+    "version": "1.0.0",
+    "tags": [],
+    "zipUrl": "mini-app/ai_music.zip",
+    "md5": "d7172be068450b4415c1470ec2a4e9c3",
+    "updatedAt": "2026-11-26T16:05:08.622Z"
+  },
+  {
+    "id": "copywriting",
+    "name": "copywriting",
+    "type": "react",
+    "icon": "✍️",
+    "description": "文案库",
+    "hasIntro": true,
+    "version": "1.0.1",
+    "tags": [],
+    "zipUrl": "mini-app/copywriting.zip",
+    "md5": "86e145fdc2fc9df0f952ab96eaa9147d",
+    "updatedAt": "2026-11-26T16:05:08.629Z"
+  },
+  {
+    "id": "cover-generator",
+    "name": "封面制作工具",
+    "type": "react",
+    "icon": "🖼️",
+    "description": "上传参考图并通过工作流生成封面图",
+    "hasIntro": false,
+    "version": "1.0.0",
+    "tags": [
+      "封面",
+      "图片生成",
+      "工作流"
+    ],
+    "zipUrl": "mini-app/cover-generator.zip",
+    "md5": "b91d84199ecd63e18b47200099e4c7cb",
+    "updatedAt": "2026-11-26T16:05:08.631Z"
+  },
+  {
+    "id": "database-demo",
+    "name": "database-demo",
+    "type": "react",
+    "icon": "💻",
+    "hasIntro": true,
+    "version": "1.0.0",
+    "tags": [],
+    "zipUrl": "mini-app/database-demo.zip",
+    "md5": "429363a00c48ce05711a284bd91d4dfb",
+    "updatedAt": "2026-11-26T16:05:08.633Z"
+  },
+  {
+    "id": "eagle",
+    "name": "eagle",
+    "type": "react",
+    "description": "eagle资源库",
+    "hasIntro": false,
+    "version": "1.0.0",
+    "tags": [],
+    "zipUrl": "mini-app/eagle.zip",
+    "md5": "05deb925816a0225f91df6fd665e0226",
+    "updatedAt": "2026-11-26T16:05:08.636Z"
+  },
+  {
+    "id": "fitting-room",
+    "name": "试衣间",
+    "type": "react",
+    "icon": "👗",
+    "description": "管理个人形象，并通过图生图工作流生成发型与服装效果图",
+    "hasIntro": false,
+    "version": "1.0.0",
+    "tags": [
+      "试衣",
+      "发型",
+      "服装",
+      "图生图",
+      "工作流"
+    ],
+    "zipUrl": "mini-app/fitting-room.zip",
+    "md5": "2e4142bf3d201ac3b5f55deb43b33813",
+    "updatedAt": "2026-11-26T16:05:08.640Z"
+  },
+  {
+    "id": "galgenai",
+    "name": "GalGenAI Live2D 伙伴",
+    "type": "react",
+    "icon": "🎭",
+    "description": "Live2D 虚拟角色对话，对话走 agent_run，语音走 text_to_voice 工作流",
+    "hasIntro": false,
+    "version": "1.0.0",
+    "tags": [
+      "Live2D",
+      "对话",
+      "AI"
+    ],
+    "zipUrl": "mini-app/galgenai.zip",
+    "md5": "fd9ca2aec5fcdde354ca0f7f675f85a5",
+    "updatedAt": "2026-11-26T16:05:08.644Z"
+  },
+  {
+    "id": "game-asset-canvas",
+    "name": "游戏资产生成画布",
+    "type": "react",
+    "icon": "🎮",
+    "description": "基于 ReactFlow 的游戏资产生成画布，支持文生图/编辑图片/图片预览节点，节点间连线传图",
+    "hasIntro": false,
+    "version": "1.0.0",
+    "tags": [
+      "asset",
+      "canvas",
+      "reactflow"
+    ],
+    "zipUrl": "mini-app/game-asset-canvas.zip",
+    "md5": "e0a852f142b90804c7b271c895b8f23e",
+    "updatedAt": "2026-11-26T16:05:17.551Z"
+  },
+  {
+    "id": "kanban",
+    "name": "kanban",
+    "type": "react",
+    "icon": "📋",
+    "description": "看板",
+    "hasIntro": false,
+    "version": "1.0.0",
+    "tags": [
+      "productivity"
+    ],
+    "zipUrl": "mini-app/kanban.zip",
+    "md5": "ffab96afe9d5967b93a0c7881122d676",
+    "updatedAt": "2026-11-26T16:05:17.555Z"
+  },
+  {
+    "id": "masonry",
+    "name": "masonry",
+    "type": "react",
+    "icon": "🧱",
+    "description": "瀑布流组件 Demo：列数/跨列跨行/宽高比/间距/滚动加载/懒加载/出入场动画/排序",
+    "hasIntro": false,
+    "version": "1.0.0",
+    "tags": [],
+    "zipUrl": "mini-app/masonry.zip",
+    "md5": "715decff59ab8beb8c62f9798496ee22",
+    "updatedAt": "2026-11-26T16:05:17.556Z"
+  },
+  {
+    "id": "notion-database",
+    "name": "notion-database",
+    "type": "react",
+    "hasIntro": false,
+    "version": "1.0.0",
+    "tags": [],
+    "zipUrl": "mini-app/notion-database.zip",
+    "md5": "ce7f8d99f6a5656fc41cef5ebfa48d83",
+    "updatedAt": "2026-11-26T16:05:17.560Z"
+  },
+  {
+    "id": "podcast_generator",
+    "name": "电子书转播客",
+    "type": "react",
+    "icon": "🔈",
+    "description": "上传 EPUB 电子书，选择章节，AI 阅读后生成双人播客对话脚本",
+    "hasIntro": true,
+    "version": "1.0.0",
+    "tags": [
+      "电子书",
+      "播客",
+      "EPUB",
+      "AI"
+    ],
+    "zipUrl": "mini-app/podcast_generator.zip",
+    "md5": "ee9b0d4a2f9bcb9964fa42d34746b7df",
+    "updatedAt": "2026-11-26T16:05:17.563Z"
+  },
+  {
+    "id": "rss_reader",
+    "name": "RSS 订阅阅读器",
+    "type": "react",
+    "icon": "📰",
+    "description": "订阅 RSS/Atom 源，拉取更新、收藏文章，并用 AI 一键总结文章内容",
+    "hasIntro": false,
+    "version": "1.0.0",
+    "tags": [
+      "RSS",
+      "订阅",
+      "阅读器",
+      "AI 总结"
+    ],
+    "zipUrl": "mini-app/rss_reader.zip",
+    "md5": "7c7cfc6241dd492cb18af08350f0312b",
+    "updatedAt": "2026-11-26T16:05:17.567Z"
+  },
+  {
+    "id": "stickerGenerator",
+    "name": "贴图工坊",
+    "type": "react",
+    "icon": "🎨",
+    "description": "AI 贴图生成器：文生图 / 图生图工作流 + agent_run 提示词助手，支持风格、文字、背景、布局",
+    "hasIntro": false,
+    "version": "1.0.0",
+    "tags": [
+      "贴图",
+      "贴纸",
+      "图片生成",
+      "工作流"
+    ],
+    "zipUrl": "mini-app/stickerGenerator.zip",
+    "md5": "cea90802b6fc299cdc8b4e831701359e",
+    "updatedAt": "2026-11-26T16:05:17.575Z"
+  },
+  {
+    "id": "tts",
+    "name": "tts",
+    "type": "react",
+    "icon": "🗣️",
+    "description": "配音界面",
+    "hasIntro": true,
+    "version": "1.0.0",
+    "tags": [],
+    "zipUrl": "mini-app/tts.zip",
+    "md5": "abfbc19f8ebfba5501142a50f22044eb",
+    "updatedAt": "2026-11-26T16:05:17.579Z"
+  },
+  {
+    "id": "ui-demo",
+    "name": "ui-demo",
+    "type": "react",
+    "hasIntro": true,
+    "version": "1.0.0",
+    "tags": [],
+    "zipUrl": "mini-app/ui-demo.zip",
+    "md5": "f64a0f6705dff2846291a870955df9b5",
+    "updatedAt": "2026-11-26T16:05:17.583Z"
+  }
+]

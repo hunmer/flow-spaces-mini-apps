@@ -1,0 +1,20 @@
+{
+  "name": "camp-builder",
+  "private": true,
+  "version": "1.0.0",
+  "description": "场景摆放器（森林营地）：Y-Sort 遮挡摆放 + 遮挡区域 + 投影特效 + workflow 生图。宿主为 game-asset-canvas 的 campBuilder 节点（dist + iframe）。",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.5.0",
+    "vite": "^6.3.5"
+  }
+}

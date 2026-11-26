@@ -1,0 +1,10 @@
+# runtime data
+*/data/
+*/configs/
+*/node_modules/
+node_modules/
+.DS_Store
+
+# game-asset-canvas vendor spritesheets (generated, ~700MB)
+game-asset-canvas/src/vendor/Universal-LPC-Spritesheet-Character-Generator/spritesheets/
+game-asset-canvas/src/vendor/.tmp-lpc-cdp/

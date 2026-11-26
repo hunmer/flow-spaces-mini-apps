@@ -1,0 +1,6 @@
+{
+  "name": "LiteCanvas 轻量图片编辑器",
+  "description": "基于 React 与 react-konva 构建的纯前端极简轻量图片编辑器，支持多标签并行编辑、裁剪、缩放、绘制、形状、文本特效、图层管理与本地一键抠图去背。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

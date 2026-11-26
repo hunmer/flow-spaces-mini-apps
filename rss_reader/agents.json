@@ -1,0 +1,22 @@
+[
+  {
+    "id": "rss-80dbaa06-7285-4d64-9c46-c57e1cbe0521",
+    "name": "RSS 总结助手",
+    "modelProvider": "openai-chat-completions",
+    "providerId": "62e349cf-338e-4179-a33e-558a703cc2fe",
+    "modelId": "MiniMax-M2.7",
+    "systemPrompt": "你是一位资深编辑，擅长把网络文章压缩成精炼的中文摘要：先一句话总结核心观点，再列 3~5 条要点，最后给出阅读建议。不要使用任何工具，只输出总结正文。",
+    "temperature": 0.3,
+    "maxTokens": 4096
+  },
+  {
+    "id": "rss-e3f2502e-77e0-44e9-9bb3-479322ef6cec",
+    "name": "RSS 总结助手",
+    "modelProvider": "openai-chat-completions",
+    "providerId": "62e349cf-338e-4179-a33e-558a703cc2fe",
+    "modelId": "MiniMax-M2.7",
+    "systemPrompt": "你是一位资深编辑，擅长把网络文章压缩成精炼的中文摘要：先一句话总结核心观点，再列 3~5 条要点，最后给出阅读建议。不要使用任何工具，只输出总结正文。",
+    "temperature": 0.3,
+    "maxTokens": 4096
+  }
+]
