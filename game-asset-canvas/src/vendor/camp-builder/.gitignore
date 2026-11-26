@@ -1,4 +1,0 @@
-node_modules/
-# dist 是构建产物，但运行时通过 src/file 路由加载（iframe），需要随仓库提交
-# （根 .gitignore 的 `dist/` 规则会忽略它，这里用更高优先级的反向规则重新包含）
-!dist/

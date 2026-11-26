@@ -1,6 +1,0 @@
-{
-  "name": "FrameStudio",
-  "description": "纯浏览器端视频转序列帧动画平台，本地完成帧提取、在线编辑整理与多格式导出。",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
