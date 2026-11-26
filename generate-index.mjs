@@ -1,77 +1,58 @@
 #!/usr/bin/env node
 /**
- * flow-spaces-mini-apps — 商店索引生成。
- * 扫描仓库根下的 *.zip（pack-mini-apps.mjs 的产物），提取 manifest 与图标，生成 index.json。
- * NOTE: 需先跑 pack-mini-apps.mjs —— intro/{id}.md 与 manifest.hasIntro 由 pack 写入；
- * 只跑本脚本而 zip 过旧时，下方的 intro 清理会误删 intro 目录。
+ * flow-spaces-mini-apps — 商店索引与文件级 md5 清单生成。
+ *
+ * 源目录即商店内容（manifest.json + src/** + 图标 + README.md），无 zip 打包环节：
+ * 客户端按 index.json 的 files 清单增量安装（server 对比本地文件 md5 按需下载）。
+ *
+ * 每个条目：
+ *   id / name / type / version / description / tags / icon（来自 manifest.json）
+ *   files: [{ path, md5 }]     — path 相对 app 根
+ *   md5:                        — 所有文件 md5 的聚合值（整体变更检测）
+ *   iconUrl: mini-app/{id}/xx   — 直指源目录图标文件（存在 icon.png/avatar.png 时）
+ *   hasIntro: README.md 存在    — 详情页直接读 mini-app/{id}/README.md
  */
-import { readdirSync, readFileSync, writeFileSync, existsSync, unlinkSync, mkdirSync, statSync } from 'node:fs';
-import { join, basename, extname } from 'node:path';
+import { readdirSync, readFileSync, writeFileSync, existsSync, statSync, rmSync } from 'node:fs';
+import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { inflateRawSync } from 'node:zlib';
 
 const repoDir = fileURLToPath(new URL('.', import.meta.url));
 
+const SKIP_FILES = new Set(['.DS_Store', 'node_modules', '.git']);
+// app 内不入清单的目录（运行时数据）
+const SKIP_DIRS = new Set(['data', 'configs', 'tmp', 'chat', 'node_modules', '.git']);
+// 仓库根下非 app 的目录
+const ROOT_SKIP = new Set(['.git']);
+
+function md5Of(buf) {
+  return createHash('md5').update(buf).digest('hex');
+}
+
 function fileMD5(filePath) {
-  return createHash('md5').update(readFileSync(filePath)).digest('hex');
+  return md5Of(readFileSync(filePath));
 }
 
-function fileMtime(filePath) {
-  return statSync(filePath).mtime.toISOString();
+function walkFiles(root) {
+  const out = [];
+  (function walk(dir, prefix) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (SKIP_FILES.has(entry.name)) continue;
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (SKIP_DIRS.has(entry.name)) continue;
+        walk(full, rel);
+      } else {
+        out.push({ rel, full });
+      }
+    }
+  })(root, '');
+  return out;
 }
 
-// ---- Minimal ZIP reader ----
-function readZipEntry(buf, entry) {
-  const sig = buf.readUInt32LE(entry.headerOffset);
-  if (sig !== 0x04034b50) return null;
-  const compressedSize = buf.readUInt32LE(entry.headerOffset + 18);
-  const nameLen = buf.readUInt16LE(entry.headerOffset + 26);
-  const extraLen = buf.readUInt16LE(entry.headerOffset + 28);
-  const dataStart = entry.headerOffset + 30 + nameLen + extraLen;
-  const data = buf.subarray(dataStart, dataStart + compressedSize);
-  const method = buf.readUInt16LE(entry.headerOffset + 8);
-  if (method === 0) return Buffer.from(data);
-  if (method === 8) {
-    try { return inflateRawSync(data); } catch { return null; }
-  }
-  return null;
-}
-
-function readZip(zipPath) {
-  const buf = readFileSync(zipPath);
-  const entries = [];
-  const ICON_RE = /(^|\/)(icon|avatar|logo|cover)\.(png|jpe?g|webp|svg)$/i;
-  // Locate central directory
-  let eocd = -1;
-  for (let i = buf.length - 22; i >= 0; i--) {
-    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
-  }
-  if (eocd === -1) return { entries, findIcon: () => null };
-  const cdCount = buf.readUInt16LE(eocd + 10);
-  let ptr = buf.readUInt32LE(eocd + 16);
-  for (let n = 0; n < cdCount; n++) {
-    if (buf.readUInt32LE(ptr) !== 0x02014b50) break;
-    const nameLen = buf.readUInt16LE(ptr + 28);
-    const extraLen = buf.readUInt16LE(ptr + 30);
-    const commentLen = buf.readUInt16LE(ptr + 32);
-    const headerOffset = buf.readUInt32LE(ptr + 42);
-    const name = buf.toString('utf8', ptr + 46, ptr + 46 + nameLen);
-    entries.push({ name, headerOffset });
-    ptr += 46 + nameLen + extraLen + commentLen;
-  }
-  return {
-    entries,
-    read: (name) => {
-      const e = entries.find((e) => e.name === name);
-      return e ? readZipEntry(buf, e) : null;
-    },
-    findIcon: () =>
-      entries.find((e) => e.name === 'icon.png') ||
-      entries.find((e) => e.name === 'avatar.png') ||
-      entries.find((e) => ICON_RE.test(e.name)) ||
-      null,
-  };
+function folderMD5(md5s) {
+  return md5Of(Buffer.from(md5s.slice().sort().join('')));
 }
 
 function loadExistingIndex(indexPath) {
@@ -84,78 +65,68 @@ function loadExistingIndex(indexPath) {
   }
 }
 
+function getLatestMtime(dir) {
+  let latest = 0;
+  for (const { full } of walkFiles(dir)) {
+    const m = statSync(full).mtimeMs;
+    if (m > latest) latest = m;
+  }
+  return latest > 0 ? new Date(latest).toISOString() : undefined;
+}
+
 // ---- main ----
 const indexPath = join(repoDir, 'index.json');
-const iconsDir = join(repoDir, 'icons');
-mkdirSync(iconsDir, { recursive: true });
 const existing = loadExistingIndex(indexPath);
 const index = [];
-const seenIds = new Set();
-for (const entry of readdirSync(repoDir, { withFileTypes: true })) {
-  if (!entry.isFile() || !entry.name.endsWith('.zip')) continue;
-  const id = basename(entry.name, '.zip');
-  seenIds.add(id);
-  const zipPath = join(repoDir, entry.name);
-  const zip = readZip(zipPath);
 
-  let name = id.replace(/[-_]/g, ' ');
-  let icon;
-  let iconUrl;
-  let description;
-  let type;
-  const manifestBuf = zip.read('manifest.json');
-  let version;
-  let tags;
-  let hasIntro = false;
-  if (manifestBuf) {
-    try {
-      const manifest = JSON.parse(manifestBuf.toString('utf-8'));
-      name = manifest.name || name;
-      icon = manifest.icon;
-      description = manifest.description;
-      type = manifest.type;
-      version = manifest.version;
-      tags = Array.isArray(manifest.tags) ? manifest.tags : [];
-      hasIntro = manifest.hasIntro === true;
-    } catch { /* ignore */ }
+for (const entry of readdirSync(repoDir, { withFileTypes: true })) {
+  if (!entry.isDirectory() || ROOT_SKIP.has(entry.name)) continue;
+  const appDir = join(repoDir, entry.name);
+  const id = entry.name;
+
+  let manifest = {};
+  const manifestPath = join(appDir, 'manifest.json');
+  if (existsSync(manifestPath)) {
+    try { manifest = JSON.parse(readFileSync(manifestPath, 'utf-8')); } catch { /* ignore */ }
   }
 
-  // Extract icon.png (fallback: avatar.png) to icons/{id}.{ext}
-  const iconEntry = zip.findIcon();
-  if (iconEntry) {
-    const iconData = readZipEntry(readFileSync(zipPath), iconEntry);
-    if (iconData) {
-      const ext = (extname(iconEntry.name) || '.png').slice(1).toLowerCase() || 'png';
-      writeFileSync(join(iconsDir, `${id}.${ext}`), iconData);
-      iconUrl = `mini-app/icons/${id}.${ext}`;
+  const files = walkFiles(appDir).map(({ rel, full }) => ({ path: rel, md5: fileMD5(full) }));
+  const md5 = folderMD5(files.map(f => f.md5));
+  const prev = existing.get(id);
+  const updatedAt = (!prev || prev.md5 !== md5) ? getLatestMtime(appDir) : prev.updatedAt;
+
+  // 图标：源目录的 icon.png / avatar.png 直指（emoji 图标走 manifest.icon）
+  let iconUrl;
+  for (const candidate of ['icon.png', 'avatar.png', 'icon.svg']) {
+    if (files.some(f => f.path === candidate)) {
+      iconUrl = `mini-app/${id}/${candidate}`;
+      break;
     }
   }
 
-  const md5 = fileMD5(zipPath);
-  const prev = existing.get(id);
-  const updatedAt = (!prev || prev.md5 !== md5) ? fileMtime(zipPath) : prev.updatedAt;
   index.push({
-    id, name, type, icon, iconUrl, description,
-    hasIntro, version, tags,
-    zipUrl: `mini-app/${entry.name}`, md5, updatedAt,
+    id,
+    name: manifest.name || id,
+    type: manifest.type,
+    icon: manifest.icon,
+    iconUrl,
+    description: manifest.description,
+    version: manifest.version,
+    tags: Array.isArray(manifest.tags) ? manifest.tags : [],
+    hasIntro: files.some(f => f.path === 'README.md'),
+    files,
+    md5,
+    updatedAt,
   });
 }
 
-// Clean stale icons whose template zip no longer exists
-for (const f of readdirSync(iconsDir)) {
-  if (!seenIds.has(f.replace(/\.[^.]+$/, ''))) unlinkSync(join(iconsDir, f));
-}
-
-// Clean stale intro files whose template no longer ships an intro
-const introDir = join(repoDir, 'intro');
-if (existsSync(introDir)) {
-  const introIds = new Set(index.filter((i) => i.hasIntro).map((i) => i.id));
-  for (const f of readdirSync(introDir)) {
-    if (!f.endsWith('.md')) continue;
-    const id = basename(f, '.md');
-    if (!introIds.has(id)) unlinkSync(join(introDir, f));
-  }
-}
-
+index.sort((a, b) => a.id.localeCompare(b.id));
 writeFileSync(indexPath, JSON.stringify(index, null, 2), 'utf-8');
-console.log(`[mini-app] ${index.length} templates`);
+
+// 退役的 zip 打包产物目录（上一版构建机制遗留）
+for (const stale of ['icons', 'intro']) {
+  const dir = join(repoDir, stale);
+  if (existsSync(dir)) rmSync(dir, { recursive: true, force: true });
+}
+
+console.log(`[mini-app] ${index.length} apps, ${index.reduce((n, i) => n + i.files.length, 0)} files listed`);

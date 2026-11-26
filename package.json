@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Flow Spaces mini-app templates (Agent Store content)",
+  "description": "Flow Spaces Mini App Store - installable app sources with file-level md5 manifest",
   "scripts": {
-    "build": "node pack-mini-apps.mjs && node generate-index.mjs"
+    "build": "node generate-index.mjs"
   }
 }
