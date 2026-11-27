@@ -4,6 +4,7 @@
 */node_modules/
 node_modules/
 .DS_Store
+launch-times.json
 
 # game-asset-canvas vendor spritesheets (generated, ~700MB)
 game-asset-canvas/src/vendor/Universal-LPC-Spritesheet-Character-Generator/spritesheets/

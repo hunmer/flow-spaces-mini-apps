@@ -22,3 +22,21 @@ node generate-index.mjs   # 或 pnpm build
 2. 跑 `pnpm build` 重新生成索引，提交目录与 `index.json`
 
 注：`*/data/`、`*/configs/` 是本地运行时数据（已 gitignore），不入清单发布。
+
+## 外部 GitHub Mini App
+
+独立仓库的应用单独登记在 `external-apps.json`，无需复制到本仓库：
+
+```json
+[
+  {
+    "id": "game-asset-canvas",
+    "repository": "https://github.com/hunmer/game-asset-canvas",
+    "branch": "main"
+  }
+]
+```
+
+`branch` 可省略，默认为 `main`。`id` 与独立仓库 `app.json` 的 ID 一致。商店会合并 `index.json` 与此列表，从外部仓库的 `app.json` 读取展示信息和安装清单，README、图标、源码及 dist 均从外部仓库读取。更新检查使用该仓库的 `checksums.json`。
+
+新增或调整外部应用只需修改并发布 `external-apps.json`，无需重新生成内部应用索引。外部仓库仍需发布 `app.json`、`checksums.json` 及清单引用的文件。同 ID 时外部配置优先。

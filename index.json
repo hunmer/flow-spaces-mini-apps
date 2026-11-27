@@ -166,6 +166,17 @@
     "storeChecksum": "07bed31b6a470d445c5d15301840bf41"
   },
   {
+    "id": "masonry",
+    "name": "masonry",
+    "description": "瀑布流组件 Demo：列数/跨列跨行/宽高比/间距/滚动加载/懒加载/出入场动画/排序",
+    "version": "1.0.0",
+    "type": "react",
+    "tags": [],
+    "mainFile": "index.jsx",
+    "createdAt": "2026-06-18T10:35:12.816Z",
+    "icon": "🧱"
+  },
+  {
     "id": "eagle",
     "name": "eagle",
     "description": "eagle资源库",
@@ -177,17 +188,6 @@
       "workflow.eagle"
     ],
     "createdAt": "2026-06-27T07:18:55.665Z"
-  },
-  {
-    "id": "masonry",
-    "name": "masonry",
-    "description": "瀑布流组件 Demo：列数/跨列跨行/宽高比/间距/滚动加载/懒加载/出入场动画/排序",
-    "version": "1.0.0",
-    "type": "react",
-    "tags": [],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-06-18T10:35:12.816Z",
-    "icon": "🧱"
   },
   {
     "id": "stickerGenerator",
@@ -208,29 +208,6 @@
     ],
     "enableAgents": true,
     "icon": "🎨"
-  },
-  {
-    "id": "galgenai",
-    "name": "GalGenAI Live2D 伙伴",
-    "description": "Live2D 虚拟角色对话，对话走 agent_run，语音走 text_to_voice 工作流",
-    "version": "1.0.0",
-    "type": "react",
-    "tags": [
-      "Live2D",
-      "对话",
-      "AI"
-    ],
-    "devices": [
-      "mobile",
-      "ipad",
-      "pc"
-    ],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-07-17T00:00:00.000Z",
-    "enabledPlugins": [
-      "@flow-spaces/builtin"
-    ],
-    "icon": "🎭"
   },
   {
     "id": "rss_reader",
@@ -255,5 +232,28 @@
       "workflow.feed-parser"
     ],
     "icon": "📰"
+  },
+  {
+    "id": "galgenai",
+    "name": "GalGenAI Live2D 伙伴",
+    "description": "Live2D 虚拟角色对话，对话走 agent_run，语音走 text_to_voice 工作流",
+    "version": "1.0.0",
+    "type": "react",
+    "tags": [
+      "Live2D",
+      "对话",
+      "AI"
+    ],
+    "devices": [
+      "mobile",
+      "ipad",
+      "pc"
+    ],
+    "mainFile": "index.jsx",
+    "createdAt": "2026-07-17T00:00:00.000Z",
+    "enabledPlugins": [
+      "@flow-spaces/builtin"
+    ],
+    "icon": "🎭"
   }
 ]

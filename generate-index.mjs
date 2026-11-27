@@ -90,8 +90,16 @@ for (const entry of readdirSync(repoDir, { withFileTypes: true })) {
     try { manifest = JSON.parse(readFileSync(manifestPath, 'utf-8')); } catch { /* ignore */ }
   }
 
-  const files = walkFiles(appDir).map(({ rel, full }) => ({ path: rel, md5: fileMD5(full) }));
-  const md5 = folderMD5(files.map(f => f.md5));
+  const allFiles = walkFiles(appDir).map(({ rel, full }) => ({ path: rel, md5: fileMD5(full) }));
+  const developmentRoots = allFiles
+    .filter(file => /^src\/vendor\/[^/]+\/vite\.config\.(?:[cm]?[jt]s)$/.test(file.path))
+    .map(file => file.path.slice(0, file.path.lastIndexOf('/') + 1));
+  const development = allFiles.filter(file => developmentRoots.some(root =>
+    file.path.startsWith(root) && !file.path.startsWith(`${root}dist/`)));
+  const developmentPaths = new Set(development.map(file => file.path));
+  const files = allFiles.filter(file => !developmentPaths.has(file.path));
+  // 包含开发源码与路径，版本号不变、文件改名时同样能检查到更新。
+  const md5 = md5Of(Buffer.from(JSON.stringify([...files, ...development].sort((a, b) => a.path.localeCompare(b.path)))));
   const prev = existing.get(id);
   const updatedAt = (!prev || prev.md5 !== md5) ? getLatestMtime(appDir) : prev.updatedAt;
 
@@ -115,6 +123,7 @@ for (const entry of readdirSync(repoDir, { withFileTypes: true })) {
     tags: Array.isArray(manifest.tags) ? manifest.tags : [],
     hasIntro: files.some(f => f.path === 'README.md'),
     files,
+    ...(development.length ? { development } : {}),
     md5,
     updatedAt,
   });
@@ -122,6 +131,7 @@ for (const entry of readdirSync(repoDir, { withFileTypes: true })) {
 
 index.sort((a, b) => a.id.localeCompare(b.id));
 writeFileSync(indexPath, JSON.stringify(index, null, 2), 'utf-8');
+writeFileSync(join(repoDir, 'checksums.json'), JSON.stringify(Object.fromEntries(index.map(app => [app.id, app.md5])), null, 2) + '\n', 'utf-8');
 
 // 退役的 zip 打包产物目录（上一版构建机制遗留）
 for (const stale of ['icons', 'intro']) {
