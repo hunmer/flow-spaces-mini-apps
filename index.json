@@ -144,23 +144,6 @@
     "storeChecksum": "9c82898687a2f83ffb1f6d9c461e8223"
   },
   {
-    "id": "cover-generator",
-    "name": "封面制作工具",
-    "description": "上传参考图并通过工作流生成封面图",
-    "version": "1.0.0",
-    "type": "react",
-    "tags": [
-      "封面",
-      "图片生成",
-      "工作流"
-    ],
-    "mainFile": "index.jsx",
-    "enabledPlugins": [
-      "@agent-spaces/builtin"
-    ],
-    "icon": "🖼️"
-  },
-  {
     "id": "podcast_generator",
     "name": "电子书转播客",
     "description": "上传 EPUB 电子书，选择章节，AI 阅读后生成双人播客对话脚本",
@@ -183,18 +166,6 @@
     "storeChecksum": "07bed31b6a470d445c5d15301840bf41"
   },
   {
-    "id": "notion-database",
-    "name": "notion-database",
-    "version": "1.0.0",
-    "type": "react",
-    "tags": [],
-    "mainFile": "index.jsx",
-    "enabledPlugins": [
-      "@flow-spaces/builtin"
-    ],
-    "createdAt": "2026-06-17T15:33:15.562Z"
-  },
-  {
     "id": "eagle",
     "name": "eagle",
     "description": "eagle资源库",
@@ -206,25 +177,6 @@
       "workflow.eagle"
     ],
     "createdAt": "2026-06-27T07:18:55.665Z"
-  },
-  {
-    "id": "fitting-room",
-    "name": "试衣间",
-    "description": "管理个人形象，并通过图生图工作流生成发型与服装效果图",
-    "version": "1.0.0",
-    "type": "react",
-    "tags": [
-      "试衣",
-      "发型",
-      "服装",
-      "图生图",
-      "工作流"
-    ],
-    "mainFile": "index.jsx",
-    "enabledPlugins": [
-      "@flow-spaces/builtin"
-    ],
-    "icon": "👗"
   },
   {
     "id": "masonry",
