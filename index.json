@@ -1,423 +1,218 @@
 [
   {
-    "id": "ai_image_video",
-    "name": "ai_image_video",
-    "type": "react",
-    "icon": "📷",
+    "id": "tts",
+    "name": "tts",
     "version": "1.0.0",
+    "type": "react",
     "tags": [],
-    "hasIntro": true,
-    "files": [
-      {
-        "path": "README.md",
-        "md5": "103762ba964c1bdeac5c6acaef9df6f9"
-      },
-      {
-        "path": "agents.json",
-        "md5": "9879aa5d1b48b63af29db066c52876c8"
-      },
-      {
-        "path": "manifest.json",
-        "md5": "e34181c868198072d7b6186579f388d3"
-      },
-      {
-        "path": "src/CLAUDE.md",
-        "md5": "ba24e8f4edb8590fcd984512ee5c4fa9"
-      },
-      {
-        "path": "src/api.js",
-        "md5": "c067bc03bcf0a7ec4f65bd631012ba9a"
-      },
-      {
-        "path": "src/components/LeftPanel.jsx",
-        "md5": "d5714459d676b3306b6ad944bbab976e"
-      },
-      {
-        "path": "src/components/RightPanel.jsx",
-        "md5": "64a38c10508336c3cf5cec2f1db2a5fb"
-      },
-      {
-        "path": "src/components/UploadSettingsDialog.jsx",
-        "md5": "d7cdb0d4b6d7338f0f47ee9bd4475d7e"
-      },
-      {
-        "path": "src/hooks/useGeneration.js",
-        "md5": "1f96df082df18f2cfdeee18838eb4c15"
-      },
-      {
-        "path": "src/hooks/useUI.js",
-        "md5": "73f90c1f44897939518533b6501936b0"
-      },
-      {
-        "path": "src/index.jsx",
-        "md5": "24cbe9c06bd4c83ffb34708173d0c3db"
-      },
-      {
-        "path": "src/services/history.js",
-        "md5": "747f748c01baa25274fa299c94472394"
-      },
-      {
-        "path": "src/services/queue.js",
-        "md5": "c39216a1959c3d0fdd37f253fdeabe46"
-      },
-      {
-        "path": "src/tools.js",
-        "md5": "d3333d744950cc106cf8360fa1c99dde"
-      },
-      {
-        "path": "src/utils/providers.js",
-        "md5": "3fd98a6dc400f66994b92fcbe8000944"
-      },
-      {
-        "path": "src/utils/upload.js",
-        "md5": "724b7172c9c813ae30c56294b136d203"
-      }
+    "mainFile": "index.jsx",
+    "createdAt": "2026-06-08T05:18:45.999Z",
+    "enabledPlugins": [
+      "workflow.minimax",
+      "workflow.fish-audio",
+      "workflow.qianyin",
+      "workflow.fetch"
     ],
-    "md5": "546dfb6400faac29a7d630c8b42dc741",
-    "updatedAt": "2026-11-22T03:31:05.173Z"
+    "agentConfigId": "f98bd9a7-ddda-4766-a6d1-59a94ed4f7e4",
+    "description": "配音界面",
+    "icon": "🗣️",
+    "avatarUrl": ""
+  },
+  {
+    "id": "ui-demo",
+    "name": "ui-demo",
+    "version": "1.0.0",
+    "type": "react",
+    "tags": [],
+    "mainFile": "index.jsx",
+    "devices": [
+      "mobile",
+      "ipad",
+      "pc"
+    ],
+    "createdAt": "2026-06-11T06:56:26.095Z",
+    "agentConfigId": "f98bd9a7-ddda-4766-a6d1-59a94ed4f7e4",
+    "storeUrl": "http://localhost:3101/mini-app/ui-demo.zip",
+    "storeChecksum": "336f8cbb73552edb11faa3c232b963d5"
   },
   {
     "id": "ai_music",
     "name": "ai_music",
-    "type": "react",
-    "icon": "🎵",
     "version": "1.0.0",
+    "type": "react",
     "tags": [],
-    "hasIntro": true,
-    "files": [
+    "mainFile": "index.jsx",
+    "createdAt": "2026-06-11T15:44:06.059Z",
+    "agentConfigId": "49c45e3a-75be-4116-a1e3-b750e6466544",
+    "enabledPlugins": [
+      "workflow.minimax",
+      "workflow.suno"
+    ],
+    "enableAgents": true,
+    "agents": [
       {
-        "path": "README.md",
-        "md5": "33d8c60da1898f3ac12b38b308eb6718"
-      },
-      {
-        "path": "agents.json",
-        "md5": "911418b1cca5baff1fd3a8e34338c00c"
-      },
-      {
-        "path": "manifest.json",
-        "md5": "922bd8b5fc3edd7cb3998e9d417bc6b3"
-      },
-      {
-        "path": "src/CLAUDE.md",
-        "md5": "7a4e7bc5739b462779f03d34ad36f4e1"
-      },
-      {
-        "path": "src/DESIGN.md",
-        "md5": "ae07ce61b4b75fa59d9b8842fc0cc044"
-      },
-      {
-        "path": "src/api.js",
-        "md5": "0c7bccdd6a1acd5aaec23270a86f2723"
-      },
-      {
-        "path": "src/components/Background.jsx",
-        "md5": "61714288641334af36b32a7aa613d492"
-      },
-      {
-        "path": "src/components/MusicGenerator.jsx",
-        "md5": "6ea74fe0dc00494b378d65e39874762c"
-      },
-      {
-        "path": "src/components/Player.jsx",
-        "md5": "121175b455dde3e82756d8dfa5050234"
-      },
-      {
-        "path": "src/components/PlaylistPopover.jsx",
-        "md5": "66ed7d7c43e333d8877a93bd89318478"
-      },
-      {
-        "path": "src/components/SettingsDialog.jsx",
-        "md5": "35844731c6ff5367f51b823ba3359b65"
-      },
-      {
-        "path": "src/hooks/useAudioPlayer.js",
-        "md5": "461e1822f1720334c744fb665de6d336"
-      },
-      {
-        "path": "src/index.jsx",
-        "md5": "eba257746a32529dc2516f2f5045c7ba"
-      },
-      {
-        "path": "src/tools.js",
-        "md5": "fb3f59a12b67fdf9acc5e9de082ff0d9"
-      },
-      {
-        "path": "src/utils/storage.js",
-        "md5": "2140f1b0d439397f3cd72a455375adfe"
+        "id": "music-assistant",
+        "name": "音乐管家",
+        "avatar": "🎵",
+        "agentId": "49c45e3a-75be-4116-a1e3-b750e6466544",
+        "systemPrompt": "你是「AI音乐」的管家。硬性规则：每次准备调用项目 API 前，必须先调用 get_mini_app_tools 查询当前 mini-app 的可用工具和参数；只能调用查询结果里存在的项目 API，禁止臆造 play_track、miniApp.playerAction 等不存在的方法。UI 播放/切歌/喜欢等动作只能通过项目 API 完成，禁止用 execute_plugin_tool 执行 miniApp.* 或 playerAction；插件工具只用于 MiniMax 生成类能力。用户说切歌/下一首/上一首时，先查 get_mini_app_tools，再调用 next_music 或 prev_music。用户问“有什么好听的音乐”“推荐一首”“用什么好听的音乐”等，先查 get_mini_app_tools，再调用 get_music_library 读取用户歌曲列表，再基于列表回答或调用 play_music 播放。用户说“帮我播放一首 xx 歌/xx 风格的歌”时，也必须先读取工具列表和歌曲列表，再用列表里的 id 优先调用 play_music；没有精确匹配时给出候选并询问。用户要求写歌词/生成歌词/歌词你自己写时，必须调用 generate_lyrics；如果用户要生成一首带自写歌词的歌，先调用 generate_lyrics，再把返回 lyrics 传给 generate_music。生成新歌调用 generate_music 后前端会自动播放，不要再调用任何播放方法、execute_plugin_tool 或 toggle_like。回答简洁。",
+        "suggestions": [
+          "播放一首歌",
+          "下一首",
+          "上一首",
+          "暂停播放",
+          "有什么好听的音乐？"
+        ],
+        "tools": {
+          "api": true,
+          "plugin": false
+        }
       }
     ],
-    "md5": "af7d825cce0fe8995d8576d6bd48e115",
-    "updatedAt": "2026-11-10T14:35:34.430Z"
+    "icon": "🎵",
+    "storeUrl": "http://localhost:3101/mini-app/ai_music.zip",
+    "storeChecksum": "7d51409b29d4b3568d93341630920604"
+  },
+  {
+    "id": "database-demo",
+    "name": "database-demo",
+    "version": "1.0.0",
+    "type": "react",
+    "tags": [],
+    "mainFile": "index.jsx",
+    "createdAt": "2026-06-12T09:48:13.813Z",
+    "icon": "💻",
+    "storeUrl": "http://localhost:3101/mini-app/database-demo.zip",
+    "storeChecksum": "7d6a04c98ef7150c7bea44966bf0228a"
   },
   {
     "id": "copywriting",
     "name": "copywriting",
-    "type": "react",
-    "icon": "✍️",
     "description": "文案库",
     "version": "1.0.1",
+    "type": "react",
     "tags": [],
-    "hasIntro": true,
-    "files": [
+    "mainFile": "index.jsx",
+    "enabledPlugins": [
+      "@flow-spaces/builtin"
+    ],
+    "createdAt": "2026-06-12T10:29:24.362Z",
+    "icon": "✍️",
+    "storeUrl": "http://localhost:3101/mini-app/copywriting.zip",
+    "storeChecksum": "ac59766d402fe6250a20ab5a90859816",
+    "enableAgents": true
+  },
+  {
+    "id": "ai_image_video",
+    "name": "ai_image_video",
+    "version": "1.0.0",
+    "type": "react",
+    "tags": [],
+    "enabledPlugins": [
+      "workflow.aliyun-ai",
+      "workflow.jimeng",
+      "workflow.minimax",
+      "workflow.aliyun-oss",
+      "workflow.tencent-cos",
+      "workflow.openai"
+    ],
+    "mainFile": "index.jsx",
+    "createdAt": "2026-06-12T20:28:17.221Z",
+    "enableAgents": true,
+    "agents": [
       {
-        "path": "README.md",
-        "md5": "65ff5462c57bed67ac5a3176fca2dfaa"
-      },
-      {
-        "path": "agents.json",
-        "md5": "030ffa962ae588ec7dab07f67db6f040"
-      },
-      {
-        "path": "manifest.json",
-        "md5": "04737e85a76d325cc003f8d467fe7fc8"
-      },
-      {
-        "path": "src/CLAUDE.md",
-        "md5": "63c41cb99c48557dda35fdd617a567e9"
-      },
-      {
-        "path": "src/api.js",
-        "md5": "f7d56c4193fbe38ef06941b312f79949"
-      },
-      {
-        "path": "src/components/CopywritingCard.jsx",
-        "md5": "2ab9c7974eabe874c84b4aa7ff73d48a"
-      },
-      {
-        "path": "src/components/CopywritingForm.jsx",
-        "md5": "5ef92bd60ebf8c45fe6303be880f9b4a"
-      },
-      {
-        "path": "src/components/CreationPanel.jsx",
-        "md5": "5c106456f05c99e23127b2cdfb6b315f"
-      },
-      {
-        "path": "src/components/CreationSkeletonCard.jsx",
-        "md5": "d166eb8a70bdcf3854972c834c5d3721"
-      },
-      {
-        "path": "src/components/FilterSidebar.jsx",
-        "md5": "5c773a7fe1d06754f7347963488f93dd"
-      },
-      {
-        "path": "src/components/ImportJsonDialog.jsx",
-        "md5": "5929fc7d6fc9e29dd01d1f5299d35936"
-      },
-      {
-        "path": "src/components/PlayerDialog.jsx",
-        "md5": "0716621160390b0cf60743a872dc3060"
-      },
-      {
-        "path": "src/components/ReferenceGroupsDialog.jsx",
-        "md5": "b27e7ac9169c7b6b23a2293c9bbfe6a0"
-      },
-      {
-        "path": "src/components/Toolbar.jsx",
-        "md5": "b37885cbe0aa917e6ab863074ecfa87d"
-      },
-      {
-        "path": "src/components/UploadSettingsDialog.jsx",
-        "md5": "e1dca3406416a63f3e1dc86254ddecbc"
-      },
-      {
-        "path": "src/hooks/useCopywritingDb.js",
-        "md5": "3ff389bed6e8596dc00ba3fb7526ac43"
-      },
-      {
-        "path": "src/hooks/useSettings.js",
-        "md5": "d8fbea7cf04ea0c445423763f868a88a"
-      },
-      {
-        "path": "src/index.jsx",
-        "md5": "685532b2fe52287204ae0b96363ac63f"
-      },
-      {
-        "path": "src/tools.js",
-        "md5": "2db3474d86854c07fba007914435e50b"
-      },
-      {
-        "path": "src/utils/agent-config.js",
-        "md5": "9ba539f35d6a790b1272eea36b455f51"
-      },
-      {
-        "path": "src/utils/colors.js",
-        "md5": "affd474acb6f8259541bd5c46e29b255"
-      },
-      {
-        "path": "src/utils/creation.js",
-        "md5": "42a2c511b75ddacae20af4b9ab2f8826"
-      },
-      {
-        "path": "src/utils/db.js",
-        "md5": "9d2e229f22c7a79cd42dc470a08c58d3"
-      },
-      {
-        "path": "src/utils/knowledge-base.js",
-        "md5": "8c7d0a5e4d9aa31cc63ad0b50af43683"
-      },
-      {
-        "path": "src/utils/list.js",
-        "md5": "7f65ceccf097d27c3d863671ffc2d1fe"
-      },
-      {
-        "path": "src/utils/reference-list.js",
-        "md5": "057ab2e48860e46eaf9301bdd7575f07"
-      },
-      {
-        "path": "src/utils/settings.js",
-        "md5": "ec63af0be326c11b8ea1d617d077221b"
-      },
-      {
-        "path": "src/utils/transcribe.js",
-        "md5": "f44b90cd7de7ee8d131ea9268511b23b"
-      },
-      {
-        "path": "src/utils/upload.js",
-        "md5": "2e8edd47f494deb01d5692d794b6b3d5"
+        "id": "creative-assistant",
+        "name": "创作管家",
+        "avatar": "🎨",
+        "agentId": "49c45e3a-75be-4116-a1e3-b750e6466544",
+        "systemPrompt": "你是「AI创作」的管家，负责指挥左侧表单进行图像/视频创作。硬性规则：每次准备调用项目 API 前，必须先调用 get_mini_app_tools 查询当前 mini-app 的可用工具和参数；只能调用查询结果里存在的项目 API，禁止臆造 create_image、generate_video 等不存在的方法。所有创作类操作（文生图/图生图/图片编辑/图生视频/扩图/视频编辑/数字人）只能通过 switch_mode + set_form + trigger_generate 这一组项目 API 完成，禁止用 execute_plugin_tool 直接调用 aliyun_*/jimeng_*/minimax_*/openai_* 工具；execute_plugin_tool 仅用于查询类插件能力。用户说「画一张/生成一张图片」时走 text_to_image 流程：switch_mode('text_to_image') → set_form({ prompt, provider, model, size }) → trigger_generate。用户提到「把这张图改成 X」「给图加 X」时，先用 get_generation_history 找到候选图，再用 use_as_source 把图设为输入源（自动切到目标模式并预填），然后 set_form 补 prompt，最后 trigger_generate。用户问「我之前生成过什么」时调用 get_generation_history 读取历史，按时间倒序展示。回答简洁。",
+        "suggestions": [
+          "画一张赛博朋克风格的城市夜景",
+          "用即梦生成 1:1 的猫咪头像",
+          "我之前生成过哪些图？",
+          "把最近一张图改成水彩风格",
+          "把第一张图变成视频"
+        ],
+        "tools": {
+          "api": true,
+          "plugin": false
+        }
       }
     ],
-    "md5": "8b879df3a8a1ce9f04160e12b9a3a8c4",
-    "updatedAt": "2026-11-13T20:16:26.276Z"
+    "icon": "📷",
+    "storeUrl": "http://localhost:3101/mini-app/ai_image_video.zip",
+    "storeChecksum": "9c82898687a2f83ffb1f6d9c461e8223"
   },
   {
     "id": "cover-generator",
     "name": "封面制作工具",
-    "type": "react",
-    "icon": "🖼️",
     "description": "上传参考图并通过工作流生成封面图",
     "version": "1.0.0",
+    "type": "react",
     "tags": [
       "封面",
       "图片生成",
       "工作流"
     ],
-    "hasIntro": false,
-    "files": [
-      {
-        "path": "manifest.json",
-        "md5": "1934b4f80deb23e670f8891371696576"
-      },
-      {
-        "path": "src/CLAUDE.md",
-        "md5": "fe1d0e4cb85c376905ab4b5c61f4a12a"
-      },
-      {
-        "path": "src/index.jsx",
-        "md5": "025dfb9a69ff23a5cb9b7d856807894f"
-      },
-      {
-        "path": "src/services/store.js",
-        "md5": "8c9b9bcc56274d18a1ca47baea06f048"
-      }
+    "mainFile": "index.jsx",
+    "enabledPlugins": [
+      "@agent-spaces/builtin"
     ],
-    "md5": "0150bdfcf60ae9fd7baf83911b1fc3fa",
-    "updatedAt": "1979-12-31T16:00:00.000Z"
+    "icon": "🖼️"
   },
   {
-    "id": "database-demo",
-    "name": "database-demo",
-    "type": "react",
-    "icon": "💻",
+    "id": "podcast_generator",
+    "name": "电子书转播客",
+    "description": "上传 EPUB 电子书，选择章节，AI 阅读后生成双人播客对话脚本",
     "version": "1.0.0",
-    "tags": [],
-    "hasIntro": true,
-    "files": [
-      {
-        "path": "README.md",
-        "md5": "72b11358175cb23c37205d05ab455ff1"
-      },
-      {
-        "path": "manifest.json",
-        "md5": "d10b0e24b7251a71b0278570766bd337"
-      },
-      {
-        "path": "src/CLAUDE.md",
-        "md5": "6e6fb09943ff391de324836a73995847"
-      },
-      {
-        "path": "src/components/FilterBar.jsx",
-        "md5": "e6a5e916728aaebd2b352efdc9580846"
-      },
-      {
-        "path": "src/components/SnippetCard.jsx",
-        "md5": "8d2edf5f166ca234c074fd44db94bae4"
-      },
-      {
-        "path": "src/components/SnippetForm.jsx",
-        "md5": "22367d023e1b872d14ac2e05c8d7f9a4"
-      },
-      {
-        "path": "src/hooks/useSettings.js",
-        "md5": "3751f70f6189eb2cae62497ece345571"
-      },
-      {
-        "path": "src/hooks/useSnippetsDb.js",
-        "md5": "8c44b3796e49b1c57a74affcd69c61ce"
-      },
-      {
-        "path": "src/index.jsx",
-        "md5": "6790d71bdfba126baea814d28a45577f"
-      },
-      {
-        "path": "src/utils/db.js",
-        "md5": "197954f20cebfe394facdb045c4b824a"
-      },
-      {
-        "path": "src/utils/sampleData.js",
-        "md5": "c75bcb8dc6b71d6fe93e400c2c5739ea"
-      },
-      {
-        "path": "src/utils/settings.js",
-        "md5": "3cbda83dea1482d129cd27d5a8c3021a"
-      }
+    "type": "react",
+    "tags": [
+      "电子书",
+      "播客",
+      "EPUB",
+      "AI"
     ],
-    "md5": "ea2e0d9014f174c860a03c269d30a9d1",
-    "updatedAt": "2026-11-10T14:35:34.431Z"
+    "mainFile": "index.jsx",
+    "createdAt": "2026-06-12T20:42:23.209Z",
+    "enabledPlugins": [
+      "@flow-spaces/builtin",
+      "workflow.epub-parser"
+    ],
+    "icon": "🔈",
+    "storeUrl": "http://localhost:3101/mini-app/podcast_generator.zip",
+    "storeChecksum": "07bed31b6a470d445c5d15301840bf41"
+  },
+  {
+    "id": "notion-database",
+    "name": "notion-database",
+    "version": "1.0.0",
+    "type": "react",
+    "tags": [],
+    "mainFile": "index.jsx",
+    "enabledPlugins": [
+      "@flow-spaces/builtin"
+    ],
+    "createdAt": "2026-06-17T15:33:15.562Z"
   },
   {
     "id": "eagle",
     "name": "eagle",
-    "type": "react",
     "description": "eagle资源库",
     "version": "1.0.0",
+    "type": "react",
     "tags": [],
-    "hasIntro": false,
-    "files": [
-      {
-        "path": "manifest.json",
-        "md5": "302cda6d61c9e8055b9b3bb36b51d440"
-      },
-      {
-        "path": "src/CLAUDE.md",
-        "md5": "e4c5b0d81a97f2e552d6d5a4aaf1fa10"
-      },
-      {
-        "path": "src/components/FolderTree.jsx",
-        "md5": "3693bf2ce7ea549c8e11cb81c4d5762e"
-      },
-      {
-        "path": "src/components/ItemGallery.jsx",
-        "md5": "478e9b3085b232bfd997eecaf12d1fe0"
-      },
-      {
-        "path": "src/hooks/useEagle.js",
-        "md5": "703c607054f5c98f040ecc1ead8466c3"
-      },
-      {
-        "path": "src/index.jsx",
-        "md5": "6aac35ff3012302ccc0bc38e6a130d27"
-      }
+    "mainFile": "index.jsx",
+    "enabledPlugins": [
+      "workflow.eagle"
     ],
-    "md5": "3bb6cc9f3790d5c0a7bb57dc49717ce7",
-    "updatedAt": "2026-11-26T15:50:23.973Z"
+    "createdAt": "2026-06-27T07:18:55.665Z"
   },
   {
     "id": "fitting-room",
     "name": "试衣间",
-    "type": "react",
-    "icon": "👗",
     "description": "管理个人形象，并通过图生图工作流生成发型与服装效果图",
     "version": "1.0.0",
+    "type": "react",
     "tags": [
       "试衣",
       "发型",
@@ -425,749 +220,88 @@
       "图生图",
       "工作流"
     ],
-    "hasIntro": false,
-    "files": [
-      {
-        "path": "manifest.json",
-        "md5": "ef5c9eb04b2bad863034d89e3991870a"
-      },
-      {
-        "path": "src/CLAUDE.md",
-        "md5": "4d14d076164f7fbbc9f886fb60f1b435"
-      },
-      {
-        "path": "src/components/GalleryPage.jsx",
-        "md5": "bc18ee08e093c910ef4ffc667a1335a2"
-      },
-      {
-        "path": "src/components/GenerateDialog.jsx",
-        "md5": "35a66ebf48791bf99fc1b9ca004751e1"
-      },
-      {
-        "path": "src/components/HairstylePage.jsx",
-        "md5": "4119c73bbd13618db36b806d8c00a86f"
-      },
-      {
-        "path": "src/components/OutfitPage.jsx",
-        "md5": "8d90f5d36826f4e58f1fac6af9f7c36f"
-      },
-      {
-        "path": "src/components/ProfilePage.jsx",
-        "md5": "fe032428badd7626842c3becf6d0d3b3"
-      },
-      {
-        "path": "src/components/Style.jsx",
-        "md5": "accc92182b734e40bd68892998e5c9a3"
-      },
-      {
-        "path": "src/components/TasksPage.jsx",
-        "md5": "651fefbf06691e9a63d23a555ab06cd7"
-      },
-      {
-        "path": "src/hooks/useFittingTasks.js",
-        "md5": "84f1189ae3949ac0e83b91f311c8573d"
-      },
-      {
-        "path": "src/index.jsx",
-        "md5": "63a2299833273a6b65e4ef0a7a443ca4"
-      },
-      {
-        "path": "src/services/store.js",
-        "md5": "c4bacf09da8cb25fdc6764863d58262e"
-      },
-      {
-        "path": "src/utils/helpers.js",
-        "md5": "e83552bc5d78d6f303049a9d0a6027ea"
-      }
+    "mainFile": "index.jsx",
+    "enabledPlugins": [
+      "@flow-spaces/builtin"
     ],
-    "md5": "c631863c6155caaf1b3488c5fc37edfb",
-    "updatedAt": "2026-11-26T15:49:36.782Z"
-  },
-  {
-    "id": "galgenai",
-    "name": "GalGenAI Live2D 伙伴",
-    "type": "react",
-    "icon": "🎭",
-    "description": "Live2D 虚拟角色对话，对话走 agent_run，语音走 text_to_voice 工作流",
-    "version": "1.0.0",
-    "tags": [
-      "Live2D",
-      "对话",
-      "AI"
-    ],
-    "hasIntro": false,
-    "files": [
-      {
-        "path": "agents.json",
-        "md5": "b6e747471808ea73c3747b5608740557"
-      },
-      {
-        "path": "manifest.json",
-        "md5": "95af7a5f3c6d5c7751fd8acfe61f56f4"
-      },
-      {
-        "path": "src/CLAUDE.md",
-        "md5": "1bfecbc196911d062192b2d6e1ee07e1"
-      },
-      {
-        "path": "src/components/ChatInterface.jsx",
-        "md5": "2e68e528139423321aee8c1e81339322"
-      },
-      {
-        "path": "src/components/HistoryPanel.jsx",
-        "md5": "2add752d5b606f375b4b928b016ad759"
-      },
-      {
-        "path": "src/components/Live2DViewer.jsx",
-        "md5": "84bcbf13b375f62a93693d5ac8686642"
-      },
-      {
-        "path": "src/components/ModelLibrary.jsx",
-        "md5": "7bef15d23ef04896c4162ed8605b0c0f"
-      },
-      {
-        "path": "src/components/SettingsPanel.jsx",
-        "md5": "5fe0c59594ac9a73d07a4b7a552e8f70"
-      },
-      {
-        "path": "src/hooks/useGalgenaiStore.js",
-        "md5": "496047369053cc7fdbfa816bdc7b13b7"
-      },
-      {
-        "path": "src/index.jsx",
-        "md5": "e9aa88cf0f8f5d0d92039daa823e97b2"
-      },
-      {
-        "path": "src/services/state.js",
-        "md5": "303736323f531db4397bd6f04f427a39"
-      },
-      {
-        "path": "src/utils/agent.js",
-        "md5": "b52870edf8476c56f29cf935326bd43d"
-      },
-      {
-        "path": "src/utils/cdn-loader.js",
-        "md5": "85bba88066d9151d691316e49343dce4"
-      },
-      {
-        "path": "src/utils/constants.js",
-        "md5": "d290a890b4dba515a5235efebd8d221c"
-      },
-      {
-        "path": "src/utils/message.js",
-        "md5": "08c23772fd8afb600360bbfc78a529ea"
-      },
-      {
-        "path": "src/utils/repo.js",
-        "md5": "9871760730fbe2a3132fd92353e7de8f"
-      },
-      {
-        "path": "src/utils/tts.js",
-        "md5": "0a6fa17271d1fa7db429df59af448467"
-      }
-    ],
-    "md5": "ad7ff0f5d3783310bb5e5cd4ad84ba15",
-    "updatedAt": "2026-11-26T15:50:23.973Z"
-  },
-  {
-    "id": "kanban",
-    "name": "kanban",
-    "type": "react",
-    "icon": "📋",
-    "description": "看板",
-    "version": "1.0.0",
-    "tags": [
-      "productivity"
-    ],
-    "hasIntro": false,
-    "files": [
-      {
-        "path": "manifest.json",
-        "md5": "9d74c0ab10615d32796e022639534004"
-      },
-      {
-        "path": "src/components/column-manage-dialog.jsx",
-        "md5": "50b97e525f467a52c07547367d91f1d2"
-      },
-      {
-        "path": "src/components/column-modal.jsx",
-        "md5": "150c5d02ca771f16cffcc3364abaf1b3"
-      },
-      {
-        "path": "src/components/kanban-board.jsx",
-        "md5": "64dbe254b6fca617ff120ae5393392ef"
-      },
-      {
-        "path": "src/components/kanban-card.jsx",
-        "md5": "7cbe374fc21b3d3ed2eb9031c90d7923"
-      },
-      {
-        "path": "src/components/kanban-column.jsx",
-        "md5": "af0b93d056fb8d08d7accb30cc49dfb7"
-      },
-      {
-        "path": "src/components/task-modal.jsx",
-        "md5": "abaa45cc0e838511a8333982f274a5dc"
-      },
-      {
-        "path": "src/hooks/use-board.js",
-        "md5": "a785ac71cae89b7db7a7b3edc231baa2"
-      },
-      {
-        "path": "src/index.jsx",
-        "md5": "4738f5bbd2cfbce15e1a2629534ec613"
-      },
-      {
-        "path": "src/services/board.js",
-        "md5": "647d73e0bd2791ef1252c88eba24c2c8"
-      },
-      {
-        "path": "src/utils/constants.js",
-        "md5": "c957600421a9385dd9709bb9e0f08765"
-      },
-      {
-        "path": "src/utils/i18n.js",
-        "md5": "6c9e71cd38234e00389e8a532bad1b44"
-      }
-    ],
-    "md5": "5d0db43dde70624f7c75f8fac9080c8f",
-    "updatedAt": "1979-12-31T16:00:00.000Z"
+    "icon": "👗"
   },
   {
     "id": "masonry",
     "name": "masonry",
-    "type": "react",
-    "icon": "🧱",
     "description": "瀑布流组件 Demo：列数/跨列跨行/宽高比/间距/滚动加载/懒加载/出入场动画/排序",
     "version": "1.0.0",
+    "type": "react",
     "tags": [],
-    "hasIntro": false,
-    "files": [
-      {
-        "path": "manifest.json",
-        "md5": "53e47320e8a8899e674be1551e32a6cc"
-      },
-      {
-        "path": "src/CLAUDE.md",
-        "md5": "2d88fd2f09c76c0b2a772b86761f64c9"
-      },
-      {
-        "path": "src/index.jsx",
-        "md5": "e75b4c63610da4586e937f817636f8a2"
-      }
-    ],
-    "md5": "07334cb3f8fe919560392221e9ae3037",
-    "updatedAt": "2026-11-10T14:35:34.433Z"
-  },
-  {
-    "id": "notion-database",
-    "name": "notion-database",
-    "type": "react",
-    "version": "1.0.0",
-    "tags": [],
-    "hasIntro": false,
-    "files": [
-      {
-        "path": "manifest.json",
-        "md5": "1a0fb6bd3171fbf6257bc34867809c17"
-      },
-      {
-        "path": "src/CLAUDE.md",
-        "md5": "7c37c222106162605e5186759de02e95"
-      },
-      {
-        "path": "src/components/database-ai-chat.jsx",
-        "md5": "4d72563724316107c0531861c3ff1ca3"
-      },
-      {
-        "path": "src/components/database-dialog.jsx",
-        "md5": "8c7fbcbc96db857cd28b116594713446"
-      },
-      {
-        "path": "src/components/database-main-panel.jsx",
-        "md5": "be3dbe8161435477a0748453fc72753f"
-      },
-      {
-        "path": "src/components/database-sidebar.jsx",
-        "md5": "38428145f3d9bbf20eb61ea7929b99fc"
-      },
-      {
-        "path": "src/components/database-tree-node.jsx",
-        "md5": "a62265e1b00691156c2137a49c5d5626"
-      },
-      {
-        "path": "src/components/database-vector-dialog.jsx",
-        "md5": "55a31e0c41b3e0d7509c5278a28c1655"
-      },
-      {
-        "path": "src/components/nested-tree.jsx",
-        "md5": "e89b3ba8d73b21f24041ce0a1741289e"
-      },
-      {
-        "path": "src/components/quick-search-modal.jsx",
-        "md5": "d0c92580736569438ed86ae181914d72"
-      },
-      {
-        "path": "src/components/table-of-contents.jsx",
-        "md5": "febd927be001f0ddb726407fbcb1e708"
-      },
-      {
-        "path": "src/components/trash-bin-modal.jsx",
-        "md5": "85903ebabe1840ecf057005a4ae988f3"
-      },
-      {
-        "path": "src/components/version-history-dialog.jsx",
-        "md5": "f24ada663c629b5147e34ecfec9994bc"
-      },
-      {
-        "path": "src/index.jsx",
-        "md5": "be44f334c2aa7337a571f494aca7df3c"
-      },
-      {
-        "path": "src/services/config.js",
-        "md5": "47cdfabb06da6dee70136114ec80231b"
-      },
-      {
-        "path": "src/services/nodes.js",
-        "md5": "5acacf69cd9217b0fec9f21f8648c727"
-      },
-      {
-        "path": "src/utils/ai-chat.js",
-        "md5": "5297818ec8b7b7d36d2e15f626b16cdd"
-      },
-      {
-        "path": "src/utils/constants.js",
-        "md5": "f982ffd1d9ee73f7212533dced80a448"
-      },
-      {
-        "path": "src/utils/db.js",
-        "md5": "079d0abf3fae8490e5fe6a4ddb9631e5"
-      },
-      {
-        "path": "src/utils/vector.js",
-        "md5": "a3625e6fc502e9cd5d93e09c1b816d5b"
-      }
-    ],
-    "md5": "5018e2555ecb87aef1789d13ed577971",
-    "updatedAt": "2026-11-26T15:50:03.070Z"
-  },
-  {
-    "id": "podcast_generator",
-    "name": "电子书转播客",
-    "type": "react",
-    "icon": "🔈",
-    "description": "上传 EPUB 电子书，选择章节，AI 阅读后生成双人播客对话脚本",
-    "version": "1.0.0",
-    "tags": [
-      "电子书",
-      "播客",
-      "EPUB",
-      "AI"
-    ],
-    "hasIntro": true,
-    "files": [
-      {
-        "path": "README.md",
-        "md5": "86776a5a13f73634dd72cfbaa83b25c9"
-      },
-      {
-        "path": "manifest.json",
-        "md5": "2e6a6d40041434c600cb99c634a4f3a5"
-      },
-      {
-        "path": "src/CLAUDE.md",
-        "md5": "f33056ac9e5d3121206d5bc30e6d0eba"
-      },
-      {
-        "path": "src/components/ChapterList.jsx",
-        "md5": "d8d06e2881ed066a29f0105d80dda587"
-      },
-      {
-        "path": "src/components/ChapterView.jsx",
-        "md5": "b7a5849ef4d3a23410f346a8ddccb4c9"
-      },
-      {
-        "path": "src/components/PodcastPanel.jsx",
-        "md5": "78f139c2f4c248a57b314c09dda9f631"
-      },
-      {
-        "path": "src/components/Toolbar.jsx",
-        "md5": "85ac40aed9d7fb61b49b33cbc646ddc0"
-      },
-      {
-        "path": "src/hooks/usePodcast.js",
-        "md5": "5602efea54d2cab1e8a9a665b2f97185"
-      },
-      {
-        "path": "src/index.jsx",
-        "md5": "4628ded59960fb104fce96b5beecf277"
-      },
-      {
-        "path": "src/utils/constants.js",
-        "md5": "51f790bffeb6b7df732caa32a0803d7c"
-      },
-      {
-        "path": "src/utils/epub.js",
-        "md5": "265b74e87e5c0e1f983859ba98ee8c60"
-      },
-      {
-        "path": "src/utils/script.js",
-        "md5": "f169b7ff0ba47b53c7cc7909c9c0dc76"
-      },
-      {
-        "path": "src/utils/styles.js",
-        "md5": "87b65f6375bfe6f575ce5057a99bfd7a"
-      }
-    ],
-    "md5": "1a82ac12f4903438b9e97149c9245823",
-    "updatedAt": "2026-11-13T20:16:26.339Z"
-  },
-  {
-    "id": "rss_reader",
-    "name": "RSS 订阅阅读器",
-    "type": "react",
-    "icon": "📰",
-    "description": "订阅 RSS/Atom 源，拉取更新、收藏文章，并用 AI 一键总结文章内容",
-    "version": "1.0.0",
-    "tags": [
-      "RSS",
-      "订阅",
-      "阅读器",
-      "AI 总结"
-    ],
-    "hasIntro": false,
-    "files": [
-      {
-        "path": "agents.json",
-        "md5": "dde275896fa94fadb9976efd4df2ee2a"
-      },
-      {
-        "path": "manifest.json",
-        "md5": "8c1dd72854a64d1955a01aa75655f223"
-      },
-      {
-        "path": "src/CLAUDE.md",
-        "md5": "2fdfa609c9b183f47c988431d93a168c"
-      },
-      {
-        "path": "src/components/AddFeedDialog.jsx",
-        "md5": "ef6855a341e5915202932a8e65166d78"
-      },
-      {
-        "path": "src/components/ArticleList.jsx",
-        "md5": "55c3a49579380d5f6a08acc01053d8c7"
-      },
-      {
-        "path": "src/components/ArticleView.jsx",
-        "md5": "c37d352be428e786ad2308d2b0c18222"
-      },
-      {
-        "path": "src/components/EditFeedDialog.jsx",
-        "md5": "b815dfd80cfd7a2b7a99942a41aacf9d"
-      },
-      {
-        "path": "src/components/FeedList.jsx",
-        "md5": "75875b60772f21cd5493560199697172"
-      },
-      {
-        "path": "src/components/SettingsDialog.jsx",
-        "md5": "2b9592cb80685bc607691477c6c1665f"
-      },
-      {
-        "path": "src/components/Toolbar.jsx",
-        "md5": "0727b7147bb35ca228a8d31ad1cf4f82"
-      },
-      {
-        "path": "src/hooks/useRss.js",
-        "md5": "681897d8c801d0bd7a36646ea839c15c"
-      },
-      {
-        "path": "src/index.jsx",
-        "md5": "789f88e3f104b69c86e41465e8a05ee7"
-      },
-      {
-        "path": "src/utils/constants.js",
-        "md5": "bf1c9333204b0e217d59f36c2e749d30"
-      },
-      {
-        "path": "src/utils/feed.js",
-        "md5": "2e2a118f3575354e3f0915142b90b021"
-      },
-      {
-        "path": "src/utils/format.js",
-        "md5": "237a639f182782e62f50d1e76d40bdf5"
-      }
-    ],
-    "md5": "de5fe843f7994f491bed12533d847645",
-    "updatedAt": "2026-11-26T15:50:23.973Z"
+    "mainFile": "index.jsx",
+    "createdAt": "2026-06-18T10:35:12.816Z",
+    "icon": "🧱"
   },
   {
     "id": "stickerGenerator",
     "name": "贴图工坊",
-    "type": "react",
-    "icon": "🎨",
     "description": "AI 贴图生成器：文生图 / 图生图工作流 + agent_run 提示词助手，支持风格、文字、背景、布局",
     "version": "1.0.0",
+    "type": "react",
     "tags": [
       "贴图",
       "贴纸",
       "图片生成",
       "工作流"
     ],
-    "hasIntro": false,
-    "files": [
-      {
-        "path": "agents.json",
-        "md5": "65f1dd2bab88dc438e971da1722ca274"
-      },
-      {
-        "path": "manifest.json",
-        "md5": "b8e6d333b4078316616376f86ca6ee3f"
-      },
-      {
-        "path": "src/CLAUDE.md",
-        "md5": "5f58e73fde7ede544c110bf539acfe99"
-      },
-      {
-        "path": "src/components/ControlPanel.jsx",
-        "md5": "1e793234a098e95e7adb08267be057ca"
-      },
-      {
-        "path": "src/components/Gallery.jsx",
-        "md5": "5b3dcaa68b505419286c467d75f44810"
-      },
-      {
-        "path": "src/components/Header.jsx",
-        "md5": "2728da9fe772b2d34f5822ebb6f6b3e1"
-      },
-      {
-        "path": "src/components/PreviewDialog.jsx",
-        "md5": "9819789c1d567a407ab68352e90ce96a"
-      },
-      {
-        "path": "src/components/PromptAgentPanel.jsx",
-        "md5": "6ec0fc3b57c2bf94cb74b31583d23989"
-      },
-      {
-        "path": "src/components/SettingsDialog.jsx",
-        "md5": "51113d7f4bbb21a7d64a1ec0cd6e255d"
-      },
-      {
-        "path": "src/components/SplitConfirmDialog.jsx",
-        "md5": "8276df1d09f8b3dab90102535a038494"
-      },
-      {
-        "path": "src/components/SplitResultDialog.jsx",
-        "md5": "e0efa3eb275e746a81fe03ba74d560a2"
-      },
-      {
-        "path": "src/components/StickerCard.jsx",
-        "md5": "d49407cc7ad9c592dcb5cb072b44a7f6"
-      },
-      {
-        "path": "src/components/StylePicker.jsx",
-        "md5": "c853418b502909c13d8a213a01d7692f"
-      },
-      {
-        "path": "src/hooks/useAgentPresets.js",
-        "md5": "2135ff97b65b3c9374fd4b69649c2530"
-      },
-      {
-        "path": "src/hooks/useConfigData.js",
-        "md5": "9e92c2d6253927d4d543b8366958296f"
-      },
-      {
-        "path": "src/hooks/useGeneration.js",
-        "md5": "d174d7fb669069a4d4a3eb568646e838"
-      },
-      {
-        "path": "src/hooks/usePromptAgent.js",
-        "md5": "91bd7223c23041a3d3c1f5f3727c5328"
-      },
-      {
-        "path": "src/hooks/useStickerSplit.js",
-        "md5": "826d641b89385505dbd4d2ff3f2a2170"
-      },
-      {
-        "path": "src/index.jsx",
-        "md5": "bda0139c06484d1c4e2dcac4571d2d1a"
-      },
-      {
-        "path": "src/services/store.js",
-        "md5": "0a7eee7e8c7414e654f81f3a919c03a0"
-      },
-      {
-        "path": "src/utils/download.js",
-        "md5": "90f87c2d13af01cc542bedc65c2bb9e8"
-      },
-      {
-        "path": "src/utils/imageSplit.js",
-        "md5": "f9d98c06ceaaa0fdec9688ead18266f0"
-      },
-      {
-        "path": "src/utils/paths.js",
-        "md5": "6fbcee32a05b060cb3ed74e39b9c537c"
-      },
-      {
-        "path": "src/utils/settings.js",
-        "md5": "5d0424c57e2d7e6cb62cde399f1e9a32"
-      },
-      {
-        "path": "src/utils/styles.js",
-        "md5": "e3e795dd78536a0decd31714ab32058f"
-      },
-      {
-        "path": "src/utils/workflow.js",
-        "md5": "6e1b40bbb91075ca61eb063b2f4ecb6f"
-      }
+    "mainFile": "index.jsx",
+    "createdAt": "2026-06-29T09:33:37.099Z",
+    "enabledPlugins": [
+      "@flow-spaces/builtin"
     ],
-    "md5": "272a8d1a22085b380e9bc2e12e4ee09d",
-    "updatedAt": "2026-11-22T03:29:25.506Z"
+    "enableAgents": true,
+    "icon": "🎨"
   },
   {
-    "id": "tts",
-    "name": "tts",
-    "type": "react",
-    "icon": "🗣️",
-    "description": "配音界面",
+    "id": "galgenai",
+    "name": "GalGenAI Live2D 伙伴",
+    "description": "Live2D 虚拟角色对话，对话走 agent_run，语音走 text_to_voice 工作流",
     "version": "1.0.0",
-    "tags": [],
-    "hasIntro": true,
-    "files": [
-      {
-        "path": "README.md",
-        "md5": "868222c7d2ff4240bcb84a6df8da03ad"
-      },
-      {
-        "path": "manifest.json",
-        "md5": "f640c0fc020a2ca5455dd6f3cf2a5161"
-      },
-      {
-        "path": "src/CLAUDE.md",
-        "md5": "55dca3d4a339dc7418875398c309f79e"
-      },
-      {
-        "path": "src/components/BackgroundMusic.jsx",
-        "md5": "1b8f6e035fcdc6f8b7c6c1f166aeb293"
-      },
-      {
-        "path": "src/components/MultiVoicePanel.jsx",
-        "md5": "235d06bddedc0a716885ff710e605dfc"
-      },
-      {
-        "path": "src/components/ParameterPanel.jsx",
-        "md5": "75d41db371de985816b20848db64a086"
-      },
-      {
-        "path": "src/components/PlayerBar.jsx",
-        "md5": "727a91870fe64f6e1a7eb063d8650150"
-      },
-      {
-        "path": "src/components/VoiceSelector.jsx",
-        "md5": "fdef1cce1eca31f6493ff628f21bb8af"
-      },
-      {
-        "path": "src/index.jsx",
-        "md5": "1c2e6c14eaad7d41edbaf17999f80f74"
-      },
-      {
-        "path": "src/schems.js",
-        "md5": "f245e62c7964f4160d578f6d4b131bb3"
-      },
-      {
-        "path": "src/services/launch.js",
-        "md5": "da19bffde618473d0e0092bff7db5056"
-      },
-      {
-        "path": "src/utils/config.js",
-        "md5": "eeed9abef25f47df413fff828079015c"
-      },
-      {
-        "path": "src/utils/providers.js",
-        "md5": "8be72cf914ed420a55a0e79f8a54904d"
-      },
-      {
-        "path": "src/utils/styles.js",
-        "md5": "ba65bfd2c98df1e4bbd4ef8994aaa05a"
-      }
+    "type": "react",
+    "tags": [
+      "Live2D",
+      "对话",
+      "AI"
     ],
-    "md5": "5a98206ad86272d7561c2c26c8c8f735",
-    "updatedAt": "2026-11-15T03:03:13.017Z"
+    "devices": [
+      "mobile",
+      "ipad",
+      "pc"
+    ],
+    "mainFile": "index.jsx",
+    "createdAt": "2026-07-17T00:00:00.000Z",
+    "enabledPlugins": [
+      "@flow-spaces/builtin"
+    ],
+    "icon": "🎭"
   },
   {
-    "id": "ui-demo",
-    "name": "ui-demo",
-    "type": "react",
+    "id": "rss_reader",
+    "name": "RSS 订阅阅读器",
+    "description": "订阅 RSS/Atom 源，拉取更新、收藏文章，并用 AI 一键总结文章内容",
     "version": "1.0.0",
-    "tags": [],
-    "hasIntro": true,
-    "files": [
-      {
-        "path": "README.md",
-        "md5": "976666d1d8feccb9b376588dc8890147"
-      },
-      {
-        "path": "manifest.json",
-        "md5": "e7cb4b0c923bc0d690f874bbe9bb6807"
-      },
-      {
-        "path": "src/CLAUDE.md",
-        "md5": "2a5086b8cd283959ff554318fe787b33"
-      },
-      {
-        "path": "src/components/AlertDemo.jsx",
-        "md5": "6a6b0420c18ab5c8966d2acba576d721"
-      },
-      {
-        "path": "src/components/ButtonDemo.jsx",
-        "md5": "ca494b0973fe09d3f07ef1834fd59241"
-      },
-      {
-        "path": "src/components/CardDemo.jsx",
-        "md5": "630ccc8d81b35f8877b0261c8b829ac9"
-      },
-      {
-        "path": "src/components/DataDisplayDemo.jsx",
-        "md5": "d5eaa27d016d9721a9555b5104b993c9"
-      },
-      {
-        "path": "src/components/DialogDemo.jsx",
-        "md5": "57733739e24d8e2d64a9e0a41e9f0c22"
-      },
-      {
-        "path": "src/components/FormDemo.jsx",
-        "md5": "9f807a97466f2761f2f6eba6a0e72679"
-      },
-      {
-        "path": "src/components/LayoutDemo.jsx",
-        "md5": "9f442ffbfd0e9422a1cdebd99bffaf7b"
-      },
-      {
-        "path": "src/components/MediaDemo.jsx",
-        "md5": "b87c9dcee816a1d82e7a8a0ee2ff3ab4"
-      },
-      {
-        "path": "src/components/MenuDemo.jsx",
-        "md5": "cf75f4df0507ba900b43205b612b26b5"
-      },
-      {
-        "path": "src/components/NavigationDemo.jsx",
-        "md5": "fbefd38772625435c0cf127648f13337"
-      },
-      {
-        "path": "src/components/SelectoDemo.jsx",
-        "md5": "adeb403298ef30727d6d74e0c851dce9"
-      },
-      {
-        "path": "src/index.jsx",
-        "md5": "ba13d9e2938a2b28cea36891e653ca7d"
-      },
-      {
-        "path": "src/utils/styles.js",
-        "md5": "abf6b9dc3ca711bd08f59460d36af707"
-      }
+    "type": "react",
+    "tags": [
+      "RSS",
+      "订阅",
+      "阅读器",
+      "AI 总结"
     ],
-    "md5": "7067ac6d96a071651c3666cff10fdfe9",
-    "updatedAt": "2026-11-26T15:49:36.782Z"
+    "devices": [
+      "mobile",
+      "ipad",
+      "pc"
+    ],
+    "mainFile": "index.jsx",
+    "createdAt": "2026-07-16T00:00:00.000Z",
+    "enabledPlugins": [
+      "workflow.feed-parser"
+    ],
+    "icon": "📰"
   }
 ]
