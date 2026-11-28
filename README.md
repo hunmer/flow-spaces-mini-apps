@@ -38,6 +38,8 @@ node generate-index.mjs   # 或 pnpm build
 ]
 ```
 
-`branch` 可省略，默认为 `main`。`id` 与独立仓库 `app.json` 的 ID 一致。商店会合并 `index.json` 与此列表，从外部仓库的 `app.json` 读取展示信息，安装时再读取 `files.json` 清单，README、图标、源码及 dist 均从外部仓库读取。更新检查使用该仓库的 `checksums.json`。
+`branch` 可省略，默认为 `main`。`id` 与独立仓库 `manifest.json` 的 ID 一致。商店会合并 `index.json` 与此列表，从外部仓库的 `manifest.json` 读取展示信息，安装时再读取 `files.json` 清单，README、图标、源码及 dist 均从外部仓库读取。更新检查使用该仓库的 `checksums.json`。
 
-新增或调整外部应用只需修改并发布 `external-apps.json`，无需重新生成内部应用索引。外部仓库仍需发布 `app.json`、`files.json`、`checksums.json` 及清单引用的文件。同 ID 时外部配置优先。
+新增或调整外部应用只需修改并发布 `external-apps.json`，无需重新生成内部应用索引。外部仓库仍需发布 `manifest.json`、`files.json`、`checksums.json` 及清单引用的文件。同 ID 时外部配置优先。
+
+外部注册项可选 `iconUrl`、`hasIntro`、`hasDevelopment`，用于声明图标、README 及开发版入口；整体 MD5 读取外部仓库的 `checksums.json`，展示时不拉取 `files.json`。

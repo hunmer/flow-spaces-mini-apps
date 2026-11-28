@@ -2,6 +2,9 @@
   {
     "id": "game-asset-canvas",
     "repository": "https://github.com/hunmer/game-asset-canvas",
-    "branch": "main"
+    "branch": "main",
+    "iconUrl": "icon.png",
+    "hasIntro": true,
+    "hasDevelopment": true
   }
 ]
