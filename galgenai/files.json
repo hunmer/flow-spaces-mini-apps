@@ -1,6 +1,6 @@
 {
   "id": "galgenai",
-  "name": "GalGenAI Live2D 伙伴",
+  "name": "Live2D 虚拟伙伴",
   "type": "react",
   "icon": "🎭",
   "iconUrl": "mini-app/galgenai/icon.png",
@@ -14,8 +14,8 @@
   ],
   "hasIntro": false,
   "hasDevelopment": false,
-  "md5": "ed3ff323cc3f2bbdb36c4db6e494687e",
-  "updatedAt": "2026-11-28T08:07:15.924Z",
+  "md5": "0fdfae7ac59f5073691e8a829aeb4ea9",
+  "updatedAt": "2026-11-28T09:07:39.595Z",
   "files": [
     {
       "path": "agents.json",
@@ -31,7 +31,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "dddd8db44af62b7beddf2f6055fad88a"
+      "md5": "ad24dc1f6808b29369a07f8aeb95aa8f"
     },
     {
       "path": "src/CLAUDE.md",

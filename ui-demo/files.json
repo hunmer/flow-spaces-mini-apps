@@ -1,15 +1,20 @@
 {
   "id": "ui-demo",
-  "name": "ui-demo",
+  "name": "界面组件演示",
   "type": "react",
   "iconUrl": "mini-app/ui-demo/icon.png",
   "coverUrl": "mini-app/ui-demo/cover.jpg",
+  "description": "响应式 UI 组件演示，覆盖手机/平板/桌面多端设备",
   "version": "1.0.0",
-  "tags": [],
+  "tags": [
+    "界面",
+    "组件",
+    "演示"
+  ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "622a9af437f68992ecc82b8b3cb24ea7",
-  "updatedAt": "2026-11-28T08:07:15.892Z",
+  "md5": "ea8f4a2c0987848e541d73ae835b6d81",
+  "updatedAt": "2026-11-28T09:07:26.029Z",
   "files": [
     {
       "path": "cover.jpg",
@@ -21,7 +26,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "05ecf65aacf48348c300f30238ee57f0"
+      "md5": "e650b046274845462acf0273c832a96f"
     },
     {
       "path": "README.md",

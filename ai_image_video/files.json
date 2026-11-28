@@ -1,16 +1,21 @@
 {
   "id": "ai_image_video",
-  "name": "ai_image_video",
+  "name": "AI 创作",
   "type": "react",
   "icon": "📷",
   "iconUrl": "mini-app/ai_image_video/icon.png",
   "coverUrl": "mini-app/ai_image_video/cover.jpg",
+  "description": "AI 图像视频创作台：文生图/图生图/图生视频一站式生成",
   "version": "1.0.0",
-  "tags": [],
+  "tags": [
+    "图像生成",
+    "视频生成",
+    "创作"
+  ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "77a5afa40ecb76e92e812fb357cbd8f4",
-  "updatedAt": "2026-11-28T08:07:15.904Z",
+  "md5": "2914f15c179a1c2d1f7d7f68eba9a153",
+  "updatedAt": "2026-11-28T09:07:26.033Z",
   "files": [
     {
       "path": "agents.json",
@@ -26,7 +31,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "3468fa2984fd3fcd96e25cb373c4fd62"
+      "md5": "d01b56f9e5f2b5e6bd05c5db81c04f5b"
     },
     {
       "path": "README.md",

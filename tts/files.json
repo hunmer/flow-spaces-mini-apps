@@ -1,17 +1,21 @@
 {
   "id": "tts",
-  "name": "tts",
+  "name": "TTS 配音",
   "type": "react",
   "icon": "🗣️",
   "iconUrl": "mini-app/tts/icon.png",
   "coverUrl": "mini-app/tts/cover.jpg",
-  "description": "配音界面",
+  "description": "文字转语音配音工作台，支持多引擎语音合成与音色试听",
   "version": "1.0.0",
-  "tags": [],
+  "tags": [
+    "语音",
+    "TTS",
+    "配音"
+  ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "e19f7c852e96a442fde50f457d753f82",
-  "updatedAt": "2026-11-28T08:07:15.889Z",
+  "md5": "f98a50786a68f9273f5dbc737882ed6f",
+  "updatedAt": "2026-11-28T09:07:26.028Z",
   "files": [
     {
       "path": "cover.jpg",
@@ -23,7 +27,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "2d6b5c7ec6a7ac3ed1b5111fe0e0b304"
+      "md5": "658abad866d2c0751710b1e07cae8539"
     },
     {
       "path": "README.md",

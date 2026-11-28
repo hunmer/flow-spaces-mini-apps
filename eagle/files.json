@@ -1,16 +1,20 @@
 {
   "id": "eagle",
-  "name": "eagle",
+  "name": "Eagle 资源库",
   "type": "react",
   "iconUrl": "mini-app/eagle/icon.png",
   "coverUrl": "mini-app/eagle/cover.jpg",
-  "description": "eagle资源库",
+  "description": "对接本地 Eagle 素材库，浏览与检索图库资源",
   "version": "1.0.0",
-  "tags": [],
+  "tags": [
+    "Eagle",
+    "素材管理",
+    "资源库"
+  ],
   "hasIntro": false,
   "hasDevelopment": false,
-  "md5": "504e99144a265b4160da2605348de398",
-  "updatedAt": "2026-11-28T08:07:15.915Z",
+  "md5": "1deea723351b123c58e1737a738158a3",
+  "updatedAt": "2026-11-28T09:07:26.035Z",
   "files": [
     {
       "path": "cover.jpg",
@@ -22,7 +26,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "cc25c02d3735e09d5d7ce3ec2f9833f4"
+      "md5": "3761513995a4df91e7bbb8ff3d01929a"
     },
     {
       "path": "src/CLAUDE.md",

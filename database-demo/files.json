@@ -1,16 +1,21 @@
 {
   "id": "database-demo",
-  "name": "database-demo",
+  "name": "数据库演示",
   "type": "react",
   "icon": "💻",
   "iconUrl": "mini-app/database-demo/icon.png",
   "coverUrl": "mini-app/database-demo/cover.jpg",
+  "description": "SQLite 数据库操作演示：建表、数据管理与 SQL 查询",
   "version": "1.0.0",
-  "tags": [],
+  "tags": [
+    "数据库",
+    "SQLite",
+    "演示"
+  ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "8b3651b367c07011243f37c129a21efb",
-  "updatedAt": "2026-11-28T08:07:15.898Z",
+  "md5": "5d1c06f80d72f31f91f279b0eb9ba30c",
+  "updatedAt": "2026-11-28T09:07:26.031Z",
   "files": [
     {
       "path": "background.png",
@@ -26,7 +31,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "779bf76d5e47f1c6c63e3c559c60b327"
+      "md5": "38f8f5534a304831bc027959d468ca0c"
     },
     {
       "path": "README.md",

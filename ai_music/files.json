@@ -1,16 +1,21 @@
 {
   "id": "ai_music",
-  "name": "ai_music",
+  "name": "AI 音乐",
   "type": "react",
   "icon": "🎵",
   "iconUrl": "mini-app/ai_music/icon.png",
   "coverUrl": "mini-app/ai_music/cover.jpg",
+  "description": "AI 音乐创作与播放：生成歌曲与歌词，内置音乐管家播放控制",
   "version": "1.0.0",
-  "tags": [],
+  "tags": [
+    "音乐",
+    "AI 生成",
+    "播放器"
+  ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "040059fb17dedfe4d97a566df04a6ce6",
-  "updatedAt": "2026-11-28T08:07:15.895Z",
+  "md5": "239f369fcb32994c24fe68d938a2da2b",
+  "updatedAt": "2026-11-28T09:07:26.030Z",
   "files": [
     {
       "path": "agents.json",
@@ -30,7 +35,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "7d8459c2a9fdca71274a01f68dffac25"
+      "md5": "ee25935852ee3e30cf5ccb2f9196d860"
     },
     {
       "path": "README.md",

@@ -1,17 +1,21 @@
 {
   "id": "copywriting",
-  "name": "copywriting",
+  "name": "文案库",
   "type": "react",
   "icon": "✍️",
   "iconUrl": "mini-app/copywriting/icon.png",
   "coverUrl": "mini-app/copywriting/cover.jpg",
-  "description": "文案库",
+  "description": "文案素材库：分类收藏灵感文案，一键取用",
   "version": "1.0.1",
-  "tags": [],
+  "tags": [
+    "文案",
+    "素材库",
+    "写作"
+  ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "9dda7230c6c7a1d29f0316d8bfd923a6",
-  "updatedAt": "2026-11-28T08:07:15.901Z",
+  "md5": "4966aff5393a0fd6b471be8384b8d67c",
+  "updatedAt": "2026-11-28T09:07:26.032Z",
   "files": [
     {
       "path": "agents.json",
@@ -27,7 +31,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "f6b64accfcec6a351dae940ccd7b3256"
+      "md5": "d75fa629299d8f8b37174bfd1dc368c8"
     },
     {
       "path": "README.md",
