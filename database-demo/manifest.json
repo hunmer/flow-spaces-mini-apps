@@ -8,5 +8,7 @@
   "createdAt": "2026-06-12T09:48:13.813Z",
   "icon": "💻",
   "storeUrl": "http://localhost:3101/mini-app/database-demo.zip",
-  "storeChecksum": "7d6a04c98ef7150c7bea44966bf0228a"
+  "storeChecksum": "7d6a04c98ef7150c7bea44966bf0228a",
+  "backgroundUrl": "background.png",
+  "devices": []
 }
