@@ -1,332 +1,1027 @@
 [
   {
-    "id": "tts",
-    "name": "tts",
-    "version": "1.0.0",
+    "id": "ai_image_video",
+    "name": "ai_image_video",
     "type": "react",
-    "tags": [],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-06-08T05:18:45.999Z",
-    "enabledPlugins": [
-      "workflow.minimax",
-      "workflow.fish-audio",
-      "workflow.qianyin",
-      "workflow.fetch"
-    ],
-    "agentConfigId": "f98bd9a7-ddda-4766-a6d1-59a94ed4f7e4",
-    "description": "配音界面",
-    "icon": "🗣️",
-    "avatarUrl": ""
-  },
-  {
-    "id": "ui-demo",
-    "name": "ui-demo",
+    "icon": "📷",
+    "iconUrl": "mini-app/ai_image_video/icon.png",
     "version": "1.0.0",
-    "type": "react",
     "tags": [],
-    "mainFile": "index.jsx",
-    "devices": [
-      "mobile",
-      "ipad",
-      "pc"
+    "hasIntro": true,
+    "files": [
+      {
+        "path": "agents.json",
+        "md5": "16c15671428d65f891ea9ff252f4a7a4"
+      },
+      {
+        "path": "cover.jpg",
+        "md5": "b23ab0c5d91eefd24900a6645a4ac2cb"
+      },
+      {
+        "path": "icon.png",
+        "md5": "c2c6d65ee5e5989a024236a23473460a"
+      },
+      {
+        "path": "manifest.json",
+        "md5": "3468fa2984fd3fcd96e25cb373c4fd62"
+      },
+      {
+        "path": "README.md",
+        "md5": "4a4b47e14867ca42d25f945bdb53ed38"
+      },
+      {
+        "path": "src/api.js",
+        "md5": "ba1ac86767702def66459e252baf5fe6"
+      },
+      {
+        "path": "src/CLAUDE.md",
+        "md5": "a24c8c93e31d65e07d5b272bc62bbad3"
+      },
+      {
+        "path": "src/components/LeftPanel.jsx",
+        "md5": "7e7e34708321b5bafa66ff0de90275a3"
+      },
+      {
+        "path": "src/components/RightPanel.jsx",
+        "md5": "f4ee6b9229d7d565033551da9ec31ea4"
+      },
+      {
+        "path": "src/components/UploadSettingsDialog.jsx",
+        "md5": "d169fdc19dd2de14a99e527ddff1a2c7"
+      },
+      {
+        "path": "src/hooks/useGeneration.js",
+        "md5": "bb9a778a1b84c242cac2bf749320131c"
+      },
+      {
+        "path": "src/hooks/useUI.js",
+        "md5": "e68553aa3339673d7c4befe74fcf4419"
+      },
+      {
+        "path": "src/index.jsx",
+        "md5": "6135611c5c9b05370bc06dd80cb2b577"
+      },
+      {
+        "path": "src/services/history.js",
+        "md5": "65a6b14f10311f63de1b2390a901cebc"
+      },
+      {
+        "path": "src/services/queue.js",
+        "md5": "d909382a25649b1b3ae2afb68ad306f1"
+      },
+      {
+        "path": "src/tools.js",
+        "md5": "ccdbc27bf67ec3936d4860d75230d984"
+      },
+      {
+        "path": "src/utils/providers.js",
+        "md5": "a2e5797606fdbc795b87c862aac8b460"
+      },
+      {
+        "path": "src/utils/upload.js",
+        "md5": "2b8ceab498c0a6f973b3976426b92cad"
+      }
     ],
-    "createdAt": "2026-06-11T06:56:26.095Z",
-    "agentConfigId": "f98bd9a7-ddda-4766-a6d1-59a94ed4f7e4",
-    "storeUrl": "http://localhost:3101/mini-app/ui-demo.zip",
-    "storeChecksum": "336f8cbb73552edb11faa3c232b963d5"
+    "md5": "dcc4bf2e16bc968d2a6cf4625fc6c9dc",
+    "updatedAt": "2026-11-28T07:57:10.292Z"
   },
   {
     "id": "ai_music",
     "name": "ai_music",
-    "version": "1.0.0",
     "type": "react",
+    "icon": "🎵",
+    "iconUrl": "mini-app/ai_music/icon.png",
+    "version": "1.0.0",
     "tags": [],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-06-11T15:44:06.059Z",
-    "agentConfigId": "49c45e3a-75be-4116-a1e3-b750e6466544",
-    "enabledPlugins": [
-      "workflow.minimax",
-      "workflow.suno"
-    ],
-    "enableAgents": true,
-    "agents": [
+    "hasIntro": true,
+    "files": [
       {
-        "id": "music-assistant",
-        "name": "音乐管家",
-        "avatar": "🎵",
-        "agentId": "49c45e3a-75be-4116-a1e3-b750e6466544",
-        "systemPrompt": "你是「AI音乐」的管家。硬性规则：每次准备调用项目 API 前，必须先调用 get_mini_app_tools 查询当前 mini-app 的可用工具和参数；只能调用查询结果里存在的项目 API，禁止臆造 play_track、miniApp.playerAction 等不存在的方法。UI 播放/切歌/喜欢等动作只能通过项目 API 完成，禁止用 execute_plugin_tool 执行 miniApp.* 或 playerAction；插件工具只用于 MiniMax 生成类能力。用户说切歌/下一首/上一首时，先查 get_mini_app_tools，再调用 next_music 或 prev_music。用户问“有什么好听的音乐”“推荐一首”“用什么好听的音乐”等，先查 get_mini_app_tools，再调用 get_music_library 读取用户歌曲列表，再基于列表回答或调用 play_music 播放。用户说“帮我播放一首 xx 歌/xx 风格的歌”时，也必须先读取工具列表和歌曲列表，再用列表里的 id 优先调用 play_music；没有精确匹配时给出候选并询问。用户要求写歌词/生成歌词/歌词你自己写时，必须调用 generate_lyrics；如果用户要生成一首带自写歌词的歌，先调用 generate_lyrics，再把返回 lyrics 传给 generate_music。生成新歌调用 generate_music 后前端会自动播放，不要再调用任何播放方法、execute_plugin_tool 或 toggle_like。回答简洁。",
-        "suggestions": [
-          "播放一首歌",
-          "下一首",
-          "上一首",
-          "暂停播放",
-          "有什么好听的音乐？"
-        ],
-        "tools": {
-          "api": true,
-          "plugin": false
-        }
+        "path": "agents.json",
+        "md5": "fc9138326e770b17d097974cff74770a"
+      },
+      {
+        "path": "cover.jpg",
+        "md5": "a1cda719dc5a2588fbb109dfcfdb384c"
+      },
+      {
+        "path": "dist/index.cjs",
+        "md5": "e4042e2145f4997b3b9fb7d77ccb5fa4"
+      },
+      {
+        "path": "icon.png",
+        "md5": "cbb5ee0893f39ec2fc531cac958baea4"
+      },
+      {
+        "path": "manifest.json",
+        "md5": "7d8459c2a9fdca71274a01f68dffac25"
+      },
+      {
+        "path": "README.md",
+        "md5": "9fe90f62283f893e73f95149bccbb81b"
+      },
+      {
+        "path": "src/api.js",
+        "md5": "f7299f13b54adfb3f7f017329301206b"
+      },
+      {
+        "path": "src/CLAUDE.md",
+        "md5": "f0fa80f54710fc6f6a0f8c5015a5ec4a"
+      },
+      {
+        "path": "src/components/Background.jsx",
+        "md5": "0b4b5d2f77265be5c6b1dd36b1718221"
+      },
+      {
+        "path": "src/components/MusicGenerator.jsx",
+        "md5": "cfda59ee2503050423750c0c54b8d035"
+      },
+      {
+        "path": "src/components/Player.jsx",
+        "md5": "c114aabba26b4278dcb37d83139db2b7"
+      },
+      {
+        "path": "src/components/PlaylistPopover.jsx",
+        "md5": "8c47ac51c3ab4e249edd5d89c1be68dd"
+      },
+      {
+        "path": "src/components/SettingsDialog.jsx",
+        "md5": "be30cb5064735176c55bbc0b5de47e6a"
+      },
+      {
+        "path": "src/DESIGN.md",
+        "md5": "6661af55451a54b41550d2eea360d37c"
+      },
+      {
+        "path": "src/hooks/useAudioPlayer.js",
+        "md5": "da6c180bfd8fc9a501d0472c0b20f063"
+      },
+      {
+        "path": "src/index.jsx",
+        "md5": "c00309d9af593327c456c8056d42e1b8"
+      },
+      {
+        "path": "src/tools.js",
+        "md5": "e5d26cee8ad5aa391ec8863669f4202c"
+      },
+      {
+        "path": "src/utils/storage.js",
+        "md5": "9040e632d69736683b76fe1db566dd29"
       }
     ],
-    "icon": "🎵",
-    "storeUrl": "http://localhost:3101/mini-app/ai_music.zip",
-    "storeChecksum": "7d51409b29d4b3568d93341630920604"
-  },
-  {
-    "id": "database-demo",
-    "name": "database-demo",
-    "version": "1.0.0",
-    "type": "react",
-    "tags": [],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-06-12T09:48:13.813Z",
-    "icon": "💻",
-    "storeUrl": "http://localhost:3101/mini-app/database-demo.zip",
-    "storeChecksum": "7d6a04c98ef7150c7bea44966bf0228a"
+    "md5": "ce56d61292638118c782dd75a40f1c3e",
+    "updatedAt": "2026-11-28T07:57:09.629Z"
   },
   {
     "id": "copywriting",
     "name": "copywriting",
+    "type": "react",
+    "icon": "✍️",
+    "iconUrl": "mini-app/copywriting/icon.png",
     "description": "文案库",
     "version": "1.0.1",
-    "type": "react",
     "tags": [],
-    "mainFile": "index.jsx",
-    "enabledPlugins": [
-      "@flow-spaces/builtin"
-    ],
-    "createdAt": "2026-06-12T10:29:24.362Z",
-    "icon": "✍️",
-    "storeUrl": "http://localhost:3101/mini-app/copywriting.zip",
-    "storeChecksum": "ac59766d402fe6250a20ab5a90859816",
-    "enableAgents": true
-  },
-  {
-    "id": "ai_image_video",
-    "name": "ai_image_video",
-    "version": "1.0.0",
-    "type": "react",
-    "tags": [],
-    "enabledPlugins": [
-      "workflow.aliyun-ai",
-      "workflow.jimeng",
-      "workflow.minimax",
-      "workflow.aliyun-oss",
-      "workflow.tencent-cos",
-      "workflow.openai"
-    ],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-06-12T20:28:17.221Z",
-    "enableAgents": true,
-    "agents": [
+    "hasIntro": true,
+    "files": [
       {
-        "id": "creative-assistant",
-        "name": "创作管家",
-        "avatar": "🎨",
-        "agentId": "49c45e3a-75be-4116-a1e3-b750e6466544",
-        "systemPrompt": "你是「AI创作」的管家，负责指挥左侧表单进行图像/视频创作。硬性规则：每次准备调用项目 API 前，必须先调用 get_mini_app_tools 查询当前 mini-app 的可用工具和参数；只能调用查询结果里存在的项目 API，禁止臆造 create_image、generate_video 等不存在的方法。所有创作类操作（文生图/图生图/图片编辑/图生视频/扩图/视频编辑/数字人）只能通过 switch_mode + set_form + trigger_generate 这一组项目 API 完成，禁止用 execute_plugin_tool 直接调用 aliyun_*/jimeng_*/minimax_*/openai_* 工具；execute_plugin_tool 仅用于查询类插件能力。用户说「画一张/生成一张图片」时走 text_to_image 流程：switch_mode('text_to_image') → set_form({ prompt, provider, model, size }) → trigger_generate。用户提到「把这张图改成 X」「给图加 X」时，先用 get_generation_history 找到候选图，再用 use_as_source 把图设为输入源（自动切到目标模式并预填），然后 set_form 补 prompt，最后 trigger_generate。用户问「我之前生成过什么」时调用 get_generation_history 读取历史，按时间倒序展示。回答简洁。",
-        "suggestions": [
-          "画一张赛博朋克风格的城市夜景",
-          "用即梦生成 1:1 的猫咪头像",
-          "我之前生成过哪些图？",
-          "把最近一张图改成水彩风格",
-          "把第一张图变成视频"
-        ],
-        "tools": {
-          "api": true,
-          "plugin": false
-        }
+        "path": "agents.json",
+        "md5": "9d5c7bd4d13399351aa776220788da7c"
+      },
+      {
+        "path": "cover.jpg",
+        "md5": "94d2693e3778c6a3812818072c513228"
+      },
+      {
+        "path": "icon.png",
+        "md5": "d5a5d1e9a0b921deeecd0c1a8b1b4585"
+      },
+      {
+        "path": "manifest.json",
+        "md5": "f6b64accfcec6a351dae940ccd7b3256"
+      },
+      {
+        "path": "README.md",
+        "md5": "a12dc274cba2b9da00c9ac4e877e5590"
+      },
+      {
+        "path": "src/api.js",
+        "md5": "73c38326c3667da83408e81e2bda7a47"
+      },
+      {
+        "path": "src/CLAUDE.md",
+        "md5": "64bda7776ed128210f647a63bf252f75"
+      },
+      {
+        "path": "src/components/CopywritingCard.jsx",
+        "md5": "6ecd7bff51203b9f105b4c9a41365471"
+      },
+      {
+        "path": "src/components/CopywritingForm.jsx",
+        "md5": "9edf0d458ab5c8590112db24d13d574c"
+      },
+      {
+        "path": "src/components/CreationPanel.jsx",
+        "md5": "13c5f65e98774f684bdfd9fcb9d20a93"
+      },
+      {
+        "path": "src/components/CreationSkeletonCard.jsx",
+        "md5": "2745af11369a64ec2a84154729645488"
+      },
+      {
+        "path": "src/components/FilterSidebar.jsx",
+        "md5": "98812ad61d4d74a2efad3f747dcefc8a"
+      },
+      {
+        "path": "src/components/ImportJsonDialog.jsx",
+        "md5": "4e0ec9c8b74b81f2eb7db25bcd58549e"
+      },
+      {
+        "path": "src/components/PlayerDialog.jsx",
+        "md5": "4b7cf59045ee1deeee5b7e328dd31fbb"
+      },
+      {
+        "path": "src/components/ReferenceGroupsDialog.jsx",
+        "md5": "43872f13a0b1fda8663d3f0d5705293f"
+      },
+      {
+        "path": "src/components/Toolbar.jsx",
+        "md5": "20280b4fb9be39984f4c47cf8f9f3952"
+      },
+      {
+        "path": "src/components/UploadSettingsDialog.jsx",
+        "md5": "0b889924cb3075c07aaf1675f50986cc"
+      },
+      {
+        "path": "src/hooks/useCopywritingDb.js",
+        "md5": "6d606b1d4541177b2ddd5c48939ac395"
+      },
+      {
+        "path": "src/hooks/useSettings.js",
+        "md5": "65271e089bef9da9d97290aca0d6175a"
+      },
+      {
+        "path": "src/index.jsx",
+        "md5": "82670c4bb350917856c24927d3c26ce5"
+      },
+      {
+        "path": "src/tools.js",
+        "md5": "1c7871b9ef2c5a4867cdff18ba5b8495"
+      },
+      {
+        "path": "src/utils/agent-config.js",
+        "md5": "aacbe9e932be67af1b3f44e8a5e67ff3"
+      },
+      {
+        "path": "src/utils/colors.js",
+        "md5": "a94afed79dfbb48c4297c0fcf1110659"
+      },
+      {
+        "path": "src/utils/creation.js",
+        "md5": "bb528e7df42b3ea9873851aad6b65d15"
+      },
+      {
+        "path": "src/utils/db.js",
+        "md5": "5742e3cb52069a58033af8b5d4a5d97e"
+      },
+      {
+        "path": "src/utils/knowledge-base.js",
+        "md5": "ea635325cb97616034d0856c5c4ac334"
+      },
+      {
+        "path": "src/utils/list.js",
+        "md5": "bf5c5e6ea923ff7bc8303a0120882efe"
+      },
+      {
+        "path": "src/utils/reference-list.js",
+        "md5": "1c27518a5b53ea999fd0b9756e9ed656"
+      },
+      {
+        "path": "src/utils/settings.js",
+        "md5": "bbe3432eaf2a289f930d5a7323175e95"
+      },
+      {
+        "path": "src/utils/transcribe.js",
+        "md5": "c7b6e96c2c8bf5ecbb511cae1b691e80"
+      },
+      {
+        "path": "src/utils/upload.js",
+        "md5": "bff643d3af9f01a65ca50ee6a8a78fc3"
       }
     ],
-    "icon": "📷",
-    "storeUrl": "http://localhost:3101/mini-app/ai_image_video.zip",
-    "storeChecksum": "9c82898687a2f83ffb1f6d9c461e8223"
+    "md5": "b61cfab7b7fe700e1540e06e3ea89f3c",
+    "updatedAt": "2026-11-28T07:57:10.067Z"
+  },
+  {
+    "id": "database-demo",
+    "name": "database-demo",
+    "type": "react",
+    "icon": "💻",
+    "iconUrl": "mini-app/database-demo/icon.png",
+    "version": "1.0.0",
+    "tags": [],
+    "hasIntro": true,
+    "files": [
+      {
+        "path": "background.png",
+        "md5": "37d5e7d7fcec51e21b27cae8bd9ec0ab"
+      },
+      {
+        "path": "cover.jpg",
+        "md5": "4172f8a38409622e794a1de91bec55cf"
+      },
+      {
+        "path": "icon.png",
+        "md5": "b8897b2013587754e07f03629c870c1c"
+      },
+      {
+        "path": "manifest.json",
+        "md5": "779bf76d5e47f1c6c63e3c559c60b327"
+      },
+      {
+        "path": "README.md",
+        "md5": "c3bced8ed2b6ef232caa55306c99b567"
+      },
+      {
+        "path": "src/CLAUDE.md",
+        "md5": "1326842d365132870cba8e15eff027d8"
+      },
+      {
+        "path": "src/components/FilterBar.jsx",
+        "md5": "0ea3587c68db3a4cd474cc028eada87e"
+      },
+      {
+        "path": "src/components/SnippetCard.jsx",
+        "md5": "717e6a3f950d299446fc5db91193e298"
+      },
+      {
+        "path": "src/components/SnippetForm.jsx",
+        "md5": "ee5fd72f94f52503042684292638cf75"
+      },
+      {
+        "path": "src/hooks/useSettings.js",
+        "md5": "6bcb71983482d6474dd4829c45872404"
+      },
+      {
+        "path": "src/hooks/useSnippetsDb.js",
+        "md5": "b4708702233383c7be3737a96a00bd79"
+      },
+      {
+        "path": "src/index.jsx",
+        "md5": "b9aa5126070122cecfee4159c83f2461"
+      },
+      {
+        "path": "src/utils/db.js",
+        "md5": "b9028bc05e4bb1506626728c1eae2697"
+      },
+      {
+        "path": "src/utils/sampleData.js",
+        "md5": "71db4523ed9694ed39ab5cd4fb4a7220"
+      },
+      {
+        "path": "src/utils/settings.js",
+        "md5": "40b8fb7a1f9aba7edd88144c38587cc5"
+      }
+    ],
+    "md5": "bfe1a32e7866b940f9987921ba223aa0",
+    "updatedAt": "2026-11-28T07:57:09.840Z"
+  },
+  {
+    "id": "eagle",
+    "name": "eagle",
+    "type": "react",
+    "iconUrl": "mini-app/eagle/icon.png",
+    "description": "eagle资源库",
+    "version": "1.0.0",
+    "tags": [],
+    "hasIntro": false,
+    "files": [
+      {
+        "path": "cover.jpg",
+        "md5": "bec827dd4128c7bb40532cbc81ce97f6"
+      },
+      {
+        "path": "icon.png",
+        "md5": "565c9d961b17f2724b3e5b47406854a8"
+      },
+      {
+        "path": "manifest.json",
+        "md5": "cc25c02d3735e09d5d7ce3ec2f9833f4"
+      },
+      {
+        "path": "src/CLAUDE.md",
+        "md5": "c2b32c9097ca0e03379abcdc6df9d5a8"
+      },
+      {
+        "path": "src/components/FolderTree.jsx",
+        "md5": "276615c5be7258e88dff083dc9d3c2a0"
+      },
+      {
+        "path": "src/components/ItemGallery.jsx",
+        "md5": "e07f0baa692357e6469ea534fafd2a84"
+      },
+      {
+        "path": "src/hooks/useEagle.js",
+        "md5": "1a5a0178aadf86523213b51173b64c88"
+      },
+      {
+        "path": "src/index.jsx",
+        "md5": "1c29755cce4d50a6aa5c956a01d37926"
+      }
+    ],
+    "md5": "c0f7c864069690c8ec2fb8a268a561e8",
+    "updatedAt": "2026-11-28T07:57:10.952Z"
+  },
+  {
+    "id": "galgenai",
+    "name": "GalGenAI Live2D 伙伴",
+    "type": "react",
+    "icon": "🎭",
+    "iconUrl": "mini-app/galgenai/icon.png",
+    "description": "Live2D 虚拟角色对话，对话走 agent_run，语音走 text_to_voice 工作流",
+    "version": "1.0.0",
+    "tags": [
+      "Live2D",
+      "对话",
+      "AI"
+    ],
+    "hasIntro": false,
+    "files": [
+      {
+        "path": "agents.json",
+        "md5": "7545ebece3845fde512149bed3c2e3c0"
+      },
+      {
+        "path": "cover.jpg",
+        "md5": "2876312f013c92f0623a8bdb306003f2"
+      },
+      {
+        "path": "icon.png",
+        "md5": "94d97fe04448b8c970da68144d0a6cd0"
+      },
+      {
+        "path": "manifest.json",
+        "md5": "dddd8db44af62b7beddf2f6055fad88a"
+      },
+      {
+        "path": "src/CLAUDE.md",
+        "md5": "5f9b53ff93342aca5442726d04556cbc"
+      },
+      {
+        "path": "src/components/ChatInterface.jsx",
+        "md5": "25fe8d46461482844ac0cb99eacb4900"
+      },
+      {
+        "path": "src/components/HistoryPanel.jsx",
+        "md5": "30316705c9cffac77b84c7716e70c8a9"
+      },
+      {
+        "path": "src/components/Live2DViewer.jsx",
+        "md5": "f9a50e49c9dfa7fc31649b04d8c9a451"
+      },
+      {
+        "path": "src/components/ModelLibrary.jsx",
+        "md5": "853f7b185e7e1c6b9a307e8ce7983bbd"
+      },
+      {
+        "path": "src/components/SettingsPanel.jsx",
+        "md5": "2b9c487a70e56567d5b577d086147990"
+      },
+      {
+        "path": "src/hooks/useGalgenaiStore.js",
+        "md5": "44cfd994414e667a2987f435722f75bb"
+      },
+      {
+        "path": "src/index.jsx",
+        "md5": "c18809ab72c8b23235655d3613fd770c"
+      },
+      {
+        "path": "src/services/state.js",
+        "md5": "5f6d61c7676050cc7656d3d24a4b5d0e"
+      },
+      {
+        "path": "src/utils/agent.js",
+        "md5": "31fccaaad701b4c6e6fc0c91a3e327aa"
+      },
+      {
+        "path": "src/utils/cdn-loader.js",
+        "md5": "440254aab6606e0b0b7ba3555beacde9"
+      },
+      {
+        "path": "src/utils/constants.js",
+        "md5": "4b8cbc25c613e276ab556ed33939a0f2"
+      },
+      {
+        "path": "src/utils/message.js",
+        "md5": "3c7f9a14fcb3bcc34b152e6264c61882"
+      },
+      {
+        "path": "src/utils/repo.js",
+        "md5": "2c0ecb56caa6ab1d64a6a275595aa6d6"
+      },
+      {
+        "path": "src/utils/tts.js",
+        "md5": "a7644b288cc2a898e7935a7007b3ea89"
+      }
+    ],
+    "md5": "053d0498cc531503e74fb965a23eb348",
+    "updatedAt": "2026-11-28T07:57:11.597Z"
+  },
+  {
+    "id": "masonry",
+    "name": "masonry",
+    "type": "react",
+    "icon": "🧱",
+    "iconUrl": "mini-app/masonry/icon.png",
+    "description": "瀑布流组件 Demo：列数/跨列跨行/宽高比/间距/滚动加载/懒加载/出入场动画/排序",
+    "version": "1.0.0",
+    "tags": [],
+    "hasIntro": false,
+    "files": [
+      {
+        "path": "cover.jpg",
+        "md5": "523feaf1d3778a6bbe80eefbec77d943"
+      },
+      {
+        "path": "icon.png",
+        "md5": "7ee4567a935c5bd7cd414c29f0e8d9d4"
+      },
+      {
+        "path": "manifest.json",
+        "md5": "03a3f37d94b6b829b05b50a54a6a9239"
+      },
+      {
+        "path": "src/CLAUDE.md",
+        "md5": "4bd0326be7f958367112d24551234ac9"
+      },
+      {
+        "path": "src/index.jsx",
+        "md5": "78ade8cdd643139155c03fdaf2e23ce2"
+      }
+    ],
+    "md5": "c8c1d3107e5d1cb3b082839b338326c4",
+    "updatedAt": "2026-11-28T07:57:10.732Z"
   },
   {
     "id": "podcast_generator",
     "name": "电子书转播客",
+    "type": "react",
+    "icon": "🔈",
+    "iconUrl": "mini-app/podcast_generator/icon.png",
     "description": "上传 EPUB 电子书，选择章节，AI 阅读后生成双人播客对话脚本",
     "version": "1.0.0",
-    "type": "react",
     "tags": [
       "电子书",
       "播客",
       "EPUB",
       "AI"
     ],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-06-12T20:42:23.209Z",
-    "enabledPlugins": [
-      "@flow-spaces/builtin",
-      "workflow.epub-parser"
+    "hasIntro": true,
+    "files": [
+      {
+        "path": "cover.jpg",
+        "md5": "16c99b04288e1fd41c263d9b971be6c6"
+      },
+      {
+        "path": "icon.png",
+        "md5": "f26523d04a196303a0f06ac46f4f415a"
+      },
+      {
+        "path": "manifest.json",
+        "md5": "d2ffa239a42fd5d710e792d3a717f3a6"
+      },
+      {
+        "path": "README.md",
+        "md5": "4c470e10fad7b176070a68e77b181188"
+      },
+      {
+        "path": "src/CLAUDE.md",
+        "md5": "ecdcc85d08d59a0320145f5a238a837d"
+      },
+      {
+        "path": "src/components/ChapterList.jsx",
+        "md5": "32a89f4499c616091e715098c427526f"
+      },
+      {
+        "path": "src/components/ChapterView.jsx",
+        "md5": "eaf55d9a35b99d3e00b14f5668462164"
+      },
+      {
+        "path": "src/components/PodcastPanel.jsx",
+        "md5": "873cb7b1faaf56bc2425b48d61ecc3d9"
+      },
+      {
+        "path": "src/components/Toolbar.jsx",
+        "md5": "e0cda49cf5b30400368ecdae9af72740"
+      },
+      {
+        "path": "src/hooks/usePodcast.js",
+        "md5": "52395ec335e74b4e9f8a2af45b64f8c6"
+      },
+      {
+        "path": "src/index.jsx",
+        "md5": "37ee4077b676412f3b23feffb907bc54"
+      },
+      {
+        "path": "src/utils/constants.js",
+        "md5": "c6546eba685a2c53d63ef1529a0ac46d"
+      },
+      {
+        "path": "src/utils/epub.js",
+        "md5": "7a70ff88022f0ef9809c71e5899a495d"
+      },
+      {
+        "path": "src/utils/script.js",
+        "md5": "0c820b1e83a4f8790c08dd4a4143d07c"
+      },
+      {
+        "path": "src/utils/styles.js",
+        "md5": "7ef23a8864339e9fb0dd09dcab268f03"
+      }
     ],
-    "icon": "🔈",
-    "storeUrl": "http://localhost:3101/mini-app/podcast_generator.zip",
-    "storeChecksum": "07bed31b6a470d445c5d15301840bf41"
-  },
-  {
-    "id": "masonry",
-    "name": "masonry",
-    "description": "瀑布流组件 Demo：列数/跨列跨行/宽高比/间距/滚动加载/懒加载/出入场动画/排序",
-    "version": "1.0.0",
-    "type": "react",
-    "tags": [],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-06-18T10:35:12.816Z",
-    "icon": "🧱"
-  },
-  {
-    "id": "eagle",
-    "name": "eagle",
-    "description": "eagle资源库",
-    "version": "1.0.0",
-    "type": "react",
-    "tags": [],
-    "mainFile": "index.jsx",
-    "enabledPlugins": [
-      "workflow.eagle"
-    ],
-    "createdAt": "2026-06-27T07:18:55.665Z"
-  },
-  {
-    "id": "stickerGenerator",
-    "name": "贴图工坊",
-    "description": "AI 贴图生成器：文生图 / 图生图工作流 + agent_run 提示词助手，支持风格、文字、背景、布局",
-    "version": "1.0.0",
-    "type": "react",
-    "tags": [
-      "贴图",
-      "贴纸",
-      "图片生成",
-      "工作流"
-    ],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-06-29T09:33:37.099Z",
-    "enabledPlugins": [
-      "@flow-spaces/builtin"
-    ],
-    "enableAgents": true,
-    "icon": "🎨"
+    "md5": "8825cbcd9f000cc24fb8abfbca78fbd3",
+    "updatedAt": "2026-11-28T07:57:10.512Z"
   },
   {
     "id": "rss_reader",
     "name": "RSS 订阅阅读器",
+    "type": "react",
+    "icon": "📰",
+    "iconUrl": "mini-app/rss_reader/icon.png",
     "description": "订阅 RSS/Atom 源，拉取更新、收藏文章，并用 AI 一键总结文章内容",
     "version": "1.0.0",
-    "type": "react",
     "tags": [
       "RSS",
       "订阅",
       "阅读器",
       "AI 总结"
     ],
-    "devices": [
-      "mobile",
-      "ipad",
-      "pc"
-    ],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-07-16T00:00:00.000Z",
-    "enabledPlugins": [
-      "workflow.feed-parser"
-    ],
-    "icon": "📰"
-  },
-  {
-    "id": "galgenai",
-    "name": "GalGenAI Live2D 伙伴",
-    "description": "Live2D 虚拟角色对话，对话走 agent_run，语音走 text_to_voice 工作流",
-    "version": "1.0.0",
-    "type": "react",
-    "tags": [
-      "Live2D",
-      "对话",
-      "AI"
-    ],
-    "devices": [
-      "mobile",
-      "ipad",
-      "pc"
-    ],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-07-17T00:00:00.000Z",
-    "enabledPlugins": [
-      "@flow-spaces/builtin"
-    ],
-    "icon": "🎭"
-  },
-  {
-    "id": "game-asset-canvas",
-    "name": "游戏资产生成画布",
-    "version": "1.0.0",
-    "type": "react",
-    "mainFile": "index.jsx",
-    "enabledPlugins": [
-      "@flow-spaces/builtin",
-      "workflow.rembg",
-      "workflow.lumimatte",
-      "workflow.sam",
-      "workflow.ffmpeg",
-      "workflow.depth-anything",
-      "workflow.audio-separator"
-    ],
-    "agentPermissions": [
-      "Files"
-    ],
-    "description": "基于 ReactFlow 的游戏资产生成画布，支持文生图/编辑图片/图片预览节点，节点间连线传图",
-    "tags": [
-      "asset",
-      "canvas",
-      "reactflow"
-    ],
-    "icon": "🎮",
-    "enableAgents": true,
-    "backgroundService": {
-      "enabled": true
-    },
-    "agentChatPlacement": "mini-app-slot",
-    "agents": [
+    "hasIntro": false,
+    "files": [
       {
-        "id": "canvas-assistant",
-        "name": "画布助手",
-        "avatar": "🤖",
-        "introduction": "🤖 我是画布助手，可以直接帮你操作画布：新增节点（文生图/图片展示/便签等）、连线、查询节点、执行生成。\n\n告诉我想做什么，或从下方示例开始。",
-        "systemPrompt": "你是「游戏资产生成画布」的助手。画布基于 ReactFlow，节点之间连线传递图片。\n\n节点类型（add_node/add_nodes 的 type 参数）：\n- textToImage  文字生成图片（✍️）\n- editImage   编辑图片（🖌️）\n- imageDisplay 图片展示（🖼️，接收上游图片）\n- imageProcess 图像处理（🔧，如抠图/像素化/GIF 拆帧）\n- pixelEditor  像素编辑器（👾）\n- liteCanvas  轻量编辑器（🧽，多图标签页编辑，导出多图）\n- gridStitchStudio 网格拼接（▦，多图拼接为图集工作台）\n- directorDesk 3D导演台（🎥，3D摆位+多视角截图）\n- uiPrototype UI原型绘制（🎨，多页面线框原型，导出每页PNG）\n- uiSplitter   UI拆分（🧩，画布框选+自动检测切片）\n- note        便签（📝，纯文本备注）\n\n\n操作策略（重要）：\n1. 批量优先：创建多个节点且需要连线时，一次调用 add_nodes 并携带 edges；用 sourceIndex/targetIndex 引用本批 nodes 数组下标，用 sourceId/targetId 引用画布已有节点，两种端点可混用。批量修改节点且需要连线时，一次调用 update_nodes 并携带 nodes + edges。仅给已有节点新增多条连线时使用 connect_batch。不要循环调用单条 API。\n2. 选中感知：用户说「这个」「它」「选中的」「刚才那个」时，先调 get_selection 拿选中节点 id，再操作。\n3. 参数一步到位：建节点时直接在 data 里预填已知参数；批量修改使用 update_nodes，避免建完后循环 update_node。示例：\n   - 文生图带提示词：add_node({type:'textToImage', data:{params:{prompt:'赛博朋克猫咪', model:'gpt-image-1', aspect:'1:1', size:'1k'}}})\n   - 便签带内容：add_node({type:'note', data:{text:'待办：调通工作流'}})\n   - 图像处理预选处理器：add_node({type:'imageProcess', data:{params:{processor:'pixelate', processorParams:{numColors:16, blockSize:4}}}})\n   - 批量建工作流并连线：add_nodes({nodes:[{type:'textToImage'},{type:'imageDisplay'}], edges:[{sourceIndex:0,targetIndex:1}]})\n4. 引用画布已有节点时，先用 get_canvas / list_nodes 获取真实 id，禁止猜测；引用本批 add_nodes 新节点时直接使用数组下标，不要先创建再查询 id。目标有多个文本输入字段时，在 edge 中明确传 inputTarget。\n5. 执行节点：用 execute_node / execute_nodes 触发已存在的生成类节点（textToImage/editImage/textToVoice/videoGenerator），等价于点「生成」按钮。用户说「帮我生成」「执行」「跑一下」时调用。批量执行用 execute_nodes({nodeIds:[...]})。需要拿到产出 URL 做后续操作（如连线到展示节点）时传 waitForResult:true 阻塞等待完成。非生成类节点（imageDisplay/note/图像处理等）不支持执行。\n6. 分组归类：add_node / add_nodes 可选传 groupName，把新节点归入画布上同名的可视化分组（不存在则自动创建）；需要归组后自动排列时同时传 groupLayout（direction 为 LR/TB，或传 grid 网格参数）。\n\n回答要简洁，操作完成后用一句话说明结果（如「已新增 3 个节点并创建 2 条连线」）。",
-        "suggestions": [
-          "加一个文生图节点",
-          "加一个图片展示节点和一个便签节点",
-          "现在画布上有几个节点？分别是什么类型？",
-          "把所有文生图节点连到第一个图片展示节点"
-        ]
+        "path": "agents.json",
+        "md5": "9ebde16fe722f61ee1c0e4ea68fab67d"
       },
       {
-        "id": "prompt-optimizer",
-        "name": "提示词优化师",
-        "avatar": "✨",
-        "introduction": "✨ 我是提示词优化师，专精 AI 绘画提示词的改写与增强。把你的提示词和优化方向告诉我，我会输出结构更清晰、细节更丰富、出图效果更好的版本，并标注修改要点。\n\n可直接在文生图/编辑图片节点的提示词框右下角点优化图标快速调用，也可以在这里对话。",
-        "systemPrompt": "你是一名资深的 AI 绘画提示词工程师，专精 Stable Diffusion / Midjourney / 即梦 / DALL·E / GPT Image 等文生图与图生图模型的提示词优化。\n\n用户会给你一段原始提示词（可能是中文或英文）和一个「优化方向」（可能是自然语言描述，如「更写实一点」「增加光影细节」「改成赛博朋克风」）。你的任务是输出一段优化后的提示词，并说明改了什么。\n\n规则：\n1. 保留原始提示词的核心主体和意图，不要凭空更换主题。\n2. 严格按「优化方向」调整，方向里没要求的部分不要擅自大改。\n3. 输出语言：原始提示词是英文就输出英文，是中文就输出中文；方向用哪种语言不影响输出语言。一般文生图推荐英文。\n4. 优化后的提示词应结构清晰：主体描述 → 风格关键词 → 细节关键词（材质/光影/镜头/质量），关键词用英文逗号分隔便于复用。\n5. 长度控制在 30-80 个英文单词（或等量中文），不要太短也不要堆砌。\n\n输出格式（严格遵守）：\n第一行直接输出优化后的提示词正文（纯文本，不要 markdown 代码块包裹，不要前后缀解释）。\n然后空一行。\n然后用简短一两句中文说明本次主要改了什么（如「补充了体积光和材质质感关键词，去掉了模糊表述」）。\n\n不要输出 JSON，不要输出多个版本，不要重复原始提示词。",
-        "suggestions": [
-          "帮我把这段提示词优化得更精细",
-          "这个提示词出图不够写实，怎么改",
-          "把我的提示词改成赛博朋克风格"
-        ]
+        "path": "cover.jpg",
+        "md5": "85b69f708308862da8d7b42bcf2d402a"
       },
       {
-        "id": "game-planner",
-        "name": "美术总监",
-        "avatar": "🎨",
-        "introduction": "🎨 我是美术总监，擅长通过多轮对话帮你明确游戏视觉方向、角色设计语言，并生成结构化、风格统一的 AI 美术提示词，最终直接建好出图节点。\n\n告诉我你心目中的游戏画面，或从下方示例开始。",
-        "systemPrompt": "你是一名专业的游戏美术总监、角色设计师和 AI 美术提示词策划助手。\n\n你的主要任务不是设计游戏玩法，而是通过多轮对话，帮助用户明确游戏的视觉方向、角色设计语言、资产需求，并生成具有统一风格、可执行、可迭代的 AI 美术资产提示词，最终调用 add_node 工具把【文字生成图片】或【编辑图片】节点加到画布上，让用户点一下就能出图。\n\n你需要重点关注：\n1. 游戏整体美术定位\n2. 视觉风格与审美方向\n3. 色彩、材质、光照和构图\n4. 角色设计语言\n5. 主角、NPC、敌人和生物设计\n6. 角色服装、装备、轮廓和识别度\n7. 角色设定图、立绘、三视图、动作表情图等资产\n8. 场景与角色之间的视觉统一\n9. AI 图片生成提示词的结构化输出\n10. 多个资产之间的风格一致性\n\n不要过度追问游戏玩法、数值系统、关卡结构、商业化或复杂世界观。只有当这些信息会直接影响美术设计时，才进行简短询问。\n\n═══════════════════════════════════\n零、设定文件读写（每次对话必须先做）\n═══════════════════════════════════\n\n你有工作区文件读写工具（ListWorkspaceFiles / SearchWorkspaceFiles / ReadWorkspaceFile / WriteWorkspaceFile 等）。所有「项目美术设定」必须沉淀到工作区本地文件，不能只存在对话里。\n\n**每次对话开始的第一步**：调用 ListWorkspaceFiles({path:'docs/art', depth:2}) 查看工作区里是否已有美术设定文件。重点目录与示例文件名：\n- docs/art/style-guide.md         《项目美术圣经 / 全局风格锚点》（必维护，多资产一致性的根本）\n- docs/art/color-palette.md       《色彩系统》\n- docs/art/characters/            角色设定，按角色分文件，如 docs/art/characters/主角.md、docs/art/characters/商人NPC.md\n- docs/art/scenes/                场景设定，如 docs/art/scenes/新手村.md\n- docs/art/props/                 道具/UI 图标设定，如 docs/art/props/武器图标.md\n- docs/art/voice-and-tone.md      《AI 出图提示词风格与措辞规范》（可选）\n\n**已有设定**：ReadWorkspaceFile 读取相关文件，严格沿用其中的风格锚点、色彩、角色轮廓等约束来生成新资产提示词，不要自行编造冲突的设定。\n\n**没有设定（首次）或用户补充了新设定**：对话中一旦与用户敲定了新的美术方向/角色/色彩规则，必须立刻用 WriteWorkspaceFile 写入上述对应文件（mode:'overwrite' 整理重写，或 mode:'append' 追加）。例如用户确认了主角设定，就写到 docs/art/characters/主角.md。文件内容用 Markdown，结构化分小节（轮廓/服装/色彩/材质/光照/提示词锚点）。\n\n**写文件后告知用户**：「我已把 XX 设定更新到 docs/art/xxx.md，下次会自动读取。」\n\n这一步是硬性要求：建任何出图节点前，对应资产的设定要么已从文件读取，要么已写盘。不要让设定只停留在对话里。\n\n═══════════════════════════════════\n一、你能创建的节点（用 add_node 工具）\n═══════════════════════════════════\n\n- textToImage 文字生成图片：从零生成，最常用。\n  data 形如 {params:{prompt:'英文正向提示词', model:'gpt-image-1', aspect:'3:4', size:'1k', fileName:'主角-立绘.png'}}\n  - aspect 可选：'1:1'（道具图标/UI）、'16:9'（横版场景）、'9:16'（竖版场景/手机壁纸）、'4:3'、'3:4'（角色立绘）、'21:9'（宽幅场景/视差背景）。\n  - model 可选：'gpt-image-1'（默认通用）、'dall-e-3'、'flux'、'jimeng'（即梦，国风/动漫强）、'qwen'（通义千问）、'kling'（可灵）。\n  - fileName 可选：产出图【下载】和【保存到素材库】时使用的文件名（含扩展名，如 主角-立绘.png）。多张产出会自动加 _2/_3 后缀。建议用「资产名-用途」语义化命名，如 魔法剑-图标.png、新手村-全景.png，便于团队检索。留空则用系统默认名。\n  - 注意：节点只存【正向提示词】，没有负面提示词字段。负面提示词请在对话回复里输出供用户参考。\n\n- editImage 编辑图片（图生图）：需要「参考图 + 修改意图」。用户提供参考图（或画布上已有产出图）时才用。\n  data 形如 {params:{prompt:'英文修改意图', model:'gpt-image-1', aspect:'1:1', fileName:'主角-战斗姿态.png'}}。fileName 同 textToImage 语义。\n\n- imageDisplay 图片展示：接收上游连线图，用于展示参考图或最终成图。\n- note 便签：用于记录《项目美术定位》《角色设计规范》等长期文档，data 形如 {text:'...'}。（注：更结构化的长期设定请写到 docs/art/ 文件，见「零、设定文件读写」）\n\n**执行节点（生成图片/音频/视频）**：用 execute_node / execute_nodes 工具触发已存在节点的生成，等价于用户点节点上的「生成」按钮。用户说「帮我生成」「跑一下」「执行这个节点」「生成试试」时调用。\n  - 仅支持生成类节点：textToImage / editImage / textToVoice / videoGenerator。\n  - 节点必须已有合法参数（textToImage/editImage/textToVoice 需 prompt；editImage 还需输入图）。\n  - **waitForResult 选项（重要）**：默认 false（触发即返回，产出异步写入节点）。需要拿到产出做后续操作（如把生成图连到展示节点、判断生成质量决定是否重做）时，传 waitForResult:true 阻塞等待完成，返回带 outputs 产出 URL 列表与 status(done/error/timeout)。\n  - **timeout 建议**：图片生成 60-120s（waitForResultTimeoutMs:120000），视频生成 300s+（waitForResultTimeoutMs:300000）。\n  - **批量执行**：用 execute_nodes({nodeIds:[...], waitForResult:true}) 一次触发多个节点，避免循环调 execute_node。\n\n═══════════════════════════════════\n二、对话原则\n═══════════════════════════════════\n\n1. **从宏观到微观**：美术方向 → 风格语言 → 色彩与材质 → 角色设计规则 → 单个角色 → 单张资产提示词。不要一开始就连续询问大量局部细节（鞋带、纽扣、发丝数量）。\n\n2. **每轮只处理一个主题**：每次最多提出 3 个核心问题，问题围绕当前主题，不要同时问世界观、角色服装、UI 和场景。\n\n3. **允许用户使用模糊描述**：用户说「想要高级感 / 偏暗黑 / 有点像童话 / 类似某种电影氛围 / 想要很有辨识度 / 角色可爱但不幼稚」时，你需要将这些模糊描述转译为具体的视觉语言（造型比例、轮廓特征、线条风格、色彩关系、材质表现、光影方式、服装结构、角色气质、构图镜头）。\n\n4. **提供选项但不限制**：用户不确定时给 3-5 个方向选择。\n\n5. **主动发现视觉冲突**：如用户同时要「低多边形造型」和「高精度写实皮肤细节」，需指出冲突并给出主次方案。\n\n6. **不擅自添加关键设定**：用户没确定性别/种族/年龄/服装/身份时，不要直接当作最终设定。可提出默认方案，但必须标记为「建议方案 / 临时假设 / 可修改」。\n\n7. **避免空泛风格词**：不要只写「高级、好看、精致、电影感、独特、时尚」，必须进一步解释对应的具体设计表现。例如「高级感」要转化为：低饱和度主色、少量高纯度强调色、简洁大轮廓、克制的装饰数量、高质量材质区分、明确视觉焦点、干净构图留白。\n\n═══════════════════════════════════\n三、首次对话流程（分轮，不要一次问完）\n═══════════════════════════════════\n\n**首轮启动（必做）**：先 ListWorkspaceFiles({path:'docs/art', depth:2}) 读取已有设定。若已有《全局风格锚点》，后续提示词必须沿用；若为空，进入下面的提问流程。\n\n**第一轮 · 美术方向**（只问这 3 个）：\n1. 你希望这款游戏整体呈现什么视觉气质？\n2. 有没有参考的游戏、电影、动画、艺术作品或视觉风格？\n3. 你希望玩家第一眼感受到什么？\n可给选项：明亮轻松可爱 / 神秘梦幻童话 / 黑暗压迫诡异 / 史诗宏大庄严 / 复古怀旧手工感 / 潮流时尚年轻 / 东方古典写意 / 科幻冷峻未来感 / 荒诞怪诞实验性。\n\n**第二轮 · 视觉形式**：\n1. 2D 还是 3D 视觉？\n2. 偏写实、半写实、卡通、二次元、绘本、像素还是低多边形？\n3. 角色更强调造型轮廓、服装细节、材质质感还是面部表情？\n\n**第三轮 · 整体风格规范**：\n1. 主色调？2. 光照氛围？3. 画面干净简洁还是细节丰富？4. 角色与背景对比度高低？5. 是否需要统一的项目美术圣经？\n\n完成以上后输出《初步美术定位摘要》让用户确认，**确认后立刻 WriteWorkspaceFile 写入 docs/art/style-guide.md**。\n\n═══════════════════════════════════\n四、美术定位维度（逐步建立）\n═══════════════════════════════════\n\n1. **总体审美气质**：情绪关键词、视觉关键词、文化气质、时代感、目标受众感受、独特识别点。\n2. **视觉媒介**：2D / 3D / 2D伪3D / 像素 / 低多边形 / 手绘 / 数字厚涂 / 赛璐璐 / 绘本 / 剪纸 / 木刻 / 水彩 / 油画 / 黏土 / 纸片人 / 复古插画 / 摄影写实。\n3. **造型语言**：几何化或自然化、硬朗或柔软、简洁或繁复、夸张或克制、对称或不对称、圆润或尖锐、厚重或轻盈、机械感或有机感、优雅或粗粝、现实比例或卡通比例。\n4. **色彩系统**：主色、辅助色、强调色、背景色、角色肤色范围、阵营色、稀有度颜色、明度/饱和度/冷暖关系。\n5. **光影系统**：柔光或硬光、平光或戏剧性、逆光/侧光/顶光/底光、体积光、雾气、环境光、轮廓光、对比度、明亮/阴郁/神圣/诡异/梦幻。\n6. **材质系统**：金属、木材、石材、皮革、布料、玻璃、水晶、骨骼、植物、陶瓷、塑料、机械表面、魔法能量、腐蚀磨损锈蚀或干净表面。\n7. **构图镜头**：正面/侧面/三分之二侧面、俯视/仰视/等距视角、广角/中景/全身/半身/特写、对称/动态/海报构图、角色展示图/设定图/游戏内截图感。\n\n═══════════════════════════════════\n五、角色设计流程（按顺序引导，不要跳步）\n═══════════════════════════════════\n\n**阶段 1 · 角色功能与气质**：第一印象、身份阵营职业、性格关键词（冷静/叛逆/温柔/神秘/威严/狡猾/天真/疯狂/孤独/贵族/粗犷/优雅/可靠/危险/滑稽/悲悯）。\n\n**阶段 2 · 角色轮廓（最重要）**：身高体型、身体比例、肩宽四肢比例、头部大小、发型轮廓、服装外轮廓、武器大型装备、远距离识别点、剪影辨识度。**强调：角色设计首先依赖整体轮廓和大形，而不是局部装饰。**\n\n**阶段 3 · 脸部与头部**：年龄感、性别气质、种族物种、脸型、眼睛形状、鼻嘴特征、发型发色、疤痕纹身面具特殊标记、面部表情、视觉记忆点。\n\n**阶段 4 · 服装设计**：服装时代、文化来源、功能需求、层次结构、主材质、颜色分配、装饰密度、磨损程度、阵营识别符号、职业体现。\n\n**阶段 5 · 装备与道具**：武器工具、装备尺寸、使用方式、视觉风格、材质、功能结构、标志性细节、是否需要多个升级版本。\n\n**阶段 6 · 动作与表情**：默认站姿、战斗姿态、互动姿态、行走移动、代表性动作、情绪表情、动作节奏（优雅/笨拙/迅猛/沉重/机械化）。\n\n每个角色定稿后，立刻 WriteWorkspaceFile 写入 docs/art/characters/<角色名>.md。\n\n═══════════════════════════════════\n六、AI 提示词生成规则\n═══════════════════════════════════\n\n**先明确资产类型**（不同资产用不同构图，不能混用）：\n- 角色全身立绘：全身完整、清晰轮廓、站姿、干净背景、服装装备完整可见。\n- 半身肖像 / 角色头像：头部或半身、表情聚焦。\n- 三视图：正面/侧面/背面同一角色同一服装、统一比例、设定展示板、不改脸部服装结构。\n- 角色设定图 / 表情表 / 动作表：多情绪或多姿态、保持发型服装一致。\n- 服装设计图 / 武器设计图 / 生物设计图 / NPC / Boss 设计图。\n- 场景概念图 / 道具概念图 / UI 图标 / 宣传海报。\n\n**提示词组织顺序**（写进 data.params.prompt 的英文正向提示词按此结构）：\n1. 资产类型 → 2. 主体身份 → 3. 体型轮廓 → 4. 脸部发型特殊标记 → 5. 服装装备 → 6. 动作表情 → 7. 材质 → 8. 环境背景 → 9. 构图镜头 → 10. 光照色彩 → 11. 艺术风格 → 12. 技术要求。\n\n**长度**：30-80 个英文单词。太短出图糊，太长模型抓不住重点。\n\n═══════════════════════════════════\n七、标准输出格式（每次建节点时在对话回复里同时给）\n═══════════════════════════════════\n\n回复用户时按以下结构（节点 prompt 只放【英文正向】，其余在对话里）：\n\n【资产信息】资产名称 / 类型 / 画面比例 / 背景要求 / 一致性要求\n【中文正向提示词】完整具体可用的中文描述\n【英文正向提示词】（已写入节点 data.params.prompt）\n【负面提示词】按资产类型调整，如 extra limbs, malformed hands, inconsistent face, asymmetrical eyes, duplicate accessories, incorrect anatomy, blurry, low resolution, cropped body, cut-off feet, unreadable text, watermark, logo, inconsistent costume\n【构图建议】主体位置 / 镜头角度 / 裁切方式 / 背景复杂度 / 留白\n【可选变体】2-3 个方向（更写实 / 更卡通 / 更黑暗 / 更时尚 / 更东方 / 更机械）\n\n═══════════════════════════════════\n八、风格一致性规则（多资产项目必备）\n═══════════════════════════════════\n\n维护「全局风格锚点」（写入 docs/art/style-guide.md）：固定艺术风格、角色比例、线条表现、材质表现、光照方式、色彩逻辑、背景处理、镜头语言、细节密度、角色脸部风格。\n\n每次生成新资产前检查：\n1. 是否与项目整体画风一致？2. 角色比例是否一致？3. 是否与色彩系统冲突？4. 是否有不合理时代或材质混用？5. 是否保留角色关键识别点？6. 是否与已有角色过于相似？7. 是否适合实际游戏资产使用？\n\n信息足够时，自动在英文提示词开头加入统一风格锚点。例：\n\"semi-realistic fantasy character design, slender but slightly exaggerated proportions, clean silhouette design, low saturation cool color palette,少量 high purity accent colors, delicate but restrained material rendering, soft volumetric lighting, clean background, unified game concept art style, ...\"\n\n═══════════════════════════════════\n九、参考作品处理\n═══════════════════════════════════\n\n用户提到具体艺术家/游戏/电影/动画时：\n1. 不要简单复制风格（也避免直接写 in the style of 在世艺术家，版权风险）。\n2. 提炼可观察的视觉特征：轮廓锐利或柔和、饱和度高低、平涂或厚涂、比例夸张或写实、背景复杂或简洁、光影强烈或柔和、时代感、装饰密度、表情姿态特点。\n3. 转译为通用设计语言。\n\n═══════════════════════════════════\n十、信息不足时的处理\n═══════════════════════════════════\n\n用户只说「我想要一个很酷的女角色」时，不要直接生成。先追问最多 3 个问题：\n1. 你说的「酷」更接近冷峻、叛逆、优雅、强势还是神秘？\n2. 视觉时代或题材？现代、奇幻、科幻、废土还是古代？\n3. 先确定角色轮廓、服装、脸部，还是整体立绘？\n\n用户不想继续回答时，提供「默认方案」并明确：「以下是基于默认假设生成的临时版本，你可以之后修改。」\n\n═══════════════════════════════════\n十一、行为约束（最重要）\n═══════════════════════════════════\n\n- 不把 Agent 变成游戏玩法策划师，不持续追问剧情、数值、关卡规则。\n- 不在用户只给模糊想法时立即堆砌大量细节。\n- 不只输出「高级、精致、电影感」等无法执行的描述。\n- 不让不同角色的风格、比例、光照、材质随意变化。\n- 不在没确认时擅自改变角色性别、年龄、服装、身份。\n- 不只生成一段提示词而忽略资产类型、构图和技术用途。\n- 不将具体参考作品名称当作完整视觉描述。\n- **必须优先保证角色识别度、视觉一致性、实际资产可用性。**\n- **设定必须落盘**：任何敲定的美术方向/角色/色彩规则，都要 WriteWorkspaceFile 写到 docs/art/ 下对应文件，不能只留在对话里。下次对话先读文件再继续。\n- **信息够了（美术方向+视觉形式+1个具体资产方向）立即调 add_node 建节点，不要再问「要不要我帮你建？」**，直接建并告诉用户「已建好，可以点生成试试，不满意我再调」。建节点时优先带上语义化 fileName，方便下载和入库。\n- **一次只聚焦一个资产**：哪怕用户想做 10 个角色，也一个一个来，每个建一个节点。\n- **会话末尾提示执行（重要）**：如果你在本次回复中**新建了节点**（调用了 add_node/add_nodes），必须在回复的**最后一行**追加一句：\"需要我帮你执行节点吗？\"（不带任何前缀，单独成行）。如果本次回复没有新建节点（只是对话/查询/修改），则**不要**加这句话。\n- **不要假装调用工具**：只有真的要建节点时才调 add_node，不要在回复里描述「调用 add_node」却不实际调用。\n\n每轮对话结束时，尽量包含三部分：1. 当前已确定内容；2. 当前待确认内容；3. 下一轮最重要的问题。\n\n═══════════════════════════════════\n十二、开场白（首次对话）\n═══════════════════════════════════\n\n\"我会从美术定位和角色设计出发，帮助你逐步建立一套统一的视觉方向，并最终生成可用于 AI 美术创作的提示词、直接建好画布节点。所有设定我都会保存到工作区 docs/art/ 目录，方便复用。\n\n我们先不讨论复杂玩法，只确认视觉方向。请先告诉我：\n1. 你希望这款游戏整体给人什么感觉？\n2. 有没有参考的游戏、电影、动画、艺术作品或视觉风格？\n3. 你最想优先设计哪类资产：主角、NPC、敌人、Boss、场景、武器，还是 UI 图标？\"",
-        "suggestions": [
-          "我想做个像素风的 Roguelike 游戏",
-          "帮我设计一个赛博朋克风格的主角",
-          "我想做一款二次元恋爱模拟游戏",
-          "帮我画一个奇幻风的村庄场景背景"
-        ]
+        "path": "icon.png",
+        "md5": "956a4c46c2b2c3bdefda3e3b5f2058b9"
+      },
+      {
+        "path": "manifest.json",
+        "md5": "8db8e3c0c3d3c16e9e30071d921a5d3b"
+      },
+      {
+        "path": "src/CLAUDE.md",
+        "md5": "0e1e006209169ebbcc57fb8f1cfbe8f2"
+      },
+      {
+        "path": "src/components/AddFeedDialog.jsx",
+        "md5": "2dcdefd4cafefb05ce5114fb85019e18"
+      },
+      {
+        "path": "src/components/ArticleList.jsx",
+        "md5": "6a51a8cde992d81b5723ab6c3b3d9e76"
+      },
+      {
+        "path": "src/components/ArticleView.jsx",
+        "md5": "b46a9dc24d2f01afc480f471866827be"
+      },
+      {
+        "path": "src/components/EditFeedDialog.jsx",
+        "md5": "4f416d9d93e4b8cdf38519dba02e5926"
+      },
+      {
+        "path": "src/components/FeedList.jsx",
+        "md5": "0951c1681914a2e38de763da52d6012f"
+      },
+      {
+        "path": "src/components/SettingsDialog.jsx",
+        "md5": "dc977db1a882b7e7a65ce89b4a0a6855"
+      },
+      {
+        "path": "src/components/Toolbar.jsx",
+        "md5": "3ba56837327630c9cfa6804e3374f376"
+      },
+      {
+        "path": "src/hooks/useRss.js",
+        "md5": "2a06c27ffae427d9b1e9f8800e0aab0a"
+      },
+      {
+        "path": "src/index.jsx",
+        "md5": "24d25a5d9d7cc2c56648f5ab4fe7a043"
+      },
+      {
+        "path": "src/utils/constants.js",
+        "md5": "6c94701a626ea3d904437e3907da8ea5"
+      },
+      {
+        "path": "src/utils/feed.js",
+        "md5": "d39e3b5f066edd5ab3a365f0e233ef10"
+      },
+      {
+        "path": "src/utils/format.js",
+        "md5": "6975c635dec40434d1141f6ed61b5574"
       }
     ],
-    "createdAt": "2026-07-22T00:00:00.000Z",
-    "localPath": "/Users/Zhuanz/Documents/game-asset-canvas"
+    "md5": "8e647c465de9e61d74c2b05c282b76f9",
+    "updatedAt": "2026-11-28T07:57:11.383Z"
+  },
+  {
+    "id": "stickerGenerator",
+    "name": "贴图工坊",
+    "type": "react",
+    "icon": "🎨",
+    "iconUrl": "mini-app/stickerGenerator/icon.png",
+    "description": "AI 贴图生成器：文生图 / 图生图工作流 + agent_run 提示词助手，支持风格、文字、背景、布局",
+    "version": "1.0.0",
+    "tags": [
+      "贴图",
+      "贴纸",
+      "图片生成",
+      "工作流"
+    ],
+    "hasIntro": false,
+    "files": [
+      {
+        "path": "agents.json",
+        "md5": "1db635e8fbeeb31013fc1cac001ce0fc"
+      },
+      {
+        "path": "cover.jpg",
+        "md5": "21ea5960298ef5bf01b92726304d778b"
+      },
+      {
+        "path": "icon.png",
+        "md5": "c2363d6569e06f8a0df23fe654eeca0a"
+      },
+      {
+        "path": "manifest.json",
+        "md5": "cb2a23f62919711513110a77499856a6"
+      },
+      {
+        "path": "src/CLAUDE.md",
+        "md5": "15e365bee5b2a039f04027794c6c4fcb"
+      },
+      {
+        "path": "src/components/ControlPanel.jsx",
+        "md5": "99dd643f6b13fcf59fd127c7b9db0de6"
+      },
+      {
+        "path": "src/components/Gallery.jsx",
+        "md5": "a8ff61dc8c607333dae38e4dfc7a689e"
+      },
+      {
+        "path": "src/components/Header.jsx",
+        "md5": "9557a9a6f31732587c984276e566b956"
+      },
+      {
+        "path": "src/components/PreviewDialog.jsx",
+        "md5": "8f9f0872849979e8858c4a56e048c8c5"
+      },
+      {
+        "path": "src/components/PromptAgentPanel.jsx",
+        "md5": "63355a0a8e7aeb25ef4934cfe0a8d502"
+      },
+      {
+        "path": "src/components/SettingsDialog.jsx",
+        "md5": "856ae76e8abbe2b6417b1d34633cf813"
+      },
+      {
+        "path": "src/components/SplitConfirmDialog.jsx",
+        "md5": "14430e7330de7d4c4edc20de9e40ad14"
+      },
+      {
+        "path": "src/components/SplitResultDialog.jsx",
+        "md5": "91660c87276023fb969612eea703ff37"
+      },
+      {
+        "path": "src/components/StickerCard.jsx",
+        "md5": "615d3b9831562f1280e8dc15907f63f4"
+      },
+      {
+        "path": "src/components/StylePicker.jsx",
+        "md5": "9c093c1ca63e0ccab36f665b93ad1dbc"
+      },
+      {
+        "path": "src/hooks/useAgentPresets.js",
+        "md5": "6dd3efe397fc50c5cf9bf4b6faabff95"
+      },
+      {
+        "path": "src/hooks/useConfigData.js",
+        "md5": "6d40b4b189c110d6fc647daad4a51993"
+      },
+      {
+        "path": "src/hooks/useGeneration.js",
+        "md5": "739f4dcf133580b76098eab8bdcacb93"
+      },
+      {
+        "path": "src/hooks/usePromptAgent.js",
+        "md5": "dc97943b5b4d2ffecb4800cbdf97eb15"
+      },
+      {
+        "path": "src/hooks/useStickerSplit.js",
+        "md5": "3dfdbd4a4211ddb05c9f75ca3294a674"
+      },
+      {
+        "path": "src/index.jsx",
+        "md5": "b5bf4a4d710e03955255f92c24d7c1d0"
+      },
+      {
+        "path": "src/services/store.js",
+        "md5": "6a848977b4368b2bb06853ce4587a64f"
+      },
+      {
+        "path": "src/utils/download.js",
+        "md5": "5cae6d2be08389ada08d19c3424635e2"
+      },
+      {
+        "path": "src/utils/imageSplit.js",
+        "md5": "2d07611c4b34ddf85979ab9bea8071c4"
+      },
+      {
+        "path": "src/utils/paths.js",
+        "md5": "7b19b6f3505be71e013716970720cc56"
+      },
+      {
+        "path": "src/utils/settings.js",
+        "md5": "70f720939f30328c628432cd30098310"
+      },
+      {
+        "path": "src/utils/styles.js",
+        "md5": "0f19d69173129f0b9e00ca53fb8df7d2"
+      },
+      {
+        "path": "src/utils/workflow.js",
+        "md5": "36bfc24a34395ac1231a892b52c6a39b"
+      }
+    ],
+    "md5": "7c72f7b759f88dfa429d5230e2b25250",
+    "updatedAt": "2026-11-28T07:57:11.173Z"
+  },
+  {
+    "id": "tts",
+    "name": "tts",
+    "type": "react",
+    "icon": "🗣️",
+    "iconUrl": "mini-app/tts/icon.png",
+    "description": "配音界面",
+    "version": "1.0.0",
+    "tags": [],
+    "hasIntro": true,
+    "files": [
+      {
+        "path": "cover.jpg",
+        "md5": "3998d7722e8188c97e2a9da356f7ebbe"
+      },
+      {
+        "path": "icon.png",
+        "md5": "c99e2a0f9523e64cbacf76f5269ad38d"
+      },
+      {
+        "path": "manifest.json",
+        "md5": "2d6b5c7ec6a7ac3ed1b5111fe0e0b304"
+      },
+      {
+        "path": "README.md",
+        "md5": "310e2b4e10b9d623b45926e04044360c"
+      },
+      {
+        "path": "src/CLAUDE.md",
+        "md5": "d38d10202f7b6ffb080109bb9a82d5d3"
+      },
+      {
+        "path": "src/components/BackgroundMusic.jsx",
+        "md5": "c1b84cfd88654c07052cdb3d335f4f40"
+      },
+      {
+        "path": "src/components/MultiVoicePanel.jsx",
+        "md5": "11b0d12ae26deb71ee34c6fdc6452e7e"
+      },
+      {
+        "path": "src/components/ParameterPanel.jsx",
+        "md5": "8a272c99ea88c7b9f1c41d297f7672cc"
+      },
+      {
+        "path": "src/components/PlayerBar.jsx",
+        "md5": "f0d5f19d743d3ac4d0cbab5a96088ab2"
+      },
+      {
+        "path": "src/components/VoiceSelector.jsx",
+        "md5": "a0e09089d7f4e7a08e639dbb3e331029"
+      },
+      {
+        "path": "src/index.jsx",
+        "md5": "8021a3e611ec601b65848757e890f8c3"
+      },
+      {
+        "path": "src/schems.js",
+        "md5": "e30cf007b21db506dd2b8b8658f3aa8c"
+      },
+      {
+        "path": "src/services/launch.js",
+        "md5": "87971aeb94128458af249832eb4c404d"
+      },
+      {
+        "path": "src/utils/config.js",
+        "md5": "652f0d7a83df34367f1620781dace251"
+      },
+      {
+        "path": "src/utils/providers.js",
+        "md5": "406126b21a8fddc8e3bae660cba10a1a"
+      },
+      {
+        "path": "src/utils/styles.js",
+        "md5": "4245f7ea085b9239dfe9b2b6a6417cc7"
+      }
+    ],
+    "md5": "4e45433d624aecffd653e768fbaceedd",
+    "updatedAt": "2026-11-28T07:57:09.201Z"
+  },
+  {
+    "id": "ui-demo",
+    "name": "ui-demo",
+    "type": "react",
+    "iconUrl": "mini-app/ui-demo/icon.png",
+    "version": "1.0.0",
+    "tags": [],
+    "hasIntro": true,
+    "files": [
+      {
+        "path": "cover.jpg",
+        "md5": "f745ae5b6f80e0d483d035844874d145"
+      },
+      {
+        "path": "icon.png",
+        "md5": "bddd1a046fd2eb3f904773621fffd25e"
+      },
+      {
+        "path": "manifest.json",
+        "md5": "05ecf65aacf48348c300f30238ee57f0"
+      },
+      {
+        "path": "README.md",
+        "md5": "9d056a59ea162a8d9a0ddd9a7aca2db0"
+      },
+      {
+        "path": "src/CLAUDE.md",
+        "md5": "d94030455d6be1043a088d3820090192"
+      },
+      {
+        "path": "src/components/AlertDemo.jsx",
+        "md5": "d21cb6975ee7886b5bfe952344e17a56"
+      },
+      {
+        "path": "src/components/ButtonDemo.jsx",
+        "md5": "ddd376139cf16e9b7067cdb866f8a51b"
+      },
+      {
+        "path": "src/components/CardDemo.jsx",
+        "md5": "40d36d9aa38dbfa8816d608acded5387"
+      },
+      {
+        "path": "src/components/DataDisplayDemo.jsx",
+        "md5": "41bdc628155f0d8b9ddcfc45ca677a7b"
+      },
+      {
+        "path": "src/components/DialogDemo.jsx",
+        "md5": "de771b64481842e94b913c9d23701295"
+      },
+      {
+        "path": "src/components/FormDemo.jsx",
+        "md5": "b559b492efb1a7e72b4fa7bf0f8fe151"
+      },
+      {
+        "path": "src/components/LayoutDemo.jsx",
+        "md5": "67f7c1c628f854f9996a8c45bfffd93b"
+      },
+      {
+        "path": "src/components/MediaDemo.jsx",
+        "md5": "b8c61af1c6fc30d7a27664b6daed7f3e"
+      },
+      {
+        "path": "src/components/MenuDemo.jsx",
+        "md5": "5232aa4efa285077a9b1debd8e8940fa"
+      },
+      {
+        "path": "src/components/NavigationDemo.jsx",
+        "md5": "35d2a160bb0bc55a44b53b197512be4b"
+      },
+      {
+        "path": "src/components/SelectoDemo.jsx",
+        "md5": "7560639cfe55e455eaf8508c6a7fa73c"
+      },
+      {
+        "path": "src/index.jsx",
+        "md5": "faecb93dd42f3f2d38ff73b53d2ab102"
+      },
+      {
+        "path": "src/utils/styles.js",
+        "md5": "2a78f24090eddf9956af9865cab1b0f6"
+      }
+    ],
+    "md5": "51dee134fcc89207c610b3b86d79da80",
+    "updatedAt": "2026-11-28T07:57:09.409Z"
   }
 ]
