@@ -1,9 +1,13 @@
 {
   "id": "ai_music",
-  "name": "ai_music",
+  "name": "AI 音乐",
   "version": "1.0.0",
   "type": "react",
-  "tags": [],
+  "tags": [
+    "音乐",
+    "AI 生成",
+    "播放器"
+  ],
   "mainFile": "index.jsx",
   "createdAt": "2026-06-11T15:44:06.059Z",
   "agentConfigId": "49c45e3a-75be-4116-a1e3-b750e6466544",
@@ -34,5 +38,6 @@
   ],
   "icon": "🎵",
   "storeUrl": "http://localhost:3101/mini-app/ai_music.zip",
-  "storeChecksum": "7d51409b29d4b3568d93341630920604"
+  "storeChecksum": "7d51409b29d4b3568d93341630920604",
+  "description": "AI 音乐创作与播放：生成歌曲与歌词，内置音乐管家播放控制"
 }

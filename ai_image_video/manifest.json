@@ -1,9 +1,13 @@
 {
   "id": "ai_image_video",
-  "name": "ai_image_video",
+  "name": "AI 创作",
   "version": "1.0.0",
   "type": "react",
-  "tags": [],
+  "tags": [
+    "图像生成",
+    "视频生成",
+    "创作"
+  ],
   "enabledPlugins": [
     "workflow.aliyun-ai",
     "workflow.jimeng",
@@ -37,5 +41,6 @@
   ],
   "icon": "📷",
   "storeUrl": "http://localhost:3101/mini-app/ai_image_video.zip",
-  "storeChecksum": "9c82898687a2f83ffb1f6d9c461e8223"
+  "storeChecksum": "9c82898687a2f83ffb1f6d9c461e8223",
+  "description": "AI 图像视频创作台：文生图/图生图/图生视频一站式生成"
 }

@@ -1,10 +1,14 @@
 {
   "id": "eagle",
-  "name": "eagle",
-  "description": "eagle资源库",
+  "name": "Eagle 资源库",
+  "description": "对接本地 Eagle 素材库，浏览与检索图库资源",
   "version": "1.0.0",
   "type": "react",
-  "tags": [],
+  "tags": [
+    "Eagle",
+    "素材管理",
+    "资源库"
+  ],
   "mainFile": "index.jsx",
   "enabledPlugins": [
     "workflow.eagle"

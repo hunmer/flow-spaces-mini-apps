@@ -1,10 +1,14 @@
 {
   "id": "copywriting",
-  "name": "copywriting",
-  "description": "文案库",
+  "name": "文案库",
+  "description": "文案素材库：分类收藏灵感文案，一键取用",
   "version": "1.0.1",
   "type": "react",
-  "tags": [],
+  "tags": [
+    "文案",
+    "素材库",
+    "写作"
+  ],
   "mainFile": "index.jsx",
   "enabledPlugins": [
     "@flow-spaces/builtin"

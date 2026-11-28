@@ -1,9 +1,13 @@
 {
   "id": "tts",
-  "name": "tts",
+  "name": "TTS 配音",
   "version": "1.0.0",
   "type": "react",
-  "tags": [],
+  "tags": [
+    "语音",
+    "TTS",
+    "配音"
+  ],
   "mainFile": "index.jsx",
   "createdAt": "2026-06-08T05:18:45.999Z",
   "enabledPlugins": [
@@ -13,7 +17,7 @@
     "workflow.fetch"
   ],
   "agentConfigId": "f98bd9a7-ddda-4766-a6d1-59a94ed4f7e4",
-  "description": "配音界面",
+  "description": "文字转语音配音工作台，支持多引擎语音合成与音色试听",
   "icon": "🗣️",
   "avatarUrl": ""
 }

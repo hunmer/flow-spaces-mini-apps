@@ -1,14 +1,19 @@
 {
   "id": "database-demo",
-  "name": "database-demo",
+  "name": "数据库演示",
   "version": "1.0.0",
   "type": "react",
-  "tags": [],
+  "tags": [
+    "数据库",
+    "SQLite",
+    "演示"
+  ],
   "mainFile": "index.jsx",
   "createdAt": "2026-06-12T09:48:13.813Z",
   "icon": "💻",
   "storeUrl": "http://localhost:3101/mini-app/database-demo.zip",
   "storeChecksum": "7d6a04c98ef7150c7bea44966bf0228a",
   "backgroundUrl": "background.png",
-  "devices": []
+  "devices": [],
+  "description": "SQLite 数据库操作演示：建表、数据管理与 SQL 查询"
 }

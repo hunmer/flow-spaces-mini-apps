@@ -1,9 +1,13 @@
 {
   "id": "ui-demo",
-  "name": "ui-demo",
+  "name": "界面组件演示",
   "version": "1.0.0",
   "type": "react",
-  "tags": [],
+  "tags": [
+    "界面",
+    "组件",
+    "演示"
+  ],
   "mainFile": "index.jsx",
   "devices": [
     "mobile",
@@ -13,5 +17,6 @@
   "createdAt": "2026-06-11T06:56:26.095Z",
   "agentConfigId": "f98bd9a7-ddda-4766-a6d1-59a94ed4f7e4",
   "storeUrl": "http://localhost:3101/mini-app/ui-demo.zip",
-  "storeChecksum": "336f8cbb73552edb11faa3c232b963d5"
+  "storeChecksum": "336f8cbb73552edb11faa3c232b963d5",
+  "description": "响应式 UI 组件演示，覆盖手机/平板/桌面多端设备"
 }

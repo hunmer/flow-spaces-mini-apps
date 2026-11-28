@@ -1,74 +1,97 @@
 [
   {
     "id": "ai_image_video",
-    "name": "ai_image_video",
+    "name": "AI 创作",
     "type": "react",
     "icon": "📷",
     "iconUrl": "mini-app/ai_image_video/icon.png",
     "coverUrl": "mini-app/ai_image_video/cover.jpg",
+    "description": "AI 图像视频创作台：文生图/图生图/图生视频一站式生成",
     "version": "1.0.0",
-    "tags": [],
+    "tags": [
+      "图像生成",
+      "视频生成",
+      "创作"
+    ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "77a5afa40ecb76e92e812fb357cbd8f4",
-    "updatedAt": "2026-11-28T08:07:15.904Z"
+    "md5": "2914f15c179a1c2d1f7d7f68eba9a153",
+    "updatedAt": "2026-11-28T09:07:26.033Z"
   },
   {
     "id": "ai_music",
-    "name": "ai_music",
+    "name": "AI 音乐",
     "type": "react",
     "icon": "🎵",
     "iconUrl": "mini-app/ai_music/icon.png",
     "coverUrl": "mini-app/ai_music/cover.jpg",
+    "description": "AI 音乐创作与播放：生成歌曲与歌词，内置音乐管家播放控制",
     "version": "1.0.0",
-    "tags": [],
+    "tags": [
+      "音乐",
+      "AI 生成",
+      "播放器"
+    ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "040059fb17dedfe4d97a566df04a6ce6",
-    "updatedAt": "2026-11-28T08:07:15.895Z"
+    "md5": "239f369fcb32994c24fe68d938a2da2b",
+    "updatedAt": "2026-11-28T09:07:26.030Z"
   },
   {
     "id": "copywriting",
-    "name": "copywriting",
+    "name": "文案库",
     "type": "react",
     "icon": "✍️",
     "iconUrl": "mini-app/copywriting/icon.png",
     "coverUrl": "mini-app/copywriting/cover.jpg",
-    "description": "文案库",
+    "description": "文案素材库：分类收藏灵感文案，一键取用",
     "version": "1.0.1",
-    "tags": [],
+    "tags": [
+      "文案",
+      "素材库",
+      "写作"
+    ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "9dda7230c6c7a1d29f0316d8bfd923a6",
-    "updatedAt": "2026-11-28T08:07:15.901Z"
+    "md5": "4966aff5393a0fd6b471be8384b8d67c",
+    "updatedAt": "2026-11-28T09:07:26.032Z"
   },
   {
     "id": "database-demo",
-    "name": "database-demo",
+    "name": "数据库演示",
     "type": "react",
     "icon": "💻",
     "iconUrl": "mini-app/database-demo/icon.png",
     "coverUrl": "mini-app/database-demo/cover.jpg",
+    "description": "SQLite 数据库操作演示：建表、数据管理与 SQL 查询",
     "version": "1.0.0",
-    "tags": [],
+    "tags": [
+      "数据库",
+      "SQLite",
+      "演示"
+    ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "8b3651b367c07011243f37c129a21efb",
-    "updatedAt": "2026-11-28T08:07:15.898Z"
+    "md5": "5d1c06f80d72f31f91f279b0eb9ba30c",
+    "updatedAt": "2026-11-28T09:07:26.031Z"
   },
   {
     "id": "eagle",
-    "name": "eagle",
+    "name": "Eagle 资源库",
     "type": "react",
     "iconUrl": "mini-app/eagle/icon.png",
     "coverUrl": "mini-app/eagle/cover.jpg",
-    "description": "eagle资源库",
+    "description": "对接本地 Eagle 素材库，浏览与检索图库资源",
     "version": "1.0.0",
-    "tags": [],
+    "tags": [
+      "Eagle",
+      "素材管理",
+      "资源库"
+    ],
     "hasIntro": false,
     "hasDevelopment": false,
-    "md5": "504e99144a265b4160da2605348de398",
-    "updatedAt": "2026-11-28T08:07:15.915Z"
+    "md5": "1deea723351b123c58e1737a738158a3",
+    "updatedAt": "2026-11-28T09:07:26.035Z"
   },
   {
     "id": "galgenai",
@@ -91,18 +114,22 @@
   },
   {
     "id": "masonry",
-    "name": "masonry",
+    "name": "瀑布流布局",
     "type": "react",
     "icon": "🧱",
     "iconUrl": "mini-app/masonry/icon.png",
     "coverUrl": "mini-app/masonry/cover.jpg",
     "description": "瀑布流组件 Demo：列数/跨列跨行/宽高比/间距/滚动加载/懒加载/出入场动画/排序",
     "version": "1.0.0",
-    "tags": [],
+    "tags": [
+      "瀑布流",
+      "布局",
+      "组件"
+    ],
     "hasIntro": false,
     "hasDevelopment": false,
-    "md5": "2dcf112bfb7ad17301ae70dd8051363d",
-    "updatedAt": "2026-11-28T08:07:15.912Z"
+    "md5": "a110783476ab4dc2af66d84fb245c0cf",
+    "updatedAt": "2026-11-28T09:07:26.034Z"
   },
   {
     "id": "podcast_generator",
@@ -166,30 +193,39 @@
   },
   {
     "id": "tts",
-    "name": "tts",
+    "name": "TTS 配音",
     "type": "react",
     "icon": "🗣️",
     "iconUrl": "mini-app/tts/icon.png",
     "coverUrl": "mini-app/tts/cover.jpg",
-    "description": "配音界面",
+    "description": "文字转语音配音工作台，支持多引擎语音合成与音色试听",
     "version": "1.0.0",
-    "tags": [],
+    "tags": [
+      "语音",
+      "TTS",
+      "配音"
+    ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "e19f7c852e96a442fde50f457d753f82",
-    "updatedAt": "2026-11-28T08:07:15.889Z"
+    "md5": "f98a50786a68f9273f5dbc737882ed6f",
+    "updatedAt": "2026-11-28T09:07:26.028Z"
   },
   {
     "id": "ui-demo",
-    "name": "ui-demo",
+    "name": "界面组件演示",
     "type": "react",
     "iconUrl": "mini-app/ui-demo/icon.png",
     "coverUrl": "mini-app/ui-demo/cover.jpg",
+    "description": "响应式 UI 组件演示，覆盖手机/平板/桌面多端设备",
     "version": "1.0.0",
-    "tags": [],
+    "tags": [
+      "界面",
+      "组件",
+      "演示"
+    ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "622a9af437f68992ecc82b8b3cb24ea7",
-    "updatedAt": "2026-11-28T08:07:15.892Z"
+    "md5": "ea8f4a2c0987848e541d73ae835b6d81",
+    "updatedAt": "2026-11-28T09:07:26.029Z"
   }
 ]
