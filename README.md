@@ -42,4 +42,6 @@ node generate-index.mjs   # 或 pnpm build
 
 新增或调整外部应用只需修改并发布 `external-apps.json`，无需重新生成内部应用索引。外部仓库仍需发布 `manifest.json`、`files.json`、`checksums.json` 及清单引用的文件。同 ID 时外部配置优先。
 
-外部注册项可选 `iconUrl`、`hasIntro`、`hasDevelopment`，用于声明图标、README 及开发版入口；整体 MD5 读取外部仓库的 `checksums.json`，展示时不拉取 `files.json`。
+外部注册项可选 `iconUrl`、`coverUrl`、`hasIntro`、`hasDevelopment`，用于声明图标、封面、README 及开发版入口；整体 MD5 读取外部仓库的 `checksums.json`，展示时不拉取 `files.json`。
+
+服务端直接使用商店目录时，将本地注册信息写入 `runtime-index.json`（自动忽略），商店 `index.json` 始终由构建脚本维护，避免启动时丢失 `iconUrl`、`coverUrl` 等展示字段。

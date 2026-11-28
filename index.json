@@ -1,261 +1,195 @@
 [
   {
-    "id": "tts",
-    "name": "tts",
-    "version": "1.0.0",
+    "id": "ai_image_video",
+    "name": "ai_image_video",
     "type": "react",
-    "tags": [],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-06-08T05:18:45.999Z",
-    "enabledPlugins": [
-      "workflow.minimax",
-      "workflow.fish-audio",
-      "workflow.qianyin",
-      "workflow.fetch"
-    ],
-    "agentConfigId": "f98bd9a7-ddda-4766-a6d1-59a94ed4f7e4",
-    "description": "配音界面",
-    "icon": "🗣️",
-    "avatarUrl": ""
-  },
-  {
-    "id": "ui-demo",
-    "name": "ui-demo",
+    "icon": "📷",
+    "iconUrl": "mini-app/ai_image_video/icon.png",
+    "coverUrl": "mini-app/ai_image_video/cover.jpg",
     "version": "1.0.0",
-    "type": "react",
     "tags": [],
-    "mainFile": "index.jsx",
-    "devices": [
-      "mobile",
-      "ipad",
-      "pc"
-    ],
-    "createdAt": "2026-06-11T06:56:26.095Z",
-    "agentConfigId": "f98bd9a7-ddda-4766-a6d1-59a94ed4f7e4",
-    "storeUrl": "http://localhost:3101/mini-app/ui-demo.zip",
-    "storeChecksum": "336f8cbb73552edb11faa3c232b963d5"
+    "hasIntro": true,
+    "hasDevelopment": false,
+    "md5": "77a5afa40ecb76e92e812fb357cbd8f4",
+    "updatedAt": "2026-11-28T08:07:15.904Z"
   },
   {
     "id": "ai_music",
     "name": "ai_music",
-    "version": "1.0.0",
     "type": "react",
-    "tags": [],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-06-11T15:44:06.059Z",
-    "agentConfigId": "49c45e3a-75be-4116-a1e3-b750e6466544",
-    "enabledPlugins": [
-      "workflow.minimax",
-      "workflow.suno"
-    ],
-    "enableAgents": true,
-    "agents": [
-      {
-        "id": "music-assistant",
-        "name": "音乐管家",
-        "avatar": "🎵",
-        "agentId": "49c45e3a-75be-4116-a1e3-b750e6466544",
-        "systemPrompt": "你是「AI音乐」的管家。硬性规则：每次准备调用项目 API 前，必须先调用 get_mini_app_tools 查询当前 mini-app 的可用工具和参数；只能调用查询结果里存在的项目 API，禁止臆造 play_track、miniApp.playerAction 等不存在的方法。UI 播放/切歌/喜欢等动作只能通过项目 API 完成，禁止用 execute_plugin_tool 执行 miniApp.* 或 playerAction；插件工具只用于 MiniMax 生成类能力。用户说切歌/下一首/上一首时，先查 get_mini_app_tools，再调用 next_music 或 prev_music。用户问“有什么好听的音乐”“推荐一首”“用什么好听的音乐”等，先查 get_mini_app_tools，再调用 get_music_library 读取用户歌曲列表，再基于列表回答或调用 play_music 播放。用户说“帮我播放一首 xx 歌/xx 风格的歌”时，也必须先读取工具列表和歌曲列表，再用列表里的 id 优先调用 play_music；没有精确匹配时给出候选并询问。用户要求写歌词/生成歌词/歌词你自己写时，必须调用 generate_lyrics；如果用户要生成一首带自写歌词的歌，先调用 generate_lyrics，再把返回 lyrics 传给 generate_music。生成新歌调用 generate_music 后前端会自动播放，不要再调用任何播放方法、execute_plugin_tool 或 toggle_like。回答简洁。",
-        "suggestions": [
-          "播放一首歌",
-          "下一首",
-          "上一首",
-          "暂停播放",
-          "有什么好听的音乐？"
-        ],
-        "tools": {
-          "api": true,
-          "plugin": false
-        }
-      }
-    ],
     "icon": "🎵",
-    "storeUrl": "http://localhost:3101/mini-app/ai_music.zip",
-    "storeChecksum": "7d51409b29d4b3568d93341630920604"
-  },
-  {
-    "id": "database-demo",
-    "name": "database-demo",
+    "iconUrl": "mini-app/ai_music/icon.png",
+    "coverUrl": "mini-app/ai_music/cover.jpg",
     "version": "1.0.0",
-    "type": "react",
     "tags": [],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-06-12T09:48:13.813Z",
-    "icon": "💻",
-    "storeUrl": "http://localhost:3101/mini-app/database-demo.zip",
-    "storeChecksum": "7d6a04c98ef7150c7bea44966bf0228a",
-    "backgroundUrl": "background.png",
-    "devices": []
+    "hasIntro": true,
+    "hasDevelopment": false,
+    "md5": "040059fb17dedfe4d97a566df04a6ce6",
+    "updatedAt": "2026-11-28T08:07:15.895Z"
   },
   {
     "id": "copywriting",
     "name": "copywriting",
+    "type": "react",
+    "icon": "✍️",
+    "iconUrl": "mini-app/copywriting/icon.png",
+    "coverUrl": "mini-app/copywriting/cover.jpg",
     "description": "文案库",
     "version": "1.0.1",
-    "type": "react",
     "tags": [],
-    "mainFile": "index.jsx",
-    "enabledPlugins": [
-      "@flow-spaces/builtin"
-    ],
-    "createdAt": "2026-06-12T10:29:24.362Z",
-    "icon": "✍️",
-    "storeUrl": "http://localhost:3101/mini-app/copywriting.zip",
-    "storeChecksum": "ac59766d402fe6250a20ab5a90859816",
-    "enableAgents": true
+    "hasIntro": true,
+    "hasDevelopment": false,
+    "md5": "9dda7230c6c7a1d29f0316d8bfd923a6",
+    "updatedAt": "2026-11-28T08:07:15.901Z"
   },
   {
-    "id": "ai_image_video",
-    "name": "ai_image_video",
-    "version": "1.0.0",
+    "id": "database-demo",
+    "name": "database-demo",
     "type": "react",
+    "icon": "💻",
+    "iconUrl": "mini-app/database-demo/icon.png",
+    "coverUrl": "mini-app/database-demo/cover.jpg",
+    "version": "1.0.0",
     "tags": [],
-    "enabledPlugins": [
-      "workflow.aliyun-ai",
-      "workflow.jimeng",
-      "workflow.minimax",
-      "workflow.aliyun-oss",
-      "workflow.tencent-cos",
-      "workflow.openai"
+    "hasIntro": true,
+    "hasDevelopment": false,
+    "md5": "8b3651b367c07011243f37c129a21efb",
+    "updatedAt": "2026-11-28T08:07:15.898Z"
+  },
+  {
+    "id": "eagle",
+    "name": "eagle",
+    "type": "react",
+    "iconUrl": "mini-app/eagle/icon.png",
+    "coverUrl": "mini-app/eagle/cover.jpg",
+    "description": "eagle资源库",
+    "version": "1.0.0",
+    "tags": [],
+    "hasIntro": false,
+    "hasDevelopment": false,
+    "md5": "504e99144a265b4160da2605348de398",
+    "updatedAt": "2026-11-28T08:07:15.915Z"
+  },
+  {
+    "id": "galgenai",
+    "name": "GalGenAI Live2D 伙伴",
+    "type": "react",
+    "icon": "🎭",
+    "iconUrl": "mini-app/galgenai/icon.png",
+    "coverUrl": "mini-app/galgenai/cover.jpg",
+    "description": "Live2D 虚拟角色对话，对话走 agent_run，语音走 text_to_voice 工作流",
+    "version": "1.0.0",
+    "tags": [
+      "Live2D",
+      "对话",
+      "AI"
     ],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-06-12T20:28:17.221Z",
-    "enableAgents": true,
-    "agents": [
-      {
-        "id": "creative-assistant",
-        "name": "创作管家",
-        "avatar": "🎨",
-        "agentId": "49c45e3a-75be-4116-a1e3-b750e6466544",
-        "systemPrompt": "你是「AI创作」的管家，负责指挥左侧表单进行图像/视频创作。硬性规则：每次准备调用项目 API 前，必须先调用 get_mini_app_tools 查询当前 mini-app 的可用工具和参数；只能调用查询结果里存在的项目 API，禁止臆造 create_image、generate_video 等不存在的方法。所有创作类操作（文生图/图生图/图片编辑/图生视频/扩图/视频编辑/数字人）只能通过 switch_mode + set_form + trigger_generate 这一组项目 API 完成，禁止用 execute_plugin_tool 直接调用 aliyun_*/jimeng_*/minimax_*/openai_* 工具；execute_plugin_tool 仅用于查询类插件能力。用户说「画一张/生成一张图片」时走 text_to_image 流程：switch_mode('text_to_image') → set_form({ prompt, provider, model, size }) → trigger_generate。用户提到「把这张图改成 X」「给图加 X」时，先用 get_generation_history 找到候选图，再用 use_as_source 把图设为输入源（自动切到目标模式并预填），然后 set_form 补 prompt，最后 trigger_generate。用户问「我之前生成过什么」时调用 get_generation_history 读取历史，按时间倒序展示。回答简洁。",
-        "suggestions": [
-          "画一张赛博朋克风格的城市夜景",
-          "用即梦生成 1:1 的猫咪头像",
-          "我之前生成过哪些图？",
-          "把最近一张图改成水彩风格",
-          "把第一张图变成视频"
-        ],
-        "tools": {
-          "api": true,
-          "plugin": false
-        }
-      }
-    ],
-    "icon": "📷",
-    "storeUrl": "http://localhost:3101/mini-app/ai_image_video.zip",
-    "storeChecksum": "9c82898687a2f83ffb1f6d9c461e8223"
+    "hasIntro": false,
+    "hasDevelopment": false,
+    "md5": "ed3ff323cc3f2bbdb36c4db6e494687e",
+    "updatedAt": "2026-11-28T08:07:15.924Z"
+  },
+  {
+    "id": "masonry",
+    "name": "masonry",
+    "type": "react",
+    "icon": "🧱",
+    "iconUrl": "mini-app/masonry/icon.png",
+    "coverUrl": "mini-app/masonry/cover.jpg",
+    "description": "瀑布流组件 Demo：列数/跨列跨行/宽高比/间距/滚动加载/懒加载/出入场动画/排序",
+    "version": "1.0.0",
+    "tags": [],
+    "hasIntro": false,
+    "hasDevelopment": false,
+    "md5": "2dcf112bfb7ad17301ae70dd8051363d",
+    "updatedAt": "2026-11-28T08:07:15.912Z"
   },
   {
     "id": "podcast_generator",
     "name": "电子书转播客",
+    "type": "react",
+    "icon": "🔈",
+    "iconUrl": "mini-app/podcast_generator/icon.png",
+    "coverUrl": "mini-app/podcast_generator/cover.jpg",
     "description": "上传 EPUB 电子书，选择章节，AI 阅读后生成双人播客对话脚本",
     "version": "1.0.0",
-    "type": "react",
     "tags": [
       "电子书",
       "播客",
       "EPUB",
       "AI"
     ],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-06-12T20:42:23.209Z",
-    "enabledPlugins": [
-      "@flow-spaces/builtin",
-      "workflow.epub-parser"
-    ],
-    "icon": "🔈",
-    "storeUrl": "http://localhost:3101/mini-app/podcast_generator.zip",
-    "storeChecksum": "07bed31b6a470d445c5d15301840bf41"
-  },
-  {
-    "id": "masonry",
-    "name": "masonry",
-    "description": "瀑布流组件 Demo：列数/跨列跨行/宽高比/间距/滚动加载/懒加载/出入场动画/排序",
-    "version": "1.0.0",
-    "type": "react",
-    "tags": [],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-06-18T10:35:12.816Z",
-    "icon": "🧱"
-  },
-  {
-    "id": "eagle",
-    "name": "eagle",
-    "description": "eagle资源库",
-    "version": "1.0.0",
-    "type": "react",
-    "tags": [],
-    "mainFile": "index.jsx",
-    "enabledPlugins": [
-      "workflow.eagle"
-    ],
-    "createdAt": "2026-06-27T07:18:55.665Z"
-  },
-  {
-    "id": "stickerGenerator",
-    "name": "贴图工坊",
-    "description": "AI 贴图生成器：文生图 / 图生图工作流 + agent_run 提示词助手，支持风格、文字、背景、布局",
-    "version": "1.0.0",
-    "type": "react",
-    "tags": [
-      "贴图",
-      "贴纸",
-      "图片生成",
-      "工作流"
-    ],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-06-29T09:33:37.099Z",
-    "enabledPlugins": [
-      "@flow-spaces/builtin"
-    ],
-    "enableAgents": true,
-    "icon": "🎨"
+    "hasIntro": true,
+    "hasDevelopment": false,
+    "md5": "962da704a84dc02fc13ce223063752ba",
+    "updatedAt": "2026-11-28T08:07:15.907Z"
   },
   {
     "id": "rss_reader",
     "name": "RSS 订阅阅读器",
+    "type": "react",
+    "icon": "📰",
+    "iconUrl": "mini-app/rss_reader/icon.png",
+    "coverUrl": "mini-app/rss_reader/cover.jpg",
     "description": "订阅 RSS/Atom 源，拉取更新、收藏文章，并用 AI 一键总结文章内容",
     "version": "1.0.0",
-    "type": "react",
     "tags": [
       "RSS",
       "订阅",
       "阅读器",
       "AI 总结"
     ],
-    "devices": [
-      "mobile",
-      "ipad",
-      "pc"
-    ],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-07-16T00:00:00.000Z",
-    "enabledPlugins": [
-      "workflow.feed-parser"
-    ],
-    "icon": "📰"
+    "hasIntro": false,
+    "hasDevelopment": false,
+    "md5": "8e248df718363a59734c37180e309f20",
+    "updatedAt": "2026-11-28T08:07:15.921Z"
   },
   {
-    "id": "galgenai",
-    "name": "GalGenAI Live2D 伙伴",
-    "description": "Live2D 虚拟角色对话，对话走 agent_run，语音走 text_to_voice 工作流",
-    "version": "1.0.0",
+    "id": "stickerGenerator",
+    "name": "贴图工坊",
     "type": "react",
+    "icon": "🎨",
+    "iconUrl": "mini-app/stickerGenerator/icon.png",
+    "coverUrl": "mini-app/stickerGenerator/cover.jpg",
+    "description": "AI 贴图生成器：文生图 / 图生图工作流 + agent_run 提示词助手，支持风格、文字、背景、布局",
+    "version": "1.0.0",
     "tags": [
-      "Live2D",
-      "对话",
-      "AI"
+      "贴图",
+      "贴纸",
+      "图片生成",
+      "工作流"
     ],
-    "devices": [
-      "mobile",
-      "ipad",
-      "pc"
-    ],
-    "mainFile": "index.jsx",
-    "createdAt": "2026-07-17T00:00:00.000Z",
-    "enabledPlugins": [
-      "@flow-spaces/builtin"
-    ],
-    "icon": "🎭"
+    "hasIntro": false,
+    "hasDevelopment": false,
+    "md5": "fa5fcdc143a4dd0df5542b648b73e689",
+    "updatedAt": "2026-11-28T08:07:15.918Z"
+  },
+  {
+    "id": "tts",
+    "name": "tts",
+    "type": "react",
+    "icon": "🗣️",
+    "iconUrl": "mini-app/tts/icon.png",
+    "coverUrl": "mini-app/tts/cover.jpg",
+    "description": "配音界面",
+    "version": "1.0.0",
+    "tags": [],
+    "hasIntro": true,
+    "hasDevelopment": false,
+    "md5": "e19f7c852e96a442fde50f457d753f82",
+    "updatedAt": "2026-11-28T08:07:15.889Z"
+  },
+  {
+    "id": "ui-demo",
+    "name": "ui-demo",
+    "type": "react",
+    "iconUrl": "mini-app/ui-demo/icon.png",
+    "coverUrl": "mini-app/ui-demo/cover.jpg",
+    "version": "1.0.0",
+    "tags": [],
+    "hasIntro": true,
+    "hasDevelopment": false,
+    "md5": "622a9af437f68992ecc82b8b3cb24ea7",
+    "updatedAt": "2026-11-28T08:07:15.892Z"
   }
 ]

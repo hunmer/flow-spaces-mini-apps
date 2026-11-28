@@ -5,6 +5,7 @@
     "branch": "main",
     "iconUrl": "icon.png",
     "hasIntro": true,
-    "hasDevelopment": true
+    "hasDevelopment": true,
+    "coverUrl": "cover.jpg"
   }
 ]

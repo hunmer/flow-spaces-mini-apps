@@ -9,3 +9,5 @@ launch-times.json
 # game-asset-canvas vendor spritesheets (generated, ~700MB)
 game-asset-canvas/src/vendor/Universal-LPC-Spritesheet-Character-Generator/spritesheets/
 game-asset-canvas/src/vendor/.tmp-lpc-cdp/
+
+runtime-index.json
