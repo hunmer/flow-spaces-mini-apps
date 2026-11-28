@@ -5,6 +5,7 @@
     "type": "react",
     "icon": "📷",
     "iconUrl": "mini-app/ai_image_video/icon.png",
+    "coverUrl": "mini-app/ai_image_video/cover.jpg",
     "version": "1.0.0",
     "tags": [],
     "hasIntro": true,
@@ -19,7 +20,7 @@
       },
       {
         "path": "icon.png",
-        "md5": "c2c6d65ee5e5989a024236a23473460a"
+        "md5": "fa8b75281b0e1a79ff2be1c07f291987"
       },
       {
         "path": "manifest.json",
@@ -82,8 +83,8 @@
         "md5": "2b8ceab498c0a6f973b3976426b92cad"
       }
     ],
-    "md5": "dcc4bf2e16bc968d2a6cf4625fc6c9dc",
-    "updatedAt": "2026-11-28T07:57:10.292Z"
+    "md5": "77a5afa40ecb76e92e812fb357cbd8f4",
+    "updatedAt": "2026-11-28T08:07:15.904Z"
   },
   {
     "id": "ai_music",
@@ -91,6 +92,7 @@
     "type": "react",
     "icon": "🎵",
     "iconUrl": "mini-app/ai_music/icon.png",
+    "coverUrl": "mini-app/ai_music/cover.jpg",
     "version": "1.0.0",
     "tags": [],
     "hasIntro": true,
@@ -109,7 +111,7 @@
       },
       {
         "path": "icon.png",
-        "md5": "cbb5ee0893f39ec2fc531cac958baea4"
+        "md5": "f8c5141bbeaa773c60e507b082325237"
       },
       {
         "path": "manifest.json",
@@ -168,8 +170,8 @@
         "md5": "9040e632d69736683b76fe1db566dd29"
       }
     ],
-    "md5": "ce56d61292638118c782dd75a40f1c3e",
-    "updatedAt": "2026-11-28T07:57:09.629Z"
+    "md5": "040059fb17dedfe4d97a566df04a6ce6",
+    "updatedAt": "2026-11-28T08:07:15.895Z"
   },
   {
     "id": "copywriting",
@@ -177,6 +179,7 @@
     "type": "react",
     "icon": "✍️",
     "iconUrl": "mini-app/copywriting/icon.png",
+    "coverUrl": "mini-app/copywriting/cover.jpg",
     "description": "文案库",
     "version": "1.0.1",
     "tags": [],
@@ -192,7 +195,7 @@
       },
       {
         "path": "icon.png",
-        "md5": "d5a5d1e9a0b921deeecd0c1a8b1b4585"
+        "md5": "cbcffee7fc667e4abba2a0da7285d8e6"
       },
       {
         "path": "manifest.json",
@@ -307,8 +310,8 @@
         "md5": "bff643d3af9f01a65ca50ee6a8a78fc3"
       }
     ],
-    "md5": "b61cfab7b7fe700e1540e06e3ea89f3c",
-    "updatedAt": "2026-11-28T07:57:10.067Z"
+    "md5": "9dda7230c6c7a1d29f0316d8bfd923a6",
+    "updatedAt": "2026-11-28T08:07:15.901Z"
   },
   {
     "id": "database-demo",
@@ -316,6 +319,7 @@
     "type": "react",
     "icon": "💻",
     "iconUrl": "mini-app/database-demo/icon.png",
+    "coverUrl": "mini-app/database-demo/cover.jpg",
     "version": "1.0.0",
     "tags": [],
     "hasIntro": true,
@@ -330,7 +334,7 @@
       },
       {
         "path": "icon.png",
-        "md5": "b8897b2013587754e07f03629c870c1c"
+        "md5": "0fbf31ca01df5fa7474651b2f4bace58"
       },
       {
         "path": "manifest.json",
@@ -381,14 +385,15 @@
         "md5": "40b8fb7a1f9aba7edd88144c38587cc5"
       }
     ],
-    "md5": "bfe1a32e7866b940f9987921ba223aa0",
-    "updatedAt": "2026-11-28T07:57:09.840Z"
+    "md5": "8b3651b367c07011243f37c129a21efb",
+    "updatedAt": "2026-11-28T08:07:15.898Z"
   },
   {
     "id": "eagle",
     "name": "eagle",
     "type": "react",
     "iconUrl": "mini-app/eagle/icon.png",
+    "coverUrl": "mini-app/eagle/cover.jpg",
     "description": "eagle资源库",
     "version": "1.0.0",
     "tags": [],
@@ -400,7 +405,7 @@
       },
       {
         "path": "icon.png",
-        "md5": "565c9d961b17f2724b3e5b47406854a8"
+        "md5": "e89b5cd88758b5e6fcc7b61c514c33c0"
       },
       {
         "path": "manifest.json",
@@ -427,8 +432,8 @@
         "md5": "1c29755cce4d50a6aa5c956a01d37926"
       }
     ],
-    "md5": "c0f7c864069690c8ec2fb8a268a561e8",
-    "updatedAt": "2026-11-28T07:57:10.952Z"
+    "md5": "504e99144a265b4160da2605348de398",
+    "updatedAt": "2026-11-28T08:07:15.915Z"
   },
   {
     "id": "galgenai",
@@ -436,6 +441,7 @@
     "type": "react",
     "icon": "🎭",
     "iconUrl": "mini-app/galgenai/icon.png",
+    "coverUrl": "mini-app/galgenai/cover.jpg",
     "description": "Live2D 虚拟角色对话，对话走 agent_run，语音走 text_to_voice 工作流",
     "version": "1.0.0",
     "tags": [
@@ -455,7 +461,7 @@
       },
       {
         "path": "icon.png",
-        "md5": "94d97fe04448b8c970da68144d0a6cd0"
+        "md5": "7371aaa1edcc70315489b6cac2086f82"
       },
       {
         "path": "manifest.json",
@@ -522,8 +528,8 @@
         "md5": "a7644b288cc2a898e7935a7007b3ea89"
       }
     ],
-    "md5": "053d0498cc531503e74fb965a23eb348",
-    "updatedAt": "2026-11-28T07:57:11.597Z"
+    "md5": "ed3ff323cc3f2bbdb36c4db6e494687e",
+    "updatedAt": "2026-11-28T08:07:15.924Z"
   },
   {
     "id": "masonry",
@@ -531,6 +537,7 @@
     "type": "react",
     "icon": "🧱",
     "iconUrl": "mini-app/masonry/icon.png",
+    "coverUrl": "mini-app/masonry/cover.jpg",
     "description": "瀑布流组件 Demo：列数/跨列跨行/宽高比/间距/滚动加载/懒加载/出入场动画/排序",
     "version": "1.0.0",
     "tags": [],
@@ -542,7 +549,7 @@
       },
       {
         "path": "icon.png",
-        "md5": "7ee4567a935c5bd7cd414c29f0e8d9d4"
+        "md5": "7e952d557229a1a3d0edc05e59ddf995"
       },
       {
         "path": "manifest.json",
@@ -557,8 +564,8 @@
         "md5": "78ade8cdd643139155c03fdaf2e23ce2"
       }
     ],
-    "md5": "c8c1d3107e5d1cb3b082839b338326c4",
-    "updatedAt": "2026-11-28T07:57:10.732Z"
+    "md5": "2dcf112bfb7ad17301ae70dd8051363d",
+    "updatedAt": "2026-11-28T08:07:15.912Z"
   },
   {
     "id": "podcast_generator",
@@ -566,6 +573,7 @@
     "type": "react",
     "icon": "🔈",
     "iconUrl": "mini-app/podcast_generator/icon.png",
+    "coverUrl": "mini-app/podcast_generator/cover.jpg",
     "description": "上传 EPUB 电子书，选择章节，AI 阅读后生成双人播客对话脚本",
     "version": "1.0.0",
     "tags": [
@@ -582,7 +590,7 @@
       },
       {
         "path": "icon.png",
-        "md5": "f26523d04a196303a0f06ac46f4f415a"
+        "md5": "81fa9a7b5b52c3ce0ee14580874d7bdb"
       },
       {
         "path": "manifest.json",
@@ -637,8 +645,8 @@
         "md5": "7ef23a8864339e9fb0dd09dcab268f03"
       }
     ],
-    "md5": "8825cbcd9f000cc24fb8abfbca78fbd3",
-    "updatedAt": "2026-11-28T07:57:10.512Z"
+    "md5": "962da704a84dc02fc13ce223063752ba",
+    "updatedAt": "2026-11-28T08:07:15.907Z"
   },
   {
     "id": "rss_reader",
@@ -646,6 +654,7 @@
     "type": "react",
     "icon": "📰",
     "iconUrl": "mini-app/rss_reader/icon.png",
+    "coverUrl": "mini-app/rss_reader/cover.jpg",
     "description": "订阅 RSS/Atom 源，拉取更新、收藏文章，并用 AI 一键总结文章内容",
     "version": "1.0.0",
     "tags": [
@@ -666,7 +675,7 @@
       },
       {
         "path": "icon.png",
-        "md5": "956a4c46c2b2c3bdefda3e3b5f2058b9"
+        "md5": "b2eb20dd1537d2a8eb7ce66ac1fe1f62"
       },
       {
         "path": "manifest.json",
@@ -725,8 +734,8 @@
         "md5": "6975c635dec40434d1141f6ed61b5574"
       }
     ],
-    "md5": "8e647c465de9e61d74c2b05c282b76f9",
-    "updatedAt": "2026-11-28T07:57:11.383Z"
+    "md5": "8e248df718363a59734c37180e309f20",
+    "updatedAt": "2026-11-28T08:07:15.921Z"
   },
   {
     "id": "stickerGenerator",
@@ -734,6 +743,7 @@
     "type": "react",
     "icon": "🎨",
     "iconUrl": "mini-app/stickerGenerator/icon.png",
+    "coverUrl": "mini-app/stickerGenerator/cover.jpg",
     "description": "AI 贴图生成器：文生图 / 图生图工作流 + agent_run 提示词助手，支持风格、文字、背景、布局",
     "version": "1.0.0",
     "tags": [
@@ -754,7 +764,7 @@
       },
       {
         "path": "icon.png",
-        "md5": "c2363d6569e06f8a0df23fe654eeca0a"
+        "md5": "8f252bee4d4c4bfb1a52241c255640a1"
       },
       {
         "path": "manifest.json",
@@ -857,8 +867,8 @@
         "md5": "36bfc24a34395ac1231a892b52c6a39b"
       }
     ],
-    "md5": "7c72f7b759f88dfa429d5230e2b25250",
-    "updatedAt": "2026-11-28T07:57:11.173Z"
+    "md5": "fa5fcdc143a4dd0df5542b648b73e689",
+    "updatedAt": "2026-11-28T08:07:15.918Z"
   },
   {
     "id": "tts",
@@ -866,6 +876,7 @@
     "type": "react",
     "icon": "🗣️",
     "iconUrl": "mini-app/tts/icon.png",
+    "coverUrl": "mini-app/tts/cover.jpg",
     "description": "配音界面",
     "version": "1.0.0",
     "tags": [],
@@ -877,7 +888,7 @@
       },
       {
         "path": "icon.png",
-        "md5": "c99e2a0f9523e64cbacf76f5269ad38d"
+        "md5": "2153b2b4a3443602bbe1ba60101dec73"
       },
       {
         "path": "manifest.json",
@@ -936,14 +947,15 @@
         "md5": "4245f7ea085b9239dfe9b2b6a6417cc7"
       }
     ],
-    "md5": "4e45433d624aecffd653e768fbaceedd",
-    "updatedAt": "2026-11-28T07:57:09.201Z"
+    "md5": "e19f7c852e96a442fde50f457d753f82",
+    "updatedAt": "2026-11-28T08:07:15.889Z"
   },
   {
     "id": "ui-demo",
     "name": "ui-demo",
     "type": "react",
     "iconUrl": "mini-app/ui-demo/icon.png",
+    "coverUrl": "mini-app/ui-demo/cover.jpg",
     "version": "1.0.0",
     "tags": [],
     "hasIntro": true,
@@ -954,7 +966,7 @@
       },
       {
         "path": "icon.png",
-        "md5": "bddd1a046fd2eb3f904773621fffd25e"
+        "md5": "5795578c50e8fa376b42ae66c62073bb"
       },
       {
         "path": "manifest.json",
@@ -1021,7 +1033,7 @@
         "md5": "2a78f24090eddf9956af9865cab1b0f6"
       }
     ],
-    "md5": "51dee134fcc89207c610b3b86d79da80",
-    "updatedAt": "2026-11-28T07:57:09.409Z"
+    "md5": "622a9af437f68992ecc82b8b3cb24ea7",
+    "updatedAt": "2026-11-28T08:07:15.892Z"
   }
 ]

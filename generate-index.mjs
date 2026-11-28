@@ -112,12 +112,22 @@ for (const entry of readdirSync(repoDir, { withFileTypes: true })) {
     }
   }
 
+  // 封面：源目录的 cover.png / cover.jpg 直指（商店卡片背景图）
+  let coverUrl;
+  for (const candidate of ['cover.png', 'cover.jpg', 'cover.jpeg', 'cover.webp']) {
+    if (files.some(f => f.path === candidate)) {
+      coverUrl = `mini-app/${id}/${candidate}`;
+      break;
+    }
+  }
+
   index.push({
     id,
     name: manifest.name || id,
     type: manifest.type,
     icon: manifest.icon,
     iconUrl,
+    ...(coverUrl ? { coverUrl } : {}),
     description: manifest.description,
     version: manifest.version,
     tags: Array.isArray(manifest.tags) ? manifest.tags : [],
