@@ -1,0 +1,134 @@
+{
+  "id": "stickerGenerator",
+  "name": "贴图工坊",
+  "type": "react",
+  "icon": "🎨",
+  "iconUrl": "mini-app/stickerGenerator/icon.png",
+  "coverUrl": "mini-app/stickerGenerator/cover.jpg",
+  "description": "AI 贴图生成器：文生图 / 图生图工作流 + agent_run 提示词助手，支持风格、文字、背景、布局",
+  "version": "1.0.0",
+  "tags": [
+    "贴图",
+    "贴纸",
+    "图片生成",
+    "工作流"
+  ],
+  "hasIntro": false,
+  "hasDevelopment": false,
+  "md5": "fa5fcdc143a4dd0df5542b648b73e689",
+  "updatedAt": "2026-11-28T08:07:15.918Z",
+  "files": [
+    {
+      "path": "agents.json",
+      "md5": "1db635e8fbeeb31013fc1cac001ce0fc"
+    },
+    {
+      "path": "cover.jpg",
+      "md5": "21ea5960298ef5bf01b92726304d778b"
+    },
+    {
+      "path": "icon.png",
+      "md5": "8f252bee4d4c4bfb1a52241c255640a1"
+    },
+    {
+      "path": "manifest.json",
+      "md5": "cb2a23f62919711513110a77499856a6"
+    },
+    {
+      "path": "src/CLAUDE.md",
+      "md5": "15e365bee5b2a039f04027794c6c4fcb"
+    },
+    {
+      "path": "src/components/ControlPanel.jsx",
+      "md5": "99dd643f6b13fcf59fd127c7b9db0de6"
+    },
+    {
+      "path": "src/components/Gallery.jsx",
+      "md5": "a8ff61dc8c607333dae38e4dfc7a689e"
+    },
+    {
+      "path": "src/components/Header.jsx",
+      "md5": "9557a9a6f31732587c984276e566b956"
+    },
+    {
+      "path": "src/components/PreviewDialog.jsx",
+      "md5": "8f9f0872849979e8858c4a56e048c8c5"
+    },
+    {
+      "path": "src/components/PromptAgentPanel.jsx",
+      "md5": "63355a0a8e7aeb25ef4934cfe0a8d502"
+    },
+    {
+      "path": "src/components/SettingsDialog.jsx",
+      "md5": "856ae76e8abbe2b6417b1d34633cf813"
+    },
+    {
+      "path": "src/components/SplitConfirmDialog.jsx",
+      "md5": "14430e7330de7d4c4edc20de9e40ad14"
+    },
+    {
+      "path": "src/components/SplitResultDialog.jsx",
+      "md5": "91660c87276023fb969612eea703ff37"
+    },
+    {
+      "path": "src/components/StickerCard.jsx",
+      "md5": "615d3b9831562f1280e8dc15907f63f4"
+    },
+    {
+      "path": "src/components/StylePicker.jsx",
+      "md5": "9c093c1ca63e0ccab36f665b93ad1dbc"
+    },
+    {
+      "path": "src/hooks/useAgentPresets.js",
+      "md5": "6dd3efe397fc50c5cf9bf4b6faabff95"
+    },
+    {
+      "path": "src/hooks/useConfigData.js",
+      "md5": "6d40b4b189c110d6fc647daad4a51993"
+    },
+    {
+      "path": "src/hooks/useGeneration.js",
+      "md5": "739f4dcf133580b76098eab8bdcacb93"
+    },
+    {
+      "path": "src/hooks/usePromptAgent.js",
+      "md5": "dc97943b5b4d2ffecb4800cbdf97eb15"
+    },
+    {
+      "path": "src/hooks/useStickerSplit.js",
+      "md5": "3dfdbd4a4211ddb05c9f75ca3294a674"
+    },
+    {
+      "path": "src/index.jsx",
+      "md5": "b5bf4a4d710e03955255f92c24d7c1d0"
+    },
+    {
+      "path": "src/services/store.js",
+      "md5": "6a848977b4368b2bb06853ce4587a64f"
+    },
+    {
+      "path": "src/utils/download.js",
+      "md5": "5cae6d2be08389ada08d19c3424635e2"
+    },
+    {
+      "path": "src/utils/imageSplit.js",
+      "md5": "2d07611c4b34ddf85979ab9bea8071c4"
+    },
+    {
+      "path": "src/utils/paths.js",
+      "md5": "7b19b6f3505be71e013716970720cc56"
+    },
+    {
+      "path": "src/utils/settings.js",
+      "md5": "70f720939f30328c628432cd30098310"
+    },
+    {
+      "path": "src/utils/styles.js",
+      "md5": "0f19d69173129f0b9e00ca53fb8df7d2"
+    },
+    {
+      "path": "src/utils/workflow.js",
+      "md5": "36bfc24a34395ac1231a892b52c6a39b"
+    }
+  ]
+}

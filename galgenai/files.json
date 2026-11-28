@@ -1,0 +1,97 @@
+{
+  "id": "galgenai",
+  "name": "GalGenAI Live2D 伙伴",
+  "type": "react",
+  "icon": "🎭",
+  "iconUrl": "mini-app/galgenai/icon.png",
+  "coverUrl": "mini-app/galgenai/cover.jpg",
+  "description": "Live2D 虚拟角色对话，对话走 agent_run，语音走 text_to_voice 工作流",
+  "version": "1.0.0",
+  "tags": [
+    "Live2D",
+    "对话",
+    "AI"
+  ],
+  "hasIntro": false,
+  "hasDevelopment": false,
+  "md5": "ed3ff323cc3f2bbdb36c4db6e494687e",
+  "updatedAt": "2026-11-28T08:07:15.924Z",
+  "files": [
+    {
+      "path": "agents.json",
+      "md5": "7545ebece3845fde512149bed3c2e3c0"
+    },
+    {
+      "path": "cover.jpg",
+      "md5": "2876312f013c92f0623a8bdb306003f2"
+    },
+    {
+      "path": "icon.png",
+      "md5": "7371aaa1edcc70315489b6cac2086f82"
+    },
+    {
+      "path": "manifest.json",
+      "md5": "dddd8db44af62b7beddf2f6055fad88a"
+    },
+    {
+      "path": "src/CLAUDE.md",
+      "md5": "5f9b53ff93342aca5442726d04556cbc"
+    },
+    {
+      "path": "src/components/ChatInterface.jsx",
+      "md5": "25fe8d46461482844ac0cb99eacb4900"
+    },
+    {
+      "path": "src/components/HistoryPanel.jsx",
+      "md5": "30316705c9cffac77b84c7716e70c8a9"
+    },
+    {
+      "path": "src/components/Live2DViewer.jsx",
+      "md5": "f9a50e49c9dfa7fc31649b04d8c9a451"
+    },
+    {
+      "path": "src/components/ModelLibrary.jsx",
+      "md5": "853f7b185e7e1c6b9a307e8ce7983bbd"
+    },
+    {
+      "path": "src/components/SettingsPanel.jsx",
+      "md5": "2b9c487a70e56567d5b577d086147990"
+    },
+    {
+      "path": "src/hooks/useGalgenaiStore.js",
+      "md5": "44cfd994414e667a2987f435722f75bb"
+    },
+    {
+      "path": "src/index.jsx",
+      "md5": "c18809ab72c8b23235655d3613fd770c"
+    },
+    {
+      "path": "src/services/state.js",
+      "md5": "5f6d61c7676050cc7656d3d24a4b5d0e"
+    },
+    {
+      "path": "src/utils/agent.js",
+      "md5": "31fccaaad701b4c6e6fc0c91a3e327aa"
+    },
+    {
+      "path": "src/utils/cdn-loader.js",
+      "md5": "440254aab6606e0b0b7ba3555beacde9"
+    },
+    {
+      "path": "src/utils/constants.js",
+      "md5": "4b8cbc25c613e276ab556ed33939a0f2"
+    },
+    {
+      "path": "src/utils/message.js",
+      "md5": "3c7f9a14fcb3bcc34b152e6264c61882"
+    },
+    {
+      "path": "src/utils/repo.js",
+      "md5": "2c0ecb56caa6ab1d64a6a275595aa6d6"
+    },
+    {
+      "path": "src/utils/tts.js",
+      "md5": "a7644b288cc2a898e7935a7007b3ea89"
+    }
+  ]
+}

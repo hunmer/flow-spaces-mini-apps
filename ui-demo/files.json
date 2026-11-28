@@ -1,0 +1,87 @@
+{
+  "id": "ui-demo",
+  "name": "ui-demo",
+  "type": "react",
+  "iconUrl": "mini-app/ui-demo/icon.png",
+  "coverUrl": "mini-app/ui-demo/cover.jpg",
+  "version": "1.0.0",
+  "tags": [],
+  "hasIntro": true,
+  "hasDevelopment": false,
+  "md5": "622a9af437f68992ecc82b8b3cb24ea7",
+  "updatedAt": "2026-11-28T08:07:15.892Z",
+  "files": [
+    {
+      "path": "cover.jpg",
+      "md5": "f745ae5b6f80e0d483d035844874d145"
+    },
+    {
+      "path": "icon.png",
+      "md5": "5795578c50e8fa376b42ae66c62073bb"
+    },
+    {
+      "path": "manifest.json",
+      "md5": "05ecf65aacf48348c300f30238ee57f0"
+    },
+    {
+      "path": "README.md",
+      "md5": "9d056a59ea162a8d9a0ddd9a7aca2db0"
+    },
+    {
+      "path": "src/CLAUDE.md",
+      "md5": "d94030455d6be1043a088d3820090192"
+    },
+    {
+      "path": "src/components/AlertDemo.jsx",
+      "md5": "d21cb6975ee7886b5bfe952344e17a56"
+    },
+    {
+      "path": "src/components/ButtonDemo.jsx",
+      "md5": "ddd376139cf16e9b7067cdb866f8a51b"
+    },
+    {
+      "path": "src/components/CardDemo.jsx",
+      "md5": "40d36d9aa38dbfa8816d608acded5387"
+    },
+    {
+      "path": "src/components/DataDisplayDemo.jsx",
+      "md5": "41bdc628155f0d8b9ddcfc45ca677a7b"
+    },
+    {
+      "path": "src/components/DialogDemo.jsx",
+      "md5": "de771b64481842e94b913c9d23701295"
+    },
+    {
+      "path": "src/components/FormDemo.jsx",
+      "md5": "b559b492efb1a7e72b4fa7bf0f8fe151"
+    },
+    {
+      "path": "src/components/LayoutDemo.jsx",
+      "md5": "67f7c1c628f854f9996a8c45bfffd93b"
+    },
+    {
+      "path": "src/components/MediaDemo.jsx",
+      "md5": "b8c61af1c6fc30d7a27664b6daed7f3e"
+    },
+    {
+      "path": "src/components/MenuDemo.jsx",
+      "md5": "5232aa4efa285077a9b1debd8e8940fa"
+    },
+    {
+      "path": "src/components/NavigationDemo.jsx",
+      "md5": "35d2a160bb0bc55a44b53b197512be4b"
+    },
+    {
+      "path": "src/components/SelectoDemo.jsx",
+      "md5": "7560639cfe55e455eaf8508c6a7fa73c"
+    },
+    {
+      "path": "src/index.jsx",
+      "md5": "faecb93dd42f3f2d38ff73b53d2ab102"
+    },
+    {
+      "path": "src/utils/styles.js",
+      "md5": "2a78f24090eddf9956af9865cab1b0f6"
+    }
+  ]
+}

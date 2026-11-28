@@ -1,0 +1,37 @@
+{
+  "id": "masonry",
+  "name": "masonry",
+  "type": "react",
+  "icon": "🧱",
+  "iconUrl": "mini-app/masonry/icon.png",
+  "coverUrl": "mini-app/masonry/cover.jpg",
+  "description": "瀑布流组件 Demo：列数/跨列跨行/宽高比/间距/滚动加载/懒加载/出入场动画/排序",
+  "version": "1.0.0",
+  "tags": [],
+  "hasIntro": false,
+  "hasDevelopment": false,
+  "md5": "2dcf112bfb7ad17301ae70dd8051363d",
+  "updatedAt": "2026-11-28T08:07:15.912Z",
+  "files": [
+    {
+      "path": "cover.jpg",
+      "md5": "523feaf1d3778a6bbe80eefbec77d943"
+    },
+    {
+      "path": "icon.png",
+      "md5": "7e952d557229a1a3d0edc05e59ddf995"
+    },
+    {
+      "path": "manifest.json",
+      "md5": "03a3f37d94b6b829b05b50a54a6a9239"
+    },
+    {
+      "path": "src/CLAUDE.md",
+      "md5": "4bd0326be7f958367112d24551234ac9"
+    },
+    {
+      "path": "src/index.jsx",
+      "md5": "78ade8cdd643139155c03fdaf2e23ce2"
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "id": "podcast_generator",
+  "name": "电子书转播客",
+  "type": "react",
+  "icon": "🔈",
+  "iconUrl": "mini-app/podcast_generator/icon.png",
+  "coverUrl": "mini-app/podcast_generator/cover.jpg",
+  "description": "上传 EPUB 电子书，选择章节，AI 阅读后生成双人播客对话脚本",
+  "version": "1.0.0",
+  "tags": [
+    "电子书",
+    "播客",
+    "EPUB",
+    "AI"
+  ],
+  "hasIntro": true,
+  "hasDevelopment": false,
+  "md5": "962da704a84dc02fc13ce223063752ba",
+  "updatedAt": "2026-11-28T08:07:15.907Z",
+  "files": [
+    {
+      "path": "cover.jpg",
+      "md5": "16c99b04288e1fd41c263d9b971be6c6"
+    },
+    {
+      "path": "icon.png",
+      "md5": "81fa9a7b5b52c3ce0ee14580874d7bdb"
+    },
+    {
+      "path": "manifest.json",
+      "md5": "d2ffa239a42fd5d710e792d3a717f3a6"
+    },
+    {
+      "path": "README.md",
+      "md5": "4c470e10fad7b176070a68e77b181188"
+    },
+    {
+      "path": "src/CLAUDE.md",
+      "md5": "ecdcc85d08d59a0320145f5a238a837d"
+    },
+    {
+      "path": "src/components/ChapterList.jsx",
+      "md5": "32a89f4499c616091e715098c427526f"
+    },
+    {
+      "path": "src/components/ChapterView.jsx",
+      "md5": "eaf55d9a35b99d3e00b14f5668462164"
+    },
+    {
+      "path": "src/components/PodcastPanel.jsx",
+      "md5": "873cb7b1faaf56bc2425b48d61ecc3d9"
+    },
+    {
+      "path": "src/components/Toolbar.jsx",
+      "md5": "e0cda49cf5b30400368ecdae9af72740"
+    },
+    {
+      "path": "src/hooks/usePodcast.js",
+      "md5": "52395ec335e74b4e9f8a2af45b64f8c6"
+    },
+    {
+      "path": "src/index.jsx",
+      "md5": "37ee4077b676412f3b23feffb907bc54"
+    },
+    {
+      "path": "src/utils/constants.js",
+      "md5": "c6546eba685a2c53d63ef1529a0ac46d"
+    },
+    {
+      "path": "src/utils/epub.js",
+      "md5": "7a70ff88022f0ef9809c71e5899a495d"
+    },
+    {
+      "path": "src/utils/script.js",
+      "md5": "0c820b1e83a4f8790c08dd4a4143d07c"
+    },
+    {
+      "path": "src/utils/styles.js",
+      "md5": "7ef23a8864339e9fb0dd09dcab268f03"
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "id": "tts",
+  "name": "tts",
+  "type": "react",
+  "icon": "🗣️",
+  "iconUrl": "mini-app/tts/icon.png",
+  "coverUrl": "mini-app/tts/cover.jpg",
+  "description": "配音界面",
+  "version": "1.0.0",
+  "tags": [],
+  "hasIntro": true,
+  "hasDevelopment": false,
+  "md5": "e19f7c852e96a442fde50f457d753f82",
+  "updatedAt": "2026-11-28T08:07:15.889Z",
+  "files": [
+    {
+      "path": "cover.jpg",
+      "md5": "3998d7722e8188c97e2a9da356f7ebbe"
+    },
+    {
+      "path": "icon.png",
+      "md5": "2153b2b4a3443602bbe1ba60101dec73"
+    },
+    {
+      "path": "manifest.json",
+      "md5": "2d6b5c7ec6a7ac3ed1b5111fe0e0b304"
+    },
+    {
+      "path": "README.md",
+      "md5": "310e2b4e10b9d623b45926e04044360c"
+    },
+    {
+      "path": "src/CLAUDE.md",
+      "md5": "d38d10202f7b6ffb080109bb9a82d5d3"
+    },
+    {
+      "path": "src/components/BackgroundMusic.jsx",
+      "md5": "c1b84cfd88654c07052cdb3d335f4f40"
+    },
+    {
+      "path": "src/components/MultiVoicePanel.jsx",
+      "md5": "11b0d12ae26deb71ee34c6fdc6452e7e"
+    },
+    {
+      "path": "src/components/ParameterPanel.jsx",
+      "md5": "8a272c99ea88c7b9f1c41d297f7672cc"
+    },
+    {
+      "path": "src/components/PlayerBar.jsx",
+      "md5": "f0d5f19d743d3ac4d0cbab5a96088ab2"
+    },
+    {
+      "path": "src/components/VoiceSelector.jsx",
+      "md5": "a0e09089d7f4e7a08e639dbb3e331029"
+    },
+    {
+      "path": "src/index.jsx",
+      "md5": "8021a3e611ec601b65848757e890f8c3"
+    },
+    {
+      "path": "src/schems.js",
+      "md5": "e30cf007b21db506dd2b8b8658f3aa8c"
+    },
+    {
+      "path": "src/services/launch.js",
+      "md5": "87971aeb94128458af249832eb4c404d"
+    },
+    {
+      "path": "src/utils/config.js",
+      "md5": "652f0d7a83df34367f1620781dace251"
+    },
+    {
+      "path": "src/utils/providers.js",
+      "md5": "406126b21a8fddc8e3bae660cba10a1a"
+    },
+    {
+      "path": "src/utils/styles.js",
+      "md5": "4245f7ea085b9239dfe9b2b6a6417cc7"
+    }
+  ]
+}

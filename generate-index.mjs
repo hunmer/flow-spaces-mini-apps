@@ -3,11 +3,11 @@
  * flow-spaces-mini-apps — 商店索引与文件级 md5 清单生成。
  *
  * 源目录即商店内容（manifest.json + src/** + 图标 + README.md），无 zip 打包环节：
- * 客户端按 index.json 的 files 清单增量安装（server 对比本地文件 md5 按需下载）。
+ * 客户端按各 app 的 files.json 清单增量安装（server 对比本地文件 md5 按需下载）。
  *
  * 每个条目：
  *   id / name / type / version / description / tags / icon（来自 manifest.json）
- *   files: [{ path, md5 }]     — path 相对 app 根
+ *   hasDevelopment            — 是否支持开发版；files 清单独立写入各 app/files.json
  *   md5:                        — 所有文件 md5 的聚合值（整体变更检测）
  *   iconUrl: mini-app/{id}/xx   — 直指源目录图标文件（存在 icon.png/avatar.png 时）
  *   hasIntro: README.md 存在    — 详情页直接读 mini-app/{id}/README.md
@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto';
 
 const repoDir = fileURLToPath(new URL('.', import.meta.url));
 
-const SKIP_FILES = new Set(['.DS_Store', 'node_modules', '.git']);
+const SKIP_FILES = new Set(['.DS_Store', 'node_modules', '.git', 'files.json']);
 // app 内不入清单的目录（运行时数据）
 const SKIP_DIRS = new Set(['data', 'configs', 'tmp', 'chat', 'node_modules', '.git']);
 // 仓库根下非 app 的目录
@@ -78,6 +78,7 @@ function getLatestMtime(dir) {
 const indexPath = join(repoDir, 'index.json');
 const existing = loadExistingIndex(indexPath);
 const index = [];
+let fileCount = 0;
 
 for (const entry of readdirSync(repoDir, { withFileTypes: true })) {
   if (!entry.isDirectory() || ROOT_SKIP.has(entry.name)) continue;
@@ -121,7 +122,8 @@ for (const entry of readdirSync(repoDir, { withFileTypes: true })) {
     }
   }
 
-  index.push({
+  fileCount += files.length;
+  const metadata = {
     id,
     name: manifest.name || id,
     type: manifest.type,
@@ -132,11 +134,12 @@ for (const entry of readdirSync(repoDir, { withFileTypes: true })) {
     version: manifest.version,
     tags: Array.isArray(manifest.tags) ? manifest.tags : [],
     hasIntro: files.some(f => f.path === 'README.md'),
-    files,
-    ...(development.length ? { development } : {}),
+    hasDevelopment: development.length > 0,
     md5,
     updatedAt,
-  });
+  };
+  writeFileSync(join(appDir, 'files.json'), JSON.stringify({ ...metadata, files, ...(development.length ? { development } : {}) }, null, 2), 'utf-8');
+  index.push(metadata);
 }
 
 index.sort((a, b) => a.id.localeCompare(b.id));
@@ -149,4 +152,4 @@ for (const stale of ['icons', 'intro']) {
   if (existsSync(dir)) rmSync(dir, { recursive: true, force: true });
 }
 
-console.log(`[mini-app] ${index.length} apps, ${index.reduce((n, i) => n + i.files.length, 0)} files listed`);
+console.log(`[mini-app] ${index.length} apps, ${fileCount} files listed`);

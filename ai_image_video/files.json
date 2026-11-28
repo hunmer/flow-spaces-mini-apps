@@ -1,0 +1,88 @@
+{
+  "id": "ai_image_video",
+  "name": "ai_image_video",
+  "type": "react",
+  "icon": "📷",
+  "iconUrl": "mini-app/ai_image_video/icon.png",
+  "coverUrl": "mini-app/ai_image_video/cover.jpg",
+  "version": "1.0.0",
+  "tags": [],
+  "hasIntro": true,
+  "hasDevelopment": false,
+  "md5": "77a5afa40ecb76e92e812fb357cbd8f4",
+  "updatedAt": "2026-11-28T08:07:15.904Z",
+  "files": [
+    {
+      "path": "agents.json",
+      "md5": "16c15671428d65f891ea9ff252f4a7a4"
+    },
+    {
+      "path": "cover.jpg",
+      "md5": "b23ab0c5d91eefd24900a6645a4ac2cb"
+    },
+    {
+      "path": "icon.png",
+      "md5": "fa8b75281b0e1a79ff2be1c07f291987"
+    },
+    {
+      "path": "manifest.json",
+      "md5": "3468fa2984fd3fcd96e25cb373c4fd62"
+    },
+    {
+      "path": "README.md",
+      "md5": "4a4b47e14867ca42d25f945bdb53ed38"
+    },
+    {
+      "path": "src/api.js",
+      "md5": "ba1ac86767702def66459e252baf5fe6"
+    },
+    {
+      "path": "src/CLAUDE.md",
+      "md5": "a24c8c93e31d65e07d5b272bc62bbad3"
+    },
+    {
+      "path": "src/components/LeftPanel.jsx",
+      "md5": "7e7e34708321b5bafa66ff0de90275a3"
+    },
+    {
+      "path": "src/components/RightPanel.jsx",
+      "md5": "f4ee6b9229d7d565033551da9ec31ea4"
+    },
+    {
+      "path": "src/components/UploadSettingsDialog.jsx",
+      "md5": "d169fdc19dd2de14a99e527ddff1a2c7"
+    },
+    {
+      "path": "src/hooks/useGeneration.js",
+      "md5": "bb9a778a1b84c242cac2bf749320131c"
+    },
+    {
+      "path": "src/hooks/useUI.js",
+      "md5": "e68553aa3339673d7c4befe74fcf4419"
+    },
+    {
+      "path": "src/index.jsx",
+      "md5": "6135611c5c9b05370bc06dd80cb2b577"
+    },
+    {
+      "path": "src/services/history.js",
+      "md5": "65a6b14f10311f63de1b2390a901cebc"
+    },
+    {
+      "path": "src/services/queue.js",
+      "md5": "d909382a25649b1b3ae2afb68ad306f1"
+    },
+    {
+      "path": "src/tools.js",
+      "md5": "ccdbc27bf67ec3936d4860d75230d984"
+    },
+    {
+      "path": "src/utils/providers.js",
+      "md5": "a2e5797606fdbc795b87c862aac8b460"
+    },
+    {
+      "path": "src/utils/upload.js",
+      "md5": "2b8ceab498c0a6f973b3976426b92cad"
+    }
+  ]
+}

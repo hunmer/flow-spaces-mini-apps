@@ -1,0 +1,76 @@
+{
+  "id": "database-demo",
+  "name": "database-demo",
+  "type": "react",
+  "icon": "💻",
+  "iconUrl": "mini-app/database-demo/icon.png",
+  "coverUrl": "mini-app/database-demo/cover.jpg",
+  "version": "1.0.0",
+  "tags": [],
+  "hasIntro": true,
+  "hasDevelopment": false,
+  "md5": "8b3651b367c07011243f37c129a21efb",
+  "updatedAt": "2026-11-28T08:07:15.898Z",
+  "files": [
+    {
+      "path": "background.png",
+      "md5": "37d5e7d7fcec51e21b27cae8bd9ec0ab"
+    },
+    {
+      "path": "cover.jpg",
+      "md5": "4172f8a38409622e794a1de91bec55cf"
+    },
+    {
+      "path": "icon.png",
+      "md5": "0fbf31ca01df5fa7474651b2f4bace58"
+    },
+    {
+      "path": "manifest.json",
+      "md5": "779bf76d5e47f1c6c63e3c559c60b327"
+    },
+    {
+      "path": "README.md",
+      "md5": "c3bced8ed2b6ef232caa55306c99b567"
+    },
+    {
+      "path": "src/CLAUDE.md",
+      "md5": "1326842d365132870cba8e15eff027d8"
+    },
+    {
+      "path": "src/components/FilterBar.jsx",
+      "md5": "0ea3587c68db3a4cd474cc028eada87e"
+    },
+    {
+      "path": "src/components/SnippetCard.jsx",
+      "md5": "717e6a3f950d299446fc5db91193e298"
+    },
+    {
+      "path": "src/components/SnippetForm.jsx",
+      "md5": "ee5fd72f94f52503042684292638cf75"
+    },
+    {
+      "path": "src/hooks/useSettings.js",
+      "md5": "6bcb71983482d6474dd4829c45872404"
+    },
+    {
+      "path": "src/hooks/useSnippetsDb.js",
+      "md5": "b4708702233383c7be3737a96a00bd79"
+    },
+    {
+      "path": "src/index.jsx",
+      "md5": "b9aa5126070122cecfee4159c83f2461"
+    },
+    {
+      "path": "src/utils/db.js",
+      "md5": "b9028bc05e4bb1506626728c1eae2697"
+    },
+    {
+      "path": "src/utils/sampleData.js",
+      "md5": "71db4523ed9694ed39ab5cd4fb4a7220"
+    },
+    {
+      "path": "src/utils/settings.js",
+      "md5": "40b8fb7a1f9aba7edd88144c38587cc5"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "id": "eagle",
+  "name": "eagle",
+  "type": "react",
+  "iconUrl": "mini-app/eagle/icon.png",
+  "coverUrl": "mini-app/eagle/cover.jpg",
+  "description": "eagle资源库",
+  "version": "1.0.0",
+  "tags": [],
+  "hasIntro": false,
+  "hasDevelopment": false,
+  "md5": "504e99144a265b4160da2605348de398",
+  "updatedAt": "2026-11-28T08:07:15.915Z",
+  "files": [
+    {
+      "path": "cover.jpg",
+      "md5": "bec827dd4128c7bb40532cbc81ce97f6"
+    },
+    {
+      "path": "icon.png",
+      "md5": "e89b5cd88758b5e6fcc7b61c514c33c0"
+    },
+    {
+      "path": "manifest.json",
+      "md5": "cc25c02d3735e09d5d7ce3ec2f9833f4"
+    },
+    {
+      "path": "src/CLAUDE.md",
+      "md5": "c2b32c9097ca0e03379abcdc6df9d5a8"
+    },
+    {
+      "path": "src/components/FolderTree.jsx",
+      "md5": "276615c5be7258e88dff083dc9d3c2a0"
+    },
+    {
+      "path": "src/components/ItemGallery.jsx",
+      "md5": "e07f0baa692357e6469ea534fafd2a84"
+    },
+    {
+      "path": "src/hooks/useEagle.js",
+      "md5": "1a5a0178aadf86523213b51173b64c88"
+    },
+    {
+      "path": "src/index.jsx",
+      "md5": "1c29755cce4d50a6aa5c956a01d37926"
+    }
+  ]
+}

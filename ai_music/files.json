@@ -1,0 +1,88 @@
+{
+  "id": "ai_music",
+  "name": "ai_music",
+  "type": "react",
+  "icon": "🎵",
+  "iconUrl": "mini-app/ai_music/icon.png",
+  "coverUrl": "mini-app/ai_music/cover.jpg",
+  "version": "1.0.0",
+  "tags": [],
+  "hasIntro": true,
+  "hasDevelopment": false,
+  "md5": "040059fb17dedfe4d97a566df04a6ce6",
+  "updatedAt": "2026-11-28T08:07:15.895Z",
+  "files": [
+    {
+      "path": "agents.json",
+      "md5": "fc9138326e770b17d097974cff74770a"
+    },
+    {
+      "path": "cover.jpg",
+      "md5": "a1cda719dc5a2588fbb109dfcfdb384c"
+    },
+    {
+      "path": "dist/index.cjs",
+      "md5": "e4042e2145f4997b3b9fb7d77ccb5fa4"
+    },
+    {
+      "path": "icon.png",
+      "md5": "f8c5141bbeaa773c60e507b082325237"
+    },
+    {
+      "path": "manifest.json",
+      "md5": "7d8459c2a9fdca71274a01f68dffac25"
+    },
+    {
+      "path": "README.md",
+      "md5": "9fe90f62283f893e73f95149bccbb81b"
+    },
+    {
+      "path": "src/api.js",
+      "md5": "f7299f13b54adfb3f7f017329301206b"
+    },
+    {
+      "path": "src/CLAUDE.md",
+      "md5": "f0fa80f54710fc6f6a0f8c5015a5ec4a"
+    },
+    {
+      "path": "src/components/Background.jsx",
+      "md5": "0b4b5d2f77265be5c6b1dd36b1718221"
+    },
+    {
+      "path": "src/components/MusicGenerator.jsx",
+      "md5": "cfda59ee2503050423750c0c54b8d035"
+    },
+    {
+      "path": "src/components/Player.jsx",
+      "md5": "c114aabba26b4278dcb37d83139db2b7"
+    },
+    {
+      "path": "src/components/PlaylistPopover.jsx",
+      "md5": "8c47ac51c3ab4e249edd5d89c1be68dd"
+    },
+    {
+      "path": "src/components/SettingsDialog.jsx",
+      "md5": "be30cb5064735176c55bbc0b5de47e6a"
+    },
+    {
+      "path": "src/DESIGN.md",
+      "md5": "6661af55451a54b41550d2eea360d37c"
+    },
+    {
+      "path": "src/hooks/useAudioPlayer.js",
+      "md5": "da6c180bfd8fc9a501d0472c0b20f063"
+    },
+    {
+      "path": "src/index.jsx",
+      "md5": "c00309d9af593327c456c8056d42e1b8"
+    },
+    {
+      "path": "src/tools.js",
+      "md5": "e5d26cee8ad5aa391ec8863669f4202c"
+    },
+    {
+      "path": "src/utils/storage.js",
+      "md5": "9040e632d69736683b76fe1db566dd29"
+    }
+  ]
+}
