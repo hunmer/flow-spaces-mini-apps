@@ -15,12 +15,20 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "962da704a84dc02fc13ce223063752ba",
-  "updatedAt": "2026-11-28T08:07:15.907Z",
+  "md5": "691cd7a19dd8712f21c18d8f2b055e95",
+  "updatedAt": "2026-11-30T13:26:01.869Z",
   "files": [
+    {
+      "path": "README.md",
+      "md5": "86776a5a13f73634dd72cfbaa83b25c9"
+    },
     {
       "path": "cover.jpg",
       "md5": "16c99b04288e1fd41c263d9b971be6c6"
+    },
+    {
+      "path": "dist/index.cjs",
+      "md5": "987e3d890065d9005df7fc04e4786991"
     },
     {
       "path": "icon.png",
@@ -28,55 +36,51 @@
     },
     {
       "path": "manifest.json",
-      "md5": "d2ffa239a42fd5d710e792d3a717f3a6"
-    },
-    {
-      "path": "README.md",
-      "md5": "4c470e10fad7b176070a68e77b181188"
+      "md5": "2e6a6d40041434c600cb99c634a4f3a5"
     },
     {
       "path": "src/CLAUDE.md",
-      "md5": "ecdcc85d08d59a0320145f5a238a837d"
+      "md5": "f33056ac9e5d3121206d5bc30e6d0eba"
     },
     {
       "path": "src/components/ChapterList.jsx",
-      "md5": "32a89f4499c616091e715098c427526f"
+      "md5": "d8d06e2881ed066a29f0105d80dda587"
     },
     {
       "path": "src/components/ChapterView.jsx",
-      "md5": "eaf55d9a35b99d3e00b14f5668462164"
+      "md5": "b7a5849ef4d3a23410f346a8ddccb4c9"
     },
     {
       "path": "src/components/PodcastPanel.jsx",
-      "md5": "873cb7b1faaf56bc2425b48d61ecc3d9"
+      "md5": "78f139c2f4c248a57b314c09dda9f631"
     },
     {
       "path": "src/components/Toolbar.jsx",
-      "md5": "e0cda49cf5b30400368ecdae9af72740"
+      "md5": "85ac40aed9d7fb61b49b33cbc646ddc0"
     },
     {
       "path": "src/hooks/usePodcast.js",
-      "md5": "52395ec335e74b4e9f8a2af45b64f8c6"
+      "md5": "5602efea54d2cab1e8a9a665b2f97185"
     },
     {
       "path": "src/index.jsx",
-      "md5": "37ee4077b676412f3b23feffb907bc54"
+      "md5": "4628ded59960fb104fce96b5beecf277"
     },
     {
       "path": "src/utils/constants.js",
-      "md5": "c6546eba685a2c53d63ef1529a0ac46d"
+      "md5": "51f790bffeb6b7df732caa32a0803d7c"
     },
     {
       "path": "src/utils/epub.js",
-      "md5": "7a70ff88022f0ef9809c71e5899a495d"
+      "md5": "265b74e87e5c0e1f983859ba98ee8c60"
     },
     {
       "path": "src/utils/script.js",
-      "md5": "0c820b1e83a4f8790c08dd4a4143d07c"
+      "md5": "f169b7ff0ba47b53c7cc7909c9c0dc76"
     },
     {
       "path": "src/utils/styles.js",
-      "md5": "7ef23a8864339e9fb0dd09dcab268f03"
+      "md5": "87b65f6375bfe6f575ce5057a99bfd7a"
     }
   ]
 }

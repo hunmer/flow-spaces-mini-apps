@@ -14,16 +14,20 @@
   ],
   "hasIntro": false,
   "hasDevelopment": false,
-  "md5": "0fdfae7ac59f5073691e8a829aeb4ea9",
-  "updatedAt": "2026-11-28T09:07:39.595Z",
+  "md5": "7174a14068ca01dfda1de50dbaf86f8c",
+  "updatedAt": "2026-11-30T13:26:01.757Z",
   "files": [
     {
       "path": "agents.json",
-      "md5": "7545ebece3845fde512149bed3c2e3c0"
+      "md5": "b6e747471808ea73c3747b5608740557"
     },
     {
       "path": "cover.jpg",
       "md5": "2876312f013c92f0623a8bdb306003f2"
+    },
+    {
+      "path": "dist/index.cjs",
+      "md5": "f4017f25c01143d18da145c08c4c3fcc"
     },
     {
       "path": "icon.png",
@@ -35,63 +39,63 @@
     },
     {
       "path": "src/CLAUDE.md",
-      "md5": "5f9b53ff93342aca5442726d04556cbc"
+      "md5": "1bfecbc196911d062192b2d6e1ee07e1"
     },
     {
       "path": "src/components/ChatInterface.jsx",
-      "md5": "25fe8d46461482844ac0cb99eacb4900"
+      "md5": "2e68e528139423321aee8c1e81339322"
     },
     {
       "path": "src/components/HistoryPanel.jsx",
-      "md5": "30316705c9cffac77b84c7716e70c8a9"
+      "md5": "2add752d5b606f375b4b928b016ad759"
     },
     {
       "path": "src/components/Live2DViewer.jsx",
-      "md5": "f9a50e49c9dfa7fc31649b04d8c9a451"
+      "md5": "84bcbf13b375f62a93693d5ac8686642"
     },
     {
       "path": "src/components/ModelLibrary.jsx",
-      "md5": "853f7b185e7e1c6b9a307e8ce7983bbd"
+      "md5": "7bef15d23ef04896c4162ed8605b0c0f"
     },
     {
       "path": "src/components/SettingsPanel.jsx",
-      "md5": "2b9c487a70e56567d5b577d086147990"
+      "md5": "5fe0c59594ac9a73d07a4b7a552e8f70"
     },
     {
       "path": "src/hooks/useGalgenaiStore.js",
-      "md5": "44cfd994414e667a2987f435722f75bb"
+      "md5": "496047369053cc7fdbfa816bdc7b13b7"
     },
     {
       "path": "src/index.jsx",
-      "md5": "c18809ab72c8b23235655d3613fd770c"
+      "md5": "e9aa88cf0f8f5d0d92039daa823e97b2"
     },
     {
       "path": "src/services/state.js",
-      "md5": "5f6d61c7676050cc7656d3d24a4b5d0e"
+      "md5": "303736323f531db4397bd6f04f427a39"
     },
     {
       "path": "src/utils/agent.js",
-      "md5": "31fccaaad701b4c6e6fc0c91a3e327aa"
+      "md5": "b52870edf8476c56f29cf935326bd43d"
     },
     {
       "path": "src/utils/cdn-loader.js",
-      "md5": "440254aab6606e0b0b7ba3555beacde9"
+      "md5": "85bba88066d9151d691316e49343dce4"
     },
     {
       "path": "src/utils/constants.js",
-      "md5": "4b8cbc25c613e276ab556ed33939a0f2"
+      "md5": "d290a890b4dba515a5235efebd8d221c"
     },
     {
       "path": "src/utils/message.js",
-      "md5": "3c7f9a14fcb3bcc34b152e6264c61882"
+      "md5": "08c23772fd8afb600360bbfc78a529ea"
     },
     {
       "path": "src/utils/repo.js",
-      "md5": "2c0ecb56caa6ab1d64a6a275595aa6d6"
+      "md5": "9871760730fbe2a3132fd92353e7de8f"
     },
     {
       "path": "src/utils/tts.js",
-      "md5": "a7644b288cc2a898e7935a7007b3ea89"
+      "md5": "0a6fa17271d1fa7db429df59af448467"
     }
   ]
 }

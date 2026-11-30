@@ -13,12 +13,16 @@
   ],
   "hasIntro": false,
   "hasDevelopment": false,
-  "md5": "1deea723351b123c58e1737a738158a3",
-  "updatedAt": "2026-11-28T09:07:26.035Z",
+  "md5": "838910f86b95110b1a9bfd3971a947fd",
+  "updatedAt": "2026-11-30T13:26:01.695Z",
   "files": [
     {
       "path": "cover.jpg",
       "md5": "bec827dd4128c7bb40532cbc81ce97f6"
+    },
+    {
+      "path": "dist/index.cjs",
+      "md5": "92cc41e5173e7ceace58ca95e577f9db"
     },
     {
       "path": "icon.png",
@@ -30,23 +34,23 @@
     },
     {
       "path": "src/CLAUDE.md",
-      "md5": "c2b32c9097ca0e03379abcdc6df9d5a8"
+      "md5": "e4c5b0d81a97f2e552d6d5a4aaf1fa10"
     },
     {
       "path": "src/components/FolderTree.jsx",
-      "md5": "276615c5be7258e88dff083dc9d3c2a0"
+      "md5": "3693bf2ce7ea549c8e11cb81c4d5762e"
     },
     {
       "path": "src/components/ItemGallery.jsx",
-      "md5": "e07f0baa692357e6469ea534fafd2a84"
+      "md5": "478e9b3085b232bfd997eecaf12d1fe0"
     },
     {
       "path": "src/hooks/useEagle.js",
-      "md5": "1a5a0178aadf86523213b51173b64c88"
+      "md5": "703c607054f5c98f040ecc1ead8466c3"
     },
     {
       "path": "src/index.jsx",
-      "md5": "1c29755cce4d50a6aa5c956a01d37926"
+      "md5": "6aac35ff3012302ccc0bc38e6a130d27"
     }
   ]
 }

@@ -15,16 +15,20 @@
   ],
   "hasIntro": false,
   "hasDevelopment": false,
-  "md5": "8e248df718363a59734c37180e309f20",
-  "updatedAt": "2026-11-28T08:07:15.921Z",
+  "md5": "7cfb262bf00d80e8184f4050d8a1b869",
+  "updatedAt": "2026-11-30T13:26:01.925Z",
   "files": [
     {
       "path": "agents.json",
-      "md5": "9ebde16fe722f61ee1c0e4ea68fab67d"
+      "md5": "dde275896fa94fadb9976efd4df2ee2a"
     },
     {
       "path": "cover.jpg",
       "md5": "85b69f708308862da8d7b42bcf2d402a"
+    },
+    {
+      "path": "dist/index.cjs",
+      "md5": "9f5557bfdc0bc953ffeb6c273fcc4342"
     },
     {
       "path": "icon.png",
@@ -32,59 +36,59 @@
     },
     {
       "path": "manifest.json",
-      "md5": "8db8e3c0c3d3c16e9e30071d921a5d3b"
+      "md5": "8c1dd72854a64d1955a01aa75655f223"
     },
     {
       "path": "src/CLAUDE.md",
-      "md5": "0e1e006209169ebbcc57fb8f1cfbe8f2"
+      "md5": "2fdfa609c9b183f47c988431d93a168c"
     },
     {
       "path": "src/components/AddFeedDialog.jsx",
-      "md5": "2dcdefd4cafefb05ce5114fb85019e18"
+      "md5": "ef6855a341e5915202932a8e65166d78"
     },
     {
       "path": "src/components/ArticleList.jsx",
-      "md5": "6a51a8cde992d81b5723ab6c3b3d9e76"
+      "md5": "55c3a49579380d5f6a08acc01053d8c7"
     },
     {
       "path": "src/components/ArticleView.jsx",
-      "md5": "b46a9dc24d2f01afc480f471866827be"
+      "md5": "c37d352be428e786ad2308d2b0c18222"
     },
     {
       "path": "src/components/EditFeedDialog.jsx",
-      "md5": "4f416d9d93e4b8cdf38519dba02e5926"
+      "md5": "b815dfd80cfd7a2b7a99942a41aacf9d"
     },
     {
       "path": "src/components/FeedList.jsx",
-      "md5": "0951c1681914a2e38de763da52d6012f"
+      "md5": "75875b60772f21cd5493560199697172"
     },
     {
       "path": "src/components/SettingsDialog.jsx",
-      "md5": "dc977db1a882b7e7a65ce89b4a0a6855"
+      "md5": "2b9592cb80685bc607691477c6c1665f"
     },
     {
       "path": "src/components/Toolbar.jsx",
-      "md5": "3ba56837327630c9cfa6804e3374f376"
+      "md5": "0727b7147bb35ca228a8d31ad1cf4f82"
     },
     {
       "path": "src/hooks/useRss.js",
-      "md5": "2a06c27ffae427d9b1e9f8800e0aab0a"
+      "md5": "681897d8c801d0bd7a36646ea839c15c"
     },
     {
       "path": "src/index.jsx",
-      "md5": "24d25a5d9d7cc2c56648f5ab4fe7a043"
+      "md5": "789f88e3f104b69c86e41465e8a05ee7"
     },
     {
       "path": "src/utils/constants.js",
-      "md5": "6c94701a626ea3d904437e3907da8ea5"
+      "md5": "bf1c9333204b0e217d59f36c2e749d30"
     },
     {
       "path": "src/utils/feed.js",
-      "md5": "d39e3b5f066edd5ab3a365f0e233ef10"
+      "md5": "2e2a118f3575354e3f0915142b90b021"
     },
     {
       "path": "src/utils/format.js",
-      "md5": "6975c635dec40434d1141f6ed61b5574"
+      "md5": "237a639f182782e62f50d1e76d40bdf5"
     }
   ]
 }

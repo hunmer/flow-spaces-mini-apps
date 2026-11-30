@@ -14,12 +14,16 @@
   ],
   "hasIntro": false,
   "hasDevelopment": false,
-  "md5": "a110783476ab4dc2af66d84fb245c0cf",
-  "updatedAt": "2026-11-28T09:07:26.034Z",
+  "md5": "0b180bc8490629182f4f068045633b7f",
+  "updatedAt": "2026-11-30T13:26:01.812Z",
   "files": [
     {
       "path": "cover.jpg",
       "md5": "523feaf1d3778a6bbe80eefbec77d943"
+    },
+    {
+      "path": "dist/index.cjs",
+      "md5": "ea137dc85fca6d3fd487102a56605772"
     },
     {
       "path": "icon.png",
@@ -31,11 +35,11 @@
     },
     {
       "path": "src/CLAUDE.md",
-      "md5": "4bd0326be7f958367112d24551234ac9"
+      "md5": "2d88fd2f09c76c0b2a772b86761f64c9"
     },
     {
       "path": "src/index.jsx",
-      "md5": "78ade8cdd643139155c03fdaf2e23ce2"
+      "md5": "e75b4c63610da4586e937f817636f8a2"
     }
   ]
 }

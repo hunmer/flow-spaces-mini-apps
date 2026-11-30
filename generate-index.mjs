@@ -87,6 +87,7 @@ for (const entry of readdirSync(repoDir, { withFileTypes: true })) {
 
   let manifest = {};
   const manifestPath = join(appDir, 'manifest.json');
+  if (!existsSync(manifestPath)) continue;
   if (existsSync(manifestPath)) {
     try { manifest = JSON.parse(readFileSync(manifestPath, 'utf-8')); } catch { /* ignore */ }
   }

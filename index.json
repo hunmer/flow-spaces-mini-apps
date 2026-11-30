@@ -15,8 +15,8 @@
     ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "2914f15c179a1c2d1f7d7f68eba9a153",
-    "updatedAt": "2026-11-28T09:07:26.033Z"
+    "md5": "47e7a5ea72494140edd9fc6c93d75688",
+    "updatedAt": "2026-11-30T13:26:01.519Z"
   },
   {
     "id": "ai_music",
@@ -34,8 +34,8 @@
     ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "239f369fcb32994c24fe68d938a2da2b",
-    "updatedAt": "2026-11-28T09:07:26.030Z"
+    "md5": "d106916fc0dfcdb4e4fb179b4dc234f0",
+    "updatedAt": "2026-11-28T15:08:35.377Z"
   },
   {
     "id": "copywriting",
@@ -53,8 +53,8 @@
     ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "4966aff5393a0fd6b471be8384b8d67c",
-    "updatedAt": "2026-11-28T09:07:26.032Z"
+    "md5": "5359c009ed9629a691d207981f97822c",
+    "updatedAt": "2026-11-30T13:26:01.580Z"
   },
   {
     "id": "database-demo",
@@ -72,8 +72,8 @@
     ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "5d1c06f80d72f31f91f279b0eb9ba30c",
-    "updatedAt": "2026-11-28T09:07:26.031Z"
+    "md5": "2b40023d506d3c764c183b0d6f9534e6",
+    "updatedAt": "2026-11-30T13:26:01.637Z"
   },
   {
     "id": "eagle",
@@ -90,8 +90,8 @@
     ],
     "hasIntro": false,
     "hasDevelopment": false,
-    "md5": "1deea723351b123c58e1737a738158a3",
-    "updatedAt": "2026-11-28T09:07:26.035Z"
+    "md5": "838910f86b95110b1a9bfd3971a947fd",
+    "updatedAt": "2026-11-30T13:26:01.695Z"
   },
   {
     "id": "galgenai",
@@ -109,8 +109,8 @@
     ],
     "hasIntro": false,
     "hasDevelopment": false,
-    "md5": "0fdfae7ac59f5073691e8a829aeb4ea9",
-    "updatedAt": "2026-11-28T09:07:39.595Z"
+    "md5": "7174a14068ca01dfda1de50dbaf86f8c",
+    "updatedAt": "2026-11-30T13:26:01.757Z"
   },
   {
     "id": "masonry",
@@ -128,8 +128,8 @@
     ],
     "hasIntro": false,
     "hasDevelopment": false,
-    "md5": "a110783476ab4dc2af66d84fb245c0cf",
-    "updatedAt": "2026-11-28T09:07:26.034Z"
+    "md5": "0b180bc8490629182f4f068045633b7f",
+    "updatedAt": "2026-11-30T13:26:01.812Z"
   },
   {
     "id": "podcast_generator",
@@ -148,8 +148,8 @@
     ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "962da704a84dc02fc13ce223063752ba",
-    "updatedAt": "2026-11-28T08:07:15.907Z"
+    "md5": "691cd7a19dd8712f21c18d8f2b055e95",
+    "updatedAt": "2026-11-30T13:26:01.869Z"
   },
   {
     "id": "rss_reader",
@@ -168,8 +168,8 @@
     ],
     "hasIntro": false,
     "hasDevelopment": false,
-    "md5": "8e248df718363a59734c37180e309f20",
-    "updatedAt": "2026-11-28T08:07:15.921Z"
+    "md5": "7cfb262bf00d80e8184f4050d8a1b869",
+    "updatedAt": "2026-11-30T13:26:01.925Z"
   },
   {
     "id": "stickerGenerator",
@@ -188,8 +188,8 @@
     ],
     "hasIntro": false,
     "hasDevelopment": false,
-    "md5": "fa5fcdc143a4dd0df5542b648b73e689",
-    "updatedAt": "2026-11-28T08:07:15.918Z"
+    "md5": "edf2157c32cc5179f5fee664d3bec914",
+    "updatedAt": "2026-11-30T13:26:01.987Z"
   },
   {
     "id": "tts",
@@ -207,8 +207,8 @@
     ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "f98a50786a68f9273f5dbc737882ed6f",
-    "updatedAt": "2026-11-28T09:07:26.028Z"
+    "md5": "e9ea4c7213c47e60641aa8d15c6b6cec",
+    "updatedAt": "2026-11-30T13:26:02.047Z"
   },
   {
     "id": "ui-demo",
@@ -225,7 +225,7 @@
     ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "ea8f4a2c0987848e541d73ae835b6d81",
-    "updatedAt": "2026-11-28T09:07:26.029Z"
+    "md5": "816f470b6f2f8049c1e1ec9398475716",
+    "updatedAt": "2026-11-30T13:26:02.107Z"
   }
 ]

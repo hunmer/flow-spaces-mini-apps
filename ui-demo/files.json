@@ -13,12 +13,20 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "ea8f4a2c0987848e541d73ae835b6d81",
-  "updatedAt": "2026-11-28T09:07:26.029Z",
+  "md5": "816f470b6f2f8049c1e1ec9398475716",
+  "updatedAt": "2026-11-30T13:26:02.107Z",
   "files": [
+    {
+      "path": "README.md",
+      "md5": "976666d1d8feccb9b376588dc8890147"
+    },
     {
       "path": "cover.jpg",
       "md5": "f745ae5b6f80e0d483d035844874d145"
+    },
+    {
+      "path": "dist/index.cjs",
+      "md5": "0223d2ff5e40c68acf9ac36d0795f81e"
     },
     {
       "path": "icon.png",
@@ -29,64 +37,60 @@
       "md5": "e650b046274845462acf0273c832a96f"
     },
     {
-      "path": "README.md",
-      "md5": "9d056a59ea162a8d9a0ddd9a7aca2db0"
-    },
-    {
       "path": "src/CLAUDE.md",
-      "md5": "d94030455d6be1043a088d3820090192"
+      "md5": "2a5086b8cd283959ff554318fe787b33"
     },
     {
       "path": "src/components/AlertDemo.jsx",
-      "md5": "d21cb6975ee7886b5bfe952344e17a56"
+      "md5": "6a6b0420c18ab5c8966d2acba576d721"
     },
     {
       "path": "src/components/ButtonDemo.jsx",
-      "md5": "ddd376139cf16e9b7067cdb866f8a51b"
+      "md5": "ca494b0973fe09d3f07ef1834fd59241"
     },
     {
       "path": "src/components/CardDemo.jsx",
-      "md5": "40d36d9aa38dbfa8816d608acded5387"
+      "md5": "630ccc8d81b35f8877b0261c8b829ac9"
     },
     {
       "path": "src/components/DataDisplayDemo.jsx",
-      "md5": "41bdc628155f0d8b9ddcfc45ca677a7b"
+      "md5": "d5eaa27d016d9721a9555b5104b993c9"
     },
     {
       "path": "src/components/DialogDemo.jsx",
-      "md5": "de771b64481842e94b913c9d23701295"
+      "md5": "57733739e24d8e2d64a9e0a41e9f0c22"
     },
     {
       "path": "src/components/FormDemo.jsx",
-      "md5": "b559b492efb1a7e72b4fa7bf0f8fe151"
+      "md5": "9f807a97466f2761f2f6eba6a0e72679"
     },
     {
       "path": "src/components/LayoutDemo.jsx",
-      "md5": "67f7c1c628f854f9996a8c45bfffd93b"
+      "md5": "9f442ffbfd0e9422a1cdebd99bffaf7b"
     },
     {
       "path": "src/components/MediaDemo.jsx",
-      "md5": "b8c61af1c6fc30d7a27664b6daed7f3e"
+      "md5": "b87c9dcee816a1d82e7a8a0ee2ff3ab4"
     },
     {
       "path": "src/components/MenuDemo.jsx",
-      "md5": "5232aa4efa285077a9b1debd8e8940fa"
+      "md5": "cf75f4df0507ba900b43205b612b26b5"
     },
     {
       "path": "src/components/NavigationDemo.jsx",
-      "md5": "35d2a160bb0bc55a44b53b197512be4b"
+      "md5": "fbefd38772625435c0cf127648f13337"
     },
     {
       "path": "src/components/SelectoDemo.jsx",
-      "md5": "7560639cfe55e455eaf8508c6a7fa73c"
+      "md5": "adeb403298ef30727d6d74e0c851dce9"
     },
     {
       "path": "src/index.jsx",
-      "md5": "faecb93dd42f3f2d38ff73b53d2ab102"
+      "md5": "ba13d9e2938a2b28cea36891e653ca7d"
     },
     {
       "path": "src/utils/styles.js",
-      "md5": "2a78f24090eddf9956af9865cab1b0f6"
+      "md5": "abf6b9dc3ca711bd08f59460d36af707"
     }
   ]
 }
