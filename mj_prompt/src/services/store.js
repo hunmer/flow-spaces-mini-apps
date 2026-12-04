@@ -41,6 +41,30 @@ export default {
     return { ok: true };
   },
 
+  // 删除一张媒体图：从所有历史条目的 references 中移除该 URL（条目本身保留）
+  remove_media: ({ url }, ctx) => {
+    if (!url || typeof url !== 'string') return { ok: false, message: 'url is required' };
+    let removed = 0;
+    ctx.updateConfig(HISTORY_PATH, (prev) => asArray(prev).map((x) => {
+      const refs = Array.isArray(x?.references) ? x.references : [];
+      if (!refs.some((r) => r && (r.publicUrl === url || r.httpPath === url))) return x;
+      removed += 1;
+      return { ...x, references: refs.filter((r) => !(r && (r.publicUrl === url || r.httpPath === url))) };
+    }));
+    return { ok: true, removed };
+  },
+
+  // 清空全部媒体：所有历史条目的 references 置空（提示词历史保留）
+  clear_media: (_payload, ctx) => {
+    let cleared = 0;
+    ctx.updateConfig(HISTORY_PATH, (prev) => asArray(prev).map((x) => {
+      if (!Array.isArray(x?.references) || !x.references.length) return x;
+      cleared += 1;
+      return { ...x, references: [] };
+    }));
+    return { ok: true, cleared };
+  },
+
   // 设置增量合并
   save_settings: ({ settings }, ctx) => {
     ctx.updateConfig(SETTINGS_PATH, (prev) => ({ ...(prev && typeof prev === 'object' ? prev : {}), ...(settings || {}) }));

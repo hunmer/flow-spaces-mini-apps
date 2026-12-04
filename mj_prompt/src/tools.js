@@ -21,7 +21,7 @@ export default [
         tile: { type: 'boolean', description: '--tile 无缝平铺' },
         quality: { type: 'string', enum: ['hd', 'sd'], description: '--hd 2048px / --sd 1024px' },
         exp: { type: 'number', description: '--exp 实验性美学 0–100' },
-        version: { type: 'string', enum: ['8.1', '7', '6.1', '6', 'niji 7', 'niji 6'], description: '模型版本（不传 = 默认 V8.2；动漫/插画用 niji）' },
+        version: { type: 'string', enum: ['8.1', '7', '6.1', '6', 'niji 8', 'niji 7', 'niji 6'], description: '模型版本（不传 = 默认 V8.2；动漫/插画用 niji）' },
         srefManual: { type: 'string', description: '--sref 手动风格参考：图片 URL / 数字代码 / random，多个用空格分隔' },
         sw: { type: 'number', description: '--sw 风格权重 0–1000（默认 100）' },
         sv: { type: 'number', description: '--sv 风格参考算法版本 1–6' },

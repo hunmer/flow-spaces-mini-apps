@@ -5,6 +5,7 @@
 //   { id, kind: 'local' | 'url', name, path(本机路径), httpPath, preview(缩略), publicUrl, use: 'image'|'sref'|'edit' }
 // kind:'url' 条目无 File 对象，publicUrl 直接取用户输入，可参与历史序列化恢复。
 import { uploadToPublic, localRefPath, usableRefPath } from '../utils/upload';
+import { svAllowedIn } from '../utils/params.js';
 
 const {
   FileUpload, Input, Button, Badge, Slider, Link2, X, Loader2, Copy, Check,
@@ -221,7 +222,7 @@ export default function ReferenceStrip({
                             <div className="mjp-refpop-row">
                               <div className="mjp-refpop-label">图片提示权重 --iw<span className="mjp-muted">（全局，0–3）</span></div>
                               <div className="mjp-refpop-ctrl">
-                                <Slider value={[Number(form?.iw ?? 1) || 1]} min={0} max={3} step={0.1}
+                                <Slider value={Number(form?.iw ?? 1) || 1} min={0} max={3} step={0.1}
                                   onValueChange={(v) => update({ iw: String(Array.isArray(v) ? v[0] : v) })} />
                                 <span className="mjp-refpop-val">{form?.iw || 1}</span>
                               </div>
@@ -229,21 +230,23 @@ export default function ReferenceStrip({
                           );
                         }
                         if (col?.strength === 'sref') {
+                          const svAllowed = svAllowedIn(form?.version);
+                          const svHint = svAllowed.length === 1 ? `仅 ${svAllowed[0]}` : `${svAllowed[0]}–${svAllowed[svAllowed.length - 1]}`;
                           return (
                             <React.Fragment>
                               <div className="mjp-refpop-row">
                                 <div className="mjp-refpop-label">风格权重 --sw<span className="mjp-muted">（全局，0–1000）</span></div>
                                 <div className="mjp-refpop-ctrl">
-                                  <Slider value={[Number(form?.sw ?? 100) || 100]} min={0} max={1000} step={10}
+                                  <Slider value={Number(form?.sw ?? 100) || 100} min={0} max={1000} step={10}
                                     onValueChange={(v) => update({ sw: String(Array.isArray(v) ? v[0] : v) })} />
                                   <span className="mjp-refpop-val">{form?.sw || 100}</span>
                                 </div>
                               </div>
                               <div className="mjp-refpop-row">
-                                <div className="mjp-refpop-label">风格算法 --sv</div>
+                                <div className="mjp-refpop-label">风格算法 --sv<span className="mjp-muted">（{svHint}）</span></div>
                                 <div className="mjp-refpop-chips">
                                   {[1, 2, 3, 4, 5, 6].map((n) => (
-                                    <button key={n} type="button"
+                                    <button key={n} type="button" disabled={!svAllowed.includes(n)}
                                       className={`mjp-chip${String(form?.sv ?? 4) === String(n) ? ' is-on' : ''}`}
                                       onClick={() => update({ sv: String(n) })}>{n}</button>
                                   ))}

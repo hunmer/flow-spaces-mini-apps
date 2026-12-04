@@ -1,7 +1,7 @@
 // 左侧参数表单：提示词主体 + 画质与速度 / 核心参数 / 版本与模型 / 其他参数分区（默认全展开）
 import {
   AR_PRESETS, VERSION_OPTIONS, QUALITY_OPTIONS, SPEED_OPTIONS, randomSeed, extractTemplateVars,
-  qualityCompatible, turboCompatible, QUALITY_INCOMPATIBLE_VERSIONS, normalizeVersion,
+  qualityCompatible, turboCompatible, expCompatible, svAllowedIn, QUALITY_INCOMPATIBLE_VERSIONS, normalizeVersion,
 } from '../utils/params';
 import { GALLERY_BASE } from '../presets/stylePresets.js';
 import ReferenceStrip from './ReferenceImages';
@@ -190,6 +190,7 @@ export default function ParamForm({
   // 互斥：--hd/--sd 与旧版本（V7/V6 系/niji）互斥；--turbo 与 V8.1/V8.2（含默认）互斥
   const qualityOk = qualityCompatible(form.version);
   const turboOk = turboCompatible(form.version);
+  const expOk = expCompatible(form.version);
   const blockedVersions = !qualityOk || !form.quality ? [] : QUALITY_INCOMPATIBLE_VERSIONS;
   const editRefCount = (references || []).filter((r) => r?.use === 'edit' && (r?.publicUrl || r?.httpPath)).length;
   const arHdLocked = form.quality === 'hd'; // --hd 最大宽高比 4:1（14:1 超限）
@@ -254,7 +255,9 @@ export default function ParamForm({
                   <span className="mjp-var-name" title={varSource.get(v) ? `来自风格：${varSource.get(v)}` : '主体输入框中的变量'}>
                     {`{${v}}`}{varSource.get(v) ? ` · ${varSource.get(v)}` : ''}
                   </span>
-                  <Input
+                  <Textarea
+                    className="mjp-var-input"
+                    rows={2}
                     value={formVars[v] ?? ''}
                     disabled={disabled}
                     placeholder="填入替换内容"
@@ -339,7 +342,8 @@ export default function ParamForm({
           </div>
         </Field>
         <NumberField label="实验美学 --exp" value={form.exp} min={0} max={100}
-          defaultMark={0} placeholder="0" disabled={disabled} onChange={(v) => up({ exp: v })} />
+          defaultMark={0} placeholder="0" disabled={disabled || !expOk} onChange={(v) => up({ exp: v })} />
+        {!expOk && <div className="mjp-mutex-hint">--exp 与 --niji 系模型互斥，将忽略 --exp</div>}
         <div className="mjp-grid-2">
           <SwitchRow label="原生模式 --raw" checked={form.raw} disabled={disabled}
             onChange={(v) => up({ raw: v })} />
@@ -358,6 +362,8 @@ export default function ParamForm({
               const patch = { version: v };
               if (form.quality && QUALITY_INCOMPATIBLE_VERSIONS.includes(normalizeVersion(v))) patch.quality = '';
               if (form.speed === 'turbo' && !turboCompatible(v)) patch.speed = '';
+              if (form.exp && !expCompatible(v)) patch.exp = '';
+              if (form.sv && !svAllowedIn(v).includes(Number(form.sv))) patch.sv = '';
               up(patch);
             }} />
           {blockedVersions.length ? <div className="mjp-mutex-hint">已选画质，旧版本（V7/V6 系/niji）互斥不可选</div> : null}

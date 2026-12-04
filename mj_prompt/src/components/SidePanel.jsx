@@ -123,13 +123,14 @@ function collectMedia(history) {
 // 媒体瀑布流（宿主 Masonry）：异步探测真实宽高比 → 按原比例排布不裁切；
 // 网格展示缩略图（历史自带 thumb，存量条目懒生成服务端缩略图并缓存于内存），
 // 双击唤起宿主全屏画廊（原图：缩放/下载/缩略图条/左右切换）；hover ⊕ → 应用到参考图
-function MediaGrid({ history, onAddReference }) {
+function MediaGrid({ history, onAddReference, onRemoveMedia, onClearMedia }) {
   const AS = window.AgentSpaces;
   const items = React.useMemo(() => collectMedia(history), [history]);
   const [aspects, setAspects] = React.useState({});
   // 存量历史无 thumb 的条目：会话内懒生成的缩略图 URL 缓存（原图 URL → 缩略图 URL）
   const [thumbCache, setThumbCache] = React.useState({});
   const [menuFor, setMenuFor] = React.useState(null);
+  const [mediaClearConfirm, setMediaClearConfirm] = React.useState(false);
   const scrollRef = React.useRef(null);
 
   // 懒生成缩略图（sharp fit:inside 保持比例；target 按 URL 哈希覆盖写，不累积垃圾文件）
@@ -190,6 +191,14 @@ function MediaGrid({ history, onAddReference }) {
         <img src={displayUrlOf(m)} alt={m.name || ''} loading="lazy" />
         <button
           type="button"
+          className="mjp-media-del"
+          title="从历史中删除这张图"
+          onClick={(ev) => { ev.stopPropagation(); onRemoveMedia(m); }}
+        >
+          <Trash2 size={11} />
+        </button>
+        <button
+          type="button"
           className="mjp-media-act"
           title="应用到参考图"
           onClick={(ev) => { ev.stopPropagation(); setMenuFor(menuFor === m.id ? null : m.id); }}
@@ -218,25 +227,41 @@ function MediaGrid({ history, onAddReference }) {
       </div>
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [menuFor, onAddReference, items, thumbCache]);
+  }, [menuFor, onAddReference, onRemoveMedia, items, thumbCache]);
 
   if (!items.length) {
     return <div className="mjp-empty">暂无历史图片。上传参考图并复制提示词后，图片会记录在这里。</div>;
   }
   return (
-    <div className="mjp-media-scroll" ref={scrollRef}>
-      <Masonry
-        data={items}
-        renderItem={renderCard}
-        getKey={(m) => m.id}
-        getMeta={(m) => ({ aspect: aspects[displayUrlOf(m)] || '1:1', lazy: true })}
-        columns={{ base: 2, sm: 3, md: 3, lg: 3, xl: 3 }}
-        gap={8}
-        enterAnimation={false}
-        exitAnimation={false}
-        layoutTransition={false}
-        scrollContainerRef={scrollRef}
-      />
+    <div className="mjp-media-wrap">
+      <div className="mjp-media-bar">
+        <span className="mjp-media-count">{items.length} 张 · 双击放大 · ⊕ 应用到参考图</span>
+        <button
+          type="button"
+          className="mjp-media-clear"
+          onClick={() => {
+            if (mediaClearConfirm) { setMediaClearConfirm(false); onClearMedia(); }
+            else { setMediaClearConfirm(true); setTimeout(() => setMediaClearConfirm(false), 2500); }
+          }}
+          onMouseLeave={() => setMediaClearConfirm(false)}
+        >
+          {mediaClearConfirm ? '确认清空全部媒体？' : '清空媒体'}
+        </button>
+      </div>
+      <div className="mjp-media-scroll" ref={scrollRef}>
+        <Masonry
+          data={items}
+          renderItem={renderCard}
+          getKey={(m) => m.id}
+          getMeta={(m) => ({ aspect: aspects[displayUrlOf(m)] || '1:1', lazy: true })}
+          columns={{ base: 2, sm: 3, md: 3, lg: 3, xl: 3 }}
+          gap={8}
+          enterAnimation={false}
+          exitAnimation={false}
+          layoutTransition={false}
+          scrollContainerRef={scrollRef}
+        />
+      </div>
     </div>
   );
 }
@@ -279,7 +304,7 @@ function HistoryItem({ entry, onApply, onToggleFavorite, onRemove, onCopy, onSho
 
 export default function SidePanel({
   prompt, history, onCopyMain, onCopy, onApply, onApplyField, onToggleFavorite, onRemove, onClear, copyState,
-  copyMode = 'plain', onChooseCopyMode = () => {}, onAddReference,
+  copyMode = 'plain', onChooseCopyMode = () => {}, onAddReference, onRemoveMedia, onClearMedia,
 }) {
   const [confirmingClear, setConfirmingClear] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
@@ -330,7 +355,12 @@ export default function SidePanel({
             )}
           </div>
         </div>
-        <pre className="mjp-preview">{prompt || '（填写左侧表单后在此预览）'}</pre>
+        <pre className="mjp-preview">{(() => {
+          if (!prompt) return '（填写左侧表单后在此预览）';
+          const i = prompt.indexOf(' --');
+          if (i < 0) return prompt;
+          return [<span key="b">{prompt.slice(0, i)}</span>, <span key="a" className="mjp-arg">{prompt.slice(i)}</span>];
+        })()}</pre>
       </div>
 
       <Tabs defaultValue="history" className="mjp-tabs">
@@ -380,7 +410,7 @@ export default function SidePanel({
         </TabsContent>
 
         <TabsContent value="media" className="mjp-tab-content">
-          <MediaGrid history={history} onAddReference={onAddReference} />
+          <MediaGrid history={history} onAddReference={onAddReference} onRemoveMedia={onRemoveMedia} onClearMedia={onClearMedia} />
         </TabsContent>
       </Tabs>
 

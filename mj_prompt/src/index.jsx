@@ -162,6 +162,7 @@ const CSS = `
 .mjp-copy-opt.is-on .mjp-copy-opt-name{color:#7c3aed}
 .mjp-copy-opt-desc{font-size:11px;color:var(--muted-foreground,#a1a1aa)}
 .mjp-preview{margin:0;max-height:180px;overflow:auto;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-all;background:var(--muted,#f4f4f5);border-radius:8px;padding:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;user-select:text;-webkit-user-select:text;cursor:text}
+.mjp-preview .mjp-arg{background:rgba(124,58,237,.18);border-radius:4px;padding:1px 4px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .mjp-tabs{flex:1;display:flex;flex-direction:column;min-height:0}
 .mjp-tabs-row{display:flex;align-items:center;justify-content:space-between;padding:8px 12px 0}
 .mjp-tab-content{flex:1;min-height:0;overflow-y:auto;padding:8px 12px 16px;display:flex;flex-direction:column;gap:6px;margin:0}
@@ -192,9 +193,17 @@ const CSS = `
 .mjp-detail-apply:hover{background:rgba(124,58,237,.12);color:#7c3aed}
 .mjp-hist-dlg-foot{gap:8px}
 /* 媒体 tab：历史图片网格 */
-.mjp-media-scroll{max-height:calc(100vh - 260px);overflow-y:auto;padding:2px}
+.mjp-media-scroll{max-height:calc(100vh - 320px);overflow-y:auto;padding:2px}
+.mjp-media-wrap{display:flex;flex-direction:column;gap:6px}
+.mjp-media-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.mjp-media-count{font-size:11px;color:var(--muted-foreground,#888)}
+.mjp-media-clear{flex:none;font-size:11px;padding:3px 10px;border-radius:999px;border:1px solid var(--border,#e5e7eb);background:transparent;color:var(--muted-foreground,#888);cursor:pointer}
+.mjp-media-clear:hover{border-color:#dc2626;color:#dc2626}
 .mjp-media-item{position:relative;height:100%;min-height:0;border-radius:8px;overflow:hidden;border:1px solid var(--border,#e5e7eb);background:var(--muted,#f4f4f5);cursor:zoom-in}
 .mjp-media-item img{width:100%;height:100%;object-fit:cover;display:block}
+.mjp-media-del{position:absolute;top:5px;right:5px;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;border:none;background:rgba(17,17,17,.72);color:#fff;cursor:pointer;opacity:0;transition:opacity .12s;z-index:3}
+.mjp-media-item:hover .mjp-media-del,.mjp-media-del:focus-visible{opacity:1}
+.mjp-media-del:hover{background:#dc2626}
 .mjp-media-item.is-menu{cursor:default}
 .mjp-media-act{position:absolute;right:5px;bottom:5px;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;border:none;background:rgba(17,17,17,.72);color:#fff;cursor:pointer;opacity:0;transition:opacity .12s}
 .mjp-media-item:hover .mjp-media-act,.mjp-media-act:focus-visible{opacity:1}
@@ -237,6 +246,7 @@ const CSS = `
 .mjp-vars-grid{display:grid;grid-template-columns:1fr;gap:8px}
 .mjp-var-field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .mjp-var-name{font-size:11px;color:#7c3aed;font-weight:600;font-family:ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mjp-var-input{width:100%;min-height:52px;resize:vertical;white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.45}
 
 /* ---------- 风格预设库弹窗 ---------- */
 .mjp-style-dialog{max-width:min(1080px,94vw);width:min(1080px,94vw);height:min(760px,88vh);display:flex;flex-direction:column;gap:10px;padding:16px 18px}
@@ -246,6 +256,7 @@ const CSS = `
 .mjp-abs-left{position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--muted-foreground,#888)}
 .mjp-style-cats{display:flex;flex-wrap:wrap;gap:6px;flex:none}
 .mjp-chip{padding:3px 10px;border-radius:999px;border:1px solid var(--border,#e5e7eb);background:transparent;color:var(--foreground,#444);font-size:12px;cursor:pointer}
+.mjp-chip:disabled{opacity:.38;cursor:not-allowed}
 .mjp-chip:hover{background:var(--accent,#f4f4f5)}
 .mjp-chip.is-on{background:#7c3aed;color:#fff;border-color:#7c3aed}
 .mjp-style-scroll{flex:1;min-height:0;overflow-y:auto;padding:2px 4px 10px}
@@ -614,6 +625,8 @@ export default function App() {
           onApply={applyEntry}
           onApplyField={applyField}
           onAddReference={addReferenceFromMedia}
+          onRemoveMedia={(m) => { AS.invokeService('remove_media', { url: m?.url }); showToast('已删除媒体'); }}
+          onClearMedia={() => { AS.invokeService('clear_media', {}); showToast('已清空全部媒体'); }}
           onToggleFavorite={(id) => AS.invokeService('toggle_favorite', { id })}
           onRemove={(id) => AS.invokeService('remove_history', { id })}
           onClear={() => AS.invokeService('clear_history', {})}

@@ -12,6 +12,7 @@ export const VERSION_OPTIONS = [
   { value: 'v 7', label: '--v 7（支持 --oref）' },
   { value: 'v 6.1', label: '--v 6.1' },
   { value: 'v 6', label: '--v 6' },
+  { value: 'niji 8', label: '--niji 8（动漫/插画）' },
   { value: 'niji 7', label: '--niji 7（动漫/插画）' },
   { value: 'niji 6', label: '--niji 6（动漫/插画）' },
 ];
@@ -39,11 +40,25 @@ export function qualityCompatible(version) {
 }
 
 // --turbo 仅 V6/V7 系可用；V8.2（默认）与 V8.1 已移除
-export const TURBO_INCOMPATIBLE_VERSIONS = ['', 'v 8.1'];
+export const TURBO_INCOMPATIBLE_VERSIONS = ['', 'v 8.1', 'niji 8'];
 
 export function turboCompatible(version) {
   const s = normalizeVersion(version);
   return !TURBO_INCOMPATIBLE_VERSIONS.includes(s);
+}
+
+// --exp 与 niji 系全部互斥（niji 6/7/8 均不支持实验性美学）
+export function expCompatible(version) {
+  return !normalizeVersion(version).startsWith('niji');
+}
+
+// --sv 风格参考算法版本受模型限制：niji 6=1-4、niji 7=4-6、niji 8=仅 6；其余版本不限
+export function svAllowedIn(version) {
+  const v = normalizeVersion(version);
+  if (v === 'niji 6') return [1, 2, 3, 4];
+  if (v === 'niji 7') return [4, 5, 6];
+  if (v === 'niji 8') return [6];
+  return [1, 2, 3, 4, 5, 6];
 }
 
 // --hd 下最大宽高比 4:1（--sd 为 14:1）；超限时不输出 --hd、保留 --ar
@@ -175,7 +190,7 @@ export function buildPrompt(form, references) {
   if (str(f.quality) && qualityCompatible(f.version) && arAllowedWithQuality(f.ar, str(f.quality))) {
     push(`--${str(f.quality)}`);
   }
-  if (str(f.exp)) push(`--exp ${str(f.exp)}`);
+  if (str(f.exp) && expCompatible(f.version)) push(`--exp ${str(f.exp)}`);
 
   // 版本与模型
   if (str(f.version)) push(`--${normalizeVersion(f.version)}`);
@@ -183,13 +198,13 @@ export function buildPrompt(form, references) {
   // 参考图相关（--sw/--sv 与 --p Moodboard 互斥，保 profile 丢权重）
   if (srefAll.length) push(`--sref ${srefAll.join(' ')}`);
   if (srefAll.length && str(f.sw) && !str(f.profile)) push(`--sw ${str(f.sw)}`);
-  if (srefAll.length && str(f.sv) && !str(f.profile)) push(`--sv ${str(f.sv)}`);
+  if (srefAll.length && str(f.sv) && !str(f.profile) && svAllowedIn(f.version).includes(Number(str(f.sv)))) push(`--sv ${str(f.sv)}`);
   if (refs.image.length && str(f.iw)) push(`--iw ${str(f.iw)}`);
   if (refs.edit.length) push(`--edit ${refs.edit.join(' ')}`);
 
   // 其他
   if (str(f.profile)) push(`--p ${str(f.profile)}`);
-  if (str(f.repeat)) push(`--r ${str(f.repeat)}`);
+  if (str(f.repeat) && Number(f.repeat) > 0) push(`--r ${str(f.repeat)}`);
   if (f.draft) push('--draft');
   if (str(f.speed) && (str(f.speed) !== 'turbo' || turboCompatible(f.version))) push(`--${str(f.speed)}`);
   if (f.stealth) push('--stealth');
@@ -232,7 +247,7 @@ export function summarizeForm(form) {
   if (str(f.quality) && qualityCompatible(f.version) && arAllowedWithQuality(f.ar, str(f.quality))) {
     chips.push(`--${f.quality}`);
   }
-  if (str(f.exp)) chips.push(`--exp ${f.exp}`);
+  if (str(f.exp) && expCompatible(f.version)) chips.push(`--exp ${f.exp}`);
   if (str(f.version)) chips.push(`--${normalizeVersion(f.version)}`);
   if (str(f.sw) && !str(f.profile)) chips.push(`--sw ${f.sw}`);
   if (str(f.iw)) chips.push(`--iw ${f.iw}`);
