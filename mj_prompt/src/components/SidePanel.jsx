@@ -1,6 +1,6 @@
 // 右侧面板：最终提示词预览 + 一键复制 + 历史/收藏/媒体列表
 // 媒体 tab：历史参考图网格（双击看大图；hover 右下角菜单选择应用用途）
-import { summarizeForm, USE_OPTIONS } from '../utils/params';
+import { summarizeForm, USE_OPTIONS, splitArgSegments } from '../utils/params';
 import { hashUrl } from '../utils/upload';
 
 const {
@@ -357,9 +357,10 @@ export default function SidePanel({
         </div>
         <pre className="mjp-preview">{(() => {
           if (!prompt) return '（填写左侧表单后在此预览）';
-          const i = prompt.indexOf(' --');
-          if (i < 0) return prompt;
-          return [<span key="b">{prompt.slice(0, i)}</span>, <span key="a" className="mjp-arg">{prompt.slice(i)}</span>];
+          // 按参数类别分色高亮：模型/构图/风格/参考/技术 各一色
+          return splitArgSegments(prompt).map((s, i) =>
+            s.cls ? <span key={i} className={`mjp-arg mjp-${s.cls}`}>{s.text}</span> : <span key={i}>{s.text}</span>
+          );
         })()}</pre>
       </div>
 

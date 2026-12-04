@@ -22,6 +22,14 @@ const CSS = `
 .mjp-side{width:400px;flex:none;border-left:1px solid var(--border,#e5e7eb);display:flex;flex-direction:column;min-height:0;background:var(--muted,#fafafa)}
 @media (max-width:960px){.mjp-main{flex-direction:column;overflow-y:auto}.mjp-left{overflow:visible}.mjp-side{width:auto;border-left:none;border-top:1px solid var(--border,#e5e7eb)}}
 .mjp-form{display:flex;flex-direction:column;gap:16px}
+/* 宽屏真实两列：内容流自然分栏（主体跨全宽），卡片不可拆分、按 DOM 顺序流动 */
+@media (min-width:1200px){
+  .mjp-form{display:block;column-count:2;column-gap:14px}
+  .mjp-form>.mjp-section{break-inside:avoid;margin-bottom:8px}
+  .mjp-form>.mjp-section:first-child{column-span:all;margin-bottom:10px}
+  .mjp-form>.mjp-section .mjp-section-head{padding:8px 12px}
+  .mjp-form>.mjp-section .mjp-section-body{padding:4px 12px 10px;gap:12px}
+}
 .mjp-section{border:1px solid var(--border,#e5e7eb);border-radius:10px;background:var(--card,#fff);overflow:hidden}
 .mjp-section-head{display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px 12px;background:transparent;border:none;cursor:pointer;font-size:13px;font-weight:600;color:inherit}
 .mjp-section-title{display:flex;align-items:center;gap:6px}
@@ -162,7 +170,12 @@ const CSS = `
 .mjp-copy-opt.is-on .mjp-copy-opt-name{color:#7c3aed}
 .mjp-copy-opt-desc{font-size:11px;color:var(--muted-foreground,#a1a1aa)}
 .mjp-preview{margin:0;max-height:180px;overflow:auto;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-all;background:var(--muted,#f4f4f5);border-radius:8px;padding:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;user-select:text;-webkit-user-select:text;cursor:text}
-.mjp-preview .mjp-arg{background:rgba(124,58,237,.18);border-radius:4px;padding:1px 4px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.mjp-preview .mjp-arg{border-radius:4px;padding:1px 4px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.mjp-preview .mjp-arg-model{background:rgba(37,99,235,.16)}
+.mjp-preview .mjp-arg-frame{background:rgba(13,148,136,.18)}
+.mjp-preview .mjp-arg-style{background:rgba(217,119,6,.18)}
+.mjp-preview .mjp-arg-ref{background:rgba(124,58,237,.18)}
+.mjp-preview .mjp-arg-misc{background:rgba(225,29,72,.14)}
 .mjp-tabs{flex:1;display:flex;flex-direction:column;min-height:0}
 .mjp-tabs-row{display:flex;align-items:center;justify-content:space-between;padding:8px 12px 0}
 .mjp-tab-content{flex:1;min-height:0;overflow-y:auto;padding:8px 12px 16px;display:flex;flex-direction:column;gap:6px;margin:0}

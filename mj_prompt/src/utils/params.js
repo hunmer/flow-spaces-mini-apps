@@ -61,6 +61,37 @@ export function svAllowedIn(version) {
   return [1, 2, 3, 4, 5, 6];
 }
 
+// ---- 提示词预览着色：按参数类别分色 ----
+// 模型/生成模式=蓝 构图画幅=青绿 风格强度=琥珀 参考图=紫 技术=玫瑰
+const ARG_CLASS_MAP = {
+  model: ['v', 'version', 'niji', 'draft', 'fast', 'relax', 'turbo', 'stealth'],
+  frame: ['ar', 'aspect', 'tile', 'hd', 'sd'],
+  style: ['s', 'stylize', 'raw', 'c', 'chaos', 'w', 'weird', 'exp', 'p', 'profile'],
+  ref: ['sref', 'sw', 'sv', 'iw', 'edit'],
+};
+
+export function argColorClass(name) {
+  const n = String(name || '').replace(/^--/, '');
+  for (const [cls, names] of Object.entries(ARG_CLASS_MAP)) {
+    if (names.includes(n)) return cls;
+  }
+  return 'misc';
+}
+
+// 把完整提示词拆成 [{text, cls}]：主体 text 为 cls:''；每个参数片（含前导空格）带类别 cls
+export function splitArgSegments(prompt) {
+  const s = String(prompt || '');
+  const i = s.indexOf(' --');
+  if (i < 0) return [{ text: s, cls: '' }];
+  const segs = [{ text: s.slice(0, i), cls: '' }];
+  for (const t of s.slice(i).split(/(?= --)/)) {
+    if (!t) continue;
+    const name = (t.trim().match(/^--([\w-]+)/) || [])[1] || '';
+    segs.push({ text: t, cls: `arg-${argColorClass(name)}` });
+  }
+  return segs;
+}
+
 // --hd 下最大宽高比 4:1（--sd 为 14:1）；超限时不输出 --hd、保留 --ar
 export function arAllowedWithQuality(ar, quality) {
   if (!ar || String(quality) !== 'hd') return true;

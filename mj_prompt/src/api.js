@@ -91,6 +91,42 @@ export default {
   },
 
   /**
+   * 把提示词加入收藏列表（写 configs/history.json，favorite:true）。
+   * prompt 必填（完整提示词文本，含 -- 参数）；可选携带 apply_form 的任意字段
+   * 保存当时参数快照，便于以后从历史详情逐字段复用。
+   * 已存在相同 prompt 的条目直接标记为收藏，不重复新增。
+   */
+  add_favorite: (input, ctx) => {
+    const prompt = String(input?.prompt || '').trim();
+    if (!prompt) return { ok: false, error: 'prompt is required' };
+    const { patch } = coercePatch(input);
+    const references = coerceReferences(input);
+    const prev = ctx.readConfig('history.json');
+    const history = Array.isArray(prev) ? prev : [];
+    const existed = history.find((h) => h && typeof h === 'object' && h.prompt === prompt);
+    let item;
+    if (existed) {
+      existed.favorite = true;
+      item = existed;
+    } else {
+      item = {
+        id: `h-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        prompt,
+        form: Object.keys(patch).length ? patch : undefined,
+        references: references.length ? references : undefined,
+        createdAt: new Date().toISOString(),
+        favorite: true,
+      };
+      history.unshift(item);
+      if (history.length > 300) history.length = 300;
+    }
+    ctx.writeConfig('history.json', history);
+    // miniAppStore.writeConfig 不广播，手动通知前端刷新历史/收藏列表
+    ctx.broadcast('miniApp.configChanged', { path: 'history.json' });
+    return { ok: true, id: item.id, updatedExisting: !!existed, favoriteCount: history.filter((h) => h && h.favorite).length };
+  },
+
+  /**
    * 读取当前表单状态；styleQuery 非空时附带模糊搜索风格库（name/section），
    * AI 需要给 styles 字段填风格名时必须先在这里搜索。
    */

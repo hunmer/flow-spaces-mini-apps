@@ -9,7 +9,7 @@ import ReferenceStrip from './ReferenceImages';
 const {
   Input, Textarea,
   Slider, NumberInput,
-  Dice5, Sparkles, Boxes, SlidersHorizontal, ChevronDown, Palette, X, Languages, Loader2, Wand2, Zap,
+  Dice5, Sparkles, Boxes, SlidersHorizontal, ChevronDown, Palette, X, Languages, Loader2, Wand2, Zap, Target,
 } = window.AgentSpacesUI;
 
 // 润色意见弹层：打开即聚焦，Ctrl/⌘+Enter 提交
@@ -326,6 +326,9 @@ export default function ParamForm({
         </div>
         <NumberField label="怪异度 --w" value={form.weird} min={0} max={3000}
           defaultMark={0} placeholder="0" disabled={disabled} onChange={(v) => up({ weird: v })} />
+      </Section>
+
+      <Section title="细节控制" icon={Target}>
         <Field label="排除元素 --no">
           <Input placeholder="text, watermark" value={form.no ?? ''} disabled={disabled}
             onChange={(e) => up({ no: e.target.value })} />

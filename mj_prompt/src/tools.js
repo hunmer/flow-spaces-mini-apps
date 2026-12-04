@@ -67,4 +67,16 @@ export default [
       },
     },
   },
+  {
+    name: 'add_favorite',
+    description:
+      '把一条提示词加入收藏列表（用户说「收藏这个提示词 / 存为收藏」时调用）。prompt 为完整提示词文本（含 -- 参数）；可同时附带 apply_form 的任意字段（ar/version/styles/vars 等）作为参数快照保存，之后可从历史详情逐字段复用。已存在相同 prompt 的条目会直接标记为收藏而不重复新增。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        prompt: { type: 'string', description: '完整提示词文本（含 -- 参数）。要收藏当前表单结果时可先 get_form_state 读取表单参考字段值' },
+      },
+      required: ['prompt'],
+    },
+  },
 ];
