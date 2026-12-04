@@ -1,0 +1,98 @@
+{
+  "id": "mj-translate-1796374130395",
+  "agentId": "translator",
+  "title": "迁移风格",
+  "messages": [
+    {
+      "id": "c9bcfa6d-8f52-4779-b089-2987286b2836",
+      "sessionId": "mj-translate-1796374130395",
+      "agentId": "translator",
+      "role": "user",
+      "content": "迁移风格",
+      "timestamp": "2026-12-04T08:48:50.461Z"
+    },
+    {
+      "id": "2fc792e9-3729-43a4-a0cc-e87174316698",
+      "sessionId": "mj-translate-1796374130395",
+      "agentId": "translator",
+      "role": "agent",
+      "content": "Error: This operation was aborted",
+      "timestamp": "2026-12-04T08:55:25.239Z",
+      "toolCalls": [
+        {
+          "name": "askUserQuestions",
+          "input": {
+            "questions": [
+              {
+                "header": "确认需求",
+                "question": "「迁移风格」信息不足，我需要知道要迁移的主体画面和目标风格，能补充一下吗？例如：",
+                "options": [
+                  {
+                    "label": "把某张照片/人物转成指定画风",
+                    "description": "请说明主体（人物、风景、物体等）+ 目标风格（如油画、水彩、赛博朋克、动漫、胶片等）"
+                  },
+                  {
+                    "label": "保留原构图，只换艺术风格",
+                    "description": "我按「same composition, style transfer to X」的思路来写提示词，请给出风格名"
+                  },
+                  {
+                    "label": "生成一个「风格迁移」概念的插画画面",
+                    "description": "直接画一个表现风格转换/艺术变形的抽象画面，而不是处理某张图"
+                  },
+                  {
+                    "label": "其他（我来详细描述）",
+                    "description": "你直接写下完整的画面与风格描述，我负责翻译成 Midjourney 提示词"
+                  }
+                ]
+              }
+            ]
+          },
+          "result": {
+            "success": false,
+            "error": "Stopped while waiting for user answer."
+          }
+        }
+      ],
+      "timeline": [
+        {
+          "id": "askUserQuestions-1796374133664-1jjah9",
+          "type": "tool",
+          "name": "askUserQuestions",
+          "input": {
+            "questions": [
+              {
+                "header": "确认需求",
+                "question": "「迁移风格」信息不足，我需要知道要迁移的主体画面和目标风格，能补充一下吗？例如：",
+                "options": [
+                  {
+                    "label": "把某张照片/人物转成指定画风",
+                    "description": "请说明主体（人物、风景、物体等）+ 目标风格（如油画、水彩、赛博朋克、动漫、胶片等）"
+                  },
+                  {
+                    "label": "保留原构图，只换艺术风格",
+                    "description": "我按「same composition, style transfer to X」的思路来写提示词，请给出风格名"
+                  },
+                  {
+                    "label": "生成一个「风格迁移」概念的插画画面",
+                    "description": "直接画一个表现风格转换/艺术变形的抽象画面，而不是处理某张图"
+                  },
+                  {
+                    "label": "其他（我来详细描述）",
+                    "description": "你直接写下完整的画面与风格描述，我负责翻译成 Midjourney 提示词"
+                  }
+                ]
+              }
+            ]
+          },
+          "status": "error",
+          "result": {
+            "success": false,
+            "error": "Stopped while waiting for user answer."
+          }
+        }
+      ]
+    }
+  ],
+  "createdAt": "2026-12-04T08:55:25.254Z",
+  "updatedAt": "2026-12-04T08:55:25.257Z"
+}

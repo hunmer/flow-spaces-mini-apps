@@ -161,20 +161,52 @@ const CSS = `
 .mjp-copy-opt-name{font-size:12.5px;font-weight:600;color:var(--foreground,#18181b)}
 .mjp-copy-opt.is-on .mjp-copy-opt-name{color:#7c3aed}
 .mjp-copy-opt-desc{font-size:11px;color:var(--muted-foreground,#a1a1aa)}
-.mjp-preview{margin:0;max-height:180px;overflow:auto;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-all;background:var(--muted,#f4f4f5);border-radius:8px;padding:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.mjp-preview{margin:0;max-height:180px;overflow:auto;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-all;background:var(--muted,#f4f4f5);border-radius:8px;padding:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;user-select:text;-webkit-user-select:text;cursor:text}
 .mjp-tabs{flex:1;display:flex;flex-direction:column;min-height:0}
 .mjp-tabs-row{display:flex;align-items:center;justify-content:space-between;padding:8px 12px 0}
 .mjp-tab-content{flex:1;min-height:0;overflow-y:auto;padding:8px 12px 16px;display:flex;flex-direction:column;gap:6px;margin:0}
 .mjp-hist-toolbar{display:flex;align-items:center;justify-content:space-between}
-.mjp-hist-item{display:flex;gap:8px;border:1px solid var(--border,#e5e7eb);border-radius:8px;padding:8px;background:var(--card,#fff)}
-.mjp-hist-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.mjp-hist-item{border:1px solid var(--border,#e5e7eb);border-radius:8px;padding:8px;background:var(--card,#fff)}
+.mjp-hist-main{min-width:0;display:flex;flex-direction:column;gap:4px}
 .mjp-hist-prompt{font-size:12px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;word-break:break-all}
 .mjp-hist-prompt:hover{text-decoration:underline}
 .mjp-hist-chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .mjp-chip-badge{font-size:10px;font-weight:400;font-family:ui-monospace,Menlo,Consolas,monospace}
-.mjp-hist-time{font-size:10px;color:var(--muted-foreground,#888);margin-left:auto}
-.mjp-hist-actions{display:flex;flex-direction:column;gap:4px;flex:none;opacity:0;transition:opacity .12s}
-.mjp-hist-item:hover .mjp-hist-actions,.mjp-hist-actions:focus-within{opacity:1}
+.mjp-hist-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}
+.mjp-hist-time{font-size:10px;color:var(--muted-foreground,#888);flex:none}
+.mjp-hist-actions{display:flex;gap:2px;flex:none}
+/* 历史详情对话框（左右双栏，文本可选中复制） */
+.mjp-hist-dialog .mjp-hist-dlg-time{font-size:11px;color:var(--muted-foreground,#888);font-weight:400}
+.mjp-hist-cols{display:flex;gap:14px;align-items:stretch}
+.mjp-hist-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.mjp-hist-col:first-child{flex:1.2}
+.mjp-hist-col-title{font-size:11px;font-weight:600;color:var(--muted-foreground,#888)}
+.mjp-hist-full{margin:0;padding:10px 12px;border-radius:8px;background:var(--background-secondary,#f5f5f5);border:1px solid var(--border,#e5e7eb);font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-all;flex:1;min-height:180px;max-height:320px;overflow-y:auto;user-select:text;-webkit-user-select:text;cursor:text}
+.mjp-detail-table{display:flex;flex-direction:column;gap:2px;flex:1;min-height:180px;max-height:320px;overflow-y:auto;padding-right:2px}
+.mjp-detail-row{display:flex;gap:10px;font-size:12px;line-height:1.5;padding:4px 22px 4px 0;border-bottom:1px dashed var(--border,#eee);position:relative;align-items:flex-start}
+.mjp-detail-row:last-child{border-bottom:none}
+.mjp-detail-k{flex:none;width:96px;color:var(--muted-foreground,#888)}
+.mjp-detail-v{flex:1;min-width:0;word-break:break-all;white-space:pre-wrap;user-select:text;-webkit-user-select:text;cursor:text}
+.mjp-detail-apply{position:absolute;right:0;top:3px;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;border:none;background:transparent;color:var(--muted-foreground,#888);cursor:pointer;opacity:0;transition:opacity .12s}
+.mjp-detail-row:hover .mjp-detail-apply,.mjp-detail-apply:focus-visible{opacity:1}
+.mjp-detail-apply:hover{background:rgba(124,58,237,.12);color:#7c3aed}
+.mjp-hist-dlg-foot{gap:8px}
+/* 媒体 tab：历史图片网格 */
+.mjp-media-scroll{max-height:calc(100vh - 260px);overflow-y:auto;padding:2px}
+.mjp-media-item{position:relative;height:100%;min-height:0;border-radius:8px;overflow:hidden;border:1px solid var(--border,#e5e7eb);background:var(--muted,#f4f4f5);cursor:zoom-in}
+.mjp-media-item img{width:100%;height:100%;object-fit:cover;display:block}
+.mjp-media-item.is-menu{cursor:default}
+.mjp-media-act{position:absolute;right:5px;bottom:5px;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;border:none;background:rgba(17,17,17,.72);color:#fff;cursor:pointer;opacity:0;transition:opacity .12s}
+.mjp-media-item:hover .mjp-media-act,.mjp-media-act:focus-visible{opacity:1}
+.mjp-media-act:hover{background:#7c3aed}
+.mjp-media-mask{position:fixed;inset:0;z-index:1}
+.mjp-media-menu{position:absolute;right:5px;bottom:32px;z-index:2;display:flex;flex-direction:column;min-width:132px;padding:4px;border-radius:8px;background:var(--card,#fff);border:1px solid var(--border,#e5e7eb);box-shadow:0 6px 20px rgba(0,0,0,.16)}
+.mjp-media-menu-title{font-size:10px;color:var(--muted-foreground,#888);padding:2px 8px 4px}
+.mjp-media-opt{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;text-align:left;padding:6px 8px;border:none;background:transparent;border-radius:6px;cursor:pointer;color:var(--foreground,#111)}
+.mjp-media-opt:hover{background:rgba(124,58,237,.1);color:#7c3aed}
+.mjp-media-opt.is-cur{font-weight:600}
+.mjp-media-cur{font-size:10px;color:var(--muted-foreground,#888);font-weight:400}
+@media (max-width:640px){.mjp-hist-cols{flex-direction:column}.mjp-hist-col{min-height:0}.mjp-hist-full,.mjp-detail-table{min-height:100px;max-height:200px}}
 .mjp-empty{font-size:12px;color:var(--muted-foreground,#888);padding:18px 8px;text-align:center}
 .mjp-toast{position:fixed;top:14px;right:16px;z-index:60;padding:8px 14px;border-radius:8px;font-size:12px;box-shadow:0 4px 16px rgba(0,0,0,.14);background:#111;color:#fff;max-width:340px}
 .mjp-toast.is-err{background:#dc2626}
@@ -464,6 +496,40 @@ export default function App() {
     showToast('已应用到表单');
   }
 
+  // 历史详情对话框：快速应用单个参数（不关对话框，可连续应用多项）
+  function applyField(entry, key, label) {
+    const f = entry?.form || {};
+    if (key === 'styles') {
+      setForm((prev) => ({ ...prev, styles: Array.isArray(f.styles) ? f.styles.map((s) => ({ ...s })) : [] }));
+    } else if (key === 'vars') {
+      setForm((prev) => ({ ...prev, vars: { ...(prev.vars && typeof prev.vars === 'object' ? prev.vars : {}), ...(f.vars || {}) } }));
+    } else if (key === 'references') {
+      const refs = Array.isArray(entry.references) ? entry.references : [];
+      setReferences((rs) => {
+        const seen = new Set(rs.map((r) => r.publicUrl || r.id));
+        return [...rs, ...refs.filter((r) => r?.publicUrl && !seen.has(r.publicUrl)).map((r) => ({ ...r }))];
+      });
+    } else if (key in f) {
+      setForm((prev) => ({ ...prev, [key]: f[key] }));
+    } else {
+      return;
+    }
+    showToast(`已应用：${label || key}`);
+  }
+
+  // 媒体 tab：历史图片 → 按选定用途追加为参考图（URL 条目，无 File 对象）
+  function addReferenceFromMedia(m, use) {
+    if (!m?.url) return;
+    setReferences((rs) => {
+      if (rs.some((r) => r.publicUrl === m.url)) {
+        showToast('该图片已在参考图列表中');
+        return rs;
+      }
+      return [...rs, { id: `media-${Date.now()}`, kind: 'url', name: m.name || '', publicUrl: m.url, use }];
+    });
+    showToast(`已作为${use === 'image' ? '图片提示' : use === 'edit' ? '编辑参考' : '风格参考'}添加`);
+  }
+
   // 风格预设：应用（存完整字段含缩略图路径，历史/草稿可完整还原）/ 移除 / 单独复制描述
   function applyStyles(presets) {
     updateForm({ styles: presets.map((p) => ({ name: p.name, prompt: p.prompt, template: p.template, section: p.section, thumb: p.thumb })) });
@@ -519,6 +585,8 @@ export default function App() {
           onChooseCopyMode={chooseCopyMode}
           onCopy={copyText}
           onApply={applyEntry}
+          onApplyField={applyField}
+          onAddReference={addReferenceFromMedia}
           onToggleFavorite={(id) => AS.invokeService('toggle_favorite', { id })}
           onRemove={(id) => AS.invokeService('remove_history', { id })}
           onClear={() => AS.invokeService('clear_history', {})}

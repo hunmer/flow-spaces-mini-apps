@@ -1,9 +1,11 @@
-// 右侧面板：最终提示词预览 + 一键复制 + 历史/收藏列表（应用回表单、收藏、删除）
-import { summarizeForm } from '../utils/params';
+// 右侧面板：最终提示词预览 + 一键复制 + 历史/收藏/媒体列表
+// 媒体 tab：历史参考图网格（双击看大图；hover 右下角菜单选择应用用途）
+import { summarizeForm, USE_OPTIONS } from '../utils/params';
 
 const {
   Button, Badge, Tabs, TabsList, TabsTrigger, TabsContent,
-  Copy, Check, Star, Trash2, RotateCcw, History, Loader2, ChevronDown,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, Masonry, openMediaGallery,
+  Copy, Check, Star, Trash2, RotateCcw, History, Loader2, ChevronDown, CornerDownLeft, Plus, Images,
 } = window.AgentSpacesUI;
 
 function fmtTime(t) {
@@ -11,44 +13,249 @@ function fmtTime(t) {
   try { return new Date(t).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch { return ''; }
 }
 
-function HistoryItem({ entry, onApply, onToggleFavorite, onRemove, onCopy }) {
-  const chips = summarizeForm(entry.form);
+// 参数详情表的字段中文名（仅展示非默认值）
+const FIELD_LABELS = [
+  ['prompt', '提示词主体'],
+  ['ar', '宽高比 --ar'], ['stylize', '风格化 --s'], ['raw', '原生模式 --raw'],
+  ['chaos', '多样性 --c'], ['weird', '怪异度 --w'], ['no', '排除元素 --no'], ['seed', '种子 --seed'],
+  ['tile', '无缝平铺 --tile'], ['quality', '画质'], ['exp', '实验美学 --exp'], ['version', '模型版本'],
+  ['srefManual', '手动风格参考'], ['sw', '风格权重 --sw'], ['sv', '风格算法 --sv'], ['iw', '图片权重 --iw'],
+  ['profile', '个性化 --p'], ['repeat', '重复次数 --r'], ['draft', '草稿模式 --draft'],
+  ['speed', '速度模式'], ['stealth', '隐身模式 --stealth'],
+];
+
+function detailRows(entry) {
+  const f = entry?.form || {};
+  const rows = [];
+  for (const [key, label] of FIELD_LABELS) {
+    const v = f[key];
+    if (v === '' || v == null || v === false) continue;
+    rows.push([key, label, String(v)]);
+  }
+  const styles = Array.isArray(f.styles) ? f.styles : [];
+  if (styles.length) rows.push(['styles', '风格预设', styles.map((s) => s?.name).filter(Boolean).join('、')]);
+  const vars = f.vars && typeof f.vars === 'object' ? f.vars : {};
+  const varKeys = Object.keys(vars).filter((k) => String(vars[k] ?? '').trim());
+  if (varKeys.length) rows.push(['vars', '模板变量', varKeys.map((k) => `{${k}} = ${vars[k]}`).join('；')]);
+  const refs = Array.isArray(entry?.references) ? entry.references : [];
+  if (refs.length) {
+    const byUse = { image: 0, sref: 0, edit: 0 };
+    for (const r of refs) if (r?.use && byUse[r.use] != null) byUse[r.use] += 1;
+    const parts = Object.entries(byUse).filter(([, n]) => n > 0).map(([u, n]) => `${u}×${n}`);
+    if (parts.length) rows.push(['references', '参考图', parts.join('、')]);
+  }
+  return rows;
+}
+
+// 历史详情对话框：左=完整提示词（可选中复制），右=参数明细（hover 单项应用）；底部复制/应用
+function HistDetailDialog({ entry, onClose, onCopy, onApply, onApplyField }) {
+  if (!entry) return null;
+  const rows = detailRows(entry);
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="sm:max-w-2xl mjp-hist-dialog">
+        <DialogHeader>
+          <DialogTitle>参数详情</DialogTitle>
+          <span className="mjp-hist-dlg-time">{fmtTime(entry.createdAt)} 生成</span>
+        </DialogHeader>
+        <div className="mjp-hist-cols">
+          <div className="mjp-hist-col">
+            <div className="mjp-hist-col-title">提示词</div>
+            <pre className="mjp-hist-full">{entry.prompt}</pre>
+          </div>
+          <div className="mjp-hist-col">
+            <div className="mjp-hist-col-title">参数明细</div>
+            {rows.length ? (
+              <div className="mjp-detail-table">
+                {rows.map(([key, label, value]) => (
+                  <div key={label} className="mjp-detail-row">
+                    <span className="mjp-detail-k">{label}</span>
+                    <span className="mjp-detail-v" title={value}>{value}</span>
+                    <button
+                      type="button"
+                      className="mjp-detail-apply"
+                      title={`应用「${label}」到当前表单`}
+                      onClick={() => onApplyField(entry, key, label)}
+                    >
+                      <CornerDownLeft size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="mjp-empty">无附加参数（仅提示词主体）。</div>
+            )}
+          </div>
+        </div>
+        <DialogFooter className="mjp-hist-dlg-foot">
+          <Button size="sm" variant="outline" onClick={() => onCopy(entry)}>
+            <Copy size={13} /> 复制提示词
+          </Button>
+          <Button size="sm" onClick={() => { onApply(entry); onClose(); }}>
+            <RotateCcw size={13} /> 应用到表单
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// 从历史条目收集参考图（按 URL 去重，最新在前）
+function collectMedia(history) {
+  const seen = new Set();
+  const out = [];
+  for (const e of history) {
+    const refs = Array.isArray(e.references) ? e.references : [];
+    for (const r of refs) {
+      const url = r?.publicUrl || r?.httpPath || '';
+      if (!url || seen.has(url)) continue;
+      seen.add(url);
+      out.push({ id: `m-${out.length}-${url}`, url, use: r.use || 'sref', name: r?.name || '', at: e.createdAt });
+    }
+  }
+  return out;
+}
+
+// 媒体瀑布流（宿主 Masonry）：异步探测真实宽高比 → 按原比例排布不裁切；
+// 双击唤起宿主全屏画廊（openMediaGallery：缩放/下载/缩略图/左右切换）；
+// hover 右下角 ⊕ → 三选一菜单应用到参考图
+function MediaGrid({ history, onAddReference }) {
+  const items = React.useMemo(() => collectMedia(history), [history]);
+  const [aspects, setAspects] = React.useState({});
+  const [menuFor, setMenuFor] = React.useState(null);
+  const scrollRef = React.useRef(null);
+
+  // 探测每张图的自然尺寸，更新 Masonry 的 aspect 占位（先 1:1 兜底，探测完成后重排）
+  React.useEffect(() => {
+    let alive = true;
+    for (const m of items) {
+      if (aspects[m.url]) continue;
+      const img = new Image();
+      img.onload = () => {
+        if (alive && img.naturalWidth && img.naturalHeight) {
+          const ratio = `${img.naturalWidth}:${img.naturalHeight}`;
+          setAspects((prev) => (prev[m.url] === ratio ? prev : { ...prev, [m.url]: ratio }));
+        }
+      };
+      img.src = m.url;
+    }
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items]);
+
+  // 双击 → 全屏画廊打开整个媒体库（从当前图开始，可左右切换）
+  const openGallery = (m) => {
+    const idx = items.findIndex((x) => x.id === m.id);
+    openMediaGallery(
+      items.map((x) => ({ src: x.url, thumb: x.url, alt: x.name || '', fileName: x.name || undefined })),
+      Math.max(0, idx),
+    );
+  };
+
+  const renderCard = React.useCallback((m) => {
+    return (
+      <div
+        className={`mjp-media-item${menuFor === m.id ? ' is-menu' : ''}`}
+        title={`${m.name || '图片'}（双击全屏查看）`}
+        onDoubleClick={() => openGallery(m)}
+      >
+        <img src={m.url} alt={m.name || ''} loading="lazy" />
+        <button
+          type="button"
+          className="mjp-media-act"
+          title="应用到参考图"
+          onClick={(ev) => { ev.stopPropagation(); setMenuFor(menuFor === m.id ? null : m.id); }}
+        >
+          <Plus size={13} />
+        </button>
+        {menuFor === m.id && (
+          <React.Fragment>
+            <div className="mjp-media-mask" onClick={() => setMenuFor(null)} />
+            <div className="mjp-media-menu">
+              <div className="mjp-media-menu-title">应用到</div>
+              {USE_OPTIONS.map((o) => (
+                <button
+                  key={o.value}
+                  type="button"
+                  className={`mjp-media-opt${m.use === o.value ? ' is-cur' : ''}`}
+                  onClick={() => { setMenuFor(null); onAddReference(m, o.value); }}
+                >
+                  {o.label}
+                  {m.use === o.value ? <span className="mjp-media-cur">上次</span> : null}
+                </button>
+              ))}
+            </div>
+          </React.Fragment>
+        )}
+      </div>
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [menuFor, onAddReference, items]);
+
+  if (!items.length) {
+    return <div className="mjp-empty">暂无历史图片。上传参考图并复制提示词后，图片会记录在这里。</div>;
+  }
+  return (
+    <div className="mjp-media-scroll" ref={scrollRef}>
+      <Masonry
+        data={items}
+        renderItem={renderCard}
+        getKey={(m) => m.id}
+        getMeta={(m) => ({ aspect: aspects[m.url] || '1:1', lazy: true })}
+        columns={{ base: 2, sm: 3, md: 3, lg: 3, xl: 3 }}
+        gap={8}
+        enterAnimation={false}
+        exitAnimation={false}
+        layoutTransition={false}
+        scrollContainerRef={scrollRef}
+      />
+    </div>
+  );
+}
+
+function HistoryItem({ entry, onApply, onToggleFavorite, onRemove, onCopy, onShowDetail }) {  const chips = summarizeForm(entry.form);
   return (
     <div className="mjp-hist-item">
       <div className="mjp-hist-main">
-        <div className="mjp-hist-prompt" title={entry.prompt} onClick={() => onCopy(entry)}>{entry.prompt}</div>
+        <div className="mjp-hist-prompt" title="点击查看参数详情" onClick={() => onShowDetail(entry)}>{entry.prompt}</div>
         <div className="mjp-hist-chips">
           {chips.slice(0, 6).map((c) => <Badge key={c} variant="secondary" className="mjp-chip-badge">{c}</Badge>)}
           {chips.length > 6 ? <span className="mjp-muted">+{chips.length - 6}</span> : null}
+        </div>
+        <div className="mjp-hist-foot">
+          <div className="mjp-hist-actions">
+            <button type="button" className="mjp-icon-btn" title="复制提示词" onClick={() => onCopy(entry)}>
+              <Copy size={13} />
+            </button>
+            <button type="button" className="mjp-icon-btn" title="应用到表单" onClick={() => onApply(entry)}>
+              <RotateCcw size={13} />
+            </button>
+            <button
+              type="button"
+              className={`mjp-icon-btn${entry.favorite ? ' is-fav' : ''}`}
+              title={entry.favorite ? '取消收藏' : '收藏'}
+              onClick={() => onToggleFavorite(entry.id)}
+            >
+              <Star size={13} fill={entry.favorite ? 'currentColor' : 'none'} />
+            </button>
+            <button type="button" className="mjp-icon-btn" title="删除" onClick={() => onRemove(entry.id)}>
+              <Trash2 size={13} />
+            </button>
+          </div>
           <span className="mjp-hist-time">{fmtTime(entry.createdAt)}</span>
         </div>
-      </div>
-      <div className="mjp-hist-actions">
-        <button type="button" className="mjp-icon-btn" title="应用到表单" onClick={() => onApply(entry)}>
-          <RotateCcw size={13} />
-        </button>
-        <button
-          type="button"
-          className={`mjp-icon-btn${entry.favorite ? ' is-fav' : ''}`}
-          title={entry.favorite ? '取消收藏' : '收藏'}
-          onClick={() => onToggleFavorite(entry.id)}
-        >
-          <Star size={13} fill={entry.favorite ? 'currentColor' : 'none'} />
-        </button>
-        <button type="button" className="mjp-icon-btn" title="删除" onClick={() => onRemove(entry.id)}>
-          <Trash2 size={13} />
-        </button>
       </div>
     </div>
   );
 }
 
 export default function SidePanel({
-  prompt, history, onCopyMain, onCopy, onApply, onToggleFavorite, onRemove, onClear, copyState,
-  copyMode = 'plain', onChooseCopyMode = () => {},
+  prompt, history, onCopyMain, onCopy, onApply, onApplyField, onToggleFavorite, onRemove, onClear, copyState,
+  copyMode = 'plain', onChooseCopyMode = () => {}, onAddReference,
 }) {
   const [confirmingClear, setConfirmingClear] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
+  const [detail, setDetail] = React.useState(null);
   const favorites = history.filter((x) => x.favorite);
   const copying = copyState === 'pending';
 
@@ -103,6 +310,7 @@ export default function SidePanel({
           <TabsList>
             <TabsTrigger value="history"><History size={13} /> 历史 ({history.length})</TabsTrigger>
             <TabsTrigger value="favorites"><Star size={13} /> 收藏 ({favorites.length})</TabsTrigger>
+            <TabsTrigger value="media"><Images size={13} /> 媒体</TabsTrigger>
           </TabsList>
           <div />
         </div>
@@ -126,7 +334,7 @@ export default function SidePanel({
               </div>
               {history.map((e) => (
                 <HistoryItem key={e.id} entry={e} onApply={onApply}
-                  onToggleFavorite={onToggleFavorite} onRemove={onRemove} onCopy={onCopy} />
+                  onToggleFavorite={onToggleFavorite} onRemove={onRemove} onCopy={onCopy} onShowDetail={setDetail} />
               ))}
             </>
           ) : (
@@ -137,12 +345,19 @@ export default function SidePanel({
         <TabsContent value="favorites" className="mjp-tab-content">
           {favorites.length ? favorites.map((e) => (
             <HistoryItem key={e.id} entry={e} onApply={onApply}
-              onToggleFavorite={onToggleFavorite} onRemove={onRemove} onCopy={onCopy} />
+              onToggleFavorite={onToggleFavorite} onRemove={onRemove} onCopy={onCopy} onShowDetail={setDetail} />
           )) : (
-            <div className="mjp-empty">暂无收藏。点击历史条目的 ★ 即可收藏常用提示词。</div>
+            <div className="mjp-empty">暂无收藏。点击历史条目底部的 ★ 即可收藏常用提示词。</div>
           )}
         </TabsContent>
+
+        <TabsContent value="media" className="mjp-tab-content">
+          <MediaGrid history={history} onAddReference={onAddReference} />
+        </TabsContent>
       </Tabs>
+
+      <HistDetailDialog entry={detail} onClose={() => setDetail(null)} onCopy={onCopy} onApply={onApply}
+        onApplyField={onApplyField} />
     </div>
   );
 }

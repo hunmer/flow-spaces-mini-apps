@@ -1,7 +1,7 @@
-// 左侧参数表单：提示词主体 + 核心参数 / 版本与模型 / 参考参数 / 其他参数分区（默认全展开）
+// 左侧参数表单：提示词主体 + 画质与速度 / 核心参数 / 版本与模型 / 其他参数分区（默认全展开）
 import {
   AR_PRESETS, VERSION_OPTIONS, QUALITY_OPTIONS, SPEED_OPTIONS, randomSeed, extractTemplateVars,
-  qualityCompatible, QUALITY_INCOMPATIBLE_VERSIONS, normalizeVersion,
+  qualityCompatible, turboCompatible, QUALITY_INCOMPATIBLE_VERSIONS, normalizeVersion,
 } from '../utils/params';
 import { GALLERY_BASE } from '../presets/stylePresets.js';
 import ReferenceStrip from './ReferenceImages';
@@ -9,7 +9,7 @@ import ReferenceStrip from './ReferenceImages';
 const {
   Input, Textarea,
   Slider, NumberInput,
-  Dice5, Sparkles, Boxes, SlidersHorizontal, ChevronDown, Palette, X, Languages, Loader2, Wand2,
+  Dice5, Sparkles, Boxes, SlidersHorizontal, ChevronDown, Palette, X, Languages, Loader2, Wand2, Zap,
 } = window.AgentSpacesUI;
 
 // 润色意见弹层：打开即聚焦，Ctrl/⌘+Enter 提交
@@ -113,7 +113,8 @@ function ArPreview({ ratio, selected }) {
   );
 }
 
-function ArGrid({ value, onChange, disabled }) {
+function ArGrid({ value, onChange, disabled, disabledPreset }) {
+  const off = disabledPreset && disabledPreset.length ? new Set(disabledPreset) : null;
   return (
     <div className="mjp-ar-grid">
       {AR_PRESETS.map((r) => (
@@ -121,7 +122,7 @@ function ArGrid({ value, onChange, disabled }) {
           key={r}
           type="button"
           className={`mjp-ar-item${value === r ? ' is-on' : ''}`}
-          disabled={disabled}
+          disabled={disabled || (off ? off.has(r) : false)}
           onClick={() => onChange(value === r ? '' : r)}
         >
           <ArPreview ratio={r} selected={value === r} />
@@ -186,9 +187,12 @@ export default function ParamForm({
   }
   const varNames = [...varSource.keys()];
   const setVar = (name, val) => up({ vars: { ...formVars, [name]: val } });
-  // 互斥：--hd/--sd 与 V6 系版本不兼容（双向禁用 + 切版本自动清画质）
+  // 互斥：--hd/--sd 与旧版本（V7/V6 系/niji）互斥；--turbo 与 V8.1/V8.2（含默认）互斥
   const qualityOk = qualityCompatible(form.version);
+  const turboOk = turboCompatible(form.version);
   const blockedVersions = !qualityOk || !form.quality ? [] : QUALITY_INCOMPATIBLE_VERSIONS;
+  const editRefCount = (references || []).filter((r) => r?.use === 'edit' && (r?.publicUrl || r?.httpPath)).length;
+  const arHdLocked = form.quality === 'hd'; // --hd 最大宽高比 4:1（14:1 超限）
   const [polishOpen, setPolishOpen] = React.useState(false);
 
   return (
@@ -290,9 +294,26 @@ export default function ParamForm({
         </div>
       </Section>
 
+      <Section title="画质与速度" icon={Zap}>
+        <Field label="画质">
+          <RadioChips options={QUALITY_OPTIONS} value={form.quality ?? ''} disabled={disabled}
+            disabledOptions={qualityOk ? [] : ['hd', 'sd']}
+            onChange={(v) => up({ quality: v })} />
+          {!qualityOk ? <div className="mjp-mutex-hint">--hd/--sd 仅 V8.2（默认）与 --v 8.1 可用</div> : null}
+        </Field>
+        <Field label="速度模式">
+          <RadioChips options={SPEED_OPTIONS} value={form.speed ?? ''} disabled={disabled}
+            disabledOptions={turboOk ? [] : ['turbo']}
+            onChange={(v) => up({ speed: v })} />
+          {!turboOk ? <div className="mjp-mutex-hint">--turbo 已在 V8.1/V8.2 移除，不可选</div> : null}
+        </Field>
+      </Section>
+
       <Section title="核心参数" icon={SlidersHorizontal}>
         <Field label="宽高比 --ar">
-          <ArGrid value={form.ar ?? ''} disabled={disabled} onChange={(v) => up({ ar: v })} />
+          <ArGrid value={form.ar ?? ''} disabled={disabled} disabledPreset={arHdLocked ? ['14:1'] : []}
+            onChange={(v) => up({ ar: v })} />
+          {arHdLocked ? <div className="mjp-mutex-hint">--hd 最大宽高比 4:1，14:1 不可选</div> : null}
         </Field>
         <div className="mjp-grid-2">
           <NumberField label="风格化 --s" value={form.stylize} min={0} max={1000}
@@ -317,22 +338,15 @@ export default function ParamForm({
             </button>
           </div>
         </Field>
-        <div className="mjp-grid-2">
-          <Field label="画质">
-            <RadioChips options={QUALITY_OPTIONS} value={form.quality ?? ''} disabled={disabled}
-              disabledOptions={qualityOk ? [] : ['hd', 'sd']}
-              onChange={(v) => up({ quality: v })} />
-            {!qualityOk ? <div className="mjp-mutex-hint">--hd/--sd 与当前版本互斥，已停用</div> : null}
-          </Field>
-          <NumberField label="实验美学 --exp" value={form.exp} min={0} max={100}
-            defaultMark={0} placeholder="0" disabled={disabled} onChange={(v) => up({ exp: v })} />
-        </div>
+        <NumberField label="实验美学 --exp" value={form.exp} min={0} max={100}
+          defaultMark={0} placeholder="0" disabled={disabled} onChange={(v) => up({ exp: v })} />
         <div className="mjp-grid-2">
           <SwitchRow label="原生模式 --raw" checked={form.raw} disabled={disabled}
             onChange={(v) => up({ raw: v })} />
-          <SwitchRow label="无缝平铺 --tile" checked={form.tile} disabled={disabled}
+          <SwitchRow label="无缝平铺 --tile" checked={form.tile} disabled={disabled || editRefCount > 0}
             onChange={(v) => up({ tile: v })} />
         </div>
+        {editRefCount > 0 && form.tile ? <div className="mjp-mutex-hint">--tile 与 --edit 参考图互斥，将不输出 --tile</div> : null}
       </Section>
 
       <Section title="版本与模型" icon={Boxes}>
@@ -340,14 +354,13 @@ export default function ParamForm({
           <RadioChips options={VERSION_OPTIONS} value={form.version ?? ''} disabled={disabled}
             disabledOptions={blockedVersions}
             onChange={(v) => {
-              // 切到与画质互斥的版本时自动清空 --hd/--sd，避免复制出非法提示词
-              if (form.quality && QUALITY_INCOMPATIBLE_VERSIONS.includes(normalizeVersion(v))) {
-                up({ version: v, quality: '' });
-              } else {
-                up({ version: v });
-              }
+              // 切到互斥版本时自动清空冲突参数，避免复制出非法提示词
+              const patch = { version: v };
+              if (form.quality && QUALITY_INCOMPATIBLE_VERSIONS.includes(normalizeVersion(v))) patch.quality = '';
+              if (form.speed === 'turbo' && !turboCompatible(v)) patch.speed = '';
+              up(patch);
             }} />
-          {blockedVersions.length ? <div className="mjp-mutex-hint">已选画质，V6 系版本互斥不可选</div> : null}
+          {blockedVersions.length ? <div className="mjp-mutex-hint">已选画质，旧版本（V7/V6 系/niji）互斥不可选</div> : null}
         </Field>
       </Section>
 
@@ -360,10 +373,6 @@ export default function ParamForm({
           <NumberField label="重复次数 --r" value={form.repeat} min={1} max={40}
             defaultMark={1} placeholder="1" disabled={disabled} onChange={(v) => up({ repeat: v })} />
         </div>
-        <Field label="速度模式">
-          <RadioChips options={SPEED_OPTIONS} value={form.speed ?? ''} disabled={disabled}
-            onChange={(v) => up({ speed: v })} />
-        </Field>
         <div className="mjp-grid-2">
           <SwitchRow label="草稿模式 --draft" checked={form.draft} disabled={disabled}
             onChange={(v) => up({ draft: v })} />

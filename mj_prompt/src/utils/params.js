@@ -29,13 +29,30 @@ export const QUALITY_OPTIONS = [
   { value: 'sd', label: '--sd 标清 1024px' },
 ];
 
-// --hd/--sd 与这些版本互斥（MJ 报错 "--hd is not compatible with --version 6"）；niji 6 同代 V6 一并禁止
-export const QUALITY_INCOMPATIBLE_VERSIONS = ['v 6', 'v 6.1', 'niji 6'];
+// --hd/--sd 仅 V8.2（默认）与 V8.1 可用；V7 及更早（含 V6 系、niji 6/7）互斥
+export const QUALITY_INCOMPATIBLE_VERSIONS = ['v 7', 'v 6', 'v 6.1', 'niji 6', 'niji 7'];
 
 // 当前版本是否可用 --hd/--sd（version 空串 = 默认 V8.2，可用）
 export function qualityCompatible(version) {
   const s = normalizeVersion(version);
   return !s || !QUALITY_INCOMPATIBLE_VERSIONS.includes(s);
+}
+
+// --turbo 仅 V6/V7 系可用；V8.2（默认）与 V8.1 已移除
+export const TURBO_INCOMPATIBLE_VERSIONS = ['', 'v 8.1'];
+
+export function turboCompatible(version) {
+  const s = normalizeVersion(version);
+  return !TURBO_INCOMPATIBLE_VERSIONS.includes(s);
+}
+
+// --hd 下最大宽高比 4:1（--sd 为 14:1）；超限时不输出 --hd、保留 --ar
+export function arAllowedWithQuality(ar, quality) {
+  if (!ar || String(quality) !== 'hd') return true;
+  const m = String(ar).trim().match(/^(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)$/);
+  if (!m) return true;
+  const r = Math.max(Number(m[1]) / Number(m[2]), Number(m[2]) / Number(m[1]));
+  return r <= 4.0001;
 }
 
 export const SPEED_OPTIONS = [
@@ -127,42 +144,12 @@ export function renderTemplate(text, vars) {
 }
 
 // 拼装最终提示词：[前置图片URL...] 提示词主体 --参数 值 --参数 值 ...
+// 互斥兜底：纯图片提示不带 --s/--w；--edit 参考图时不带 --tile；
+// --hd 受宽高比 4:1 限制；--sw/--sv 与 --p 互斥；--turbo 仅 V6/V7 系
 export function buildPrompt(form, references) {
   const f = { ...DEFAULT_FORM, ...(form || {}) };
   const refs = collectReferenceUrls(references);
   const srefAll = [...refs.sref, ...splitTokens(f.srefManual)];
-
-  const args = [];
-  const push = (a) => { if (str(a)) args.push(a); };
-
-  // 核心常用
-  if (str(f.ar)) push(`--ar ${str(f.ar)}`);
-  if (str(f.stylize)) push(`--s ${str(f.stylize)}`);
-  if (f.raw) push('--raw');
-  if (str(f.chaos)) push(`--c ${str(f.chaos)}`);
-  if (str(f.weird)) push(`--w ${str(f.weird)}`);
-  if (str(f.no)) push(`--no ${str(f.no)}`);
-  if (str(f.seed)) push(`--seed ${str(f.seed)}`);
-  if (f.tile) push('--tile');
-  if (str(f.quality) && qualityCompatible(f.version)) push(`--${str(f.quality)}`);
-  if (str(f.exp)) push(`--exp ${str(f.exp)}`);
-
-  // 版本与模型
-  if (str(f.version)) push(`--${normalizeVersion(f.version)}`);
-
-  // 参考图相关
-  if (srefAll.length) push(`--sref ${srefAll.join(' ')}`);
-  if (srefAll.length && str(f.sw)) push(`--sw ${str(f.sw)}`);
-  if (srefAll.length && str(f.sv)) push(`--sv ${str(f.sv)}`);
-  if (refs.image.length && str(f.iw)) push(`--iw ${str(f.iw)}`);
-  if (refs.edit.length) push(`--edit ${refs.edit.join(' ')}`);
-
-  // 其他
-  if (str(f.profile)) push(`--p ${str(f.profile)}`);
-  if (str(f.repeat)) push(`--r ${str(f.repeat)}`);
-  if (f.draft) push('--draft');
-  if (str(f.speed)) push(`--${str(f.speed)}`);
-  if (f.stealth) push('--stealth');
 
   // 主体 = 提示词 + 风格预设模板（逗号连接，风格在尾部），统一渲染 {变量} 后拼装
   const styles = Array.isArray(f.styles) ? f.styles : [];
@@ -171,6 +158,42 @@ export function buildPrompt(form, references) {
     .map((t) => renderTemplate(t, f.vars))
     .filter(Boolean)
     .join(', ');
+  const imageOnly = !body && refs.image.length > 0; // 纯图片提示（无文字主体）
+
+  const args = [];
+  const push = (a) => { if (str(a)) args.push(a); };
+
+  // 核心常用
+  if (str(f.ar)) push(`--ar ${str(f.ar)}`);
+  if (str(f.stylize) && !imageOnly) push(`--s ${str(f.stylize)}`);
+  if (f.raw) push('--raw');
+  if (str(f.chaos)) push(`--c ${str(f.chaos)}`);
+  if (str(f.weird) && !imageOnly) push(`--w ${str(f.weird)}`);
+  if (str(f.no)) push(`--no ${str(f.no)}`);
+  if (str(f.seed)) push(`--seed ${str(f.seed)}`);
+  if (f.tile && !refs.edit.length) push('--tile');
+  if (str(f.quality) && qualityCompatible(f.version) && arAllowedWithQuality(f.ar, str(f.quality))) {
+    push(`--${str(f.quality)}`);
+  }
+  if (str(f.exp)) push(`--exp ${str(f.exp)}`);
+
+  // 版本与模型
+  if (str(f.version)) push(`--${normalizeVersion(f.version)}`);
+
+  // 参考图相关（--sw/--sv 与 --p Moodboard 互斥，保 profile 丢权重）
+  if (srefAll.length) push(`--sref ${srefAll.join(' ')}`);
+  if (srefAll.length && str(f.sw) && !str(f.profile)) push(`--sw ${str(f.sw)}`);
+  if (srefAll.length && str(f.sv) && !str(f.profile)) push(`--sv ${str(f.sv)}`);
+  if (refs.image.length && str(f.iw)) push(`--iw ${str(f.iw)}`);
+  if (refs.edit.length) push(`--edit ${refs.edit.join(' ')}`);
+
+  // 其他
+  if (str(f.profile)) push(`--p ${str(f.profile)}`);
+  if (str(f.repeat)) push(`--r ${str(f.repeat)}`);
+  if (f.draft) push('--draft');
+  if (str(f.speed) && (str(f.speed) !== 'turbo' || turboCompatible(f.version))) push(`--${str(f.speed)}`);
+  if (f.stealth) push('--stealth');
+
   const head = [...refs.image, body].filter(Boolean);
   return [head.join(' '), args.join(' ')].filter(Boolean).join(' ');
 }
@@ -191,7 +214,7 @@ export function isFormPristine(form) {
   });
 }
 
-// 历史条目的参数摘要 chips（不含提示词主体）
+// 历史条目的参数摘要 chips（不含提示词主体；与 buildPrompt 互斥规则同步）
 export function summarizeForm(form) {
   const f = { ...DEFAULT_FORM, ...(form || {}) };
   const chips = [];
@@ -206,13 +229,15 @@ export function summarizeForm(form) {
   if (str(f.no)) chips.push(`--no ${f.no}`);
   if (str(f.seed)) chips.push(`--seed ${f.seed}`);
   if (f.tile) chips.push('--tile');
-  if (str(f.quality) && qualityCompatible(f.version)) chips.push(`--${f.quality}`);
+  if (str(f.quality) && qualityCompatible(f.version) && arAllowedWithQuality(f.ar, str(f.quality))) {
+    chips.push(`--${f.quality}`);
+  }
   if (str(f.exp)) chips.push(`--exp ${f.exp}`);
   if (str(f.version)) chips.push(`--${normalizeVersion(f.version)}`);
-  if (str(f.sw)) chips.push(`--sw ${f.sw}`);
+  if (str(f.sw) && !str(f.profile)) chips.push(`--sw ${f.sw}`);
   if (str(f.iw)) chips.push(`--iw ${f.iw}`);
   if (f.draft) chips.push('--draft');
-  if (str(f.speed)) chips.push(`--${f.speed}`);
+  if (str(f.speed) && (str(f.speed) !== 'turbo' || turboCompatible(f.version))) chips.push(`--${f.speed}`);
   if (f.stealth) chips.push('--stealth');
   return chips;
 }

@@ -15,8 +15,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "3080374b82a68bdef848770630e27a3f",
-  "updatedAt": "2026-12-04T08:06:43.202Z",
+  "md5": "3e1dde8cedd91d1ed52252f5896e7094",
+  "updatedAt": "2026-12-04T08:59:25.471Z",
   "files": [
     {
       "path": ".gen-3d-render.tmp.js",
@@ -36,7 +36,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "b64770afeea6ed48b3ef2663acfda532"
+      "md5": "b6ae5632d10984d5e59edfe1f7f47560"
     },
     {
       "path": "README.md",
@@ -56,7 +56,7 @@
     },
     {
       "path": "src/components/ParamForm.jsx",
-      "md5": "feb7766e04077e49a9e884a0ebca696a"
+      "md5": "cdd28b46ae820254f3465cf1bec5ad2f"
     },
     {
       "path": "src/components/ReferenceImages.jsx",
@@ -64,7 +64,7 @@
     },
     {
       "path": "src/components/SidePanel.jsx",
-      "md5": "199cb93a346146bc7a68b36e2b162354"
+      "md5": "6d3cdcecb0684d3cc26374dcd17b3ad1"
     },
     {
       "path": "src/components/StylePresets.jsx",
@@ -76,7 +76,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "5a58e3743683db360a896204bf149076"
+      "md5": "c3e5b3254f0c959583ac1578cda57dc2"
     },
     {
       "path": "src/presets/styleIndex.js",
@@ -96,7 +96,7 @@
     },
     {
       "path": "src/utils/params.js",
-      "md5": "ceb009b7f424f42947168f6f75cfdc72"
+      "md5": "b85b12c5a7bb02b3df9555ec54c7f2d0"
     },
     {
       "path": "src/utils/upload.js",
