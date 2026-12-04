@@ -1,0 +1,267 @@
+// 左侧参数表单：提示词主体 + 核心参数 / 版本与模型 / 参考参数 / 其他参数分区（默认全展开）
+import {
+  AR_PRESETS, VERSION_OPTIONS, QUALITY_OPTIONS, SPEED_OPTIONS, randomSeed, extractTemplateVars,
+} from '../utils/params';
+
+const {
+  Input, Textarea, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Switch,
+  Slider, NumberInput,
+  Dice5, Sparkles, Boxes, Layers, SlidersHorizontal, ChevronDown, Palette, X,
+} = window.AgentSpacesUI;
+
+// 可折叠分区
+function Section({ title, icon: Icon, children }) {
+  const [open, setOpen] = React.useState(true);
+  return (
+    <div className="mjp-section">
+      <button type="button" className="mjp-section-head" onClick={() => setOpen((v) => !v)}>
+        <span className="mjp-section-title">
+          {Icon ? <Icon size={14} /> : null}
+          {title}
+        </span>
+        <ChevronDown size={14} className={`mjp-chevron${open ? ' is-open' : ''}`} />
+      </button>
+      {open ? <div className="mjp-section-body">{children}</div> : null}
+    </div>
+  );
+}
+
+function Field({ label, children, wide }) {
+  return (
+    <div className={`mjp-field${wide ? ' is-wide' : ''}`}>
+      <div className="mjp-field-label">{label}</div>
+      {children}
+    </div>
+  );
+}
+
+// 数值字段 = 宿主 Slider 滑条 + NumberInput 数字框。
+// 空值时滑条停在官方默认值（defaultMark）位置；数字框清空 = 回到"不输出该参数"。
+function NumberField({ label, value, onChange, min, max, step, placeholder, disabled, defaultMark }) {
+  const num = value === '' || value == null ? null : Number(value);
+  const shown = num == null || Number.isNaN(num) ? (defaultMark ?? min) : num;
+  return (
+    <Field label={label}>
+      <div className="mjp-num-row">
+        <Slider
+          className="mjp-num-range"
+          min={min}
+          max={max}
+          step={step || 1}
+          value={shown}
+          disabled={disabled}
+          onValueChange={(v) => onChange(String(Array.isArray(v) ? v[0] : v))}
+        />
+        <NumberInput
+          className="mjp-num-input"
+          min={min}
+          max={max}
+          step={step || 1}
+          placeholder={placeholder}
+          value={num == null || Number.isNaN(num) ? '' : num}
+          disabled={disabled}
+          onChange={(v) => onChange(v == null ? '' : String(v))}
+        />
+      </div>
+    </Field>
+  );
+}
+
+function SwitchRow({ label, checked, onChange, disabled }) {
+  return (
+    <div className="mjp-switch-row">
+      <span className="mjp-switch-label">{label}</span>
+      <Switch checked={!!checked} disabled={disabled} onCheckedChange={onChange} />
+    </div>
+  );
+}
+
+export default function ParamForm({ form, update, disabled, onOpenStyles, onRemoveStyle }) {
+  const up = (patch) => update(patch);
+  const styles = Array.isArray(form?.styles) ? form.styles : [];
+  const formVars = form?.vars && typeof form.vars === 'object' ? form.vars : {};
+
+  // 变量并集：主体输入框手写的 {} + 已选风格模板里的 {}（标注来源），按出现顺序去重
+  const varSource = new Map();
+  for (const v of extractTemplateVars(form?.prompt)) if (!varSource.has(v)) varSource.set(v, '');
+  for (const s of styles) {
+    for (const v of extractTemplateVars(s?.template ?? s?.prompt)) {
+      if (!varSource.has(v)) varSource.set(v, s.name);
+    }
+  }
+  const varNames = [...varSource.keys()];
+  const setVar = (name, val) => up({ vars: { ...formVars, [name]: val } });
+
+  return (
+    <div className="mjp-form">
+      <Section title="提示词主体" icon={Sparkles}>
+        <Textarea
+          className="mjp-prompt-input"
+          placeholder="描述画面内容，例如：cinematic portrait, muted tones …（支持 {object} 等变量占位）"
+          value={form.prompt ?? ''}
+          disabled={disabled}
+          onChange={(e) => up({ prompt: e.target.value })}
+        />
+        {varNames.length > 0 && (
+          <div className="mjp-vars">
+            <div className="mjp-vars-title">模板变量（填写后实时替换到提示词）</div>
+            <div className="mjp-vars-grid">
+              {varNames.map((v) => (
+                <label key={v} className="mjp-var-field">
+                  <span className="mjp-var-name" title={varSource.get(v) ? `来自风格：${varSource.get(v)}` : '主体输入框中的变量'}>
+                    {`{${v}}`}{varSource.get(v) ? ` · ${varSource.get(v)}` : ''}
+                  </span>
+                  <Input
+                    value={formVars[v] ?? ''}
+                    disabled={disabled}
+                    placeholder="填入替换内容"
+                    onChange={(e) => setVar(v, e.target.value)}
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+        {styles.length > 0 && (
+          <div className="mjp-style-applied">
+            {styles.map((s) => (
+              <span key={s.name} className="mjp-style-chip" title={s.prompt}>
+                🎨 {s.name}
+                <button
+                  type="button"
+                  className="mjp-style-chip-x"
+                  disabled={disabled}
+                  title="移除该风格"
+                  onClick={() => onRemoveStyle(s.name)}
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="mjp-style-entry">
+          <button type="button" className="mjp-style-entry-btn" disabled={disabled} onClick={onOpenStyles}>
+            <Palette size={13} /> 风格预设库
+            {styles.length > 0 && <span className="mjp-style-entry-n">{styles.length}</span>}
+          </button>
+        </div>
+      </Section>
+
+      <Section title="核心参数" icon={SlidersHorizontal}>
+        <Field label="宽高比 --ar">
+          <div className="mjp-ar-chips">
+            {AR_PRESETS.map((r) => (
+              <button
+                key={r}
+                type="button"
+                className={`mjp-chip${form.ar === r ? ' is-selected' : ''}`}
+                disabled={disabled}
+                onClick={() => up({ ar: form.ar === r ? '' : r })}
+              >{r}</button>
+            ))}
+          </div>
+          <Input
+            className="mjp-ar-custom"
+            placeholder="自定义，如 7:5"
+            value={form.ar ?? ''}
+            disabled={disabled}
+            onChange={(e) => up({ ar: e.target.value })}
+          />
+        </Field>
+        <div className="mjp-grid-2">
+          <NumberField label="风格化 --s" value={form.stylize} min={0} max={1000}
+            defaultMark={100} placeholder="100" disabled={disabled} onChange={(v) => up({ stylize: v })} />
+          <NumberField label="多样性 --c" value={form.chaos} min={0} max={100}
+            defaultMark={0} placeholder="0" disabled={disabled} onChange={(v) => up({ chaos: v })} />
+        </div>
+        <NumberField label="怪异度 --w" value={form.weird} min={0} max={3000}
+          defaultMark={0} placeholder="0" disabled={disabled} onChange={(v) => up({ weird: v })} />
+        <Field label="排除元素 --no">
+          <Input placeholder="text, watermark" value={form.no ?? ''} disabled={disabled}
+            onChange={(e) => up({ no: e.target.value })} />
+        </Field>
+        <Field label="种子 --seed">
+          <div className="mjp-seed-row">
+            <NumberInput min={0} max={4294967295} placeholder="随机"
+              value={form.seed === '' || form.seed == null ? '' : Number(form.seed)} disabled={disabled}
+              onChange={(v) => up({ seed: v == null ? '' : String(v) })} />
+            <button type="button" className="mjp-icon-btn" title="生成随机种子" disabled={disabled}
+              onClick={() => up({ seed: randomSeed() })}>
+              <Dice5 size={14} />
+            </button>
+          </div>
+        </Field>
+        <div className="mjp-grid-2">
+          <Field label="画质">
+            <Select value={form.quality ?? ''} disabled={disabled} onValueChange={(v) => up({ quality: v })}>
+              <SelectTrigger className="mjp-select"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {QUALITY_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </Field>
+          <NumberField label="实验美学 --exp" value={form.exp} min={0} max={100}
+            defaultMark={0} placeholder="0" disabled={disabled} onChange={(v) => up({ exp: v })} />
+        </div>
+        <div className="mjp-grid-2">
+          <SwitchRow label="原生模式 --raw" checked={form.raw} disabled={disabled}
+            onChange={(v) => up({ raw: v })} />
+          <SwitchRow label="无缝平铺 --tile" checked={form.tile} disabled={disabled}
+            onChange={(v) => up({ tile: v })} />
+        </div>
+      </Section>
+
+      <Section title="版本与模型" icon={Boxes}>
+        <Field label="模型版本">
+          <Select value={form.version ?? ''} disabled={disabled} onValueChange={(v) => up({ version: v })}>
+            <SelectTrigger className="mjp-select"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {VERSION_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </Field>
+      </Section>
+
+      <Section title="参考参数" icon={Layers}>
+        <Field label="手动风格参考 --sref">
+          <Input placeholder="URL / 数字代码 / random，空格或逗号分隔" value={form.srefManual ?? ''} disabled={disabled}
+            onChange={(e) => up({ srefManual: e.target.value })} />
+        </Field>
+        <div className="mjp-grid-3">
+          <NumberField label="风格权重 --sw" value={form.sw} min={0} max={1000}
+            defaultMark={100} placeholder="100" disabled={disabled} onChange={(v) => up({ sw: v })} />
+          <NumberField label="算法版本 --sv" value={form.sv} min={1} max={6}
+            defaultMark={4} placeholder="默认" disabled={disabled} onChange={(v) => up({ sv: v })} />
+          <NumberField label="图片权重 --iw" value={form.iw} min={0} max={3} step={0.1}
+            defaultMark={1} placeholder="1" disabled={disabled} onChange={(v) => up({ iw: v })} />
+        </div>
+      </Section>
+
+      <Section title="其他参数" icon={ChevronDown}>
+        <div className="mjp-grid-2">
+          <Field label="个性化 --p">
+            <Input placeholder="profile 名" value={form.profile ?? ''} disabled={disabled}
+              onChange={(e) => up({ profile: e.target.value })} />
+          </Field>
+          <NumberField label="重复次数 --r" value={form.repeat} min={1} max={40}
+            defaultMark={1} placeholder="1" disabled={disabled} onChange={(v) => up({ repeat: v })} />
+        </div>
+        <Field label="速度模式">
+          <Select value={form.speed ?? ''} disabled={disabled} onValueChange={(v) => up({ speed: v })}>
+            <SelectTrigger className="mjp-select"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {SPEED_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </Field>
+        <div className="mjp-grid-2">
+          <SwitchRow label="草稿模式 --draft" checked={form.draft} disabled={disabled}
+            onChange={(v) => up({ draft: v })} />
+          <SwitchRow label="隐身模式 --stealth" checked={form.stealth} disabled={disabled}
+            onChange={(v) => up({ stealth: v })} />
+        </div>
+      </Section>
+    </div>
+  );
+}

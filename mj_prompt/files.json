@@ -1,0 +1,92 @@
+{
+  "id": "mj_prompt",
+  "name": "MJ 提示词工坊",
+  "type": "react",
+  "icon": "🪄",
+  "description": "Midjourney 提示词速填表单：全参数覆盖、一键复制、参考图转公网（工作流）、复制历史与收藏",
+  "version": "1.0.0",
+  "tags": [
+    "Midjourney",
+    "提示词",
+    "表单",
+    "图片生成"
+  ],
+  "hasIntro": true,
+  "hasDevelopment": false,
+  "md5": "b9880e87398916d9ee0df46aeaf620cc",
+  "updatedAt": "2026-12-04T03:39:23.685Z",
+  "files": [
+    {
+      "path": ".gen-3d-render.tmp.js",
+      "md5": "dba6dd54f82da5d3f0a806b6fbd833e3"
+    },
+    {
+      "path": "manifest.json",
+      "md5": "515ffc0840a5ad927ac4a8b221d5a7ae"
+    },
+    {
+      "path": "README.md",
+      "md5": "31f0cb0d97e361693b4767497913f05b"
+    },
+    {
+      "path": "scripts/ai-review-style-templates.mjs",
+      "md5": "f14cff11cf4fcb99cfaf2f2804d24256"
+    },
+    {
+      "path": "scripts/build-style-presets.mjs",
+      "md5": "2949a2428d1753514781abd2d65fe360"
+    },
+    {
+      "path": "src/api.js",
+      "md5": "32c5e8027ab7b2c8e2a68bf873393519"
+    },
+    {
+      "path": "src/components/ParamForm.jsx",
+      "md5": "a34c3529cb109d3175df9e1ddf257061"
+    },
+    {
+      "path": "src/components/ReferenceImages.jsx",
+      "md5": "869306111827066c1477247a49d382b7"
+    },
+    {
+      "path": "src/components/SidePanel.jsx",
+      "md5": "3ded520f891f0e9999557735321e34a0"
+    },
+    {
+      "path": "src/components/StylePresets.jsx",
+      "md5": "fa2ec3ba6e86d3678ecd3f725f5467b0"
+    },
+    {
+      "path": "src/hooks/useConfigData.js",
+      "md5": "16a7b693a42f4d4730c0996ad988741c"
+    },
+    {
+      "path": "src/index.jsx",
+      "md5": "271d48038835b0f8a5b919d16c2ee11a"
+    },
+    {
+      "path": "src/presets/styleIndex.js",
+      "md5": "9beea641adffcb7f371d74183c1d7c2c"
+    },
+    {
+      "path": "src/presets/stylePresets.js",
+      "md5": "530ecf751acf41c5929e81e3fcf7e91a"
+    },
+    {
+      "path": "src/services/store.js",
+      "md5": "57f60d89a19dd73645d5a56ebd9f930a"
+    },
+    {
+      "path": "src/tools.js",
+      "md5": "3de01e5812953696e036c9042edf1f7a"
+    },
+    {
+      "path": "src/utils/params.js",
+      "md5": "350cce2e2882cd28e0f37eec3e9ec5be"
+    },
+    {
+      "path": "src/utils/upload.js",
+      "md5": "1ef7cf686419178530dee0d60a526646"
+    }
+  ]
+}

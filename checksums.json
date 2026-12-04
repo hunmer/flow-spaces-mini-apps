@@ -1,14 +1,15 @@
 {
-  "ai_image_video": "47e7a5ea72494140edd9fc6c93d75688",
-  "ai_music": "d106916fc0dfcdb4e4fb179b4dc234f0",
-  "copywriting": "5359c009ed9629a691d207981f97822c",
-  "database-demo": "2b40023d506d3c764c183b0d6f9534e6",
-  "eagle": "838910f86b95110b1a9bfd3971a947fd",
-  "galgenai": "7174a14068ca01dfda1de50dbaf86f8c",
-  "masonry": "0b180bc8490629182f4f068045633b7f",
-  "podcast_generator": "691cd7a19dd8712f21c18d8f2b055e95",
-  "rss_reader": "7cfb262bf00d80e8184f4050d8a1b869",
-  "stickerGenerator": "edf2157c32cc5179f5fee664d3bec914",
-  "tts": "e9ea4c7213c47e60641aa8d15c6b6cec",
-  "ui-demo": "816f470b6f2f8049c1e1ec9398475716"
+  "ai_image_video": "2f5c72017aa11999eda3b42769d35204",
+  "ai_music": "239f369fcb32994c24fe68d938a2da2b",
+  "copywriting": "a27043d78ffda721d1489a376217f28a",
+  "database-demo": "21b2f89ac5640547c9bad5bc805ba0c6",
+  "eagle": "41553669901e95b7325a8313b9f4a3ed",
+  "galgenai": "c7ac0851c3255e0795644312e880533a",
+  "masonry": "7579659f714de8070fbc5eea806252a4",
+  "mj_prompt": "b9880e87398916d9ee0df46aeaf620cc",
+  "podcast_generator": "61bcb4185b9589c4e82cdb9ef0d4e92d",
+  "rss_reader": "30c1e7554c421a1b10e54aa3938e277d",
+  "stickerGenerator": "12ec32926006317d3360baeb29f01eb3",
+  "tts": "6304ffb32a45dd98bb312c28321c7f08",
+  "ui-demo": "fb0f93529341a2b279d4c5c168504ca6"
 }

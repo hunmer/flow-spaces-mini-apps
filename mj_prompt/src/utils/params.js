@@ -1,0 +1,202 @@
+// Midjourney 参数定义、默认表单与提示词拼装。
+//
+// 参数语法：参数写在提示词最后，前面加空格，格式 `--参数 值`。
+// 拼装原则：用户显式填写/开启的才输出；开关参数（--raw/--tile/--draft/--stealth）不带值；
+// 参考权重（--sw/--sv）仅在存在 --sref 时输出，--iw 仅在存在前置图片 URL 时输出。
+
+export const AR_PRESETS = ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '21:9', '2:1', '1:2', '4:5', '14:1'];
+
+export const VERSION_OPTIONS = [
+  { value: '', label: '默认（V8.2）' },
+  { value: '8.1', label: '--v 8.1' },
+  { value: '7', label: '--v 7（支持 --oref）' },
+  { value: '6.1', label: '--v 6.1' },
+  { value: '6', label: '--v 6' },
+  { value: 'niji 7', label: '--niji 7（动漫/插画）' },
+  { value: 'niji 6', label: '--niji 6（动漫/插画）' },
+];
+
+export const QUALITY_OPTIONS = [
+  { value: '', label: '默认（SD）' },
+  { value: 'hd', label: '--hd 高清 2048px' },
+  { value: 'sd', label: '--sd 标清 1024px' },
+];
+
+export const SPEED_OPTIONS = [
+  { value: '', label: '默认' },
+  { value: 'fast', label: '--fast 快速' },
+  { value: 'relax', label: '--relax 放松' },
+  { value: 'turbo', label: '--turbo 极速' },
+];
+
+// 参考图用途：image = 普通图片提示（URL 前置，配 --iw）
+// sref = 风格参考 --sref（配 --sw/--sv）；edit = Edit Model --edit（最多 4 张）
+export const USE_OPTIONS = [
+  { value: 'image', label: '图片提示（前置）' },
+  { value: 'sref', label: '风格参考 sref' },
+  { value: 'edit', label: '编辑 edit' },
+];
+
+export const DEFAULT_SETTINGS = {
+  uploadWorkflowId: '',
+  uploadWorkflowName: '',
+};
+
+export const DEFAULT_FORM = {
+  prompt: '',
+  styles: [],
+  vars: {},
+  ar: '',
+  stylize: '',
+  raw: false,
+  chaos: '',
+  weird: '',
+  no: '',
+  seed: '',
+  tile: false,
+  quality: '',
+  exp: '',
+  version: '',
+  srefManual: '',
+  sw: '',
+  sv: '',
+  iw: '',
+  profile: '',
+  repeat: '',
+  draft: false,
+  speed: '',
+  stealth: false,
+};
+
+export function str(v) {
+  return String(v ?? '').trim();
+}
+
+// 手动 sref 支持空格或逗号分隔多个（URL / 数字代码 / random）
+export function splitTokens(text) {
+  return str(text).split(/[\s,]+/).filter(Boolean);
+}
+
+// 从参考图列表按用途收集已具备公网 URL 的条目
+export function collectReferenceUrls(references) {
+  const list = Array.isArray(references) ? references : [];
+  const pub = (r) => str(r?.publicUrl);
+  return {
+    image: list.filter((r) => r?.use === 'image' && pub(r)).map(pub),
+    sref: list.filter((r) => r?.use === 'sref' && pub(r)).map(pub),
+    edit: list.filter((r) => r?.use === 'edit' && pub(r)).map(pub).slice(0, 4),
+  };
+}
+
+// ====== 模板变量：主体/风格模板里的 {var} 占位符 ======
+// 提取文本中全部 {变量名}（字母/下划线/数字/连字符），按出现顺序去重
+export function extractTemplateVars(text) {
+  const out = [];
+  for (const m of String(text ?? '').matchAll(/\{([A-Za-z_][\w-]*)\}/g)) {
+    if (!out.includes(m[1])) out.push(m[1]);
+  }
+  return out;
+}
+
+// 渲染模板：已填变量替换为值；未填替换为空串，并清理残留的空段（", ," / 首尾逗号）
+export function renderTemplate(text, vars) {
+  const v = vars && typeof vars === 'object' ? vars : {};
+  return String(text ?? '')
+    .replace(/\{([A-Za-z_][\w-]*)\}/g, (_, name) => String(v[name] ?? '').trim())
+    .replace(/\s*,\s*(?:,\s*)+/g, ', ')
+    .replace(/^\s*,\s*/, '')
+    .replace(/\s*,\s*$/, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+// 拼装最终提示词：[前置图片URL...] 提示词主体 --参数 值 --参数 值 ...
+export function buildPrompt(form, references) {
+  const f = { ...DEFAULT_FORM, ...(form || {}) };
+  const refs = collectReferenceUrls(references);
+  const srefAll = [...refs.sref, ...splitTokens(f.srefManual)];
+
+  const args = [];
+  const push = (a) => { if (str(a)) args.push(a); };
+
+  // 核心常用
+  if (str(f.ar)) push(`--ar ${str(f.ar)}`);
+  if (str(f.stylize)) push(`--s ${str(f.stylize)}`);
+  if (f.raw) push('--raw');
+  if (str(f.chaos)) push(`--c ${str(f.chaos)}`);
+  if (str(f.weird)) push(`--w ${str(f.weird)}`);
+  if (str(f.no)) push(`--no ${str(f.no)}`);
+  if (str(f.seed)) push(`--seed ${str(f.seed)}`);
+  if (f.tile) push('--tile');
+  if (str(f.quality)) push(`--${str(f.quality)}`);
+  if (str(f.exp)) push(`--exp ${str(f.exp)}`);
+
+  // 版本与模型
+  if (str(f.version)) push(`--${str(f.version)}`);
+
+  // 参考图相关
+  if (srefAll.length) push(`--sref ${srefAll.join(' ')}`);
+  if (srefAll.length && str(f.sw)) push(`--sw ${str(f.sw)}`);
+  if (srefAll.length && str(f.sv)) push(`--sv ${str(f.sv)}`);
+  if (refs.image.length && str(f.iw)) push(`--iw ${str(f.iw)}`);
+  if (refs.edit.length) push(`--edit ${refs.edit.join(' ')}`);
+
+  // 其他
+  if (str(f.profile)) push(`--p ${str(f.profile)}`);
+  if (str(f.repeat)) push(`--r ${str(f.repeat)}`);
+  if (f.draft) push('--draft');
+  if (str(f.speed)) push(`--${str(f.speed)}`);
+  if (f.stealth) push('--stealth');
+
+  // 主体 = 提示词 + 风格预设模板（逗号连接，风格在尾部），统一渲染 {变量} 后拼装
+  const styles = Array.isArray(f.styles) ? f.styles : [];
+  const body = [str(f.prompt), ...styles.map((s) => str(s?.template ?? s?.prompt))]
+    .filter(Boolean)
+    .map((t) => renderTemplate(t, f.vars))
+    .filter(Boolean)
+    .join(', ');
+  const head = [...refs.image, body].filter(Boolean);
+  return [head.join(' '), args.join(' ')].filter(Boolean).join(' ');
+}
+
+// 生成随机 seed（0-4294967295）
+export function randomSeed() {
+  return String(Math.floor(Math.random() * 4294967296));
+}
+
+// 表单是否与默认一致（用于"清空"确认提示）
+export function isFormPristine(form) {
+  return Object.keys(DEFAULT_FORM).every((key) => {
+    const a = form?.[key];
+    const b = DEFAULT_FORM[key];
+    if (Array.isArray(b)) return (Array.isArray(a) ? a : []).length === 0;
+    if (b && typeof b === 'object') return Object.keys(a ?? {}).length === 0;
+    return (a ?? '') === (b ?? '');
+  });
+}
+
+// 历史条目的参数摘要 chips（不含提示词主体）
+export function summarizeForm(form) {
+  const f = { ...DEFAULT_FORM, ...(form || {}) };
+  const chips = [];
+  const styles = Array.isArray(f.styles) ? f.styles : [];
+  for (const s of styles.slice(0, 3)) chips.push(`🎨 ${str(s?.name)}`);
+  if (styles.length > 3) chips.push(`🎨 +${styles.length - 3}`);
+  if (str(f.ar)) chips.push(`--ar ${f.ar}`);
+  if (str(f.stylize)) chips.push(`--s ${f.stylize}`);
+  if (f.raw) chips.push('--raw');
+  if (str(f.chaos)) chips.push(`--c ${f.chaos}`);
+  if (str(f.weird)) chips.push(`--w ${f.weird}`);
+  if (str(f.no)) chips.push(`--no ${f.no}`);
+  if (str(f.seed)) chips.push(`--seed ${f.seed}`);
+  if (f.tile) chips.push('--tile');
+  if (str(f.quality)) chips.push(`--${f.quality}`);
+  if (str(f.exp)) chips.push(`--exp ${f.exp}`);
+  if (str(f.version)) chips.push(`--${f.version}`);
+  if (str(f.sw)) chips.push(`--sw ${f.sw}`);
+  if (str(f.iw)) chips.push(`--iw ${f.iw}`);
+  if (f.draft) chips.push('--draft');
+  if (str(f.speed)) chips.push(`--${f.speed}`);
+  if (f.stealth) chips.push('--stealth');
+  return chips;
+}

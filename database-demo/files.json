@@ -14,13 +14,9 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "2b40023d506d3c764c183b0d6f9534e6",
-  "updatedAt": "2026-11-30T13:26:01.637Z",
+  "md5": "21b2f89ac5640547c9bad5bc805ba0c6",
+  "updatedAt": "2026-12-01T01:16:36.004Z",
   "files": [
-    {
-      "path": "README.md",
-      "md5": "72b11358175cb23c37205d05ab455ff1"
-    },
     {
       "path": "background.png",
       "md5": "37d5e7d7fcec51e21b27cae8bd9ec0ab"
@@ -31,7 +27,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "94fe664a9a552c3d4f6567a056422ae6"
+      "md5": "9002bc7bea3c33560642dacbb9cec3ee"
     },
     {
       "path": "icon.png",
@@ -42,44 +38,48 @@
       "md5": "38f8f5534a304831bc027959d468ca0c"
     },
     {
+      "path": "README.md",
+      "md5": "c3bced8ed2b6ef232caa55306c99b567"
+    },
+    {
       "path": "src/CLAUDE.md",
-      "md5": "6e6fb09943ff391de324836a73995847"
+      "md5": "1326842d365132870cba8e15eff027d8"
     },
     {
       "path": "src/components/FilterBar.jsx",
-      "md5": "e6a5e916728aaebd2b352efdc9580846"
+      "md5": "0ea3587c68db3a4cd474cc028eada87e"
     },
     {
       "path": "src/components/SnippetCard.jsx",
-      "md5": "8d2edf5f166ca234c074fd44db94bae4"
+      "md5": "717e6a3f950d299446fc5db91193e298"
     },
     {
       "path": "src/components/SnippetForm.jsx",
-      "md5": "22367d023e1b872d14ac2e05c8d7f9a4"
+      "md5": "ee5fd72f94f52503042684292638cf75"
     },
     {
       "path": "src/hooks/useSettings.js",
-      "md5": "3751f70f6189eb2cae62497ece345571"
+      "md5": "6bcb71983482d6474dd4829c45872404"
     },
     {
       "path": "src/hooks/useSnippetsDb.js",
-      "md5": "8c44b3796e49b1c57a74affcd69c61ce"
+      "md5": "b4708702233383c7be3737a96a00bd79"
     },
     {
       "path": "src/index.jsx",
-      "md5": "6790d71bdfba126baea814d28a45577f"
+      "md5": "b9aa5126070122cecfee4159c83f2461"
     },
     {
       "path": "src/utils/db.js",
-      "md5": "197954f20cebfe394facdb045c4b824a"
+      "md5": "b9028bc05e4bb1506626728c1eae2697"
     },
     {
       "path": "src/utils/sampleData.js",
-      "md5": "c75bcb8dc6b71d6fe93e400c2c5739ea"
+      "md5": "71db4523ed9694ed39ab5cd4fb4a7220"
     },
     {
       "path": "src/utils/settings.js",
-      "md5": "3cbda83dea1482d129cd27d5a8c3021a"
+      "md5": "40b8fb7a1f9aba7edd88144c38587cc5"
     }
   ]
 }

@@ -14,16 +14,12 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "5359c009ed9629a691d207981f97822c",
-  "updatedAt": "2026-11-30T13:26:01.580Z",
+  "md5": "a27043d78ffda721d1489a376217f28a",
+  "updatedAt": "2026-12-01T01:16:36.002Z",
   "files": [
     {
-      "path": "README.md",
-      "md5": "65ff5462c57bed67ac5a3176fca2dfaa"
-    },
-    {
       "path": "agents.json",
-      "md5": "030ffa962ae588ec7dab07f67db6f040"
+      "md5": "9d5c7bd4d13399351aa776220788da7c"
     },
     {
       "path": "cover.jpg",
@@ -31,7 +27,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "1de9ade94f7f3af428c1affcb8024d5b"
+      "md5": "b5b1d2b9e902fde6c7b5feb35146d2e3"
     },
     {
       "path": "icon.png",
@@ -42,108 +38,112 @@
       "md5": "d75fa629299d8f8b37174bfd1dc368c8"
     },
     {
-      "path": "src/CLAUDE.md",
-      "md5": "63c41cb99c48557dda35fdd617a567e9"
+      "path": "README.md",
+      "md5": "a12dc274cba2b9da00c9ac4e877e5590"
     },
     {
       "path": "src/api.js",
-      "md5": "f7d56c4193fbe38ef06941b312f79949"
+      "md5": "73c38326c3667da83408e81e2bda7a47"
+    },
+    {
+      "path": "src/CLAUDE.md",
+      "md5": "64bda7776ed128210f647a63bf252f75"
     },
     {
       "path": "src/components/CopywritingCard.jsx",
-      "md5": "2ab9c7974eabe874c84b4aa7ff73d48a"
+      "md5": "6ecd7bff51203b9f105b4c9a41365471"
     },
     {
       "path": "src/components/CopywritingForm.jsx",
-      "md5": "5ef92bd60ebf8c45fe6303be880f9b4a"
+      "md5": "9edf0d458ab5c8590112db24d13d574c"
     },
     {
       "path": "src/components/CreationPanel.jsx",
-      "md5": "5c106456f05c99e23127b2cdfb6b315f"
+      "md5": "13c5f65e98774f684bdfd9fcb9d20a93"
     },
     {
       "path": "src/components/CreationSkeletonCard.jsx",
-      "md5": "d166eb8a70bdcf3854972c834c5d3721"
+      "md5": "2745af11369a64ec2a84154729645488"
     },
     {
       "path": "src/components/FilterSidebar.jsx",
-      "md5": "5c773a7fe1d06754f7347963488f93dd"
+      "md5": "98812ad61d4d74a2efad3f747dcefc8a"
     },
     {
       "path": "src/components/ImportJsonDialog.jsx",
-      "md5": "5929fc7d6fc9e29dd01d1f5299d35936"
+      "md5": "4e0ec9c8b74b81f2eb7db25bcd58549e"
     },
     {
       "path": "src/components/PlayerDialog.jsx",
-      "md5": "0716621160390b0cf60743a872dc3060"
+      "md5": "4b7cf59045ee1deeee5b7e328dd31fbb"
     },
     {
       "path": "src/components/ReferenceGroupsDialog.jsx",
-      "md5": "b27e7ac9169c7b6b23a2293c9bbfe6a0"
+      "md5": "43872f13a0b1fda8663d3f0d5705293f"
     },
     {
       "path": "src/components/Toolbar.jsx",
-      "md5": "b37885cbe0aa917e6ab863074ecfa87d"
+      "md5": "20280b4fb9be39984f4c47cf8f9f3952"
     },
     {
       "path": "src/components/UploadSettingsDialog.jsx",
-      "md5": "e1dca3406416a63f3e1dc86254ddecbc"
+      "md5": "0b889924cb3075c07aaf1675f50986cc"
     },
     {
       "path": "src/hooks/useCopywritingDb.js",
-      "md5": "3ff389bed6e8596dc00ba3fb7526ac43"
+      "md5": "6d606b1d4541177b2ddd5c48939ac395"
     },
     {
       "path": "src/hooks/useSettings.js",
-      "md5": "d8fbea7cf04ea0c445423763f868a88a"
+      "md5": "65271e089bef9da9d97290aca0d6175a"
     },
     {
       "path": "src/index.jsx",
-      "md5": "685532b2fe52287204ae0b96363ac63f"
+      "md5": "82670c4bb350917856c24927d3c26ce5"
     },
     {
       "path": "src/tools.js",
-      "md5": "2db3474d86854c07fba007914435e50b"
+      "md5": "1c7871b9ef2c5a4867cdff18ba5b8495"
     },
     {
       "path": "src/utils/agent-config.js",
-      "md5": "9ba539f35d6a790b1272eea36b455f51"
+      "md5": "aacbe9e932be67af1b3f44e8a5e67ff3"
     },
     {
       "path": "src/utils/colors.js",
-      "md5": "affd474acb6f8259541bd5c46e29b255"
+      "md5": "a94afed79dfbb48c4297c0fcf1110659"
     },
     {
       "path": "src/utils/creation.js",
-      "md5": "42a2c511b75ddacae20af4b9ab2f8826"
+      "md5": "bb528e7df42b3ea9873851aad6b65d15"
     },
     {
       "path": "src/utils/db.js",
-      "md5": "9d2e229f22c7a79cd42dc470a08c58d3"
+      "md5": "5742e3cb52069a58033af8b5d4a5d97e"
     },
     {
       "path": "src/utils/knowledge-base.js",
-      "md5": "8c7d0a5e4d9aa31cc63ad0b50af43683"
+      "md5": "ea635325cb97616034d0856c5c4ac334"
     },
     {
       "path": "src/utils/list.js",
-      "md5": "7f65ceccf097d27c3d863671ffc2d1fe"
+      "md5": "bf5c5e6ea923ff7bc8303a0120882efe"
     },
     {
       "path": "src/utils/reference-list.js",
-      "md5": "057ab2e48860e46eaf9301bdd7575f07"
+      "md5": "1c27518a5b53ea999fd0b9756e9ed656"
     },
     {
       "path": "src/utils/settings.js",
-      "md5": "ec63af0be326c11b8ea1d617d077221b"
+      "md5": "bbe3432eaf2a289f930d5a7323175e95"
     },
     {
       "path": "src/utils/transcribe.js",
-      "md5": "f44b90cd7de7ee8d131ea9268511b23b"
+      "md5": "c7b6e96c2c8bf5ecbb511cae1b691e80"
     },
     {
       "path": "src/utils/upload.js",
-      "md5": "2e8edd47f494deb01d5692d794b6b3d5"
+      "md5": "bff643d3af9f01a65ca50ee6a8a78fc3"
     }
   ]
 }
