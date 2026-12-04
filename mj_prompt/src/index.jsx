@@ -4,7 +4,7 @@ import SidePanel from './components/SidePanel';
 import StylePresets from './components/StylePresets';
 import { useConfigData } from './hooks/useConfigData';
 import { DEFAULT_FORM, DEFAULT_SETTINGS, buildPrompt } from './utils/params';
-import { DEFAULT_UPLOAD_WORKFLOW_ID } from './utils/upload';
+import { DEFAULT_UPLOAD_WORKFLOW_ID, hashUrl } from './utils/upload';
 import { STYLE_PRESETS } from './presets/stylePresets.js';
 
 const {
@@ -275,8 +275,33 @@ function persistableReferences(references) {
     .filter((r) => r && r.id)
     .map((r) => ({
       id: r.id, kind: r.kind, name: r.name || '', path: r.path || '', httpPath: r.httpPath || '',
+      thumbPath: r.thumbPath || '', thumbHttpPath: r.thumbHttpPath || '',
       preview: '', publicUrl: r.publicUrl || '', use: r.use || 'image',
     }));
+}
+
+// 为参考图生成服务端缩略图（sharp，fit:inside 保持原比例，width 320）。
+// 成功的条目同步回 state（条带立即用上），失败静默容忍（继续用原图）。
+async function ensureReferenceThumbs(references, setReferences, AS) {
+  if (typeof AS?.generateThumbnail !== 'function') return references;
+  const jobs = [];
+  const next = references.map((r) => {
+    const src = r?.publicUrl || r?.httpPath || '';
+    if (!src || !/^https?:\/\//i.test(src) || r.thumbHttpPath) return r;
+    jobs.push(1);
+    const p = AS.generateThumbnail({
+      url: src,
+      target: `thumbs/mj-${hashUrl(src)}.jpg`,
+      width: 320,
+      fit: 'inside',
+    }).then((t) => ({ ...r, thumbPath: t.path || '', thumbHttpPath: t.httpUrl || '' }))
+      .catch(() => r);
+    return p;
+  });
+  if (!jobs.length) return references;
+  const settled = await Promise.all(next);
+  setReferences(settled);
+  return settled;
 }
 
 function loadDraft(AS) {
@@ -469,19 +494,21 @@ export default function App() {
     }
   }
 
-  // 主复制：宿主剪贴板 + 落历史（服务端 configs，跨端同步）。历史存本体，复制时按模式加前缀
+  // 主复制：宿主剪贴板 + 落历史（服务端 configs，跨端同步）。历史存本体，复制时按模式加前缀。
+  // 入库前为参考图补生成缩略图（媒体列表用缩略图展示，原图仅留双击画廊）
   async function handleCopyMain(modeOverride) {
     if (!prompt) return;
     const mode = modeOverride || copyMode;
     const full = mode === 'mj' ? `/imagine prompt: ${prompt}` : prompt;
     const ok = await copyText(full);
     if (!ok) return;
+    const withThumbs = await ensureReferenceThumbs(references, setReferences, AS);
     AS.invokeService('add_history', {
       item: {
         id: `h-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         prompt,
         form,
-        references: persistableReferences(references),
+        references: persistableReferences(withThumbs),
         createdAt: Date.now(),
         favorite: false,
       },

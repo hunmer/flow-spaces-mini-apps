@@ -15,8 +15,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "3e1dde8cedd91d1ed52252f5896e7094",
-  "updatedAt": "2026-12-04T08:59:25.471Z",
+  "md5": "440a5b7a7f7e526a06bea8527a56a46b",
+  "updatedAt": "2026-12-04T09:05:58.626Z",
   "files": [
     {
       "path": ".gen-3d-render.tmp.js",
@@ -60,11 +60,11 @@
     },
     {
       "path": "src/components/ReferenceImages.jsx",
-      "md5": "0528ead794b9dfbe1f68a472bbc79770"
+      "md5": "3d0b880f5521289f2035f492453577b2"
     },
     {
       "path": "src/components/SidePanel.jsx",
-      "md5": "6d3cdcecb0684d3cc26374dcd17b3ad1"
+      "md5": "0357dda929e2604c5eed68ae9ccdb78b"
     },
     {
       "path": "src/components/StylePresets.jsx",
@@ -76,7 +76,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "c3e5b3254f0c959583ac1578cda57dc2"
+      "md5": "85c5b2f86523ab8d7891b423fe50200a"
     },
     {
       "path": "src/presets/styleIndex.js",
@@ -100,7 +100,7 @@
     },
     {
       "path": "src/utils/upload.js",
-      "md5": "2fa6956ff40817be5ca45f885c74d2ec"
+      "md5": "e5d058f08332647ec117a789a2ad1501"
     }
   ]
 }

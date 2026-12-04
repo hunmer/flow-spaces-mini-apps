@@ -1,6 +1,7 @@
 // 右侧面板：最终提示词预览 + 一键复制 + 历史/收藏/媒体列表
 // 媒体 tab：历史参考图网格（双击看大图；hover 右下角菜单选择应用用途）
 import { summarizeForm, USE_OPTIONS } from '../utils/params';
+import { hashUrl } from '../utils/upload';
 
 const {
   Button, Badge, Tabs, TabsList, TabsTrigger, TabsContent,
@@ -100,7 +101,7 @@ function HistDetailDialog({ entry, onClose, onCopy, onApply, onApplyField }) {
   );
 }
 
-// 从历史条目收集参考图（按 URL 去重，最新在前）
+// 从历史条目收集参考图（按 URL 去重，最新在前；thumb=入库时生成的服务端缩略图）
 function collectMedia(history) {
   const seen = new Set();
   const out = [];
@@ -110,44 +111,71 @@ function collectMedia(history) {
       const url = r?.publicUrl || r?.httpPath || '';
       if (!url || seen.has(url)) continue;
       seen.add(url);
-      out.push({ id: `m-${out.length}-${url}`, url, use: r.use || 'sref', name: r?.name || '', at: e.createdAt });
+      out.push({
+        id: `m-${out.length}-${url}`, url, use: r.use || 'sref', name: r?.name || '', at: e.createdAt,
+        thumb: r?.thumbHttpPath || '',
+      });
     }
   }
   return out;
 }
 
 // 媒体瀑布流（宿主 Masonry）：异步探测真实宽高比 → 按原比例排布不裁切；
-// 双击唤起宿主全屏画廊（openMediaGallery：缩放/下载/缩略图/左右切换）；
-// hover 右下角 ⊕ → 三选一菜单应用到参考图
+// 网格展示缩略图（历史自带 thumb，存量条目懒生成服务端缩略图并缓存于内存），
+// 双击唤起宿主全屏画廊（原图：缩放/下载/缩略图条/左右切换）；hover ⊕ → 应用到参考图
 function MediaGrid({ history, onAddReference }) {
+  const AS = window.AgentSpaces;
   const items = React.useMemo(() => collectMedia(history), [history]);
   const [aspects, setAspects] = React.useState({});
+  // 存量历史无 thumb 的条目：会话内懒生成的缩略图 URL 缓存（原图 URL → 缩略图 URL）
+  const [thumbCache, setThumbCache] = React.useState({});
   const [menuFor, setMenuFor] = React.useState(null);
   const scrollRef = React.useRef(null);
 
-  // 探测每张图的自然尺寸，更新 Masonry 的 aspect 占位（先 1:1 兜底，探测完成后重排）
+  // 懒生成缩略图（sharp fit:inside 保持比例；target 按 URL 哈希覆盖写，不累积垃圾文件）
   React.useEffect(() => {
     let alive = true;
     for (const m of items) {
-      if (aspects[m.url]) continue;
-      const img = new Image();
-      img.onload = () => {
-        if (alive && img.naturalWidth && img.naturalHeight) {
-          const ratio = `${img.naturalWidth}:${img.naturalHeight}`;
-          setAspects((prev) => (prev[m.url] === ratio ? prev : { ...prev, [m.url]: ratio }));
-        }
-      };
-      img.src = m.url;
+      if (m.thumb || thumbCache[m.url]) continue;
+      if (typeof AS?.generateThumbnail !== 'function') break;
+      const hash = hashUrl(m.url);
+      AS.generateThumbnail({ url: m.url, target: `thumbs/mj-${hash}.jpg`, width: 320, fit: 'inside' })
+        .then((t) => {
+          if (alive && t?.httpUrl) setThumbCache((prev) => ({ ...prev, [m.url]: t.httpUrl }));
+        })
+        .catch(() => { /* 生成失败继续用原图 */ });
     }
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items]);
 
-  // 双击 → 全屏画廊打开整个媒体库（从当前图开始，可左右切换）
+  // 展示地址：缩略图优先（大幅省流量），画廊大图仍用原图
+  const displayUrlOf = (m) => thumbCache[m.url] || m.thumb || m.url;
+
+  // 探测每张图的自然尺寸，更新 Masonry 的 aspect 占位（先 1:1 兜底，探测完成后重排）
+  React.useEffect(() => {
+    let alive = true;
+    for (const m of items) {
+      const src = displayUrlOf(m);
+      if (aspects[src]) continue;
+      const img = new Image();
+      img.onload = () => {
+        if (alive && img.naturalWidth && img.naturalHeight) {
+          const ratio = `${img.naturalWidth}:${img.naturalHeight}`;
+          setAspects((prev) => (prev[src] === ratio ? prev : { ...prev, [src]: ratio }));
+        }
+      };
+      img.src = src;
+    }
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, thumbCache]);
+
+  // 双击 → 全屏画廊打开整个媒体库（原图，从当前图开始，可左右切换）
   const openGallery = (m) => {
     const idx = items.findIndex((x) => x.id === m.id);
     openMediaGallery(
-      items.map((x) => ({ src: x.url, thumb: x.url, alt: x.name || '', fileName: x.name || undefined })),
+      items.map((x) => ({ src: x.url, thumb: displayUrlOf(x), alt: x.name || '', fileName: x.name || undefined })),
       Math.max(0, idx),
     );
   };
@@ -159,7 +187,7 @@ function MediaGrid({ history, onAddReference }) {
         title={`${m.name || '图片'}（双击全屏查看）`}
         onDoubleClick={() => openGallery(m)}
       >
-        <img src={m.url} alt={m.name || ''} loading="lazy" />
+        <img src={displayUrlOf(m)} alt={m.name || ''} loading="lazy" />
         <button
           type="button"
           className="mjp-media-act"
@@ -190,7 +218,7 @@ function MediaGrid({ history, onAddReference }) {
       </div>
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [menuFor, onAddReference, items]);
+  }, [menuFor, onAddReference, items, thumbCache]);
 
   if (!items.length) {
     return <div className="mjp-empty">暂无历史图片。上传参考图并复制提示词后，图片会记录在这里。</div>;
@@ -201,7 +229,7 @@ function MediaGrid({ history, onAddReference }) {
         data={items}
         renderItem={renderCard}
         getKey={(m) => m.id}
-        getMeta={(m) => ({ aspect: aspects[m.url] || '1:1', lazy: true })}
+        getMeta={(m) => ({ aspect: aspects[displayUrlOf(m)] || '1:1', lazy: true })}
         columns={{ base: 2, sm: 3, md: 3, lg: 3, xl: 3 }}
         gap={8}
         enterAnimation={false}

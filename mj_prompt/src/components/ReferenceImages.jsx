@@ -183,8 +183,9 @@ export default function ReferenceStrip({
             <div className="mjp-refthumbs">
               {items.map((r) => {
                 const converting = convertingIds.includes(r.id);
-                // httpPath/publicUrl 是持久 URL；preview 是宿主 blob URL（上传完成后可能被 revoke 导致裂图），仅兜底
-                const thumbSrc = r.kind === 'url' ? (r.publicUrl || r.httpPath) : (r.httpPath || r.publicUrl || r.preview);
+                // thumbHttpPath=服务端生成的缩略图（省流量）；httpPath/publicUrl 持久 URL 兜底；
+                // preview 是宿主 blob URL（上传完成后可能被 revoke 导致裂图），仅最后兜底
+                const thumbSrc = r.thumbHttpPath || (r.kind === 'url' ? (r.publicUrl || r.httpPath) : (r.httpPath || r.publicUrl || r.preview));
                 return (
                   <HoverCard key={r.id} openDelay={120} closeDelay={150}>
                     <HoverCardTrigger

@@ -6,6 +6,13 @@
 
 export const DEFAULT_UPLOAD_WORKFLOW_ID = 'c6730a9e-4ca1-43c7-a46d-121c7b55df7d';
 
+// URL → 稳定短哈希（服务端缩略图文件名防碰撞；覆盖式写入，重复生成不累积垃圾文件）
+export function hashUrl(url) {
+  let h = 5381;
+  for (let i = 0; i < url.length; i += 1) h = ((h << 5) + h + url.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
 // unwrap: { success, result } / { data } 多层穿透，找到含 steps/status 的执行载荷
 export function unwrapWorkflowPayload(value) {
   let payload = value;
