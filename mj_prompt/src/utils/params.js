@@ -29,6 +29,15 @@ export const QUALITY_OPTIONS = [
   { value: 'sd', label: '--sd 标清 1024px' },
 ];
 
+// --hd/--sd 与这些版本互斥（MJ 报错 "--hd is not compatible with --version 6"）；niji 6 同代 V6 一并禁止
+export const QUALITY_INCOMPATIBLE_VERSIONS = ['v 6', 'v 6.1', 'niji 6'];
+
+// 当前版本是否可用 --hd/--sd（version 空串 = 默认 V8.2，可用）
+export function qualityCompatible(version) {
+  const s = normalizeVersion(version);
+  return !s || !QUALITY_INCOMPATIBLE_VERSIONS.includes(s);
+}
+
 export const SPEED_OPTIONS = [
   { value: '', label: '默认' },
   { value: 'fast', label: '--fast 快速' },
@@ -135,7 +144,7 @@ export function buildPrompt(form, references) {
   if (str(f.no)) push(`--no ${str(f.no)}`);
   if (str(f.seed)) push(`--seed ${str(f.seed)}`);
   if (f.tile) push('--tile');
-  if (str(f.quality)) push(`--${str(f.quality)}`);
+  if (str(f.quality) && qualityCompatible(f.version)) push(`--${str(f.quality)}`);
   if (str(f.exp)) push(`--exp ${str(f.exp)}`);
 
   // 版本与模型
@@ -197,7 +206,7 @@ export function summarizeForm(form) {
   if (str(f.no)) chips.push(`--no ${f.no}`);
   if (str(f.seed)) chips.push(`--seed ${f.seed}`);
   if (f.tile) chips.push('--tile');
-  if (str(f.quality)) chips.push(`--${f.quality}`);
+  if (str(f.quality) && qualityCompatible(f.version)) chips.push(`--${f.quality}`);
   if (str(f.exp)) chips.push(`--exp ${f.exp}`);
   if (str(f.version)) chips.push(`--${normalizeVersion(f.version)}`);
   if (str(f.sw)) chips.push(`--sw ${f.sw}`);

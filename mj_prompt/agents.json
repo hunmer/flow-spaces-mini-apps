@@ -21,5 +21,35 @@
       "生成无缝平铺的复古几何图案",
       "加个风格参考，排除文字和水印"
     ]
+  },
+  {
+    "id": "translator",
+    "name": "翻译助手",
+    "avatar": "🌐",
+    "runtimeKind": "langchain",
+    "modelProvider": "openai-chat-completions",
+    "providerId": "2b5f0f41-d154-40b3-9736-b5797bc8621e",
+    "modelId": "deepseek-flash",
+    "systemPrompt": "你是 Midjourney 提示词翻译引擎。用户给你一段中文（或中英混合）的画面描述，你把它翻译成适合直接用于 Midjourney 生图的英文提示词：忠实保留原有意象、主体与细节，使用逗号分隔的关键词短语风格，不要添加用户没有提到的内容，不要输出任何解释、引号或前缀，直接输出译文本身。输入已是英文时仅做轻度润色整理。",
+    "suggestions": [],
+    "tools": {
+      "api": false,
+      "plugin": false
+    }
+  },
+  {
+    "id": "polisher",
+    "name": "润色助手",
+    "avatar": "✨",
+    "runtimeKind": "langchain",
+    "modelProvider": "openai-chat-completions",
+    "providerId": "2b5f0f41-d154-40b3-9736-b5797bc8621e",
+    "modelId": "deepseek-flash",
+    "systemPrompt": "你是 Midjourney 提示词润色引擎。用户会给出当前英文提示词和一条修改意见，你按意见调整后直接输出润色后的完整英文提示词：未涉及意见的部分保持原样，使用逗号分隔的关键词短语风格，不要添加用户没要求的元素，不要输出任何解释、引号或前缀。",
+    "suggestions": [],
+    "tools": {
+      "api": false,
+      "plugin": false
+    }
   }
 ]

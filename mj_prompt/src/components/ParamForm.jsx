@@ -1,6 +1,7 @@
 // 左侧参数表单：提示词主体 + 核心参数 / 版本与模型 / 参考参数 / 其他参数分区（默认全展开）
 import {
   AR_PRESETS, VERSION_OPTIONS, QUALITY_OPTIONS, SPEED_OPTIONS, randomSeed, extractTemplateVars,
+  qualityCompatible, QUALITY_INCOMPATIBLE_VERSIONS, normalizeVersion,
 } from '../utils/params';
 import { GALLERY_BASE } from '../presets/stylePresets.js';
 import ReferenceStrip from './ReferenceImages';
@@ -8,8 +9,37 @@ import ReferenceStrip from './ReferenceImages';
 const {
   Input, Textarea,
   Slider, NumberInput,
-  Dice5, Sparkles, Boxes, SlidersHorizontal, ChevronDown, Palette, X,
+  Dice5, Sparkles, Boxes, SlidersHorizontal, ChevronDown, Palette, X, Languages, Loader2, Wand2,
 } = window.AgentSpacesUI;
+
+// 润色意见弹层：打开即聚焦，Ctrl/⌘+Enter 提交
+function PolishPopover({ busy, onCancel, onSubmit }) {
+  const [opinion, setOpinion] = React.useState('');
+  const ref = React.useRef(null);
+  React.useEffect(() => { ref.current?.focus(); }, []);
+  const submit = () => { const t = opinion.trim(); if (!t || busy) return; onSubmit(t); };
+  return (
+    <div className="mjp-polish-pop">
+      <div className="mjp-polish-title">修改意见（AI 润色当前提示词）</div>
+      <textarea
+        ref={ref}
+        className="mjp-polish-input"
+        rows={3}
+        placeholder="例如：更赛博朋克一点，加霓虹灯反射"
+        value={opinion}
+        disabled={busy}
+        onChange={(e) => setOpinion(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); } }}
+      />
+      <div className="mjp-polish-acts">
+        <button type="button" className="mjp-polish-btn" disabled={busy || !opinion.trim()} onClick={submit}>
+          {busy ? <Loader2 size={13} className="mjp-spin" /> : <Wand2 size={13} />} 润色
+        </button>
+        <button type="button" className="mjp-polish-btn is-ghost" disabled={busy} onClick={onCancel}>取消</button>
+      </div>
+    </div>
+  );
+}
 
 // 可折叠分区
 function Section({ title, icon: Icon, children }) {
@@ -103,7 +133,8 @@ function ArGrid({ value, onChange, disabled }) {
 }
 
 // 方块单选列表：再点一次选中项 = 取消回到默认（空值）
-function RadioChips({ options, value, onChange, disabled }) {
+function RadioChips({ options, value, onChange, disabled, disabledOptions }) {
+  const off = disabledOptions && disabledOptions.length ? new Set(disabledOptions) : null;
   return (
     <div className="mjp-radio">
       {options.map((o) => (
@@ -111,7 +142,7 @@ function RadioChips({ options, value, onChange, disabled }) {
           key={o.value}
           type="button"
           className={`mjp-radio-item${value === o.value ? ' is-on' : ''}`}
-          disabled={disabled}
+          disabled={disabled || (off ? off.has(o.value) : false)}
           onClick={() => onChange(value === o.value ? '' : o.value)}
         >{o.label}</button>
       ))}
@@ -138,7 +169,7 @@ function SwitchRow({ label, checked, onChange, disabled }) {
 }
 
 export default function ParamForm({
-  form, update, disabled, onOpenStyles, onRemoveStyle,
+  form, update, disabled, onOpenStyles, onRemoveStyle, translating, onTranslate, polishing, onPolish,
   references, onRefsChange, workflowId, onNeedWorkflow,
 }) {
   const up = (patch) => update(patch);
@@ -155,17 +186,52 @@ export default function ParamForm({
   }
   const varNames = [...varSource.keys()];
   const setVar = (name, val) => up({ vars: { ...formVars, [name]: val } });
+  // 互斥：--hd/--sd 与 V6 系版本不兼容（双向禁用 + 切版本自动清画质）
+  const qualityOk = qualityCompatible(form.version);
+  const blockedVersions = !qualityOk || !form.quality ? [] : QUALITY_INCOMPATIBLE_VERSIONS;
+  const [polishOpen, setPolishOpen] = React.useState(false);
 
   return (
     <div className="mjp-form">
       <Section title="提示词主体" icon={Sparkles}>
-        <Textarea
-          className="mjp-prompt-input"
-          placeholder="描述画面内容，例如：cinematic portrait, muted tones …（支持 {object} 等变量占位）"
-          value={form.prompt ?? ''}
-          disabled={disabled}
-          onChange={(e) => up({ prompt: e.target.value })}
-        />
+        <div className="mjp-prompt-wrap">
+          <Textarea
+            className="mjp-prompt-input"
+            placeholder="描述画面内容，例如：cinematic portrait, muted tones …（支持 {object} 等变量占位）"
+            value={form.prompt ?? ''}
+            disabled={disabled}
+            onChange={(e) => up({ prompt: e.target.value })}
+          />
+          <div className="mjp-prompt-acts">
+            <button
+              type="button"
+              className="mjp-translate-btn"
+              title="AI 翻译为英文提示词（通过翻译 Agent）"
+              disabled={disabled || translating || !(form.prompt || '').trim()}
+              onClick={onTranslate}
+            >
+              {translating ? <Loader2 size={14} className="mjp-spin" /> : <Languages size={14} />}
+              <span>{translating ? '翻译中…' : '翻译'}</span>
+            </button>
+            <button
+              type="button"
+              className="mjp-translate-btn"
+              title="按修改意见 AI 润色当前提示词"
+              disabled={disabled || polishing || !(form.prompt || '').trim()}
+              onClick={() => setPolishOpen((v) => !v)}
+            >
+              {polishing ? <Loader2 size={14} className="mjp-spin" /> : <Wand2 size={14} />}
+              <span>{polishing ? '润色中…' : '润色'}</span>
+            </button>
+          </div>
+          {polishOpen ? (
+            <PolishPopover
+              busy={polishing}
+              onCancel={() => setPolishOpen(false)}
+              onSubmit={(opinion) => { setPolishOpen(false); onPolish(opinion); }}
+            />
+          ) : null}
+        </div>
         <ReferenceStrip
           references={references}
           onChange={onRefsChange}
@@ -254,7 +320,9 @@ export default function ParamForm({
         <div className="mjp-grid-2">
           <Field label="画质">
             <RadioChips options={QUALITY_OPTIONS} value={form.quality ?? ''} disabled={disabled}
+              disabledOptions={qualityOk ? [] : ['hd', 'sd']}
               onChange={(v) => up({ quality: v })} />
+            {!qualityOk ? <div className="mjp-mutex-hint">--hd/--sd 与当前版本互斥，已停用</div> : null}
           </Field>
           <NumberField label="实验美学 --exp" value={form.exp} min={0} max={100}
             defaultMark={0} placeholder="0" disabled={disabled} onChange={(v) => up({ exp: v })} />
@@ -270,7 +338,16 @@ export default function ParamForm({
       <Section title="版本与模型" icon={Boxes}>
         <Field label="模型版本">
           <RadioChips options={VERSION_OPTIONS} value={form.version ?? ''} disabled={disabled}
-            onChange={(v) => up({ version: v })} />
+            disabledOptions={blockedVersions}
+            onChange={(v) => {
+              // 切到与画质互斥的版本时自动清空 --hd/--sd，避免复制出非法提示词
+              if (form.quality && QUALITY_INCOMPATIBLE_VERSIONS.includes(normalizeVersion(v))) {
+                up({ version: v, quality: '' });
+              } else {
+                up({ version: v });
+              }
+            }} />
+          {blockedVersions.length ? <div className="mjp-mutex-hint">已选画质，V6 系版本互斥不可选</div> : null}
         </Field>
       </Section>
 

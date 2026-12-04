@@ -1,0 +1,32 @@
+{
+  "id": "mj-translate-1796371093268",
+  "agentId": "translator",
+  "title": "挥舞出长枪的动作",
+  "messages": [
+    {
+      "id": "a5ebb0c9-59f4-4af9-bebb-f617af355de3",
+      "sessionId": "mj-translate-1796371093268",
+      "agentId": "translator",
+      "role": "user",
+      "content": "挥舞出长枪的动作",
+      "timestamp": "2026-12-04T07:58:13.314Z"
+    },
+    {
+      "id": "d7f2926e-b8c2-4e8d-9fdc-7100e2338b79",
+      "sessionId": "mj-translate-1796371093268",
+      "agentId": "translator",
+      "role": "agent",
+      "content": "swinging a long spear, motion of brandishing a spear, dynamic action pose, spear-swinging movement",
+      "timestamp": "2026-12-04T07:58:15.483Z",
+      "timeline": [
+        {
+          "id": "message-0-1796371095483",
+          "type": "message",
+          "content": "swinging a long spear, motion of brandishing a spear, dynamic action pose, spear-swinging movement"
+        }
+      ]
+    }
+  ],
+  "createdAt": "2026-12-04T07:58:15.484Z",
+  "updatedAt": "2026-12-04T07:58:15.487Z"
+}

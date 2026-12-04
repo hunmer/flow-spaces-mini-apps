@@ -8,7 +8,7 @@ import { DEFAULT_UPLOAD_WORKFLOW_ID } from './utils/upload';
 import { STYLE_PRESETS } from './presets/stylePresets.js';
 
 const {
-  Button, Badge, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
   Settings, RotateCcw, Loader2,
 } = window.AgentSpacesUI;
 
@@ -16,9 +16,8 @@ const DRAFT_KEY = 'mjPromptDraft:v1';
 
 const CSS = `
 .mjp-app{display:flex;flex-direction:column;height:100%;min-height:0;background:var(--background,#fff);color:var(--foreground,#111)}
-.mjp-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px;border-bottom:1px solid var(--border,#e5e7eb);flex:none}
-.mjp-brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
 .mjp-main{display:flex;flex:1;min-height:0}
+.mjp-float-actions{display:flex;gap:2px;justify-content:flex-end;margin:-4px 0 -8px}
 .mjp-left{flex:1;min-width:0;overflow-y:auto;padding:14px 16px 24px;display:flex;flex-direction:column;gap:12px}
 .mjp-side{width:400px;flex:none;border-left:1px solid var(--border,#e5e7eb);display:flex;flex-direction:column;min-height:0;background:var(--muted,#fafafa)}
 @media (max-width:960px){.mjp-main{flex-direction:column;overflow-y:auto}.mjp-left{overflow:visible}.mjp-side{width:auto;border-left:none;border-top:1px solid var(--border,#e5e7eb)}}
@@ -35,7 +34,23 @@ const CSS = `
 .mjp-field-hint{font-size:11px;color:var(--muted-foreground,#888);font-weight:400}
 .mjp-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .mjp-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
-.mjp-prompt-input{min-height:96px;font-size:13px;resize:vertical}
+.mjp-prompt-wrap{position:relative}
+.mjp-prompt-input{min-height:96px;font-size:13px;resize:vertical;padding-bottom:40px}
+.mjp-prompt-acts{position:absolute;right:8px;bottom:8px;display:flex;gap:6px;z-index:1}
+.mjp-translate-btn{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;border:1px solid var(--border,#e5e7eb);background:var(--card,#fff);color:var(--foreground,#111);font-size:12px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.08);white-space:nowrap}
+.mjp-translate-btn:hover:not(:disabled){border-color:#a78bfa;color:#7c3aed}
+.mjp-translate-btn:disabled{opacity:.45;cursor:not-allowed}
+.mjp-agent-chips{display:flex;gap:6px;flex:none}
+.mjp-mutex-hint{margin-top:4px;font-size:11px;color:#d97706}
+.mjp-polish-pop{position:absolute;right:8px;bottom:42px;width:280px;padding:10px;border-radius:10px;border:1px solid var(--border,#e5e7eb);background:var(--card,#fff);box-shadow:0 8px 28px rgba(0,0,0,.16);z-index:7;display:flex;flex-direction:column;gap:6px}
+.mjp-polish-title{font-size:12px;font-weight:600}
+.mjp-polish-input{width:100%;border:1px solid var(--border,#e5e7eb);border-radius:8px;padding:6px 8px;font-size:12px;resize:vertical;min-height:56px;background:transparent;color:inherit}
+.mjp-polish-input:focus{outline:none;border-color:#a78bfa}
+.mjp-polish-acts{display:flex;gap:6px;justify-content:flex-end}
+.mjp-polish-btn{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;border:1px solid #7c3aed;background:#7c3aed;color:#fff;font-size:12px;cursor:pointer}
+.mjp-polish-btn:hover:not(:disabled){background:#6d28d9}
+.mjp-polish-btn:disabled{opacity:.5;cursor:not-allowed}
+.mjp-polish-btn.is-ghost{background:transparent;color:inherit;border-color:var(--border,#e5e7eb)}
 .mjp-ar-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px}
 .mjp-ar-item{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px 5px;border:1px solid var(--border,#e5e7eb);border-radius:8px;background:var(--card,#fff);cursor:pointer;color:var(--muted-foreground,#666)}
 .mjp-ar-item:hover:not(:disabled){border-color:#a78bfa;color:var(--foreground,#333)}
@@ -90,14 +105,16 @@ const CSS = `
 .mjp-refdot.is-ok{background:#22c55e}
 .mjp-refdot.is-wait{background:#f59e0b}
 .mjp-refdot.is-busy{background:#fff;color:#7c3aed}
-.mjp-refdrop{flex:1 1 44px;min-width:44px;display:flex}
-.mjp-refdrop .mjp-fu-shell{flex:1}
+.mjp-refdrop{flex:1 1 44px;min-width:44px;display:flex;overflow:hidden}
+.mjp-refdrop .mjp-fu-shell{flex:1;width:100%;height:100%}
 .mjp-fu-shell>div:not(:first-child){display:none!important}
+.mjp-fu-shell>div{width:100%;height:100%}
+.mjp-refdrop .group{display:none!important}
+.mjp-refdrop p{display:none!important}
 .mjp-refdrop>div,.mjp-refdrop form,.mjp-refdrop .file-upload{width:100%}
-.mjp-refdrop{flex:0 0 44px;width:44px;height:44px;display:flex}
+.mjp-refdrop{flex:0 0 44px;width:44px;height:44px;display:flex;overflow:hidden}
 .mjp-refdrop .border-dashed{width:100%;height:100%;padding:0;flex-direction:column;justify-content:center;gap:0;border-radius:7px}
 .mjp-refdrop .border-dashed svg{width:15px;height:15px;flex:none;margin:0}
-.mjp-refdrop .border-dashed .text-center{display:none}
 .mjp-refcol-foot{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .mjp-refcol-convert{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--border,#e5e7eb);background:transparent;border-radius:6px;font-size:10.5px;padding:2px 7px;cursor:pointer;color:#7c3aed}
 .mjp-refcol-convert:hover{background:#f5f3ff}
@@ -249,6 +266,8 @@ export default function App() {
   const [form, setForm] = React.useState(() => loadDraft(AS)?.form || { ...DEFAULT_FORM });
   const [references, setReferences] = React.useState(() => loadDraft(AS)?.references || []);
   const [copyState, setCopyState] = React.useState(null);
+  const [translating, setTranslating] = React.useState(false);
+  const [polishing, setPolishing] = React.useState(false);
   // 复制模式：plain=纯文本 / mj=前缀 /imagine prompt:（偏好持久化）
   const [copyMode, setCopyMode] = React.useState(() => {
     try { return AS.getUserSetting('mjPromptCopyMode', 'plain') === 'mj' ? 'mj' : 'plain'; } catch { return 'plain'; }
@@ -339,6 +358,54 @@ export default function App() {
     showToast('已重置表单');
   }
 
+  // AI 翻译：经宿主 chatAgent（agent SSE）把主体描述翻成英文提示词，流式回填输入框
+  const translateAgentId = settings.translateAgentId === 'prompt-butler' ? 'prompt-butler' : 'translator';
+  async function handleTranslate() {
+    const text = (form.prompt || '').trim();
+    if (!text) { showToast('请先输入提示词主体'); return; }
+    if (translating) return;
+    if (typeof AS?.chatAgent !== 'function') { showToast('当前宿主不支持 chatAgent，请更新平台前端后重试', true); return; }
+    setTranslating(true);
+    let acc = '';
+    try {
+      await AS.chatAgent(translateAgentId, text, {
+        sessionId: `mj-translate-${Date.now()}`,
+        onEvent: (ev) => {
+          if (ev.type === 'text' && ev.text) { acc += ev.text; updateForm({ prompt: acc }); }
+        },
+      });
+      showToast(acc ? '翻译完成' : '翻译未返回内容', !acc);
+    } catch (e) {
+      showToast(`翻译失败：${e?.message || e}`, true);
+    } finally {
+      setTranslating(false);
+    }
+  }
+
+  // AI 润色：按修改意见经润色 Agent（SSE）改写当前提示词，流式回填输入框
+  async function handlePolish(opinion) {
+    const text = (form.prompt || '').trim();
+    if (!text) { showToast('请先输入提示词主体'); return; }
+    if (polishing || translating) return;
+    if (typeof AS?.chatAgent !== 'function') { showToast('当前宿主不支持 chatAgent，请更新平台前端后重试', true); return; }
+    setPolishing(true);
+    let acc = '';
+    try {
+      const message = `请按修改意见润色下面的 Midjourney 提示词，直接输出润色后的完整英文提示词，不要解释：\n修改意见：${opinion}\n当前提示词：${text}`;
+      await AS.chatAgent('polisher', message, {
+        sessionId: `mj-polish-${Date.now()}`,
+        onEvent: (ev) => {
+          if (ev.type === 'text' && ev.text) { acc += ev.text; updateForm({ prompt: acc }); }
+        },
+      });
+      showToast(acc ? '润色完成' : '润色未返回内容', !acc);
+    } catch (e) {
+      showToast(`润色失败：${e?.message || e}`, true);
+    } finally {
+      setPolishing(false);
+    }
+  }
+
   async function pickWorkflow() {
     setPickingWf(true);
     try {
@@ -421,21 +488,21 @@ export default function App() {
     <div className="mjp-app">
       <style>{CSS}</style>
 
-      <header className="mjp-header">
-        <div className="mjp-brand">🪄 MJ 提示词工坊 <Badge variant="secondary">v1.0</Badge></div>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <Button variant="ghost" size="sm" onClick={resetAll}><RotateCcw size={14} /> 重置</Button>
-          <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)}><Settings size={14} /> 设置</Button>
-        </div>
-      </header>
-
       <div className="mjp-main">
         <div className="mjp-left">
+          <div className="mjp-float-actions">
+            <Button variant="ghost" size="sm" onClick={resetAll}><RotateCcw size={14} /> 重置</Button>
+            <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)}><Settings size={14} /> 设置</Button>
+          </div>
           <ParamForm
             form={form}
             update={updateForm}
             onOpenStyles={() => setStylesOpen(true)}
             onRemoveStyle={removeStyle}
+            translating={translating}
+            onTranslate={handleTranslate}
+            polishing={polishing}
+            onPolish={handlePolish}
             references={references}
             onRefsChange={setReferences}
             workflowId={workflowId}
@@ -480,6 +547,16 @@ export default function App() {
             <Button size="sm" variant="outline" disabled={pickingWf} onClick={pickWorkflow}>
               {pickingWf ? <Loader2 size={14} className="mjp-spin" /> : null} 选择工作流
             </Button>
+          </div>
+          <div className="mjp-dlg-row">
+            <div style={{ minWidth: 0 }}>
+              <div className="mjp-dlg-name">翻译 Agent：{translateAgentId === 'translator' ? '翻译助手 🌐' : '提示词管家 🪄'}</div>
+              <div className="mjp-muted">主体输入框右下角「翻译」按钮使用的 Agent（SSE 流式回填）</div>
+            </div>
+            <div className="mjp-agent-chips">
+              <button type="button" className={`mjp-chip${translateAgentId === 'translator' ? ' is-on' : ''}`} onClick={() => saveSettings({ translateAgentId: 'translator' })}>翻译助手</button>
+              <button type="button" className={`mjp-chip${translateAgentId === 'prompt-butler' ? ' is-on' : ''}`} onClick={() => saveSettings({ translateAgentId: 'prompt-butler' })}>提示词管家</button>
+            </div>
           </div>
           <DialogFooter>
             {settings.uploadWorkflowId ? (

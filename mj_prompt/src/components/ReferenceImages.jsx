@@ -183,7 +183,8 @@ export default function ReferenceStrip({
             <div className="mjp-refthumbs">
               {items.map((r) => {
                 const converting = convertingIds.includes(r.id);
-                const thumbSrc = r.kind === 'url' ? (r.publicUrl || r.httpPath) : (r.preview || r.httpPath || r.publicUrl);
+                // httpPath/publicUrl 是持久 URL；preview 是宿主 blob URL（上传完成后可能被 revoke 导致裂图），仅兜底
+                const thumbSrc = r.kind === 'url' ? (r.publicUrl || r.httpPath) : (r.httpPath || r.publicUrl || r.preview);
                 return (
                   <HoverCard key={r.id} openDelay={120} closeDelay={150}>
                     <HoverCardTrigger
