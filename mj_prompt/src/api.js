@@ -77,7 +77,7 @@ export default {
     if (!Object.keys(patch).length && !references.length) {
       return { ok: false, error: 'no valid fields in patch' };
     }
-    ctx.broadcast('mjApp.applyForm', {
+    ctx.broadcast('miniApp.applyForm', {
       patch,
       references,
       ts: Date.now(),

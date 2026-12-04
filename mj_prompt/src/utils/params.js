@@ -8,13 +8,20 @@ export const AR_PRESETS = ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '2
 
 export const VERSION_OPTIONS = [
   { value: '', label: '默认（V8.2）' },
-  { value: '8.1', label: '--v 8.1' },
-  { value: '7', label: '--v 7（支持 --oref）' },
-  { value: '6.1', label: '--v 6.1' },
-  { value: '6', label: '--v 6' },
+  { value: 'v 8.1', label: '--v 8.1' },
+  { value: 'v 7', label: '--v 7（支持 --oref）' },
+  { value: 'v 6.1', label: '--v 6.1' },
+  { value: 'v 6', label: '--v 6' },
   { value: 'niji 7', label: '--niji 7（动漫/插画）' },
   { value: 'niji 6', label: '--niji 6（动漫/插画）' },
 ];
+
+// 归一化版本值：旧数据可能存纯数字（如 '6'），补成 'v 6' 再拼接
+export function normalizeVersion(v) {
+  const s = String(v ?? '').trim();
+  if (!s) return '';
+  return /^\d/.test(s) ? `v ${s}` : s;
+}
 
 export const QUALITY_OPTIONS = [
   { value: '', label: '默认（SD）' },
@@ -132,7 +139,7 @@ export function buildPrompt(form, references) {
   if (str(f.exp)) push(`--exp ${str(f.exp)}`);
 
   // 版本与模型
-  if (str(f.version)) push(`--${str(f.version)}`);
+  if (str(f.version)) push(`--${normalizeVersion(f.version)}`);
 
   // 参考图相关
   if (srefAll.length) push(`--sref ${srefAll.join(' ')}`);
@@ -192,7 +199,7 @@ export function summarizeForm(form) {
   if (f.tile) chips.push('--tile');
   if (str(f.quality)) chips.push(`--${f.quality}`);
   if (str(f.exp)) chips.push(`--exp ${f.exp}`);
-  if (str(f.version)) chips.push(`--${f.version}`);
+  if (str(f.version)) chips.push(`--${normalizeVersion(f.version)}`);
   if (str(f.sw)) chips.push(`--sw ${f.sw}`);
   if (str(f.iw)) chips.push(`--iw ${f.iw}`);
   if (f.draft) chips.push('--draft');

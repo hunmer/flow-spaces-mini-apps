@@ -3,7 +3,7 @@ import { summarizeForm } from '../utils/params';
 
 const {
   Button, Badge, Tabs, TabsList, TabsTrigger, TabsContent,
-  Copy, Check, Star, Trash2, RotateCcw, History, Loader2,
+  Copy, Check, Star, Trash2, RotateCcw, History, Loader2, ChevronDown,
 } = window.AgentSpacesUI;
 
 function fmtTime(t) {
@@ -45,8 +45,10 @@ function HistoryItem({ entry, onApply, onToggleFavorite, onRemove, onCopy }) {
 
 export default function SidePanel({
   prompt, history, onCopyMain, onCopy, onApply, onToggleFavorite, onRemove, onClear, copyState,
+  copyMode = 'plain', onChooseCopyMode = () => {},
 }) {
   const [confirmingClear, setConfirmingClear] = React.useState(false);
+  const [menuOpen, setMenuOpen] = React.useState(false);
   const favorites = history.filter((x) => x.favorite);
   const copying = copyState === 'pending';
 
@@ -55,15 +57,43 @@ export default function SidePanel({
       <div className="mjp-preview-card">
         <div className="mjp-preview-head">
           <span className="mjp-preview-title">最终提示词</span>
-          <Button
-            size="sm"
-            className="mjp-copy-btn"
-            disabled={!prompt || copying}
-            onClick={() => onCopyMain(prompt)}
-          >
-            {copyState === 'done' ? <Check size={14} /> : copying ? <Loader2 size={14} className="mjp-spin" /> : <Copy size={14} />}
-            {copyState === 'done' ? '已复制' : copying ? '复制中…' : '一键复制'}
-          </Button>
+          <div className="mjp-copy-group" data-open={menuOpen ? '1' : undefined}>
+            <Button
+              size="sm"
+              className="mjp-copy-btn"
+              disabled={!prompt || copying}
+              onClick={() => onCopyMain()}
+            >
+              {copyState === 'done' ? <Check size={14} /> : copying ? <Loader2 size={14} className="mjp-spin" /> : <Copy size={14} />}
+              {copyState === 'done' ? '已复制' : copying ? '复制中…' : copyMode === 'mj' ? '复制 MJ 指令' : '一键复制'}
+            </Button>
+            <button
+              type="button"
+              className="mjp-copy-dd"
+              title="选择复制格式"
+              disabled={!prompt || copying}
+              onClick={() => setMenuOpen((v) => !v)}
+            >
+              <ChevronDown size={13} />
+            </button>
+            {menuOpen && (
+              <React.Fragment>
+                <div className="mjp-copy-mask" onClick={() => setMenuOpen(false)} />
+                <div className="mjp-copy-pop">
+                  <button type="button" className={`mjp-copy-opt${copyMode === 'plain' ? ' is-on' : ''}`}
+                    onClick={() => { setMenuOpen(false); onChooseCopyMode('plain'); }}>
+                    <span className="mjp-copy-opt-name">纯文本</span>
+                    <span className="mjp-copy-opt-desc">仅提示词本体</span>
+                  </button>
+                  <button type="button" className={`mjp-copy-opt${copyMode === 'mj' ? ' is-on' : ''}`}
+                    onClick={() => { setMenuOpen(false); onChooseCopyMode('mj'); }}>
+                    <span className="mjp-copy-opt-name">MJ 指令</span>
+                    <span className="mjp-copy-opt-desc">前缀 /imagine prompt:</span>
+                  </button>
+                </div>
+              </React.Fragment>
+            )}
+          </div>
         </div>
         <pre className="mjp-preview">{prompt || '（填写左侧表单后在此预览）'}</pre>
       </div>

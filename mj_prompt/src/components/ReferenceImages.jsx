@@ -1,100 +1,124 @@
-// 参考图管理：FileUpload 本地上传（server 落盘）+ 手动公网 URL + 用途标记 + 一键转公网
+// 参考图条带：提示词输入框下方一行三列（Attach to prompt / Style reference / Image Prompts）
+// 每列 = FileUpload 上传入口 + 缩略图行；悬停缩略图用宿主 HoverCard 弹出（参考强度等选项）。
 //
 // 条目结构（由父组件持有）：
 //   { id, kind: 'local' | 'url', name, path(本机路径), httpPath, preview(缩略), publicUrl, use: 'image'|'sref'|'edit' }
 // kind:'url' 条目无 File 对象，publicUrl 直接取用户输入，可参与历史序列化恢复。
-import { USE_OPTIONS } from '../utils/params';
-import { uploadToPublic, localRefPath } from '../utils/upload';
+import { uploadToPublic, localRefPath, usableRefPath } from '../utils/upload';
 
 const {
-  FileUpload, Input, Button, Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
-  Badge, Link2, ImagePlus, X, Loader2, Trash2,
+  FileUpload, Input, Button, Badge, Slider, Link2, X, Loader2, Copy, Check,
+  HoverCard, HoverCardTrigger, HoverCardContent,
 } = window.AgentSpacesUI;
 
 const uid = (p) => `${p}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
-export default function ReferenceImages({
-  references, onChange, disabled, workflowId, onNeedWorkflow,
+// 三列定义：use 决定条目归属；strength 控制点击缩略图 popover 里的全局参数
+const COLUMNS = [
+  { use: 'edit', title: 'Attach to prompt', cn: '编辑/角色一致性', param: '--edit', max: 4, strength: 'none' },
+  { use: 'sref', title: 'Style reference', cn: '风格参考', param: '--sref · --sw/--sv', max: 8, strength: 'sref' },
+  { use: 'image', title: 'Image Prompts', cn: '图片提示', param: '前置 URL · --iw', max: 8, strength: 'iw' },
+];
+
+export default function ReferenceStrip({
+  references, onChange, disabled, workflowId, onNeedWorkflow, form, update,
 }) {
   const AS = window.AgentSpaces;
-  const [urlInput, setUrlInput] = React.useState('');
-  const [uploading, setUploading] = React.useState(false);
   const [convertingIds, setConvertingIds] = React.useState(() => []);
   const [convertingAll, setConvertingAll] = React.useState(false);
+  const [uploading, setUploading] = React.useState(false);
   const [error, setError] = React.useState('');
+  const [urlOpenFor, setUrlOpenFor] = React.useState(null); // 展开手动 URL 输入的列 use
+  const [urlInput, setUrlInput] = React.useState('');
+  const [copied, setCopied] = React.useState(false);
 
-  const localItems = references.filter((r) => r.kind === 'local');
-  const pendingCount = localItems.filter((r) => !r.publicUrl && (r.path || r.httpPath)).length;
+  const pendingCount = references.filter((r) => r.kind === 'local' && !r.publicUrl && (r.path || r.httpPath)).length;
 
-  // FileUpload onChange：按 id diff 合并（WrappedFileUpload 会 mutate 同一 file 并重复回调）
-  function handleFilesChange(files) {
+  // FileUpload 受控：value 传该列条目（file 引用不变，uploadedPath 等 meta 挂在 File 对象上跨渲染持久）；
+  // 内置 FileCard 列表用 CSS 隐藏（mjp-fu-shell），只留 dropzone 作为添加入口
+  function colFiles(use) {
+    return references
+      .filter((r) => r.kind === 'local' && r.use === use && r.file)
+      .map((r) => ({ id: r.id, file: r.file, preview: r.preview || undefined }));
+  }
+
+  function columnFilesChange(use, files) {
     const list = Array.isArray(files) ? files : [];
-    const byId = new Map(list.map((f) => [f.id, f]));
-    const kept = references.filter((r) => r.kind !== 'local' || byId.has(r.id));
-    const existing = new Set(kept.map((r) => r.id));
+    const next = [...references];
+    // 调试输出：定位「在 sref 列上传却进 edit 列」的串列来源
+    console.log('[mj-prompt] refs.onChange', use, JSON.stringify({
+      got: list.map((f) => ({ id: f.id, name: f.file?.name || '', kind: f.file?.constructor?.name })),
+      refs: next.map((r) => ({ id: r.id, use: r.use, name: r.name })),
+    }));
     for (const f of list) {
-      if (existing.has(f.id)) {
-        const idx = kept.findIndex((r) => r.id === f.id);
-        kept[idx] = {
-          ...kept[idx],
-          file: f.file || kept[idx].file,
-          name: f.file?.name || kept[idx].name,
-          path: localRefPath(f.file) || kept[idx].path,
-          httpPath: f.file?.uploadedHttpPath || f.file?.httpPath || kept[idx].httpPath,
-          preview: f.preview || kept[idx].preview,
+      // 防御：id 匹配必须同列，跨列同 id 绝不误更新（更新分支不改 use，串列即由此来）
+      const idx = next.findIndex((r) => r.id === f.id && r.use === use);
+      // 防御：同一 File 引用已在本列（FileUpload 换 id 重报）不重复 push
+      const dup = idx < 0 && f.file && next.some((r) => r.use === use && r.file === f.file);
+      if (idx >= 0) {
+        next[idx] = {
+          ...next[idx],
+          file: f.file || next[idx].file,
+          name: f.file?.name || next[idx].name,
+          path: localRefPath(f.file) || next[idx].path,
+          httpPath: f.file?.uploadedHttpPath || f.file?.httpPath || next[idx].httpPath,
+          preview: f.preview || next[idx].preview,
         };
-      } else {
-        kept.push({
-          id: f.id,
-          kind: 'local',
-          file: f.file,
+      } else if (!dup && next.filter((r) => r.use === use).length < (COLUMNS.find((c) => c.use === use)?.max || 8)) {
+        next.push({
+          id: f.id, kind: 'local', file: f.file,
           name: f.file?.name || '参考图',
           path: localRefPath(f.file),
           httpPath: f.file?.uploadedHttpPath || f.file?.httpPath || '',
-          preview: f.preview || '',
-          publicUrl: '',
-          use: 'image',
+          preview: f.preview || '', publicUrl: '', use,
         });
       }
     }
-    onChange(kept);
+    if (list.length) onChange(next);
   }
 
-  function addUrl() {
+  function addUrl(use) {
     const v = urlInput.trim();
     if (!v) return;
-    if (!/^https?:\/\//i.test(v)) {
-      setError('请输入 http(s):// 开头的图片地址');
-      return;
-    }
+    if (!/^https?:\/\//i.test(v)) { setError('请输入 http(s):// 开头的图片地址'); return; }
     setError('');
     onChange([...references, {
-      id: uid('url'),
-      kind: 'url',
-      name: v.split('/').pop() || v,
-      path: '',
-      httpPath: v,
-      preview: '',
-      publicUrl: v,
-      use: 'sref',
+      id: uid('url'), kind: 'url', name: v.split('/').pop() || v,
+      path: '', httpPath: v, preview: '', publicUrl: v, use,
     }]);
     setUrlInput('');
+    setUrlOpenFor(null);
   }
 
   function remove(id) {
     onChange(references.filter((r) => r.id !== id));
   }
 
-  function setUse(id, use) {
-    onChange(references.map((r) => (r.id === id ? { ...r, use } : r)));
-  }
-
-  // 批量 / 单条转公网：工作流输出 urls 与输入同序，按序回填 publicUrl
-  async function convert(ids) {
-    const targets = references.filter((r) => ids.includes(r.id) && (r.path || r.httpPath));
-    if (!targets.length) return;
+  // 转公网：工作流输出 urls 与输入同序，按序回填 publicUrl（单条 / 全部）
+  async function convert(ids, opts = {}) {
+    const urlOf = (r) => usableRefPath(r.path) || usableRefPath(r.httpPath);
+    const targets = references.filter((r) => ids.includes(r.id) && urlOf(r) && !r.file?.uploading);
+    const skipped = references.filter((r) => ids.includes(r.id) && (!urlOf(r) || r.file?.uploading));
+    const inputUrls = targets.map((r) => urlOf(r));
+    console.log('[mj-prompt] 转公网开始', {
+      自动: !!opts.auto,
+      选中: ids.length,
+      可转存: targets.length,
+      跳过: skipped.map((r) => ({ id: r.id, name: r.name, kind: r.kind, path: r.path, httpPath: r.httpPath, 上传中: !!r.file?.uploading })),
+      送入工作流: targets.map((r) => ({ id: r.id, url: urlOf(r) })),
+      工作流: workflowId || '(未配置)',
+    });
+    if (!targets.length) {
+      setError(skipped.filter((r) => r.file?.uploading).length
+        ? '文件还在上传到服务器，请稍候再试'
+        : skipped.length
+          ? '所选图片没有可用的服务器路径（上传未完成或已失效），请删除后重新上传'
+          : '没有需要转存的参考图');
+      return;
+    }
     if (!workflowId) {
-      onNeedWorkflow?.();
+      if (opts.auto) setError('未配置转存工作流，请在右上角设置中选择');
+      else onNeedWorkflow?.();
       return;
     }
     const isAll = ids.length > 1;
@@ -102,13 +126,15 @@ export default function ReferenceImages({
     else setConvertingIds((s) => [...s, ...ids]);
     setError('');
     try {
-      const urls = await uploadToPublic(AS, {
-        urls: targets.map((r) => r.path || r.httpPath),
-        workflowId,
-      });
+      const urls = await uploadToPublic(AS, { urls: inputUrls, workflowId });
+      console.log('[mj-prompt] 转公网结果', { 输入数: targets.length, 返回URLs: urls });
       const patch = new Map(targets.map((r, i) => [r.id, urls[i] || '']));
       onChange(references.map((r) => (patch.has(r.id) ? { ...r, publicUrl: patch.get(r.id) } : r)));
     } catch (e) {
+      console.error('[mj-prompt] 转公网失败', {
+        送入工作流: inputUrls,
+        error: e,
+      });
       setError(e?.message || String(e));
     } finally {
       if (isAll) setConvertingAll(false);
@@ -116,101 +142,165 @@ export default function ReferenceImages({
     }
   }
 
+  // 自动转公网：上传到 server 完成（或草稿恢复）即自动发起，无需用户点「转公网」
+  const autoTried = React.useRef(new Set());
+  React.useEffect(() => {
+    const ready = references.filter((r) => r.kind === 'local' && !r.publicUrl
+      && !convertingIds.includes(r.id) && !r.file?.uploading
+      && (usableRefPath(r.path) || usableRefPath(r.httpPath))
+      && !autoTried.current.has(r.id));
+    if (!ready.length) return;
+    ready.forEach((r) => autoTried.current.add(r.id));
+    convert(ready.map((r) => r.id), { auto: true }).catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [references]);
+
+  async function copyUrl(url) {
+    try { await AS.copyText(url); setCopied(true); setTimeout(() => setCopied(false), 1200); } catch { /* noop */ }
+  }
+
   return (
-    <div className="mjp-refs">
-      <FileUpload
-        value={localItems.filter((r) => r.file).map((r) => ({ id: r.id, file: r.file }))}
-        onChange={handleFilesChange}
-        onUploadStatusChange={(s) => setUploading(!!s?.uploading)}
-        accept="image/*"
-        multiple
-      />
-      <div className="mjp-refs-add">
-        <Input
-          placeholder="粘贴公网图片 URL 直接作为参考"
-          value={urlInput}
-          disabled={disabled}
-          onChange={(e) => setUrlInput(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addUrl(); } }}
-        />
-        <Button size="sm" variant="outline" disabled={disabled || !urlInput.trim()} onClick={addUrl}>
-          <Link2 size={14} /> 添加 URL
-        </Button>
-      </div>
-
-      <div className="mjp-refs-toolbar">
-        <span className="mjp-muted">
-          {uploading ? '文件上传中…'
-            : `${localItems.length} 张本地图 · ${references.filter((r) => r.kind === 'url').length} 条 URL`}
-        </span>
-        <Button
-          size="sm"
-          variant="outline"
-          className="mjp-convert-btn"
-          disabled={disabled || uploading || convertingAll || !pendingCount}
-          onClick={() => convert(localItems.filter((r) => !r.publicUrl).map((r) => r.id))}
-        >
-          {convertingAll ? <Loader2 size={14} className="mjp-spin" /> : <ImagePlus size={14} />}
-          一键转公网{pendingCount ? `（${pendingCount}）` : ''}
-        </Button>
-      </div>
-
-      {error ? <div className="mjp-error">{error}</div> : null}
-
-      {references.length ? (
-        <div className="mjp-ref-grid">
-          {references.map((r) => {
-            const converting = convertingIds.includes(r.id);
-            return (
-              <div key={r.id} className={`mjp-ref-card${converting ? ' is-busy' : ''}`}>
-                <div className="mjp-ref-thumb">
-                  {r.preview ? <img src={r.preview} alt={r.name} /> : <Link2 size={18} />}
-                  <button
-                    type="button" className="mjp-ref-remove" title="移除"
-                    disabled={disabled}
-                    onClick={() => remove(r.id)}
-                  ><X size={12} /></button>
-                </div>
-                <div className="mjp-ref-meta">
-                  <div className="mjp-ref-name" title={r.name}>{r.name}</div>
-                  <div className="mjp-ref-status">
-                    {r.kind === 'url' ? <Badge variant="secondary">URL</Badge>
-                      : r.publicUrl ? <Badge className="mjp-badge-ok">公网就绪</Badge>
-                        : <Badge variant="outline" className="mjp-badge-wait">待转存</Badge>}
-                  </div>
-                </div>
-                <div className="mjp-ref-foot">
-                  <Select value={r.use} disabled={disabled} onValueChange={(v) => setUse(r.id, v)}>
-                    <SelectTrigger className="mjp-select" size="sm"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {USE_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  {r.kind === 'local' && !r.publicUrl ? (
-                    <button
-                      type="button" className="mjp-icon-btn" title="转存公网"
-                      disabled={disabled || uploading || converting}
-                      onClick={() => convert([r.id])}
-                    >{converting ? <Loader2 size={13} className="mjp-spin" /> : <Link2 size={13} />}</button>
-                  ) : r.publicUrl ? (
-                    <a className="mjp-icon-btn" title="打开公网地址" href={r.publicUrl} target="_blank" rel="noreferrer">
-                      <Link2 size={13} />
-                    </a>
-                  ) : (
-                    <button type="button" className="mjp-icon-btn" title="等待上传" disabled>
-                      <Trash2 size={13} />
-                    </button>
-                  )}
-                </div>
+    <div className="mjp-refstrip">
+      {COLUMNS.map((col) => {
+        const items = references.filter((r) => r.use === col.use);
+        return (
+          <div key={col.use} className="mjp-refcol">
+            <div className="mjp-refcol-head">
+              <span className="mjp-refcol-title" title={col.param}>{col.title}</span>
+              <button type="button" className="mjp-refcol-url" title="添加公网 URL"
+                disabled={disabled} onClick={() => { setUrlOpenFor(urlOpenFor === col.use ? null : col.use); setUrlInput(''); }}>
+                <Link2 size={12} /> URL
+              </button>
+            </div>
+            {urlOpenFor === col.use && (
+              <div className="mjp-refcol-urlrow">
+                <Input autoFocus placeholder="https://… 图片地址，回车添加" value={urlInput} disabled={disabled}
+                  onChange={(e) => setUrlInput(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addUrl(col.use); } }} />
+                <Button size="sm" variant="outline" disabled={disabled || !urlInput.trim()} onClick={() => addUrl(col.use)}>添加</Button>
               </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="mjp-muted mjp-refs-empty">
-          上传本地图片（自动经工作流转存公网）或直接粘贴 URL；用途决定拼装方式：图片提示→前置 URL，sref→--sref，edit→--edit
-        </div>
-      )}
+            )}
+            <div className="mjp-refthumbs">
+              {items.map((r) => {
+                const converting = convertingIds.includes(r.id);
+                const thumbSrc = r.kind === 'url' ? (r.publicUrl || r.httpPath) : (r.preview || r.httpPath || r.publicUrl);
+                return (
+                  <HoverCard key={r.id} openDelay={120} closeDelay={150}>
+                    <HoverCardTrigger
+                      render={(
+                        <button type="button"
+                          className={`mjp-refthumb${converting ? ' is-busy' : ''}`}
+                          title={r.name} disabled={disabled}
+                        />
+                      )}
+                    >
+                      {thumbSrc ? <img src={thumbSrc} alt={r.name} loading="lazy" /> : <Link2 size={15} />}
+                      <span className={`mjp-refdot${converting ? ' is-busy' : r.publicUrl ? ' is-ok' : ' is-wait'}`}>
+                        {converting ? <Loader2 size={9} className="mjp-spin" /> : null}
+                      </span>
+                    </HoverCardTrigger>
+                    <HoverCardContent side="top" align="center" className="mjp-refpop">
+                      <div className="mjp-refpop-head">
+                        <div className="mjp-refpop-preview">
+                          {thumbSrc ? <img src={thumbSrc} alt={r.name} /> : <Link2 size={22} />}
+                        </div>
+                        <div className="mjp-refpop-meta">
+                          <div className="mjp-refpop-name" title={r.name}>{r.name}</div>
+                          {r.kind === 'url' ? <Badge variant="secondary">URL</Badge>
+                            : r.publicUrl ? <Badge className="mjp-badge-ok">公网就绪</Badge>
+                              : <Badge variant="outline" className="mjp-badge-wait">待转存</Badge>}
+                        </div>
+                      </div>
+
+                      {(() => {
+                        const col = COLUMNS.find((c) => c.use === r.use);
+                        if (col?.strength === 'iw') {
+                          return (
+                            <div className="mjp-refpop-row">
+                              <div className="mjp-refpop-label">图片提示权重 --iw<span className="mjp-muted">（全局，0–3）</span></div>
+                              <div className="mjp-refpop-ctrl">
+                                <Slider value={[Number(form?.iw ?? 1) || 1]} min={0} max={3} step={0.1}
+                                  onValueChange={(v) => update({ iw: String(Array.isArray(v) ? v[0] : v) })} />
+                                <span className="mjp-refpop-val">{form?.iw || 1}</span>
+                              </div>
+                            </div>
+                          );
+                        }
+                        if (col?.strength === 'sref') {
+                          return (
+                            <React.Fragment>
+                              <div className="mjp-refpop-row">
+                                <div className="mjp-refpop-label">风格权重 --sw<span className="mjp-muted">（全局，0–1000）</span></div>
+                                <div className="mjp-refpop-ctrl">
+                                  <Slider value={[Number(form?.sw ?? 100) || 100]} min={0} max={1000} step={10}
+                                    onValueChange={(v) => update({ sw: String(Array.isArray(v) ? v[0] : v) })} />
+                                  <span className="mjp-refpop-val">{form?.sw || 100}</span>
+                                </div>
+                              </div>
+                              <div className="mjp-refpop-row">
+                                <div className="mjp-refpop-label">风格算法 --sv</div>
+                                <div className="mjp-refpop-chips">
+                                  {[1, 2, 3, 4, 5, 6].map((n) => (
+                                    <button key={n} type="button"
+                                      className={`mjp-chip${String(form?.sv ?? 4) === String(n) ? ' is-on' : ''}`}
+                                      onClick={() => update({ sv: String(n) })}>{n}</button>
+                                  ))}
+                                </div>
+                              </div>
+                            </React.Fragment>
+                          );
+                        }
+                        return <div className="mjp-refpop-row"><span className="mjp-muted">Edit Model 最多 4 张，无权重参数</span></div>;
+                      })()}
+
+                      <div className="mjp-refpop-actions">
+                        {r.kind === 'local' && !r.publicUrl && (
+                          <button type="button" className="mjp-refpop-act" disabled={disabled || uploading || convertingIds.includes(r.id)}
+                            onClick={() => convert([r.id])}>
+                            {convertingIds.includes(r.id) ? <Loader2 size={12} className="mjp-spin" /> : <Link2 size={12} />} 转公网
+                          </button>
+                        )}
+                        {r.publicUrl && (
+                          <button type="button" className="mjp-refpop-act" onClick={() => copyUrl(r.publicUrl)}>
+                            {copied ? <Check size={12} /> : <Copy size={12} />} 复制 URL
+                          </button>
+                        )}
+                        <button type="button" className="mjp-refpop-act is-danger" disabled={disabled} onClick={() => remove(r.id)}>
+                          <X size={12} /> 删除
+                        </button>
+                      </div>
+                    </HoverCardContent>
+                  </HoverCard>
+                );
+              })}
+              <div className="mjp-refdrop">
+                <FileUpload
+                  value={colFiles(col.use)}
+                  autoUpload
+                  className="mjp-fu-shell"
+                  onChange={(files) => columnFilesChange(col.use, files)}
+                  onUploadStatusChange={(s) => setUploading(!!s?.uploading)}
+                  accept="image/*" multiple disabled={disabled}
+                  placeholder={`拖拽 / 点击上传${col.use === 'edit' ? `（≤${col.max} 张）` : ''}`}
+                />
+              </div>
+            </div>
+            <div className="mjp-refcol-foot">
+              <span className="mjp-muted">{items.length}/{col.max} · {col.cn}</span>
+              {col.use === 'edit' && pendingCount > 0 && (
+                <button type="button" className="mjp-refcol-convert" disabled={disabled || uploading || convertingAll}
+                  onClick={() => convert(references.filter((r) => r.kind === 'local' && !r.publicUrl).map((r) => r.id))}>
+                  {convertingAll ? <Loader2 size={11} className="mjp-spin" /> : null} 转公网（{pendingCount}）
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+
+      {uploading ? <div className="mjp-refstrip-uploading">文件上传中…</div> : null}
+      {error ? <div className="mjp-refstrip-error">{error}</div> : null}
+
     </div>
   );
 }

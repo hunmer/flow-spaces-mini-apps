@@ -136,6 +136,8 @@
     "name": "MJ 提示词工坊",
     "type": "react",
     "icon": "🪄",
+    "iconUrl": "mini-app/mj_prompt/icon.png",
+    "coverUrl": "mini-app/mj_prompt/cover.jpg",
     "description": "Midjourney 提示词速填表单：全参数覆盖、一键复制、参考图转公网（工作流）、复制历史与收藏",
     "version": "1.0.0",
     "tags": [
@@ -146,8 +148,8 @@
     ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "b9880e87398916d9ee0df46aeaf620cc",
-    "updatedAt": "2026-12-04T03:39:23.685Z"
+    "md5": "93450ccdbe577cea60a0a92b8e85a740",
+    "updatedAt": "2026-12-04T07:28:48.551Z"
   },
   {
     "id": "podcast_generator",

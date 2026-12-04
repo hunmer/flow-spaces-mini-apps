@@ -60,8 +60,20 @@ export async function uploadToPublic(AS, { urls, workflowId }) {
   return extractPublicUrls(unwrapWorkflowPayload(result));
 }
 
+export function usableRefPath(s) {
+  const v = String(s || '').trim();
+  return /^(https?:\/\/|[A-Za-z]:[\\/]|\\\\|\/)/.test(v) ? v : '';
+}
+
 // FileUpload 上传完成后的文件条目 → 可供工作流使用的路径/URL
+// 只接受工作流可消费的形式：http(s) URL、Windows 盘符/UNC、Unix 绝对路径。
+// File 对象自带的相对 path（如 './0_1.png'）会被过滤，避免把无效输入送进转存工作流。
 export function localRefPath(file) {
   const f = file || {};
-  return f.uploadedPath || f.path || f.uploadedHttpPath || f.httpPath || '';
+  const candidates = [f.uploadedPath, f.path, f.uploadedHttpPath, f.httpPath];
+  for (const c of candidates) {
+    const v = usableRefPath(c);
+    if (v) return v;
+  }
+  return '';
 }
