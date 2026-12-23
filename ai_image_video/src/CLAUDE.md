@@ -39,7 +39,7 @@ AI 绘图创作工具，支持三种模式：文生图、图生图、图片编�
 - **文件上传**: 使用 `window.AgentSpacesUI.FileUpload` 组件替代手动 URL 输入，支持拖拽/点击上传本地图片。host 会先落盘，普通模式可回退 data URL，开启自动转存会转存云存储。图生图模式限 4 张，图片编辑模式根据提供商不同限制（阿里云 9 张、OpenAI 4 张）
 - **ResizablePanel 尺寸**: 使用百分比字符串 `"32%"` 而非数字 `32`（数字被解释为 px）
 - **模型-提供商联动**: 不再单独选择提供商；模型 radio list 展示当前模式下所有可用提供商的模型并集（`modelItems` flatMap 自 `getAvailableProviders(mode)`），选中模型经 `findModelProvider` 反查提供商并自动切换（`selectModel` 同步重置失效的尺寸/比例/分辨率；`applyFormPatch` 收到 `model` 时同样联动，agent 用 `set_form` 只发 model 即可）。切换模式时若当前模型在新列表仍有效则保留
-- **模型选择**: 每个提供商×模式组合有不同的模型可选（`MODEL_OPTIONS` 映射）。`getModelOptions` 和 `getDefaultModel` 提供查询能力。当前精简清单：jimeng = Seedream 5.5/5.0/4.6（id `jimeng-5.5/5.0/4.6`，5.5 为新增 id，默认第一个），openai = `gpt-image-2.6/2.5`（去掉 sunburst/flare 变体与 dall-e），aliyun 不变
+- **模型选择**: 每个提供商×模式组合有不同的模型可选（`MODEL_OPTIONS` 映射）。`getModelOptions` 和 `getDefaultModel` 提供查询能力。当前精简清单：jimeng = Seedream 5.5/5.0/4.6（id `jimeng-5.5/5.0/4.6`，5.5 为新增 id，默认第一个），openai = `gpt-image-2.6/2.5`（去掉 sunburst/flare 变体与 dall-e），aliyun = `qwen-image-2.0-pro/2.0`（已移除万相模型，仅千问图像）
 - **左侧栏固定布局**: Tabs 固定顶部，错误提示+生成按钮固定底部（`flexShrink: 0`），仅中间表单区域使用 `ScrollArea` 滚动。外层 div 设置 `overflow: hidden` 防止溢出
 - **并发提交**: 提交按钮始终为正常状态（无 loading 变化），`canGenerate` 不包含 `!loading` 条件，用户可连续发起多个生成任务
 - **任务队列**: `useGeneration` 维护 `taskQueue` 数组追踪并发任务，每个任务有独立状态（running/completed/failed）。`loading` 和 `progress` 从 taskQueue 派生。已完成/失败任务 3 秒后自动清理

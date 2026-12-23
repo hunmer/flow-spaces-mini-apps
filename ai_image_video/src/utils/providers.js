@@ -151,7 +151,6 @@ export const MODEL_OPTIONS = {
     text_to_image: [
       { value: 'qwen-image-2.0-pro', label: '千问图像 2.0 Pro' },
       { value: 'qwen-image-2.0', label: '千问图像 2.0' },
-      { value: 'wanx2.1-t2i-turbo', label: '万相 2.1 Turbo' },
     ],
     image_to_image: [
       { value: 'qwen-image-2.0-pro', label: '千问图像 2.0 Pro' },

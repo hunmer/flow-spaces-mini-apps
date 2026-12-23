@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "6472a32f03879abe7b7ab5963688271c",
-  "updatedAt": "2026-12-23T15:13:50.525Z",
+  "md5": "bbbb43273a89b9c43d6b08a45b9b556b",
+  "updatedAt": "2026-12-23T15:31:10.634Z",
   "files": [
     {
       "path": "README.md",
@@ -30,7 +30,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "aab6249c9ddf843ef18461541a43ae46"
+      "md5": "738e2c1f907428d8f5b4c3625fc7e1bb"
     },
     {
       "path": "icon.png",
@@ -42,7 +42,7 @@
     },
     {
       "path": "src/CLAUDE.md",
-      "md5": "acd5684f45e66bd842d79088fd2c446b"
+      "md5": "3ffe6a68f5e7aeeacdd262b6b12bbf7c"
     },
     {
       "path": "src/api.js",
@@ -86,7 +86,7 @@
     },
     {
       "path": "src/utils/providers.js",
-      "md5": "00b466b074c5108c8b853e62f1c4965d"
+      "md5": "4273825f1b626bd5fbbc5e5020893341"
     },
     {
       "path": "src/utils/upload.js",
