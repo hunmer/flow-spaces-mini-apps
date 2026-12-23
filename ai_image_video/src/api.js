@@ -18,13 +18,11 @@ const MODE_LIST = [
 // 提供商×模式支持矩阵（与 utils/providers.js 同步）
 const PROVIDER_MATRIX = {
   jimeng: ['text_to_image', 'image_to_image'],
-  aliyun: ['text_to_image', 'image_to_image', 'image_edit'],
   openai: ['text_to_image', 'image_to_image', 'image_edit'],
 };
 
 const PROVIDER_LABELS = {
   jimeng: '即梦',
-  aliyun: '阿里云',
   openai: 'OpenAI',
 };
 

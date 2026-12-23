@@ -19,12 +19,6 @@ export const PROVIDERS = [
     supportedModes: ['text_to_image', 'image_to_image'],
   },
   {
-    id: 'aliyun',
-    name: '阿里云',
-    pluginId: 'workflow.aliyun-ai',
-    supportedModes: ['text_to_image', 'image_to_image', 'image_edit'],
-  },
-  {
     id: 'openai',
     name: 'OpenAI',
     pluginId: 'workflow.openai',
@@ -51,24 +45,6 @@ export const SIZE_OPTIONS = {
       { value: '3:4', label: '3:4' },
       { value: '16:9', label: '16:9' },
       { value: '9:16', label: '9:16' },
-    ],
-  },
-  aliyun: {
-    text_to_image: [
-      { value: '1024*1024', label: '1024×1024' },
-      { value: '2048*2048', label: '2048×2048' },
-      { value: '1280*720', label: '1280×720' },
-      { value: '720*1280', label: '720×1280' },
-    ],
-    image_to_image: [
-      { value: '1024*1024', label: '1024×1024' },
-      { value: '2048*2048', label: '2048×2048' },
-    ],
-    image_edit: [
-      { value: '1024*1024', label: '1024×1024' },
-      { value: '2048*2048', label: '2048×2048' },
-      { value: '1280*720', label: '1280×720' },
-      { value: '720*1280', label: '720×1280' },
     ],
   },
   openai: {
@@ -147,20 +123,6 @@ export const MODEL_OPTIONS = {
       { value: 'jimeng-4.6', label: 'Seedream 4.6' },
     ],
   },
-  aliyun: {
-    text_to_image: [
-      { value: 'qwen-image-2.0-pro', label: '千问图像 2.0 Pro' },
-      { value: 'qwen-image-2.0', label: '千问图像 2.0' },
-    ],
-    image_to_image: [
-      { value: 'qwen-image-2.0-pro', label: '千问图像 2.0 Pro' },
-      { value: 'qwen-image-2.0', label: '千问图像 2.0' },
-    ],
-    image_edit: [
-      { value: 'qwen-image-2.0-pro', label: '千问图像 2.0 Pro' },
-      { value: 'qwen-image-2.0', label: '千问图像 2.0' },
-    ],
-  },
 };
 
 // ====== 辅助函数 ======
@@ -202,19 +164,6 @@ export function buildToolCall(providerId, modeId, formData) {
           },
         };
       }
-      if (providerId === 'aliyun') {
-        return {
-          pluginId: provider.pluginId,
-          toolName: 'aliyun_text_to_image',
-          args: {
-            prompt: formData.prompt,
-            ...(formData.model && { model: formData.model }),
-            ...(formData.negativePrompt && { negativePrompt: formData.negativePrompt }),
-            ...(formData.size && { size: formData.size }),
-            ...(formData.n && { n: formData.n }),
-          },
-        };
-      }
       if (providerId === 'openai') {
         return {
           pluginId: provider.pluginId,
@@ -249,19 +198,6 @@ export function buildToolCall(providerId, modeId, formData) {
           },
         };
       }
-      if (providerId === 'aliyun') {
-        return {
-          pluginId: provider.pluginId,
-          toolName: 'aliyun_image_edit',
-          args: {
-            prompt: formData.prompt,
-            images,
-            ...(formData.model && { model: formData.model }),
-            ...(formData.negativePrompt && { negativePrompt: formData.negativePrompt }),
-            ...(formData.size && { size: formData.size }),
-          },
-        };
-      }
       if (providerId === 'openai') {
         return {
           pluginId: provider.pluginId,
@@ -282,20 +218,6 @@ export function buildToolCall(providerId, modeId, formData) {
     // ---------- 图片编辑 ----------
     case 'image_edit': {
       const editImages = formData.imageUrls.filter(Boolean);
-      if (providerId === 'aliyun') {
-        return {
-          pluginId: provider.pluginId,
-          toolName: 'aliyun_image_edit',
-          args: {
-            prompt: formData.prompt,
-            images: editImages,
-            ...(formData.model && { model: formData.model }),
-            ...(formData.negativePrompt && { negativePrompt: formData.negativePrompt }),
-            ...(formData.size && { size: formData.size }),
-            ...(formData.n && formData.n > 1 && { n: formData.n }),
-          },
-        };
-      }
       if (providerId === 'openai') {
         return {
           pluginId: provider.pluginId,
@@ -341,7 +263,6 @@ export function checkResultError(result) {
  *
  * 图片类 tool data 结构：
  *   - openai_create_image / openai_edit_image → { images: string[], created, usage }
- *   - aliyun_text_to_image / aliyun_image_edit → { images: string[], requestId }
  *   - jimeng_text_to_image / jimeng_image_to_image → { images: string[], created }
  */
 export function extractMediaUrls(result, modeId) {

@@ -129,7 +129,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
   );
   const sizeOptions = SIZE_OPTIONS[provider]?.[mode] || [];
   const resolutionOptions = RESOLUTION_OPTIONS[provider]?.[mode] || [];
-  const isSizeMode = provider === 'aliyun' || provider === 'openai';
+  const isSizeMode = provider === 'openai';
 
   const clearUploads = () => {
     setImageFiles([]);
@@ -359,9 +359,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
   const runningTasks = taskQueue.filter(t => t.status === 'running');
   const runningCount = runningTasks.length;
   const providerName = (id) => PROVIDERS.find(p => p.id === id)?.name || id;
-  const maxImageFiles = mode === 'image_edit'
-    ? (provider === 'aliyun' ? 9 : 4)
-    : 4;
+  const maxImageFiles = 4;
   const canBatchGenerate = !submittingUpload && !filesUploading && !hasUploadError && provider && (
     mode === 'text_to_image' || imageFiles.length > 0
   );
@@ -481,13 +479,6 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
             <div>
               <Label style={styles.fieldLabel}>采样强度: {sampleStrength.toFixed(2)}</Label>
               <Slider className="w-full" value={[sampleStrength]} onValueChange={([v]) => setSampleStrength(v)} min={0} max={1} step={0.05} />
-            </div>
-          )}
-
-          {(mode === 'text_to_image' || mode === 'image_edit') && provider === 'aliyun' && (
-            <div>
-              <Label style={styles.fieldLabel}>生成数量: {n}</Label>
-              <Slider className="w-full" value={[n]} onValueChange={([v]) => setN(v)} min={1} max={10} step={1} />
             </div>
           )}
 

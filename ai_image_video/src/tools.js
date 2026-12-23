@@ -12,8 +12,8 @@ export default [
         },
         provider: {
           type: 'string',
-          description: '按提供商过滤。可选值：jimeng / aliyun / openai',
-          enum: ['jimeng', 'aliyun', 'openai'],
+          description: '按提供商过滤。可选值：jimeng / openai',
+          enum: ['jimeng', 'openai'],
         },
         limit: {
           type: 'number',
@@ -56,13 +56,13 @@ export default [
         provider: {
           type: 'string',
           description: '提供商 id',
-          enum: ['jimeng', 'aliyun', 'openai'],
+          enum: ['jimeng', 'openai'],
         },
         model: {
           type: 'string',
           description: '模型 id，不同 provider×mode 组合支持不同模型。可用 get_capabilities 查询或交由前端默认值。',
         },
-        size: { type: 'string', description: '尺寸。aliyun/openai 使用，如 1024*1024、1024x1024、1536x1024。' },
+        size: { type: 'string', description: '尺寸。openai 使用，如 1024x1024、1536x1024。' },
         ratio: { type: 'string', description: '比例。jimeng 使用，如 1:1、16:9、9:16。' },
         resolution: { type: 'string', description: '分辨率。jimeng 文生图使用 1k/2k/4k。' },
         n: { type: 'number', description: '生成数量，1-10。' },

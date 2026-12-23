@@ -8,7 +8,6 @@
     "创作"
   ],
   "enabledPlugins": [
-    "workflow.aliyun-ai",
     "workflow.jimeng",
     "workflow.aliyun-oss",
     "workflow.tencent-cos",
