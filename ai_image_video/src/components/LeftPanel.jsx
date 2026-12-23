@@ -100,7 +100,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
   const [prompt, setPrompt] = useState('');
   const [negativePrompt, setNegativePrompt] = useState('');
   const [imageFiles, setImageFiles] = useState([]);
-  const [ratio, setRatio] = useState('');
+  const [ratio, setRatio] = useState(() => (SIZE_OPTIONS.jimeng?.text_to_image || [])[0]?.value || '');
   const [size, setSize] = useState('');
   const [resolution, setResolution] = useState('2k');
   const [sampleStrength, setSampleStrength] = useState(0.7);
@@ -151,10 +151,10 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     // 模型在新 provider+mode 列表中仍有效则保留，否则回到默认
     const modelOpts = getModelOptions(effectiveProvider, newMode);
     if (!modelOpts.some((o) => o.value === modelRef.current)) setModel(modelOpts[0]?.value || '');
-    // 尺寸/比例选项随 provider+mode 变化，失效则清空
+    // 尺寸/比例选项随 provider+mode 变化，失效则回落到第一个可用值（无「默认」空值项）
     const sizeVals = (SIZE_OPTIONS[effectiveProvider]?.[newMode] || []).map((o) => o.value);
-    if (sizeRef.current && !sizeVals.includes(sizeRef.current)) setSize('');
-    if (ratioRef.current && !sizeVals.includes(ratioRef.current)) setRatio('');
+    if (!sizeVals.includes(sizeRef.current)) setSize(sizeVals[0] || '');
+    if (!sizeVals.includes(ratioRef.current)) setRatio(sizeVals[0] || '');
     // 重置分辨率到当前 provider+mode 的第一个可用选项
     const resOpts = RESOLUTION_OPTIONS[effectiveProvider]?.[newMode];
     setResolution(resOpts ? resOpts[0]?.value : '');
@@ -174,6 +174,9 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
         setModel(getDefaultModel(patch.provider, currentMode));
         const resOpts = RESOLUTION_OPTIONS[patch.provider]?.[currentMode];
         setResolution(resOpts ? resOpts[0]?.value : '');
+        const sizeVals = (SIZE_OPTIONS[patch.provider]?.[currentMode] || []).map((o) => o.value);
+        if (!sizeVals.includes(sizeRef.current)) setSize(sizeVals[0] || '');
+        if (!sizeVals.includes(ratioRef.current)) setRatio(sizeVals[0] || '');
       }
     }
     if (typeof patch.model === 'string') {
@@ -185,6 +188,9 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
         setProvider(nextProvider);
         const resOpts = RESOLUTION_OPTIONS[nextProvider]?.[modeRef.current];
         setResolution(resOpts ? resOpts[0]?.value : '');
+        const sizeVals = (SIZE_OPTIONS[nextProvider]?.[modeRef.current] || []).map((o) => o.value);
+        if (!sizeVals.includes(sizeRef.current)) setSize(sizeVals[0] || '');
+        if (!sizeVals.includes(ratioRef.current)) setRatio(sizeVals[0] || '');
       }
     }
     if (typeof patch.size === 'string') setSize(patch.size);
@@ -216,6 +222,9 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     setModel(getDefaultModel(targetProvider, targetMode));
     const resOpts = RESOLUTION_OPTIONS[targetProvider]?.[targetMode];
     setResolution(resOpts ? resOpts[0]?.value : '');
+    const sizeVals = (SIZE_OPTIONS[targetProvider]?.[targetMode] || []).map((o) => o.value);
+    if (!sizeVals.includes(sizeRef.current)) setSize(sizeVals[0] || '');
+    if (!sizeVals.includes(ratioRef.current)) setRatio(sizeVals[0] || '');
     if (typeof source.prompt === 'string' && source.prompt.trim()) {
       setPrompt(source.prompt);
     }
@@ -338,8 +347,8 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
       providerRef.current = nextProvider;
       setProvider(nextProvider);
       const sizeVals = (SIZE_OPTIONS[nextProvider]?.[mode] || []).map((o) => o.value);
-      if (size && !sizeVals.includes(size)) setSize('');
-      if (ratio && !sizeVals.includes(ratio)) setRatio('');
+      if (!sizeVals.includes(size)) setSize(sizeVals[0] || '');
+      if (!sizeVals.includes(ratio)) setRatio(sizeVals[0] || '');
       const resOpts = RESOLUTION_OPTIONS[nextProvider]?.[mode];
       setResolution(resOpts ? resOpts[0]?.value : '');
     }
@@ -406,7 +415,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
             <div>
               <Label style={styles.fieldLabel}>{isSizeMode ? '尺寸' : '比例'}</Label>
               <RadioList
-                options={[{ value: '', label: '默认' }, ...sizeOptions]}
+                options={sizeOptions}
                 value={isSizeMode ? size : ratio}
                 onChange={(v) => (isSizeMode ? setSize(v) : setRatio(v))}
               />

@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "455af5a5403064dc045785211882d633",
-  "updatedAt": "2026-12-23T15:08:08.204Z",
+  "md5": "6472a32f03879abe7b7ab5963688271c",
+  "updatedAt": "2026-12-23T15:13:50.525Z",
   "files": [
     {
       "path": "README.md",
@@ -30,7 +30,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "330e2c1fcbe464133e219dc5f6f8c543"
+      "md5": "aab6249c9ddf843ef18461541a43ae46"
     },
     {
       "path": "icon.png",
@@ -42,7 +42,7 @@
     },
     {
       "path": "src/CLAUDE.md",
-      "md5": "188351f4a2a26094059c099d650eb526"
+      "md5": "acd5684f45e66bd842d79088fd2c446b"
     },
     {
       "path": "src/api.js",
@@ -50,7 +50,7 @@
     },
     {
       "path": "src/components/LeftPanel.jsx",
-      "md5": "9ee1b4f1173e62d60e30d9d5af0dbe74"
+      "md5": "5830562f06afd0a00a3c51ef9ee263f4"
     },
     {
       "path": "src/components/RightPanel.jsx",
@@ -86,7 +86,7 @@
     },
     {
       "path": "src/utils/providers.js",
-      "md5": "354d1abb0ee9609c3c5ea7c2243620b5"
+      "md5": "00b466b074c5108c8b853e62f1c4965d"
     },
     {
       "path": "src/utils/upload.js",
