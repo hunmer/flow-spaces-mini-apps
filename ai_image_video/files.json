@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "dae69940cbb94133e3b0024c1785f2a8",
-  "updatedAt": "2026-12-23T14:38:36.282Z",
+  "md5": "4625fc5fd31edb3661f591ed4cd385a4",
+  "updatedAt": "2026-12-23T15:00:10.345Z",
   "files": [
     {
       "path": "README.md",
@@ -38,7 +38,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "b7f89d50b7a11902a860c31829cfffa2"
+      "md5": "94c8eb39d28f2014287fd1b67ca11e05"
     },
     {
       "path": "src/CLAUDE.md",

@@ -37,7 +37,5 @@
     }
   ],
   "icon": "📷",
-  "storeUrl": "http://localhost:3101/mini-app/ai_image_video.zip",
-  "storeChecksum": "9c82898687a2f83ffb1f6d9c461e8223",
   "description": "AI 图像创作台：文生图/图生图/图片编辑一站式生成"
 }
