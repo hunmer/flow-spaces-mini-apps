@@ -4,7 +4,6 @@ import {
   PROVIDERS,
   SIZE_OPTIONS,
   RESOLUTION_OPTIONS,
-  DURATION_OPTIONS,
   QUALITY_OPTIONS,
   OUTPUT_FORMAT_OPTIONS,
   getAvailableProviders,
@@ -14,9 +13,6 @@ import {
 import useUI from '../hooks/useUI';
 
 const IMAGE_ACCEPT = { 'image/*': ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'] };
-const VIDEO_ACCEPT = { 'video/*': ['.mp4', '.mov', '.webm'] };
-const AUDIO_ACCEPT = { 'audio/*': ['.mp3', '.wav', '.m4a', '.aac'] };
-const OUTPAINT_RATIOS = ['1:1', '3:4', '4:3', '9:16', '16:9'];
 
 function fileToDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -76,21 +72,14 @@ function isAbsoluteLocalPath(path) {
   return /^[A-Za-z]:[\\/]/.test(path || '') || String(path || '').startsWith('/');
 }
 
-function numberOrEmpty(value) {
-  if (value === '' || value == null) return '';
-  const next = Number(value);
-  return Number.isFinite(next) ? next : '';
-}
+const IMAGE_INPUT_MODES = new Set(['image_to_image', 'image_edit']);
 
-const IMAGE_INPUT_MODES = new Set(['image_to_image', 'image_edit', 'image_to_video', 'image_outpainting']);
-const VIDEO_INPUT_MODES = new Set(['video_editing', 'video_retalk']);
-
-/** 构造远程 URL 的 FileUpload value（图片/视频）。提交时直接当公网 URL 用，不触发本地落盘或云存储转存。 */
-function makeRemoteFile(url, kind, name) {
+/** 构造远程 URL 的 FileUpload value（图片）。提交时直接当公网 URL 用，不触发本地落盘或云存储转存。 */
+function makeRemoteFile(url, name) {
   return [
     {
       id: `preset-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      file: { name, size: 0, type: kind === 'image' ? 'image/png' : 'video/mp4', url, httpPath: url },
+      file: { name, size: 0, type: 'image/png', url, httpPath: url },
     },
   ];
 }
@@ -102,27 +91,14 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
   const [prompt, setPrompt] = useState('');
   const [negativePrompt, setNegativePrompt] = useState('');
   const [imageFiles, setImageFiles] = useState([]);
-  const [referenceImages, setReferenceImages] = useState([]);
-  const [videoFiles, setVideoFiles] = useState([]);
-  const [audioFiles, setAudioFiles] = useState([]);
   const [ratio, setRatio] = useState('');
   const [size, setSize] = useState('');
   const [resolution, setResolution] = useState('2k');
-  const [duration, setDuration] = useState(5);
   const [sampleStrength, setSampleStrength] = useState(0.7);
   const [n, setN] = useState(1);
   const [quality, setQuality] = useState('auto');
   const [outputFormat, setOutputFormat] = useState('png');
   const [model, setModel] = useState('');
-  const [expandMode, setExpandMode] = useState('ratio');
-  const [outputRatio, setOutputRatio] = useState('16:9');
-  const [xScale, setXScale] = useState(1.5);
-  const [yScale, setYScale] = useState(1.5);
-  const [leftOffset, setLeftOffset] = useState('');
-  const [rightOffset, setRightOffset] = useState('');
-  const [topOffset, setTopOffset] = useState('');
-  const [bottomOffset, setBottomOffset] = useState('');
-  const [angle, setAngle] = useState('');
   const [submittingUpload, setSubmittingUpload] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const modeRef = useRef(mode);
@@ -134,13 +110,9 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
   const modelOptions = getModelOptions(provider, mode);
   const sizeOptions = SIZE_OPTIONS[provider]?.[mode] || [];
   const resolutionOptions = RESOLUTION_OPTIONS[provider]?.[mode] || [];
-  const durationOptions = DURATION_OPTIONS[provider] || [];
 
   const clearUploads = () => {
     setImageFiles([]);
-    setReferenceImages([]);
-    setVideoFiles([]);
-    setAudioFiles([]);
   };
 
   // ====== 预设应用：支持 agent 广播的多类操作（switchMode / setForm / triggerGenerate / useAsSource） ======
@@ -193,20 +165,10 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     if (typeof patch.size === 'string') setSize(patch.size);
     if (typeof patch.ratio === 'string') setRatio(patch.ratio);
     if (typeof patch.resolution === 'string') setResolution(patch.resolution);
-    if (patch.duration != null) setDuration(Number(patch.duration));
     if (patch.sampleStrength != null) setSampleStrength(Number(patch.sampleStrength));
     if (patch.n != null) setN(Number(patch.n));
     if (typeof patch.quality === 'string') setQuality(patch.quality);
     if (typeof patch.outputFormat === 'string') setOutputFormat(patch.outputFormat);
-    if (typeof patch.expandMode === 'string') setExpandMode(patch.expandMode);
-    if (typeof patch.outputRatio === 'string') setOutputRatio(patch.outputRatio);
-    if (patch.xScale != null) setXScale(Number(patch.xScale));
-    if (patch.yScale != null) setYScale(Number(patch.yScale));
-    if (patch.leftOffset != null) setLeftOffset(numberOrEmpty(patch.leftOffset));
-    if (patch.rightOffset != null) setRightOffset(numberOrEmpty(patch.rightOffset));
-    if (patch.topOffset != null) setTopOffset(numberOrEmpty(patch.topOffset));
-    if (patch.bottomOffset != null) setBottomOffset(numberOrEmpty(patch.bottomOffset));
-    if (patch.angle != null) setAngle(numberOrEmpty(patch.angle));
   }, []);
 
   /** 切换模式（来自 agent switch_mode 广播） */
@@ -234,13 +196,8 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     }
 
     setImageFiles([]);
-    setReferenceImages([]);
-    setVideoFiles([]);
-    setAudioFiles([]);
     if (source.type === 'image' && IMAGE_INPUT_MODES.has(targetMode)) {
-      setImageFiles(makeRemoteFile(source.url, 'image', '来源图片'));
-    } else if (source.type === 'video' && VIDEO_INPUT_MODES.has(targetMode)) {
-      setVideoFiles(makeRemoteFile(source.url, 'video', '来源视频'));
+      setImageFiles(makeRemoteFile(source.url, '来源图片'));
     }
   }, []);
 
@@ -301,47 +258,23 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     setSubmittingUpload(true);
     setSubmitError('');
     try {
-      const primaryImageUrl = imageFiles[0] ? await resolveFileUrl(imageFiles[0]) : '';
       const imageUrls = await Promise.all(imageFiles.map(resolveFileUrl));
       const imagePaths = await Promise.all(imageFiles.map(resolveFilePath));
-      const referenceImageUrls = await Promise.all(referenceImages.map(resolveFileUrl));
-      const referenceImagePaths = await Promise.all(referenceImages.map(resolveFilePath));
-      const videoUrl = videoFiles[0] ? await resolveFileUrl(videoFiles[0]) : '';
-      const videoPath = videoFiles[0] ? await resolveFilePath(videoFiles[0]) : '';
-      const audioUrl = audioFiles[0] ? await resolveFileUrl(audioFiles[0]) : '';
-      const audioPath = audioFiles[0] ? await resolveFilePath(audioFiles[0]) : '';
 
       const formData = {
         prompt: prompt.trim(),
         negativePrompt: negativePrompt.trim(),
-        imageUrl: primaryImageUrl,
         imageUrls,
         imagePath: imagePaths[0] || '',
         imagePaths,
-        referenceImageUrls,
-        referenceImagePaths,
-        videoUrl,
-        videoPath,
-        audioUrl,
-        audioPath,
         model,
         ratio,
         size,
         resolution,
-        duration,
         sampleStrength,
         n,
         quality,
         outputFormat,
-        expandMode,
-        outputRatio,
-        xScale,
-        yScale,
-        leftOffset,
-        rightOffset,
-        topOffset,
-        bottomOffset,
-        angle,
       };
 
       onGenerate(provider, mode, formData);
@@ -356,27 +289,21 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
   // 保持 submitRef 持有最新 handleGenerate 闭包，供 agent trigger_generate 调用
   submitRef.current = handleGenerate;
 
-  const allFiles = [...imageFiles, ...referenceImages, ...videoFiles, ...audioFiles];
+  const allFiles = [...imageFiles];
   const filesUploading = allFiles.some((item) => item.file?.uploading);
   const hasUploadError = allFiles.some((item) => item.file?.uploadError);
   const canGenerate = !submittingUpload && !filesUploading && !hasUploadError && provider && (
     (mode === 'text_to_image' && prompt.trim()) ||
     (mode === 'image_to_image' && prompt.trim() && imageFiles.length > 0) ||
-    (mode === 'image_edit' && prompt.trim() && imageFiles.length > 0) ||
-    (mode === 'image_to_video' && imageFiles.length > 0) ||
-    (mode === 'image_outpainting' && imageFiles.length > 0) ||
-    (mode === 'video_editing' && prompt.trim() && videoFiles.length > 0) ||
-    (mode === 'video_retalk' && videoFiles.length > 0 && audioFiles.length > 0)
+    (mode === 'image_edit' && prompt.trim() && imageFiles.length > 0)
   );
 
   const runningTasks = taskQueue.filter(t => t.status === 'running');
   const runningCount = runningTasks.length;
   const providerName = (id) => PROVIDERS.find(p => p.id === id)?.name || id;
-  const maxImageFiles = mode === 'image_to_video' || mode === 'image_outpainting'
-    ? 1
-    : mode === 'image_edit'
-      ? (provider === 'aliyun' ? 9 : 4)
-      : 4;
+  const maxImageFiles = mode === 'image_edit'
+    ? (provider === 'aliyun' ? 9 : 4)
+    : 4;
 
   return (
     <div style={styles.root}>
@@ -426,10 +353,10 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
 
       <ScrollArea style={{ flex: 1, minHeight: 0 }}>
         <div style={styles.formBody}>
-          {(mode === 'image_to_image' || mode === 'image_edit' || mode === 'image_to_video' || mode === 'image_outpainting') && (
+          {(mode === 'image_to_image' || mode === 'image_edit') && (
             <UploadField
               UI={UI}
-              label={mode === 'image_outpainting' ? '待扩展图片 *' : mode === 'image_to_video' ? '参考图片 *' : `图片（最多${maxImageFiles}张） *`}
+              label={`图片（最多${maxImageFiles}张） *`}
               value={imageFiles}
               onChange={setImageFiles}
               accept={IMAGE_ACCEPT}
@@ -438,104 +365,39 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
             />
           )}
 
-          {(mode === 'video_editing' || mode === 'video_retalk') && (
-            <UploadField
-              UI={UI}
-              label={mode === 'video_retalk' ? '人物视频 *' : '待编辑视频 *'}
-              value={videoFiles}
-              onChange={setVideoFiles}
-              accept={VIDEO_ACCEPT}
-              maxFiles={1}
-              maxSize={500 * 1024 * 1024}
+          <div>
+            <Label style={styles.fieldLabel}>
+              {mode === 'image_edit' ? '编辑指令 *' : '提示词 *'}
+            </Label>
+            <Textarea
+              className="w-full"
+              placeholder={getPromptPlaceholder(mode)}
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              rows={4}
             />
-          )}
+          </div>
 
-          {mode === 'video_retalk' && (
-            <UploadField
-              UI={UI}
-              label="人声音频 *"
-              value={audioFiles}
-              onChange={setAudioFiles}
-              accept={AUDIO_ACCEPT}
-              maxFiles={1}
-              maxSize={100 * 1024 * 1024}
+          <div>
+            <Label style={styles.fieldLabel}>反向提示词（可选）</Label>
+            <Textarea
+              className="w-full"
+              placeholder="排除不想出现的内容..."
+              value={negativePrompt}
+              onChange={(e) => setNegativePrompt(e.target.value)}
+              rows={2}
             />
-          )}
+          </div>
 
-          {mode === 'video_editing' && (
-            <UploadField
-              UI={UI}
-              label="参考图片（可选，最多4张）"
-              value={referenceImages}
-              onChange={setReferenceImages}
-              accept={IMAGE_ACCEPT}
-              maxFiles={4}
-              maxSize={20 * 1024 * 1024}
-            />
-          )}
-
-          {mode !== 'image_outpainting' && mode !== 'video_retalk' && (
+          {sizeOptions.length > 0 && (
             <div>
               <Label style={styles.fieldLabel}>
-                {mode === 'image_to_video' ? '视频描述（可选）' : mode === 'image_edit' ? '编辑指令 *' : mode === 'video_editing' ? '编辑指令 *' : '提示词 *'}
-              </Label>
-              <Textarea
-                className="w-full"
-                className="w-full"
-                placeholder={getPromptPlaceholder(mode)}
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                rows={4}
-              />
-            </div>
-          )}
-
-          {mode !== 'image_to_video' && mode !== 'image_outpainting' && mode !== 'video_editing' && mode !== 'video_retalk' && (
-            <div>
-              <Label style={styles.fieldLabel}>反向提示词（可选）</Label>
-              <Textarea
-                className="w-full"
-                placeholder="排除不想出现的内容..."
-                value={negativePrompt}
-                onChange={(e) => setNegativePrompt(e.target.value)}
-                rows={2}
-              />
-            </div>
-          )}
-
-          {mode === 'image_outpainting' && (
-            <OutpaintingFields
-              UI={UI}
-              expandMode={expandMode}
-              setExpandMode={setExpandMode}
-              outputRatio={outputRatio}
-              setOutputRatio={setOutputRatio}
-              xScale={xScale}
-              setXScale={setXScale}
-              yScale={yScale}
-              setYScale={setYScale}
-              leftOffset={leftOffset}
-              setLeftOffset={setLeftOffset}
-              rightOffset={rightOffset}
-              setRightOffset={setRightOffset}
-              topOffset={topOffset}
-              setTopOffset={setTopOffset}
-              bottomOffset={bottomOffset}
-              setBottomOffset={setBottomOffset}
-              angle={angle}
-              setAngle={setAngle}
-            />
-          )}
-
-          {sizeOptions.length > 0 && mode !== 'video_editing' && (
-            <div>
-              <Label style={styles.fieldLabel}>
-                {(provider === 'aliyun' || provider === 'openai') && mode !== 'image_to_video' ? '尺寸' : '比例'}
+                {(provider === 'aliyun' || provider === 'openai') ? '尺寸' : '比例'}
               </Label>
               <Select
-                value={(provider === 'aliyun' || provider === 'openai') && mode !== 'image_to_video' ? size : ratio}
+                value={(provider === 'aliyun' || provider === 'openai') ? size : ratio}
                 onValueChange={(v) => {
-                  if ((provider === 'aliyun' || provider === 'openai') && mode !== 'image_to_video') setSize(v);
+                  if (provider === 'aliyun' || provider === 'openai') setSize(v);
                   else setRatio(v);
                 }}
               >
@@ -548,21 +410,6 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
                       {opt.label}
                     </SelectItem>
                   ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-
-          {mode === 'video_editing' && (
-            <div>
-              <Label style={styles.fieldLabel}>分辨率</Label>
-              <Select value={resolution} onValueChange={setResolution}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="720P">720P</SelectItem>
-                  <SelectItem value="1080P">1080P</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -586,24 +433,6 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
             </div>
           )}
 
-          {(mode === 'image_to_video' || mode === 'video_editing') && durationOptions.length > 0 && (
-            <div>
-              <Label style={styles.fieldLabel}>{mode === 'video_editing' ? '输出时长' : '时长'}</Label>
-              <Select value={String(duration)} onValueChange={(v) => setDuration(Number(v))}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {durationOptions.map((opt) => (
-                    <SelectItem key={opt.value} value={String(opt.value)}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-
           {mode === 'image_to_image' && provider === 'jimeng' && (
             <div>
               <Label style={styles.fieldLabel}>采样强度: {sampleStrength.toFixed(2)}</Label>
@@ -618,7 +447,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
             </div>
           )}
 
-          {provider === 'openai' && mode !== 'image_to_video' && (
+          {provider === 'openai' && (
             <div>
               <Label style={styles.fieldLabel}>生成数量: {n}</Label>
               <Slider className="w-full" value={[n]} onValueChange={([v]) => setN(v)} min={1} max={10} step={1} />
@@ -746,103 +575,10 @@ function UploadField({ UI, label, value, onChange, accept, maxFiles, maxSize }) 
   );
 }
 
-function OutpaintingFields({
-  UI,
-  expandMode,
-  setExpandMode,
-  outputRatio,
-  setOutputRatio,
-  xScale,
-  setXScale,
-  yScale,
-  setYScale,
-  leftOffset,
-  setLeftOffset,
-  rightOffset,
-  setRightOffset,
-  topOffset,
-  setTopOffset,
-  bottomOffset,
-  setBottomOffset,
-  angle,
-  setAngle,
-}) {
-  const { Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Input } = UI;
-
-  return (
-    <>
-      <div>
-        <Label style={styles.fieldLabel}>扩展方式</Label>
-        <Select value={expandMode} onValueChange={setExpandMode}>
-          <SelectTrigger className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ratio">按比例</SelectItem>
-            <SelectItem value="scale">按缩放</SelectItem>
-            <SelectItem value="offset">按像素方向</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      {expandMode === 'ratio' && (
-        <div>
-          <Label style={styles.fieldLabel}>目标比例</Label>
-          <Select value={outputRatio} onValueChange={setOutputRatio}>
-            <SelectTrigger className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {OUTPAINT_RATIOS.map((item) => (
-                <SelectItem key={item} value={item}>{item}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
-
-      {expandMode === 'scale' && (
-        <div style={styles.twoCol}>
-          <NumberField Label={Label} Input={Input} label="水平倍率" value={xScale} onChange={setXScale} step="0.1" />
-          <NumberField Label={Label} Input={Input} label="垂直倍率" value={yScale} onChange={setYScale} step="0.1" />
-        </div>
-      )}
-
-      {expandMode === 'offset' && (
-        <div style={styles.twoCol}>
-          <NumberField Label={Label} Input={Input} label="左侧(px)" value={leftOffset} onChange={setLeftOffset} />
-          <NumberField Label={Label} Input={Input} label="右侧(px)" value={rightOffset} onChange={setRightOffset} />
-          <NumberField Label={Label} Input={Input} label="上方(px)" value={topOffset} onChange={setTopOffset} />
-          <NumberField Label={Label} Input={Input} label="下方(px)" value={bottomOffset} onChange={setBottomOffset} />
-        </div>
-      )}
-
-      <NumberField Label={Label} Input={Input} label="旋转角度（可选）" value={angle} onChange={setAngle} />
-    </>
-  );
-}
-
-function NumberField({ Label, Input, label, value, onChange, step = '1' }) {
-  return (
-    <div>
-      <Label style={styles.fieldLabel}>{label}</Label>
-      <Input
-        className="w-full"
-        type="number"
-        value={value}
-        step={step}
-        onChange={(e) => onChange(numberOrEmpty(e.target.value))}
-      />
-    </div>
-  );
-}
-
 function getPromptPlaceholder(mode) {
   if (mode === 'text_to_image') return '描述你想生成的图片...';
   if (mode === 'image_to_image') return '描述生成方向...';
-  if (mode === 'image_edit') return '描述编辑操作，如：将背景改为星空、移除图中的汽车...';
-  if (mode === 'video_editing') return '描述视频编辑操作，如：转为黏土风格、替换服装...';
-  return '描述视频内容...';
+  return '描述编辑操作，如：将背景改为星空、移除图中的汽车...';
 }
 
 const styles = {
@@ -857,7 +593,7 @@ const styles = {
     width: '100%',
     height: 'auto',
     display: 'grid',
-    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
     gap: '4px',
   },
   tabTrigger: {
@@ -876,11 +612,6 @@ const styles = {
     display: 'block',
     fontSize: '12px',
     color: '#888',
-  },
-  twoCol: {
-    display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    gap: '10px',
   },
   errorCard: {
     flexShrink: 0,

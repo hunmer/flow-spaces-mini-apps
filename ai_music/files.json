@@ -14,12 +14,16 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "239f369fcb32994c24fe68d938a2da2b",
-  "updatedAt": "2026-11-28T09:07:26.030Z",
+  "md5": "d106916fc0dfcdb4e4fb179b4dc234f0",
+  "updatedAt": "2026-11-28T15:08:35.377Z",
   "files": [
     {
+      "path": "README.md",
+      "md5": "33d8c60da1898f3ac12b38b308eb6718"
+    },
+    {
       "path": "agents.json",
-      "md5": "fc9138326e770b17d097974cff74770a"
+      "md5": "911418b1cca5baff1fd3a8e34338c00c"
     },
     {
       "path": "cover.jpg",
@@ -38,56 +42,52 @@
       "md5": "ee25935852ee3e30cf5ccb2f9196d860"
     },
     {
-      "path": "README.md",
-      "md5": "9fe90f62283f893e73f95149bccbb81b"
-    },
-    {
-      "path": "src/api.js",
-      "md5": "f7299f13b54adfb3f7f017329301206b"
-    },
-    {
       "path": "src/CLAUDE.md",
-      "md5": "f0fa80f54710fc6f6a0f8c5015a5ec4a"
-    },
-    {
-      "path": "src/components/Background.jsx",
-      "md5": "0b4b5d2f77265be5c6b1dd36b1718221"
-    },
-    {
-      "path": "src/components/MusicGenerator.jsx",
-      "md5": "cfda59ee2503050423750c0c54b8d035"
-    },
-    {
-      "path": "src/components/Player.jsx",
-      "md5": "c114aabba26b4278dcb37d83139db2b7"
-    },
-    {
-      "path": "src/components/PlaylistPopover.jsx",
-      "md5": "8c47ac51c3ab4e249edd5d89c1be68dd"
-    },
-    {
-      "path": "src/components/SettingsDialog.jsx",
-      "md5": "be30cb5064735176c55bbc0b5de47e6a"
+      "md5": "7a4e7bc5739b462779f03d34ad36f4e1"
     },
     {
       "path": "src/DESIGN.md",
-      "md5": "6661af55451a54b41550d2eea360d37c"
+      "md5": "ae07ce61b4b75fa59d9b8842fc0cc044"
+    },
+    {
+      "path": "src/api.js",
+      "md5": "0c7bccdd6a1acd5aaec23270a86f2723"
+    },
+    {
+      "path": "src/components/Background.jsx",
+      "md5": "61714288641334af36b32a7aa613d492"
+    },
+    {
+      "path": "src/components/MusicGenerator.jsx",
+      "md5": "6ea74fe0dc00494b378d65e39874762c"
+    },
+    {
+      "path": "src/components/Player.jsx",
+      "md5": "121175b455dde3e82756d8dfa5050234"
+    },
+    {
+      "path": "src/components/PlaylistPopover.jsx",
+      "md5": "66ed7d7c43e333d8877a93bd89318478"
+    },
+    {
+      "path": "src/components/SettingsDialog.jsx",
+      "md5": "35844731c6ff5367f51b823ba3359b65"
     },
     {
       "path": "src/hooks/useAudioPlayer.js",
-      "md5": "da6c180bfd8fc9a501d0472c0b20f063"
+      "md5": "461e1822f1720334c744fb665de6d336"
     },
     {
       "path": "src/index.jsx",
-      "md5": "c00309d9af593327c456c8056d42e1b8"
+      "md5": "eba257746a32529dc2516f2f5045c7ba"
     },
     {
       "path": "src/tools.js",
-      "md5": "e5d26cee8ad5aa391ec8863669f4202c"
+      "md5": "fb3f59a12b67fdf9acc5e9de082ff0d9"
     },
     {
       "path": "src/utils/storage.js",
-      "md5": "9040e632d69736683b76fe1db566dd29"
+      "md5": "2140f1b0d439397f3cd72a455375adfe"
     }
   ]
 }

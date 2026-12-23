@@ -8,31 +8,21 @@ export const MODES = [
   { id: 'text_to_image', label: '文生图', icon: '🖼' },
   { id: 'image_to_image', label: '图生图', icon: '🎨' },
   { id: 'image_edit', label: '图片编辑', icon: '✏️' },
-  { id: 'image_to_video', label: '图生视频', icon: '🎬' },
-  { id: 'image_outpainting', label: '扩图', icon: '🔲' },
-  { id: 'video_editing', label: '视频编辑', icon: '🎞' },
-  { id: 'video_retalk', label: '数字人', icon: '🗣' },
 ];
 
 // ====== 提供商定义 ======
 export const PROVIDERS = [
   {
-    id: 'minimax',
-    name: 'MiniMax',
-    pluginId: 'workflow.minimax',
-    supportedModes: ['image_to_video'],
-  },
-  {
     id: 'jimeng',
     name: '即梦',
     pluginId: 'workflow.jimeng',
-    supportedModes: ['text_to_image', 'image_to_image', 'image_to_video'],
+    supportedModes: ['text_to_image', 'image_to_image'],
   },
   {
     id: 'aliyun',
     name: '阿里云',
     pluginId: 'workflow.aliyun-ai',
-    supportedModes: ['text_to_image', 'image_to_image', 'image_edit', 'image_to_video', 'image_outpainting', 'video_editing', 'video_retalk'],
+    supportedModes: ['text_to_image', 'image_to_image', 'image_edit'],
   },
   {
     id: 'openai',
@@ -62,14 +52,6 @@ export const SIZE_OPTIONS = {
       { value: '16:9', label: '16:9' },
       { value: '9:16', label: '9:16' },
     ],
-    image_to_video: [
-      { value: '1:1', label: '1:1' },
-      { value: '4:3', label: '4:3' },
-      { value: '3:4', label: '3:4' },
-      { value: '16:9', label: '16:9' },
-      { value: '9:16', label: '9:16' },
-      { value: '21:9', label: '21:9' },
-    ],
   },
   aliyun: {
     text_to_image: [
@@ -87,21 +69,6 @@ export const SIZE_OPTIONS = {
       { value: '2048*2048', label: '2048×2048' },
       { value: '1280*720', label: '1280×720' },
       { value: '720*1280', label: '720×1280' },
-    ],
-    image_to_video: [
-      { value: '720P', label: '720P' },
-      { value: '1080P', label: '1080P' },
-    ],
-    video_editing: [
-      { value: '720P', label: '720P' },
-      { value: '1080P', label: '1080P' },
-    ],
-  },
-  minimax: {
-    image_to_video: [
-      { value: '720P', label: '720P' },
-      { value: '768P', label: '768P' },
-      { value: '1080P', label: '1080P' },
     ],
   },
   openai: {
@@ -135,22 +102,6 @@ export const RESOLUTION_OPTIONS = {
       { value: '4k', label: '4K' },
     ],
   },
-};
-
-// ====== 时长选项 ======
-export const DURATION_OPTIONS = {
-  minimax: [
-    { value: 6, label: '6 秒' },
-    { value: 10, label: '10 秒' },
-  ],
-  jimeng: [
-    { value: 5, label: '5 秒' },
-    { value: 10, label: '10 秒' },
-  ],
-  aliyun: [
-    { value: 5, label: '5 秒' },
-    { value: 10, label: '10 秒' },
-  ],
 };
 
 // ====== OpenAI 质量选项 ======
@@ -219,14 +170,6 @@ export const MODEL_OPTIONS = {
       { value: 'jimeng-4.1', label: '即梦 4.1' },
       { value: 'jimeng-4.0', label: '即梦 4.0' },
     ],
-    image_to_video: [
-      { value: 'jimeng-video-3.5-pro', label: '即梦视频 3.5 Pro (默认)' },
-      { value: 'jimeng-video-3.0-pro', label: '即梦视频 3.0 Pro' },
-      { value: 'jimeng-video-3.0', label: '即梦视频 3.0' },
-      { value: 'jimeng-video-3.0-fast', label: '即梦视频 3.0 Fast' },
-      { value: 'jimeng-video-2.0-pro', label: '即梦视频 2.0 Pro' },
-      { value: 'jimeng-video-2.0', label: '即梦视频 2.0' },
-    ],
   },
   aliyun: {
     text_to_image: [
@@ -241,14 +184,6 @@ export const MODEL_OPTIONS = {
     image_edit: [
       { value: 'qwen-image-2.0-pro', label: '千问图像 2.0 Pro' },
       { value: 'qwen-image-2.0', label: '千问图像 2.0' },
-    ],
-  },
-  minimax: {
-    image_to_video: [
-      { value: 'MiniMax-Hailuo-2.3', label: 'Hailuo 2.3' },
-      { value: 'I2V-01-Director', label: 'I2V-01 Director' },
-      { value: 'I2V-01-live', label: 'I2V-01 Live' },
-      { value: 'I2V-01', label: 'I2V-01' },
     ],
   },
 };
@@ -403,105 +338,6 @@ export function buildToolCall(providerId, modeId, formData) {
       return null;
     }
 
-    // ---------- 图生视频 ----------
-    case 'image_to_video': {
-      const imageUrl = formData.imageUrl;
-      if (providerId === 'minimax') {
-        return {
-          pluginId: provider.pluginId,
-          toolName: 'minimax_image_to_video',
-          args: {
-            firstFrameImage: imageUrl,
-            ...(formData.model && { model: formData.model }),
-            ...(formData.prompt && { prompt: formData.prompt }),
-            ...(formData.duration && { duration: formData.duration }),
-            ...(formData.resolution && { resolution: formData.resolution }),
-          },
-        };
-      }
-      if (providerId === 'jimeng') {
-        return {
-          pluginId: provider.pluginId,
-          toolName: 'jimeng_text_to_video',
-          args: {
-            prompt: formData.prompt,
-            ...(formData.model && { model: formData.model }),
-            filePaths: imageUrl ? [imageUrl] : undefined,
-            ...(formData.duration && { duration: formData.duration }),
-            ...(formData.ratio && { ratio: formData.ratio }),
-          },
-        };
-      }
-      if (providerId === 'aliyun') {
-        return {
-          pluginId: provider.pluginId,
-          toolName: 'aliyun_image_to_video_v27',
-          args: {
-            media: [{ type: 'first_frame', url: imageUrl }],
-            ...(formData.prompt && { prompt: formData.prompt }),
-            ...(formData.duration && { duration: formData.duration }),
-            ...(formData.resolution && { resolution: formData.resolution }),
-          },
-        };
-      }
-      return null;
-    }
-
-    // ---------- 扩图 ----------
-    case 'image_outpainting': {
-      if (providerId !== 'aliyun') return null;
-      return {
-        pluginId: provider.pluginId,
-        toolName: 'aliyun_image_out_painting',
-        args: {
-          imageUrl: formData.imageUrl,
-          expandMode: formData.expandMode || 'ratio',
-          ...(formData.expandMode === 'ratio' && formData.outputRatio && { outputRatio: formData.outputRatio }),
-          ...(formData.expandMode === 'scale' && {
-            ...(formData.xScale && { xScale: formData.xScale }),
-            ...(formData.yScale && { yScale: formData.yScale }),
-          }),
-          ...(formData.expandMode === 'offset' && {
-            ...(formData.leftOffset && { leftOffset: formData.leftOffset }),
-            ...(formData.rightOffset && { rightOffset: formData.rightOffset }),
-            ...(formData.topOffset && { topOffset: formData.topOffset }),
-            ...(formData.bottomOffset && { bottomOffset: formData.bottomOffset }),
-          }),
-          ...(formData.angle && { angle: formData.angle }),
-        },
-      };
-    }
-
-    // ---------- 视频编辑 ----------
-    case 'video_editing': {
-      if (providerId !== 'aliyun') return null;
-      const referenceImages = (formData.referenceImageUrls || []).filter(Boolean);
-      return {
-        pluginId: provider.pluginId,
-        toolName: 'aliyun_video_editing',
-        args: {
-          prompt: formData.prompt,
-          videoUrl: formData.videoUrl,
-          ...(referenceImages.length > 0 && { referenceImages }),
-          ...(formData.resolution && { resolution: formData.resolution }),
-          ...(formData.duration && { duration: formData.duration }),
-        },
-      };
-    }
-
-    // ---------- 数字人 ----------
-    case 'video_retalk': {
-      if (providerId !== 'aliyun') return null;
-      return {
-        pluginId: provider.pluginId,
-        toolName: 'aliyun_videoretalk',
-        args: {
-          videoUrl: formData.videoUrl,
-          audioUrl: formData.audioUrl,
-        },
-      };
-    }
-
     default:
       return null;
   }
@@ -532,35 +368,10 @@ export function checkResultError(result) {
  *   - openai_create_image / openai_edit_image → { images: string[], created, usage }
  *   - aliyun_text_to_image / aliyun_image_edit → { images: string[], requestId }
  *   - jimeng_text_to_image / jimeng_image_to_image → { images: string[], created }
- *
- * 视频类 tool data 结构：
- *   - minimax_image_to_video → { downloadUrl, fileId, ... } (节点内部已轮询至完成)
- *   - aliyun_image_to_video_v27 → { videoUrl, taskId, requestId }
- *   - jimeng_text_to_video → { videos: string[], created }
  */
 export function extractMediaUrls(result, modeId) {
   if (!result) return [];
   const data = result.data || result;
-
-  if (modeId === 'image_to_video' || modeId === 'video_editing' || modeId === 'video_retalk') {
-    // MiniMax 轮询结果: data.downloadUrl
-    // 阿里云视频: data.videoUrl
-    const url = data.downloadUrl || data.videoUrl;
-    if (url) return [{ type: 'video', url }];
-
-    // 即梦视频: data.videos 数组
-    if (Array.isArray(data.videos)) {
-      return data.videos
-        .map((v) => ({ type: 'video', url: typeof v === 'string' ? v : (v.url || '') }))
-        .filter((v) => v.url);
-    }
-
-    return [];
-  }
-
-  if (modeId === 'image_outpainting' && data.imageUrl) {
-    return [{ type: 'image', url: data.imageUrl }];
-  }
 
   // 图片结果: 所有提供商统一 data.images (string[])
   if (Array.isArray(data.images)) {

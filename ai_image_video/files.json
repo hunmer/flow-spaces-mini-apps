@@ -5,21 +5,24 @@
   "icon": "📷",
   "iconUrl": "mini-app/ai_image_video/icon.png",
   "coverUrl": "mini-app/ai_image_video/cover.jpg",
-  "description": "AI 图像视频创作台：文生图/图生图/图生视频一站式生成",
-  "version": "1.0.0",
+  "description": "AI 图像创作台：文生图/图生图/图片编辑一站式生成",
+  "version": "1.1.0",
   "tags": [
     "图像生成",
-    "视频生成",
     "创作"
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "2f5c72017aa11999eda3b42769d35204",
-  "updatedAt": "2026-12-01T01:16:35.996Z",
+  "md5": "dae69940cbb94133e3b0024c1785f2a8",
+  "updatedAt": "2026-12-23T14:38:36.282Z",
   "files": [
     {
+      "path": "README.md",
+      "md5": "fc2445fb37fe1e10a3ba08fc6606469d"
+    },
+    {
       "path": "agents.json",
-      "md5": "16c15671428d65f891ea9ff252f4a7a4"
+      "md5": "3e1664fd890abf925cb5db2f107d3de5"
     },
     {
       "path": "cover.jpg",
@@ -27,7 +30,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "033974b7dfaabaa308be42c5638ab800"
+      "md5": "355c5c014a203f8cd45d57e86a4d6365"
     },
     {
       "path": "icon.png",
@@ -35,63 +38,59 @@
     },
     {
       "path": "manifest.json",
-      "md5": "d01b56f9e5f2b5e6bd05c5db81c04f5b"
-    },
-    {
-      "path": "README.md",
-      "md5": "4a4b47e14867ca42d25f945bdb53ed38"
-    },
-    {
-      "path": "src/api.js",
-      "md5": "ba1ac86767702def66459e252baf5fe6"
+      "md5": "b7f89d50b7a11902a860c31829cfffa2"
     },
     {
       "path": "src/CLAUDE.md",
-      "md5": "a24c8c93e31d65e07d5b272bc62bbad3"
+      "md5": "eade1a09169ce7a59d96427103e2fee6"
+    },
+    {
+      "path": "src/api.js",
+      "md5": "50b0cfb1d8ca2483061d705e6ed7a84d"
     },
     {
       "path": "src/components/LeftPanel.jsx",
-      "md5": "7e7e34708321b5bafa66ff0de90275a3"
+      "md5": "e7612ac09e04f3f13bce4b6faa6662d9"
     },
     {
       "path": "src/components/RightPanel.jsx",
-      "md5": "f4ee6b9229d7d565033551da9ec31ea4"
+      "md5": "a433169a09351bc29de5ce29cc5a6a93"
     },
     {
       "path": "src/components/UploadSettingsDialog.jsx",
-      "md5": "d169fdc19dd2de14a99e527ddff1a2c7"
+      "md5": "d7cdb0d4b6d7338f0f47ee9bd4475d7e"
     },
     {
       "path": "src/hooks/useGeneration.js",
-      "md5": "bb9a778a1b84c242cac2bf749320131c"
+      "md5": "58f49ba51a49b7176293fea29ff564df"
     },
     {
       "path": "src/hooks/useUI.js",
-      "md5": "e68553aa3339673d7c4befe74fcf4419"
+      "md5": "73f90c1f44897939518533b6501936b0"
     },
     {
       "path": "src/index.jsx",
-      "md5": "6135611c5c9b05370bc06dd80cb2b577"
+      "md5": "24cbe9c06bd4c83ffb34708173d0c3db"
     },
     {
       "path": "src/services/history.js",
-      "md5": "65a6b14f10311f63de1b2390a901cebc"
+      "md5": "747f748c01baa25274fa299c94472394"
     },
     {
       "path": "src/services/queue.js",
-      "md5": "d909382a25649b1b3ae2afb68ad306f1"
+      "md5": "c39216a1959c3d0fdd37f253fdeabe46"
     },
     {
       "path": "src/tools.js",
-      "md5": "ccdbc27bf67ec3936d4860d75230d984"
+      "md5": "4bf113b8b83be5f9a202497160eff186"
     },
     {
       "path": "src/utils/providers.js",
-      "md5": "a2e5797606fdbc795b87c862aac8b460"
+      "md5": "354d1abb0ee9609c3c5ea7c2243620b5"
     },
     {
       "path": "src/utils/upload.js",
-      "md5": "2b8ceab498c0a6f973b3976426b92cad"
+      "md5": "724b7172c9c813ae30c56294b136d203"
     }
   ]
 }

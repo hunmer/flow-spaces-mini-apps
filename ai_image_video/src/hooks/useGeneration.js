@@ -8,13 +8,7 @@ const MODE_LABELS = {
   text_to_image: '文生图',
   image_to_image: '图生图',
   image_edit: '图片编辑',
-  image_to_video: '图生视频',
-  image_outpainting: '扩图',
-  video_editing: '视频编辑',
-  video_retalk: '数字人',
 };
-
-const VIDEO_MODES = new Set(['image_to_video', 'video_editing', 'video_retalk']);
 
 /**
  * AI 生成核心逻辑 Hook（WS 事件驱动 + 服务端单一写入方）。
@@ -180,7 +174,7 @@ export default function useGeneration() {
     const mediaItems = extractMediaUrls(data.result, mode);
     const fallback =
       !mediaItems.length && typeof data.result === 'string' && data.result.startsWith('http')
-        ? [{ type: VIDEO_MODES.has(mode) ? 'video' : 'image', url: data.result }]
+        ? [{ type: 'image', url: data.result }]
         : [];
     const final = mediaItems.length ? mediaItems : fallback;
 
@@ -255,7 +249,7 @@ export default function useGeneration() {
         setError(err);
         return;
       }
-      // 生成节点（含 MiniMax 视频）已在服务端内部轮询至完成，结果由 taskFinished 事件统一落库
+      // 生成结果由 taskFinished 事件统一落库
     } catch (err) {
       console.error('Generation error:', err);
       const msg = err?.message || err?.toString() || '生成失败，请检查参数后重试';
@@ -299,10 +293,7 @@ async function prepareFormDataForGeneration(formData, updateProgress) {
 
   const hasUploadWork =
     next.imagePath ||
-    next.videoPath ||
-    next.audioPath ||
-    next.imagePaths?.some(Boolean) ||
-    next.referenceImagePaths?.some(Boolean);
+    next.imagePaths?.some(Boolean);
 
   if (!hasUploadWork) return next;
 
@@ -312,25 +303,8 @@ async function prepareFormDataForGeneration(formData, updateProgress) {
     next.imageUrls = await Promise.all(
       next.imagePaths.map((path, index) => uploadOne(path, next.imageUrls?.[index])),
     );
-    if (next.imagePath) {
-      next.imageUrl = next.imageUrls[0] || next.imageUrl || '';
-    }
   } else if (next.imagePath) {
-    next.imageUrl = await uploadOne(next.imagePath, next.imageUrl);
-  }
-
-  if (Array.isArray(next.referenceImagePaths) && next.referenceImagePaths.length > 0) {
-    next.referenceImageUrls = await Promise.all(
-      next.referenceImagePaths.map((path, index) => uploadOne(path, next.referenceImageUrls?.[index])),
-    );
-  }
-
-  if (next.videoPath) {
-    next.videoUrl = await uploadOne(next.videoPath, next.videoUrl);
-  }
-
-  if (next.audioPath) {
-    next.audioUrl = await uploadOne(next.audioPath, next.audioUrl);
+    next.imageUrls = [await uploadOne(next.imagePath, next.imageUrls?.[0])];
   }
 
   return next;

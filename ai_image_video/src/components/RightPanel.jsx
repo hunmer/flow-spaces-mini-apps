@@ -6,6 +6,15 @@ import UploadSettingsDialog from './UploadSettingsDialog';
 const COLUMN_WIDTH = 220;
 const COLUMN_GAP = 12;
 
+// 已下线的模式/提供商（历史记录中可能仍存在，仅用于展示标签）
+const LEGACY_MODE_LABELS = {
+  image_to_video: '图生视频',
+  image_outpainting: '扩图',
+  video_editing: '视频编辑',
+  video_retalk: '数字人',
+};
+const LEGACY_PROVIDER_LABELS = { minimax: 'MiniMax' };
+
 /** 根据容器宽度动态计算列数 */
 function useColumnCount(containerRef) {
   const [colCount, setColCount] = useState(2);
@@ -40,8 +49,8 @@ function distributeToColumns(items, colCount) {
  * 将结果按日期+模式+提供商分组
  */
 function groupResults(results) {
-  const modeLabel = (id) => MODES.find((m) => m.id === id)?.label || id;
-  const providerLabel = (id) => PROVIDERS.find((p) => p.id === id)?.name || id;
+  const modeLabel = (id) => MODES.find((m) => m.id === id)?.label || LEGACY_MODE_LABELS[id] || id;
+  const providerLabel = (id) => PROVIDERS.find((p) => p.id === id)?.name || LEGACY_PROVIDER_LABELS[id] || id;
 
   const map = new Map();
   for (const item of results) {
@@ -155,33 +164,24 @@ function MediaCard({ item, group, index, onMediaClick, onUseAsSource, onDelete, 
               <DropdownMenuItem onClick={() => window.open(item.url, '_blank')}>
                 ⬇ 下载
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onUseAsSource(item, item.mode)}>
-                🔄 重新生成
-              </DropdownMenuItem>
+              {MODES.some((m) => m.id === item.mode) && (
+                <DropdownMenuItem onClick={() => onUseAsSource(item, item.mode)}>
+                  🔄 重新生成
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => onDelete?.(item.id)} style={{ color: '#dc2626' }}>
                 删除
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
               {item.type === 'image' && (
                 <>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => onUseAsSource(item, 'image_to_image')}>
                     🎨 图生图
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onUseAsSource(item, 'image_outpainting')}>
-                    🔲 扩图
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onUseAsSource(item, 'image_to_video')}>
-                    🎬 图生视频
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onUseAsSource(item, 'image_edit')}>
                     ✏️ 图片编辑
                   </DropdownMenuItem>
                 </>
-              )}
-              {item.type === 'video' && (
-                <DropdownMenuItem onClick={() => onUseAsSource(item, 'video_editing')}>
-                  🎞 视频编辑
-                </DropdownMenuItem>
               )}
             </DropdownMenuContent>
           </DropdownMenu>
@@ -310,9 +310,9 @@ export default function RightPanel({ results, loading, progress, onClear, onDele
               </EmptyHeader>
               <EmptyContent>
                 <div style={styles.emptyHint}>
-                  <span>支持 文生图 · 图生图 · 图片编辑 · 图生视频 · 扩图 · 视频编辑 · 数字人</span>
+                  <span>支持 文生图 · 图生图 · 图片编辑</span>
                   <span style={{ opacity: 0.5, fontSize: '12px' }}>
-                    MiniMax · 即梦 · 阿里云 · OpenAI
+                    即梦 · 阿里云 · OpenAI
                   </span>
                 </div>
               </EmptyContent>

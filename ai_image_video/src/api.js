@@ -13,22 +13,16 @@ const MODE_LIST = [
   { id: 'text_to_image', label: '文生图', needInput: 'none' },
   { id: 'image_to_image', label: '图生图', needInput: 'image' },
   { id: 'image_edit', label: '图片编辑', needInput: 'image' },
-  { id: 'image_to_video', label: '图生视频', needInput: 'image' },
-  { id: 'image_outpainting', label: '扩图', needInput: 'image' },
-  { id: 'video_editing', label: '视频编辑', needInput: 'video' },
-  { id: 'video_retalk', label: '数字人', needInput: 'video+audio' },
 ];
 
 // 提供商×模式支持矩阵（与 utils/providers.js 同步）
 const PROVIDER_MATRIX = {
-  minimax: ['image_to_video'],
-  jimeng: ['text_to_image', 'image_to_image', 'image_to_video'],
-  aliyun: ['text_to_image', 'image_to_image', 'image_edit', 'image_to_video', 'image_outpainting', 'video_editing', 'video_retalk'],
+  jimeng: ['text_to_image', 'image_to_image'],
+  aliyun: ['text_to_image', 'image_to_image', 'image_edit'],
   openai: ['text_to_image', 'image_to_image', 'image_edit'],
 };
 
 const PROVIDER_LABELS = {
-  minimax: 'MiniMax',
   jimeng: '即梦',
   aliyun: '阿里云',
   openai: 'OpenAI',
@@ -129,16 +123,13 @@ export default {
   /**
    * 设置左侧表单字段。仅更新表单状态，不立即提交。
    * 支持字段：prompt, negativePrompt, provider, model, size, ratio, resolution,
-   *           duration, n, quality, outputFormat, sampleStrength, expandMode,
-   *           outputRatio, xScale, yScale。
+   *           n, quality, outputFormat, sampleStrength。
    */
   set_form: (input, ctx) => {
     const allowed = [
       'prompt', 'negativePrompt', 'provider', 'model',
-      'size', 'ratio', 'resolution', 'duration', 'n',
-      'quality', 'outputFormat', 'sampleStrength',
-      'expandMode', 'outputRatio', 'xScale', 'yScale',
-      'leftOffset', 'rightOffset', 'topOffset', 'bottomOffset', 'angle',
+      'size', 'ratio', 'resolution', 'n', 'quality',
+      'outputFormat', 'sampleStrength',
     ];
     const patch = {};
     for (const key of allowed) {
@@ -212,12 +203,8 @@ export default {
       };
     }
 
-    // 校验源类型与目标模式匹配（图→图模式，视频→视频模式）
-    const isVideoMode = ['video_editing', 'video_retalk'].includes(targetMode);
-    if (isVideoMode && resolved.type !== 'video') {
-      return { ok: false, message: `${targetMode} 需要视频源，但提供的源是 ${resolved.type}` };
-    }
-    if (!isVideoMode && resolved.type !== 'image' && targetMode !== 'image_to_video') {
+    // 校验源类型与目标模式匹配（图→图模式）
+    if (resolved.type !== 'image') {
       return { ok: false, message: `${targetMode} 需要图片源，但提供的源是 ${resolved.type}` };
     }
 

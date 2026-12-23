@@ -23,6 +23,10 @@
       "md5": "dba6dd54f82da5d3f0a806b6fbd833e3"
     },
     {
+      "path": "README.md",
+      "md5": "31f0cb0d97e361693b4767497913f05b"
+    },
+    {
       "path": "agents.json",
       "md5": "b6ac94e26f1e7001b14460bf989254f5"
     },
@@ -37,10 +41,6 @@
     {
       "path": "manifest.json",
       "md5": "895efa1a63cf907180558812c3d267e8"
-    },
-    {
-      "path": "README.md",
-      "md5": "31f0cb0d97e361693b4767497913f05b"
     },
     {
       "path": "scripts/ai-review-style-templates.mjs",
