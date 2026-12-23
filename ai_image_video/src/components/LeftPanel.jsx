@@ -11,6 +11,7 @@ import {
   getDefaultModel,
 } from '../utils/providers';
 import useUI from '../hooks/useUI';
+import ClipboardImportDialog from './ClipboardImportDialog';
 
 const IMAGE_ACCEPT = { 'image/*': ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'] };
 
@@ -110,6 +111,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
   const [model, setModel] = useState(() => getDefaultModel('jimeng', 'text_to_image'));
   const [submittingUpload, setSubmittingUpload] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [clipboardLines, setClipboardLines] = useState(null);
   const modeRef = useRef(mode);
   const providerRef = useRef(provider);
   modeRef.current = mode;
@@ -286,8 +288,9 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuGroup,
   } = UI;
 
-  const handleGenerate = async () => {
-    if (!provider) return;
+  /** 按当前表单参数提交若干条提示词（每条各一个生成任务；剪切板批量导入复用） */
+  const submitPrompts = async (prompts) => {
+    if (!provider || !prompts.length) return;
 
     setSubmittingUpload(true);
     setSubmitError('');
@@ -295,28 +298,49 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
       const imageUrls = await Promise.all(imageFiles.map(resolveFileUrl));
       const imagePaths = await Promise.all(imageFiles.map(resolveFilePath));
 
-      const formData = {
-        prompt: prompt.trim(),
-        negativePrompt: negativePrompt.trim(),
-        imageUrls,
-        imagePath: imagePaths[0] || '',
-        imagePaths,
-        model,
-        ratio,
-        size,
-        resolution,
-        sampleStrength,
-        n,
-        quality,
-        outputFormat,
-      };
-
-      onGenerate(provider, mode, formData);
+      for (const line of prompts) {
+        onGenerate(provider, mode, {
+          prompt: line,
+          negativePrompt: negativePrompt.trim(),
+          imageUrls,
+          imagePath: imagePaths[0] || '',
+          imagePaths,
+          model,
+          ratio,
+          size,
+          resolution,
+          sampleStrength,
+          n,
+          quality,
+          outputFormat,
+        });
+      }
     } catch (err) {
       const message = err?.message || String(err || '文件上传失败');
       setSubmitError(message);
     } finally {
       setSubmittingUpload(false);
+    }
+  };
+
+  const handleGenerate = () => submitPrompts([prompt.trim()]);
+
+  /** 剪切板导入：按行拆分；多行弹窗选择批量生成（当前参数）或合并为单条提示词 */
+  const handleClipboardImport = async () => {
+    try {
+      const text = (await navigator.clipboard.readText()) || '';
+      const lines = text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      if (!lines.length) {
+        setSubmitError('剪切板中没有可用文本');
+        return;
+      }
+      if (lines.length === 1) {
+        setPrompt(lines[0]);
+        return;
+      }
+      setClipboardLines(lines);
+    } catch {
+      setSubmitError('读取剪切板失败，请直接粘贴到提示词输入框');
     }
   };
 
@@ -338,6 +362,9 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
   const maxImageFiles = mode === 'image_edit'
     ? (provider === 'aliyun' ? 9 : 4)
     : 4;
+  const canBatchGenerate = !submittingUpload && !filesUploading && !hasUploadError && provider && (
+    mode === 'text_to_image' || imageFiles.length > 0
+  );
 
   /** 选择模型：自动联动提供商，并重置失效的尺寸/比例/分辨率 */
   const selectModel = (value) => {
@@ -388,9 +415,19 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
           )}
 
           <div>
-            <Label style={styles.fieldLabel}>
+            <div style={styles.promptLabelRow}>
+              <Label style={styles.promptLabel}>
               {mode === 'image_edit' ? '编辑指令 *' : '提示词 *'}
-            </Label>
+              </Label>
+              <button
+                type="button"
+                onClick={handleClipboardImport}
+                style={styles.clipboardBtn}
+                title="读取剪切板文本：多行时可批量生成"
+              >
+                📋 剪切板导入
+              </button>
+            </div>
             <Textarea
               className="w-full"
               placeholder={getPromptPlaceholder(mode)}
@@ -560,6 +597,22 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
           to { transform: rotate(360deg); }
         }
       `}</style>
+
+      <ClipboardImportDialog
+        open={Boolean(clipboardLines)}
+        lines={clipboardLines || []}
+        batchDisabled={!canBatchGenerate}
+        onClose={() => setClipboardLines(null)}
+        onSingle={() => {
+          setPrompt((clipboardLines || []).join('\n'));
+          setClipboardLines(null);
+        }}
+        onBatch={() => {
+          const lines = clipboardLines || [];
+          setClipboardLines(null);
+          submitPrompts(lines);
+        }}
+      />
     </div>
   );
 }
@@ -640,6 +693,28 @@ const styles = {
     display: 'block',
     fontSize: '12px',
     color: '#888',
+  },
+  promptLabelRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '8px',
+    marginBottom: '6px',
+  },
+  promptLabel: {
+    fontSize: '12px',
+    color: '#888',
+  },
+  clipboardBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    fontSize: '11px',
+    color: '#2563eb',
+    backgroundColor: 'transparent',
+    border: 'none',
+    padding: '2px 4px',
+    cursor: 'pointer',
   },
   radioWrap: {
     display: 'flex',

@@ -12,7 +12,7 @@ AI 绘图创作工具，支持三种模式：文生图、图生图、图片编�
 - `agents.json` — agent 配置（与 manifest.json 同步），定义创作管家 agent，引用全局 preset 借密钥
 - `src/api.js` — agent 可调用的项目 API：get_generation_history / get_capabilities / switch_mode / set_form / trigger_generate / use_as_source / delete_result / clear_history
 - `src/tools.js` — api.js 中带参方法的结构化参数说明（agent 据此知道传什么）
-- `components/LeftPanel.jsx` — 左侧表单：模式选择(Tabs 3个标签，固定顶部)、模型选择(当前模式全部提供商的模型并集 pill radio list，选中模型自动联动提供商，含 `findModelProvider` 模块级查找)、图片上传(FileUpload)、错误提示+生成按钮(固定底部)。按钮始终显示正常状态，旁边有队列图标（DropdownMenu 展示任务详情）；接收 preset 应用二次创作预设（切模式+预填远程 URL 源，不触发本地落盘/云转存）；通过 onReady prop 暴露 imperative API（switchMode/applyFormPatch/submit），供 agent 广播事件调用；submitRef 在每次渲染同步最新 handleGenerate 闭包，避免 agent trigger_generate 拿到陈旧 state
+- `components/LeftPanel.jsx` — 左侧表单：模式选择(Tabs 3个标签，固定顶部)、模型选择(当前模式全部提供商的模型并集 pill radio list，选中模型自动联动提供商，含 `findModelProvider` 模块级查找)、图片上传(FileUpload)、错误提示+生成按钮(固定底部)。按钮始终显示正常状态，旁边有队列图标（DropdownMenu 展示任务详情）；接收 preset 应用二次创作预设（切模式+预填远程 URL 源，不触发本地落盘/云转存）；通过 onReady prop 暴露 imperative API（switchMode/applyFormPatch/submit），供 agent 广播事件调用；submitRef 在每次渲染同步最新 handleGenerate 闭包，避免 agent trigger_generate 拿到陈旧 state。提示词 label 右侧「剪切板导入」：读剪切板文本按行拆分，单行直接填入，多行弹 `ClipboardImportDialog`（批量生成=每行一个任务按当前参数提交 / 合并为单条=整段填入提示词框）；提交统一走 `submitPrompts(prompts)`（handleGenerate 即单条入口）
 - `components/RightPanel.jsx` — 右侧结果展示：上传设置入口、单张图片骨架占位、按日期+模式+提供商分组平铺（最新在前，已取消折叠）、分组头部展示指令文本、Flex 瀑布流布局、IntersectionObserver 媒体懒加载、MediaGallery 灯箱预览、空状态；卡片底部三点菜单（下载/重新生成/图生图/图片编辑），图片贴卡片顶部。历史中旧视频类结果仅保留展示/下载/删除（LEGACY_MODE_LABELS/LEGACY_PROVIDER_LABELS 兜底标签）
 - `components/UploadSettingsDialog.jsx` — 上传设置弹窗：选择腾讯云 COS / 阿里云 OSS，并控制提交时是否自动转存本地文件
 - `hooks/useUI.js` — 安全访问 `window.AgentSpacesUI` 的 Hook（轮询等待异步注入完成）
