@@ -84,6 +84,15 @@ function makeRemoteFile(url, name) {
   ];
 }
 
+/** 查找某模式下模型所属的提供商（模型 id 全局唯一） */
+function findModelProvider(modeId, modelValue) {
+  for (const p of PROVIDERS) {
+    if (!p.supportedModes.includes(modeId)) continue;
+    if (getModelOptions(p.id, modeId).some((o) => o.value === modelValue)) return p.id;
+  }
+  return null;
+}
+
 export default function LeftPanel({ onGenerate, taskQueue, error, preset, onReady }) {
   const UI = useUI();
   const [mode, setMode] = useState('text_to_image');
@@ -98,18 +107,27 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
   const [n, setN] = useState(1);
   const [quality, setQuality] = useState('auto');
   const [outputFormat, setOutputFormat] = useState('png');
-  const [model, setModel] = useState('');
+  const [model, setModel] = useState(() => getDefaultModel('jimeng', 'text_to_image'));
   const [submittingUpload, setSubmittingUpload] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const modeRef = useRef(mode);
   const providerRef = useRef(provider);
   modeRef.current = mode;
   providerRef.current = provider;
+  const modelRef = useRef(model);
+  const sizeRef = useRef(size);
+  const ratioRef = useRef(ratio);
+  modelRef.current = model;
+  sizeRef.current = size;
+  ratioRef.current = ratio;
 
-  const availableProviders = getAvailableProviders(mode);
-  const modelOptions = getModelOptions(provider, mode);
+  // 当前模式下所有提供商的模型并集（选模型自动联动提供商）
+  const modelItems = getAvailableProviders(mode).flatMap((p) =>
+    getModelOptions(p.id, mode).map((o) => ({ ...o, provider: p.id })),
+  );
   const sizeOptions = SIZE_OPTIONS[provider]?.[mode] || [];
   const resolutionOptions = RESOLUTION_OPTIONS[provider]?.[mode] || [];
+  const isSizeMode = provider === 'aliyun' || provider === 'openai';
 
   const clearUploads = () => {
     setImageFiles([]);
@@ -130,18 +148,15 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     const effectiveProvider = current ? currentProvider : (available[0]?.id || '');
     providerRef.current = effectiveProvider;
     if (!current) setProvider(effectiveProvider);
-    setModel(getDefaultModel(effectiveProvider, newMode));
+    // 模型在新 provider+mode 列表中仍有效则保留，否则回到默认
+    const modelOpts = getModelOptions(effectiveProvider, newMode);
+    if (!modelOpts.some((o) => o.value === modelRef.current)) setModel(modelOpts[0]?.value || '');
+    // 尺寸/比例选项随 provider+mode 变化，失效则清空
+    const sizeVals = (SIZE_OPTIONS[effectiveProvider]?.[newMode] || []).map((o) => o.value);
+    if (sizeRef.current && !sizeVals.includes(sizeRef.current)) setSize('');
+    if (ratioRef.current && !sizeVals.includes(ratioRef.current)) setRatio('');
     // 重置分辨率到当前 provider+mode 的第一个可用选项
     const resOpts = RESOLUTION_OPTIONS[effectiveProvider]?.[newMode];
-    setResolution(resOpts ? resOpts[0]?.value : '');
-  }, []);
-
-  const handleProviderChange = useCallback((newProviderId) => {
-    providerRef.current = newProviderId;
-    setProvider(newProviderId);
-    const currentMode = modeRef.current;
-    setModel(getDefaultModel(newProviderId, currentMode));
-    const resOpts = RESOLUTION_OPTIONS[newProviderId]?.[currentMode];
     setResolution(resOpts ? resOpts[0]?.value : '');
   }, []);
 
@@ -161,7 +176,17 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
         setResolution(resOpts ? resOpts[0]?.value : '');
       }
     }
-    if (typeof patch.model === 'string') setModel(patch.model);
+    if (typeof patch.model === 'string') {
+      setModel(patch.model);
+      // 模型自动联动提供商（模型 id 全局唯一）
+      const nextProvider = findModelProvider(modeRef.current, patch.model);
+      if (nextProvider && nextProvider !== providerRef.current) {
+        providerRef.current = nextProvider;
+        setProvider(nextProvider);
+        const resOpts = RESOLUTION_OPTIONS[nextProvider]?.[modeRef.current];
+        setResolution(resOpts ? resOpts[0]?.value : '');
+      }
+    }
     if (typeof patch.size === 'string') setSize(patch.size);
     if (typeof patch.ratio === 'string') setRatio(patch.ratio);
     if (typeof patch.resolution === 'string') setResolution(patch.resolution);
@@ -305,6 +330,21 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     ? (provider === 'aliyun' ? 9 : 4)
     : 4;
 
+  /** 选择模型：自动联动提供商，并重置失效的尺寸/比例/分辨率 */
+  const selectModel = (value) => {
+    setModel(value);
+    const nextProvider = findModelProvider(mode, value);
+    if (nextProvider && nextProvider !== provider) {
+      providerRef.current = nextProvider;
+      setProvider(nextProvider);
+      const sizeVals = (SIZE_OPTIONS[nextProvider]?.[mode] || []).map((o) => o.value);
+      if (size && !sizeVals.includes(size)) setSize('');
+      if (ratio && !sizeVals.includes(ratio)) setRatio('');
+      const resOpts = RESOLUTION_OPTIONS[nextProvider]?.[mode];
+      setResolution(resOpts ? resOpts[0]?.value : '');
+    }
+  };
+
   return (
     <div style={styles.root}>
       <Tabs value={mode} onValueChange={handleModeChange} style={{ flexShrink: 0 }}>
@@ -317,37 +357,10 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
         </TabsList>
       </Tabs>
 
-      <div>
-        <Label style={styles.fieldLabel}>提供商</Label>
-        <Select value={provider} onValueChange={handleProviderChange}>
-          <SelectTrigger className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {availableProviders.map((p) => (
-              <SelectItem key={p.id} value={p.id}>
-                {p.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {modelOptions.length > 0 && (
+      {modelItems.length > 0 && (
         <div>
-          <Label style={styles.fieldLabel}>模型</Label>
-          <Select value={model} onValueChange={setModel}>
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="默认模型" />
-            </SelectTrigger>
-            <SelectContent>
-              {modelOptions.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Label style={styles.fieldLabel}>模型（选择后自动切换提供商，当前：{providerName(provider)}）</Label>
+          <RadioList options={modelItems} value={model} onChange={selectModel} />
         </div>
       )}
 
@@ -391,27 +404,12 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
 
           {sizeOptions.length > 0 && (
             <div>
-              <Label style={styles.fieldLabel}>
-                {(provider === 'aliyun' || provider === 'openai') ? '尺寸' : '比例'}
-              </Label>
-              <Select
-                value={(provider === 'aliyun' || provider === 'openai') ? size : ratio}
-                onValueChange={(v) => {
-                  if (provider === 'aliyun' || provider === 'openai') setSize(v);
-                  else setRatio(v);
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="默认" />
-                </SelectTrigger>
-                <SelectContent>
-                  {sizeOptions.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label style={styles.fieldLabel}>{isSizeMode ? '尺寸' : '比例'}</Label>
+              <RadioList
+                options={[{ value: '', label: '默认' }, ...sizeOptions]}
+                value={isSizeMode ? size : ratio}
+                onChange={(v) => (isSizeMode ? setSize(v) : setRatio(v))}
+              />
             </div>
           )}
 
@@ -443,7 +441,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
           {(mode === 'text_to_image' || mode === 'image_edit') && provider === 'aliyun' && (
             <div>
               <Label style={styles.fieldLabel}>生成数量: {n}</Label>
-              <Slider className="w-full" value={[n]} onValueChange={([v]) => setN(v)} min={1} max={4} step={1} />
+              <Slider className="w-full" value={[n]} onValueChange={([v]) => setN(v)} min={1} max={10} step={1} />
             </div>
           )}
 
@@ -575,6 +573,27 @@ function UploadField({ UI, label, value, onChange, accept, maxFiles, maxSize }) 
   );
 }
 
+/** 单选 pill 组：options = [{ value, label }]，value 为当前选中值 */
+function RadioList({ options, value, onChange }) {
+  return (
+    <div style={styles.radioWrap}>
+      {options.map((opt) => {
+        const active = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            style={{ ...styles.radioItem, ...(active ? styles.radioItemActive : null) }}
+            onClick={() => onChange(opt.value)}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function getPromptPlaceholder(mode) {
   if (mode === 'text_to_image') return '描述你想生成的图片...';
   if (mode === 'image_to_image') return '描述生成方向...';
@@ -612,6 +631,27 @@ const styles = {
     display: 'block',
     fontSize: '12px',
     color: '#888',
+  },
+  radioWrap: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '6px',
+  },
+  radioItem: {
+    padding: '4px 10px',
+    fontSize: '12px',
+    borderRadius: '6px',
+    border: '1px solid #d1d5db',
+    backgroundColor: 'transparent',
+    color: '#4b5563',
+    cursor: 'pointer',
+    lineHeight: 1.4,
+  },
+  radioItemActive: {
+    borderColor: '#2563eb',
+    backgroundColor: '#eff6ff',
+    color: '#2563eb',
+    fontWeight: 500,
   },
   errorCard: {
     flexShrink: 0,

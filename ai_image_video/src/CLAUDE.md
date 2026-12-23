@@ -12,7 +12,7 @@ AI 绘图创作工具，支持三种模式：文生图、图生图、图片编�
 - `agents.json` — agent 配置（与 manifest.json 同步），定义创作管家 agent，引用全局 preset 借密钥
 - `src/api.js` — agent 可调用的项目 API：get_generation_history / get_capabilities / switch_mode / set_form / trigger_generate / use_as_source / delete_result / clear_history
 - `src/tools.js` — api.js 中带参方法的结构化参数说明（agent 据此知道传什么）
-- `components/LeftPanel.jsx` — 左侧表单：模式选择(Tabs 3个标签，固定顶部)、提供商选择(Select)、模型选择(Select)、图片上传(FileUpload)、错误提示+生成按钮(固定底部)。按钮始终显示正常状态，旁边有队列图标（DropdownMenu 展示任务详情）；接收 preset 应用二次创作预设（切模式+预填远程 URL 源，不触发本地落盘/云转存）；通过 onReady prop 暴露 imperative API（switchMode/applyFormPatch/submit），供 agent 广播事件调用；submitRef 在每次渲染同步最新 handleGenerate 闭包，避免 agent trigger_generate 拿到陈旧 state
+- `components/LeftPanel.jsx` — 左侧表单：模式选择(Tabs 3个标签，固定顶部)、模型选择(当前模式全部提供商的模型并集 pill radio list，选中模型自动联动提供商，含 `findModelProvider` 模块级查找)、图片上传(FileUpload)、错误提示+生成按钮(固定底部)。按钮始终显示正常状态，旁边有队列图标（DropdownMenu 展示任务详情）；接收 preset 应用二次创作预设（切模式+预填远程 URL 源，不触发本地落盘/云转存）；通过 onReady prop 暴露 imperative API（switchMode/applyFormPatch/submit），供 agent 广播事件调用；submitRef 在每次渲染同步最新 handleGenerate 闭包，避免 agent trigger_generate 拿到陈旧 state
 - `components/RightPanel.jsx` — 右侧结果展示：上传设置入口、单张图片骨架占位、按日期+模式+提供商分组平铺（最新在前，已取消折叠）、分组头部展示指令文本、Flex 瀑布流布局、IntersectionObserver 媒体懒加载、MediaGallery 灯箱预览、空状态；卡片底部三点菜单（下载/重新生成/图生图/图片编辑），图片贴卡片顶部。历史中旧视频类结果仅保留展示/下载/删除（LEGACY_MODE_LABELS/LEGACY_PROVIDER_LABELS 兜底标签）
 - `components/UploadSettingsDialog.jsx` — 上传设置弹窗：选择腾讯云 COS / 阿里云 OSS，并控制提交时是否自动转存本地文件
 - `hooks/useUI.js` — 安全访问 `window.AgentSpacesUI` 的 Hook（轮询等待异步注入完成）
@@ -38,11 +38,12 @@ AI 绘图创作工具，支持三种模式：文生图、图生图、图片编�
 - **结果解析**: `extractMediaUrls` 兼容多种返回格式（直接 URL / 嵌套对象 / 数组 / OpenAI data 数组）
 - **文件上传**: 使用 `window.AgentSpacesUI.FileUpload` 组件替代手动 URL 输入，支持拖拽/点击上传本地图片。host 会先落盘，普通模式可回退 data URL，开启自动转存会转存云存储。图生图模式限 4 张，图片编辑模式根据提供商不同限制（阿里云 9 张、OpenAI 4 张）
 - **ResizablePanel 尺寸**: 使用百分比字符串 `"32%"` 而非数字 `32`（数字被解释为 px）
-- **提供商-模式联动**: 选择提供商时自动切换到该提供商支持的模式；切换模式时自动选择可用提供商
-- **模型选择**: 每个提供商×模式组合有不同的模型可选（`MODEL_OPTIONS` 映射），切换提供商/模式时自动重置为默认模型。`getModelOptions` 和 `getDefaultModel` 提供查询能力
+- **模型-提供商联动**: 不再单独选择提供商；模型 radio list 展示当前模式下所有可用提供商的模型并集（`modelItems` flatMap 自 `getAvailableProviders(mode)`），选中模型经 `findModelProvider` 反查提供商并自动切换（`selectModel` 同步重置失效的尺寸/比例/分辨率；`applyFormPatch` 收到 `model` 时同样联动，agent 用 `set_form` 只发 model 即可）。切换模式时若当前模型在新列表仍有效则保留
+- **模型选择**: 每个提供商×模式组合有不同的模型可选（`MODEL_OPTIONS` 映射）。`getModelOptions` 和 `getDefaultModel` 提供查询能力
 - **左侧栏固定布局**: Tabs 固定顶部，错误提示+生成按钮固定底部（`flexShrink: 0`），仅中间表单区域使用 `ScrollArea` 滚动。外层 div 设置 `overflow: hidden` 防止溢出
 - **并发提交**: 提交按钮始终为正常状态（无 loading 变化），`canGenerate` 不包含 `!loading` 条件，用户可连续发起多个生成任务
 - **任务队列**: `useGeneration` 维护 `taskQueue` 数组追踪并发任务，每个任务有独立状态（running/completed/failed）。`loading` 和 `progress` 从 taskQueue 派生。已完成/失败任务 3 秒后自动清理
+- **比例/尺寸选择**: aliyun/openai 用「尺寸」radio list、jimeng 用「比例」radio list（均含「默认」空值项，`RadioList` 自绘 pill 组件）；阿里云文生图/图片编辑的生成数量 slider 上限 10
 - **队列图标**: 生成按钮旁显示运行任务计数徽标（红色角标），点击展开 DropdownMenu 查看每个任务的模式、提供商、进度/错误信息
 - **单张骨架占位**: 加载中时右侧仅显示一张居中图片骨架占位，替代之前的多卡片网格
 
