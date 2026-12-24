@@ -13,12 +13,9 @@ AI 创作是一个集成多种主流 AI 模型的可视化图像创作工作台�
 | 文生图 | 用文字描述生成图片 | 文字描述 |
 | 图生图 | 参考已有图片生成新图 | 1-4 张参考图 + 描述 |
 
-## 支持的 AI 提供商
+## 工作流模型
 
-- **即梦 (Jimeng)**：文生图、图生图
-- **AI 图片生成与编辑**：文生图、图生图
-
-右上角「设置」可配置创作者、任务通知和展示模型。默认展示 gpt-image-2.6、gemini-nano-banana-3 和 Seedream 5.5。文生图和图生图首次使用默认选中 gemini-nano-banana-3，之后优先恢复各自上次提交的模型。
+右上角「设置」读取文生图和图生图工作流开始节点的 model 选项。每个选项使用 `插件名+模型名`，例如 `imgapi+gpt-image-2.6`。同名模型可以按插件分别启用。新增模型后重新打开设置即可刷新。没有可用的本地偏好时，展示各工作流的首项。
 
 ## 使用流程
 
@@ -40,8 +37,8 @@ AI 创作是一个集成多种主流 AI 模型的可视化图像创作工作台�
 
 ```json
 [
-  {"title":"海边日落","prompt":"夕阳落入海面","model":"jimeng-5.5","ratio":"16:9","resolution":"2k","negativePrompt":"文字"},
-  {"title":"夜空","prompt":"星星和月亮","model":"gemini-nano-banana-3","ratio":"9:16","n":2}
+  {"title":"海边日落","prompt":"夕阳落入海面","model":"jimeng+jimeng-5.5","ratio":"16:9","resolution":"2k","negativePrompt":"文字"},
+  {"title":"夜空","prompt":"星星和月亮","model":"gemini+gemini-nano-banana-3","ratio":"9:16","n":2}
 ]
 ```
 

@@ -14,7 +14,7 @@ const MODE_LABELS = {
  * - 任务队列：miniApp.task* 事件驱动（多端同步）
  * - 历史写入由服务端负责，右侧列表独立分页查询。
  */
-export default function useGeneration(creatorName) {
+export default function useGeneration(creatorName, modelsByMode) {
   const [taskQueue, setTaskQueue] = useState([]); // [{id, status, progress, provider, mode, modeLabel, prompt, executorId, error}]
   const [error, setError] = useState(null);
   const lastSubmittedAt = useRef(0);
@@ -195,7 +195,7 @@ export default function useGeneration(creatorName) {
     setError(null);
 
     try {
-      const args = buildWorkflowArgs(providerId, modeId, formData);
+      const args = buildWorkflowArgs(modeId, formData, modelsByMode);
       const result = await window.AgentSpaces.callPluginTool(
         '@flow-spaces/builtin', 'execute_workflow_sync', args,
         { taskId, meta: { ...meta, workflowId: args.workflow_id } },
@@ -208,7 +208,7 @@ export default function useGeneration(creatorName) {
       const msg = err?.message || err?.toString() || '生成失败，请检查参数后重试';
       failTask(taskId, msg);
     }
-  }, [creatorName, failTask]);
+  }, [creatorName, failTask, modelsByMode]);
 
   // 两个工作流均没有数量入参，AI 图片节点每次只生成一张。
   const generate = useCallback((provider, mode, formData) => {
@@ -219,7 +219,7 @@ export default function useGeneration(creatorName) {
     window.AgentSpaces?.setUserSetting?.('submissions', mode, {
       taskId: submissionId, mode, formData: { ...formData, imageUrls },
     });
-    const count = provider === 'ai-image' ? Math.min(10, Math.max(1, formData.n || 1)) : 1;
+    const count = ['openai', 'gemini'].includes(provider) ? Math.min(10, Math.max(1, formData.n || 1)) : 1;
     return Promise.all(Array.from({ length: count }, (_, index) =>
       submitOne(provider, mode, formData, submissionId, index, count)
     ));

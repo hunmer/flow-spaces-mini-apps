@@ -14,17 +14,6 @@ const MODE_LIST = [
   { id: 'image_to_image', label: '图生图', needInput: 'image' },
 ];
 
-// 提供商×模式支持矩阵（与 utils/providers.js 同步）
-const PROVIDER_MATRIX = {
-  jimeng: ['text_to_image', 'image_to_image'],
-  'ai-image': ['text_to_image', 'image_to_image'],
-};
-
-const PROVIDER_LABELS = {
-  jimeng: '即梦',
-  'ai-image': 'AI 图片生成与编辑',
-};
-
 export default {
   /**
    * 读取生成历史。结果由前端 useGeneration 自动落库到 configs/generation-history.json。
@@ -59,7 +48,7 @@ export default {
         mode: item.mode,
         modeLabel: MODE_LIST.find((m) => m.id === item.mode)?.label || item.mode,
         provider: item.provider,
-        providerLabel: PROVIDER_LABELS[item.provider] || item.provider,
+        providerLabel: item.provider,
         creatorName: item.creatorName,
         model: item.model,
         ratio: item.ratio,
@@ -74,31 +63,14 @@ export default {
   },
 
   /**
-   * 列出可用模式与对应支持的提供商。agent 决定 switch_mode 目标前应先查询。
+   * 列出当前设置中启用的工作流模型。agent 决定 switch_mode 目标前应先查询。
    */
-  get_capabilities: (_input, _ctx) => {
-    const modes = MODE_LIST.map((m) => ({
-      id: m.id,
-      label: m.label,
-      needInput: m.needInput,
-      providers: Object.keys(PROVIDER_MATRIX)
-        .filter((p) => PROVIDER_MATRIX[p].includes(m.id))
-        .map((p) => ({ id: p, label: PROVIDER_LABELS[p] })),
-    }));
-    return {
-      ok: true,
-      modes,
-      providers: Object.entries(PROVIDER_LABELS).map(([id, label]) => ({
-        id,
-        label,
-        supportedModes: PROVIDER_MATRIX[id],
-      })),
-    };
+  get_capabilities: async (_input, ctx) => {
+    const { models } = await ctx.requestClient('workflowModels');
+    const modes = MODE_LIST.map(m => ({ ...m, models: models[m.id] || [] }));
+    return { ok: true, modes };
   },
 
-  /**
-   * 切换左侧面板的创作模式。前端会自动联动可用提供商与默认模型。
-   */
   switch_mode: (input, ctx) => {
     const mode = String(input?.mode || '').trim();
     const valid = MODE_LIST.some((m) => m.id === mode);
@@ -108,26 +80,21 @@ export default {
         message: `未知模式：${mode || '(空)'}。可选用：${MODE_LIST.map((m) => m.id).join(', ')}`,
       };
     }
-    const supportedProviders = Object.keys(PROVIDER_MATRIX).filter((p) =>
-      PROVIDER_MATRIX[p].includes(mode),
-    );
     ctx.broadcast('miniApp.switchMode', { mode });
     return {
       ok: true,
       mode,
       modeLabel: MODE_LIST.find((m) => m.id === mode).label,
-      supportedProviders,
-      message: `已切到「${MODE_LIST.find((m) => m.id === mode).label}」模式，可用提供商：${supportedProviders.join(', ')}`,
     };
   },
 
   /**
    * 设置左侧表单字段。仅更新表单状态，不立即提交。
-   * 支持字段：prompt, negativePrompt, provider, model, ratio, resolution, n。
+   * 支持字段：prompt, negativePrompt, model, ratio, resolution, n。
    */
-  set_form: (input, ctx) => {
+  set_form: async (input, ctx) => {
     const allowed = [
-      'prompt', 'negativePrompt', 'provider', 'model',
+      'prompt', 'negativePrompt', 'model',
       'ratio', 'resolution', 'n',
     ];
     const patch = {};
@@ -142,13 +109,10 @@ export default {
     if ('n' in patch && (!Number.isInteger(patch.n) || patch.n < 0 || patch.n > 10)) {
       return { ok: false, message: '生成数量必须是 0–10 的整数' };
     }
-    if (patch.provider) {
-      const valid = Object.keys(PROVIDER_MATRIX).includes(patch.provider);
-      if (!valid) {
-        return {
-          ok: false,
-          message: `未知提供商：${patch.provider}。可选用：${Object.keys(PROVIDER_MATRIX).join(', ')}`,
-        };
+    if ('model' in patch) {
+      const { models, mode } = await ctx.requestClient('workflowModels');
+      if (!models[mode]?.includes(patch.model)) {
+        return { ok: false, message: '模型未启用或不支持当前模式，请用 get_capabilities 查询。' };
       }
     }
     ctx.broadcast('miniApp.setForm', patch);

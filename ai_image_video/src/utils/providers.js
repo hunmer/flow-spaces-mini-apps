@@ -9,27 +9,13 @@ export const MODES = [
   { id: 'image_to_image', label: '图生图', icon: '🎨' },
 ];
 
-// ====== 提供商定义 ======
-export const PROVIDERS = [
-  {
-    id: 'jimeng',
-    name: '即梦',
-    supportedModes: ['text_to_image', 'image_to_image'],
-  },
-  {
-    id: 'ai-image',
-    name: 'AI 图片生成与编辑',
-    supportedModes: ['text_to_image', 'image_to_image'],
-  },
-];
-
 // ====== 比例选项 ======
-const ratios = (...values) => values.map((value) => ({ value, label: value }));
-const referenceRatios = ratios('1:1', '4:3', '3:4', '16:9', '9:16');
-const textRatios = [...referenceRatios, ...ratios('3:2', '2:3')];
+const choices = (...values) => values.map((value) => ({ value, label: value }));
+const referenceRatios = choices('1:1', '4:3', '3:4', '16:9', '9:16');
+const textRatios = [...referenceRatios, ...choices('3:2', '2:3')];
 export const RATIO_OPTIONS = {
   jimeng: {
-    text_to_image: [...textRatios, ...ratios('21:9')],
+    text_to_image: [...textRatios, ...choices('21:9')],
     image_to_image: referenceRatios,
   },
   'ai-image': {
@@ -38,11 +24,12 @@ export const RATIO_OPTIONS = {
   },
 };
 
-// 即梦的文生图和图生图使用相同的分辨率档位。
-const resolutions = ['1k', '2k', '4k'].map(value => ({ value, label: value }));
-export const RESOLUTION_OPTIONS = {
-  jimeng: { text_to_image: resolutions, image_to_image: resolutions },
-};
+const resolutions = choices('1k', '1.5k', '2k', '4k');
+export function resolutionsFor(model) {
+  if (model === 'imgapi+gpt-image-2.6') return resolutions.slice(0, 1);
+  if (model === 'imgapi+seedream-5.5') return resolutions.slice(0, 3);
+  return resolutions.filter(o => o.value !== '1.5k' && !(model === 'imgapi+seedream-5.0-pro' && o.value === '4k'));
+}
 
 export function normalizeResolution(value) {
   const key = String(value || '').trim().toLowerCase().replace('×', 'x');
@@ -50,93 +37,68 @@ export function normalizeResolution(value) {
   return resolutions.find(({ value }) => value === key || value === pixels[key])?.value || '2k';
 }
 
-// ====== 模型选项（按提供商 × 模式映射） ======
-export const MODEL_OPTIONS = {
-  'ai-image': {
-    text_to_image: [
-      { value: 'gpt-image-2.6', label: 'gpt-image-2.6' },
-      { value: 'gemini-nano-banana-3', label: 'gemini-nano-banana-3' },
-      { value: 'gpt-image-2.5', label: 'gpt-image-2.5' },
-    ],
-    image_to_image: [
-      { value: 'gpt-image-2.6', label: 'gpt-image-2.6' },
-      { value: 'gemini-nano-banana-3', label: 'gemini-nano-banana-3' },
-      { value: 'gpt-image-2.5', label: 'gpt-image-2.5' },
-    ],
-  },
-  jimeng: {
-    text_to_image: [
-      { value: 'jimeng-5.5', label: 'Seedream 5.5' },
-      { value: 'jimeng-5.0', label: 'Seedream 5.0' },
-      { value: 'jimeng-4.6', label: 'Seedream 4.6' },
-    ],
-    image_to_image: [
-      { value: 'jimeng-5.5', label: 'Seedream 5.5' },
-      { value: 'jimeng-5.0', label: 'Seedream 5.0' },
-      { value: 'jimeng-4.6', label: 'Seedream 4.6' },
-    ],
-  },
-};
-
-export const DEFAULT_MODEL = 'gemini-nano-banana-3';
-export const DEFAULT_MODELS = ['gpt-image-2.6', DEFAULT_MODEL, 'jimeng-5.5'];
-export const ALL_MODELS = Array.from(new Map(
-  Object.values(MODEL_OPTIONS).flatMap((modes) => Object.values(modes).flat())
-    .map((option) => [option.value, option]),
-).values());
-
-export function isBuiltinModel(id) {
-  return ALL_MODELS.some(({ value }) => value === id);
-}
-
-export function readVisibleModels() {
-  const saved = window.AgentSpaces?.getUserSetting?.('visibleModels', DEFAULT_MODELS);
-  if (!Array.isArray(saved)) return DEFAULT_MODELS;
-  const valid = saved.filter(id => typeof id === 'string' && id.trim()).map(id => id.trim());
-  return valid.length ? [...new Set(valid)] : DEFAULT_MODELS;
-}
-
-/** 获取指定模式下可用的提供商列表 */
-export function getAvailableProviders(modeId) {
-  return PROVIDERS.filter((p) => !p.disabled && p.supportedModes.includes(modeId));
-}
-
-/** 获取提供商+模式对应的模型选项列表 */
-export function getModelOptions(providerId, modeId, visibleModels = []) {
-  const options = MODEL_OPTIONS[providerId]?.[modeId];
-  if (!options || providerId !== 'ai-image') return options || [];
-  const custom = visibleModels.filter(id => !isBuiltinModel(id));
-  return [...options, ...custom.map(value => ({ value, label: value }))];
-}
-
-export function pickModel(options, requested) {
-  return options.find(o => o.value === requested)?.value
-    || options.find(o => o.value === DEFAULT_MODEL)?.value
-    || options[0]?.value || '';
-}
-
-/** 获取提供商+模式的默认模型值 */
-export function getDefaultModel(providerId, modeId) {
-  return pickModel(getModelOptions(providerId, modeId));
-}
-
-// 工作流按 plugin 路由。openai 是 GPT 分支的名称，实际节点为 workflow.ai-image。
 const WORKFLOWS = {
   text_to_image: 'd88dcb7c-7f5f-47c8-962c-89217a2c0ad6',
   image_to_image: '19f5f8a9-305d-43a6-9b05-584597213a8f',
 };
 
-export function buildWorkflowArgs(provider, mode, form) {
+export async function loadWorkflowModels() {
+  const modes = {};
+  for (let page = 1; ; page++) {
+    const response = await window.AgentSpaces.callPluginTool(
+      '@flow-spaces/builtin', 'list_workflows', { page, page_size: 50 },
+    );
+    if (!Array.isArray(response?.workflows)) throw new Error('无法读取工作流模型');
+    for (const [mode, id] of Object.entries(WORKFLOWS)) {
+      const workflow = response.workflows.find(w => w.workflow_id === id);
+      if (!workflow) continue;
+      const fields = workflow.nodes?.find(n => n.type === 'start')?.data?.inputFields;
+      const options = fields?.find(f => f.key === 'model' && f.type === 'select')?.options;
+      if (!Array.isArray(options)) continue;
+      modes[mode] = [...new Set(options.filter(id => typeof id === 'string' && /^[^+]+\+.+$/.test(id)))];
+    }
+    if (MODES.every(({ id }) => modes[id]?.length)) return modes;
+    if (page >= (response.total_pages || 1)) break;
+  }
+  throw new Error('请检查文生图和图生图工作流的 model 选项');
+}
+
+export function resolveModel(options, value) {
+  if (!value) return '';
+  if (options.includes(value)) return value;
+  // 旧记录只保存模型名。同名时保留原有 OpenAI 选择，不自动切到其他计费渠道。
+  if (options.includes('openai+' + value)) return 'openai+' + value;
+  const matches = options.filter(id => id.endsWith('+' + value));
+  return matches.length === 1 ? matches[0] : '';
+}
+
+export function readVisibleModels(modes) {
+  const options = [...new Set(Object.values(modes).flat())];
+  const saved = window.AgentSpaces.getUserSetting('visibleModels', []);
+  const selected = Array.isArray(saved) ? saved.map(id => resolveModel(options, id)).filter(Boolean) : [];
+  return [...new Set(selected.length ? selected : Object.values(modes).map(ids => ids[0]))];
+}
+
+export function getModelOptions(ids) {
+  return ids.map(value => ({ value, label: value, provider: value.split('+')[0] }));
+}
+
+export function ratiosFor(provider, mode) {
+  return (RATIO_OPTIONS[provider] || RATIO_OPTIONS['ai-image'])[mode];
+}
+
+export function buildWorkflowArgs(mode, form, modes) {
   const workflow_id = WORKFLOWS[mode];
-  if (!workflow_id || !getModelOptions(provider, mode, readVisibleModels()).some(o => o.value === form.model)) {
+  if (!workflow_id || !modes[mode]?.includes(form.model)) {
     throw new Error('不支持的模式或模型');
   }
+  const options = resolutionsFor(form.model);
+  const size = normalizeResolution(form.resolution);
   const input = {
-    plugin: provider === 'jimeng' ? 'jimeng' : form.model.startsWith('gemini-') ? 'gemini' : 'openai',
     model: form.model,
     prompt: form.negativePrompt ? form.prompt + '\n\n请避免：' + form.negativePrompt : form.prompt,
     aspect: form.ratio || '1:1',
-    size: normalizeResolution(form.resolution),
+    size: options.some(o => o.value === size) ? size : options[0].value,
   };
   if (mode === 'image_to_image') {
     // edit_image 的上传子工作流接收服务器路径或远程 URL 字符串。

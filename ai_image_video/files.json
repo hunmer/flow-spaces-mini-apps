@@ -13,12 +13,12 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "8a79ac5d89abc6a531c7fc173f3ab80b",
-  "updatedAt": "2026-12-24T07:41:58.517Z",
+  "md5": "e92a9cae80cafedfc0dc4694ba8208a0",
+  "updatedAt": "2026-12-24T09:10:01.346Z",
   "files": [
     {
       "path": "agents.json",
-      "md5": "c70b3b0092451485664294aedd8ff89c"
+      "md5": "8d51adf77b665c64fd6a2d015d7623d7"
     },
     {
       "path": "cover.jpg",
@@ -26,7 +26,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "442c3deb11c1e34a45b08b668503a1e9"
+      "md5": "78a6a214bd8ace3c1c83a885d7701951"
     },
     {
       "path": "icon.png",
@@ -34,19 +34,19 @@
     },
     {
       "path": "manifest.json",
-      "md5": "be422cd644cb323c74c883883134b678"
+      "md5": "7c7024a84751e0d616dbd2a9a9220fb9"
     },
     {
       "path": "README.md",
-      "md5": "e2242992a7a00ff648c070f4a42cca0b"
+      "md5": "ce317f644365708fbb4fccc2620ff007"
     },
     {
       "path": "src/api.js",
-      "md5": "b1489e3e83f19b95b2fe13476653b333"
+      "md5": "372bb5a941c9757b459d601668521bd4"
     },
     {
       "path": "src/CLAUDE.md",
-      "md5": "e55e2f6e49ad9eff1bd81989861b0094"
+      "md5": "566abaf4b69bdcd2bf2a2ba77fbd6b1b"
     },
     {
       "path": "src/components/ClipboardImportDialog.jsx",
@@ -58,19 +58,19 @@
     },
     {
       "path": "src/components/LeftPanel.jsx",
-      "md5": "fb06e4fb387688ca9cb8105a3e8a2e72"
+      "md5": "3ea82722bf07f11b48aa71360b2e57c6"
     },
     {
       "path": "src/components/RightPanel.jsx",
-      "md5": "ecda47e5466989c337e168381712bfc3"
+      "md5": "ae5f307dcf9b41307f4776b0ce3cf567"
     },
     {
       "path": "src/components/SettingsDialog.jsx",
-      "md5": "d0ac94495b293cccb12c7372088e7af4"
+      "md5": "2cda5aa88e30afb1c03a9a46fcb26c3a"
     },
     {
       "path": "src/hooks/useGeneration.js",
-      "md5": "514265e4df627be4f9b2c0d45d50960b"
+      "md5": "5e22bfccd98da26c544f2a700f02babb"
     },
     {
       "path": "src/hooks/useHistory.js",
@@ -82,7 +82,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "c446668cf7487af43d1118b6b8a1b29b"
+      "md5": "bbc06c1b86157eac6bf83dfe7a4ade40"
     },
     {
       "path": "src/services/history.js",
@@ -94,15 +94,15 @@
     },
     {
       "path": "src/tools.js",
-      "md5": "3f4d4f970f34b9da1628b7503c5fd212"
+      "md5": "c54f063c512f18020f171eb45916c178"
     },
     {
       "path": "src/utils/clipboard.js",
-      "md5": "6a91b6a286da3b15da109751f23302d1"
+      "md5": "7a682369bbe9a2154bc1d48425d9878f"
     },
     {
       "path": "src/utils/providers.js",
-      "md5": "544883e8d07f54aedec0963dbf0a67c1"
+      "md5": "a2fa796a25927e91755064b265585100"
     }
   ]
 }

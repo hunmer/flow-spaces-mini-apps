@@ -1,15 +1,26 @@
 import { useEffect, useState } from 'react';
-import { ALL_MODELS, isBuiltinModel } from '../utils/providers';
+import { MODES } from '../utils/providers';
 import useUI from '../hooks/useUI';
 
-export default function SettingsDialog({ open, onOpenChange, visibleModels, onModelsChange, creatorName, onCreatorChange }) {
+export default function SettingsDialog({ modelsByMode, refreshModels, modelError, open, onOpenChange, visibleModels, onModelsChange, creatorName, onCreatorChange }) {
   const UI = useUI();
   const firstVisit = !creatorName;
   const [name, setName] = useState(creatorName);
   const [notify, setNotify] = useState(false);
   const [models, setModels] = useState(visibleModels);
   const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open || firstVisit) return;
+    let active = true;
+    setSearch('');
+    setRefreshing(true);
+    refreshModels().finally(() => { if (active) setRefreshing(false); });
+    return () => { active = false; };
+  }, [open, firstVisit, refreshModels]);
 
   useEffect(() => {
     if (!open) return;
@@ -17,18 +28,20 @@ export default function SettingsDialog({ open, onOpenChange, visibleModels, onMo
     setName(creatorName);
     if (firstVisit) return;
     setNotify(!!window.AgentSpaces?.getUserSetting?.('notification', 'enabled', false));
-    setModels(visibleModels);
-  }, [open, visibleModels, creatorName, firstVisit]);
+  }, [open, creatorName, firstVisit]);
+
+  useEffect(() => { setModels(visibleModels); }, [open, visibleModels]);
 
   if (!UI) return null;
 
   const {
     Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
-    Button, Input, Label, Switch, TagInput,
+    Button, Input, Label, Switch,
   } = UI;
 
-  const customModels = models.filter(id => !isBuiltinModel(id));
-  const disabled = saving || !name.trim() || (!firstVisit && !models.length);
+  const options = [...new Set(Object.values(modelsByMode || {}).flat())];
+  const filtered = options.filter(id => id.toLowerCase().includes(search.trim().toLowerCase()));
+  const disabled = saving || !name.trim() || (!firstVisit && (refreshing || !models.length || !!modelError));
   const handleSave = () => {
     if (disabled) return;
     setSaving(true);
@@ -79,29 +92,26 @@ export default function SettingsDialog({ open, onOpenChange, visibleModels, onMo
 
             <div style={styles.section}>
               <Label style={styles.label}>展示模型（至少选择一个）</Label>
-              {ALL_MODELS.map(({ value, label }) => (
-                <div key={value} style={styles.modelRow}>
-                  <span>{label}</span>
-                  <Switch
-                    aria-label={label}
-                    checked={models.includes(value)}
-                    isDisabled={models.length === 1 && models.includes(value)}
-                    onCheckedChange={(checked) => setModels((prev) =>
-                      checked ? [...prev, value] : prev.filter((id) => id !== value)
-                    )}
-                  />
-                </div>
-              ))}
-            </div>
-            <div style={styles.section}>
-              <Label style={styles.label}>自定义模型</Label>
-              <TagInput
-                value={customModels}
-                placeholder="输入模型 ID，按回车添加"
-                addLabel="添加"
-                onChange={tags => setModels(prev => [...new Set([...prev.filter(isBuiltinModel), ...tags])])}
-              />
-              <p style={styles.hint}>自定义模型使用 AI 图片生成与编辑服务。点击标签可修改模型 ID。</p>
+              {modelError && <div role="alert">{modelError} <Button variant="ghost" onClick={refreshModels}>重试</Button></div>}
+              <Input aria-label="搜索模型" placeholder="搜索插件或模型" value={search} onChange={e => setSearch(e.target.value)} />
+              <div style={styles.options}>
+                {refreshing ? <p>正在读取工作流模型…</p> : filtered.map(value => (
+                  <div key={value} style={styles.modelRow}>
+                    <span>{value}
+                      <small style={styles.hint}> {MODES.filter(m => modelsByMode[m.id].includes(value)).map(m => m.label).join(' / ')}</small>
+                    </span>
+                    <Switch
+                      aria-label={value}
+                      checked={models.includes(value)}
+                      isDisabled={models.length === 1 && models.includes(value)}
+                      onCheckedChange={(checked) => setModels((prev) =>
+                        checked ? [...prev, value] : prev.filter((id) => id !== value)
+                      )}
+                    />
+                  </div>
+                ))}
+                {!refreshing && !modelError && !filtered.length && <p>没有匹配的模型</p>}
+              </div>
             </div>
           </>
         )}
@@ -135,9 +145,13 @@ const styles = {
     fontSize: '13px',
     fontWeight: 600,
   },
+  options: { maxHeight: '36vh', overflowY: 'auto' },
   modelRow: {
+    padding: '5px 0',
     display: 'flex',
     justifyContent: 'space-between',
+    overflowWrap: 'anywhere',
+    gap: '8px',
     alignItems: 'center',
     fontSize: '13px',
   },

@@ -1,4 +1,4 @@
-import { getAvailableProviders, getModelOptions, RATIO_OPTIONS, normalizeResolution } from './providers.js';
+import { getModelOptions, resolveModel, ratiosFor, resolutionsFor, normalizeResolution } from './providers.js';
 
 export async function readClipboardText() {
   const desktop = window.electronAPI;
@@ -48,8 +48,7 @@ export function parseImport(text, { mode, model, ratio, visibleModels }) {
   }
   const rows = Array.isArray(data) ? data : data.items ?? data.prompts ?? [data];
   if (!Array.isArray(rows) || !rows.length) throw new Error('JSON 中没有可导入的提示词');
-  const models = getAvailableProviders(mode).flatMap(p =>
-    getModelOptions(p.id, mode, visibleModels).map(option => ({ ...option, provider: p.id })));
+  const models = getModelOptions(visibleModels);
   const entries = rows.map((row, index) => {
     const fail = message => { throw new Error('第 ' + (index + 1) + ' 条：' + message); };
     if (typeof row === 'string') row = { prompt: row };
@@ -59,12 +58,12 @@ export function parseImport(text, { mode, model, ratio, visibleModels }) {
     if (row.mode != null && row.mode !== mode) fail('请切换到对应的创作模式后导入');
     const selected = row.provider && !row.model
       ? models.find(m => m.provider === row.provider && visibleModels.includes(m.value))
-      : models.find(m => m.value === (row.model ?? model) || m.label === row.model);
+      : models.find(m => m.value === resolveModel(visibleModels, row.model ?? model));
     if (!selected || !visibleModels.includes(selected.value)) fail('模型不可用，请检查模型名称或在设置中开启');
     entry.model = selected.value;
     entry.provider = selected.provider;
     if (row.provider != null && row.provider !== selected.provider) fail('提供商与模型不匹配');
-    const options = RATIO_OPTIONS[selected.provider][mode];
+    const options = ratiosFor(selected.provider, mode);
     const requestedRatio = row.ratio ?? row.aspectRatio ?? row.aspect_ratio;
     entry.ratio = requestedRatio ?? (options.some(o => o.value === ratio) ? ratio : options[0].value);
     if (!options.some(o => o.value === entry.ratio)) fail('不支持该图片比例');
@@ -79,8 +78,9 @@ export function parseImport(text, { mode, model, ratio, visibleModels }) {
       entry.n = Number(n);
     }
     if (row.resolution != null) {
-      if (!/^(?:[124]k|1024[x×]1024|2048[x×]2048|4096[x×]4096)$/i.test(row.resolution)) fail('分辨率应为 1k、2k 或 4k');
+      if (!/^(?:1\.5k|[124]k|1024[x×]1024|2048[x×]2048|4096[x×]4096)$/i.test(row.resolution)) fail('分辨率应为 1k、1.5k、2k 或 4k');
       entry.resolution = normalizeResolution(row.resolution);
+      if (!resolutionsFor(entry.model).some(o => o.value === entry.resolution)) fail('该模型不支持此分辨率');
     }
     return entry;
   });

@@ -1,13 +1,11 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import {
   MODES,
-  PROVIDERS,
-  RATIO_OPTIONS,
-  RESOLUTION_OPTIONS,
+  ratiosFor,
+  resolutionsFor,
   normalizeResolution,
-  getAvailableProviders,
+  resolveModel,
   getModelOptions,
-  pickModel,
 } from '../utils/providers';
 import useUI from '../hooks/useUI';
 import { looksLikeJson, parseImport, readClipboardText } from '../utils/clipboard';
@@ -83,24 +81,12 @@ function makeRemoteFile(url, name) {
   ];
 }
 
-/** 查找某模式下模型所属的提供商（模型 id 全局唯一） */
-function findModelProvider(modeId, modelValue, visibleModels) {
-  for (const p of PROVIDERS) {
-    if (!p.supportedModes.includes(modeId)) continue;
-    if (getModelOptions(p.id, modeId, visibleModels).some((o) => o.value === modelValue)) return p.id;
-  }
-  return null;
-}
-
 function readInitialForm(visibleModels, mode) {
   const saved = window.AgentSpaces?.getUserSetting?.('submissions', mode, null)
     || window.AgentSpaces?.getUserSetting?.('lastSubmission');
   const form = saved?.mode === mode ? saved.formData || {} : {};
-  const models = getAvailableProviders(mode).flatMap(({ id }) => getModelOptions(id, mode, visibleModels))
-    .filter(({ value }) => visibleModels.includes(value));
-  const model = pickModel(models, form.model);
-  const provider = findModelProvider(mode, model, visibleModels) || 'jimeng';
-  const ratios = RATIO_OPTIONS[provider][mode];
+  const model = resolveModel(visibleModels, form.model) || visibleModels[0] || '';
+  const ratios = ratiosFor(model.split('+')[0], mode);
   const images = mode === 'image_to_image' && Array.isArray(form.imageUrls)
     ? form.imageUrls.slice(0, 4).flatMap((url, i) => {
         if (!url) return [];
@@ -110,7 +96,7 @@ function readInitialForm(visibleModels, mode) {
       })
     : [];
   return {
-    mode, provider, model, images,
+    mode, model, images,
     title: form.title || '',
     prompt: form.prompt || '',
     negativePrompt: form.negativePrompt || '',
@@ -120,7 +106,7 @@ function readInitialForm(visibleModels, mode) {
   };
 }
 
-export default function LeftPanel({ preset, onReady, ...props }) {
+export default function LeftPanel({ preset, onReady, modelsByMode, visibleModels, ...props }) {
   const [mode, setMode] = useState(() => {
     const host = window.AgentSpaces;
     const last = host?.getUserSetting?.('lastMode') || host?.getUserSetting?.('lastSubmission')?.mode;
@@ -137,6 +123,7 @@ export default function LeftPanel({ preset, onReady, ...props }) {
   useEffect(() => {
     onReady?.({
       switchMode,
+      getMode: () => active.current,
       applyFormPatch: patch => forms.current[active.current]?.applyFormPatch(patch),
       submit: () => forms.current[active.current]?.submit(),
     });
@@ -154,14 +141,14 @@ export default function LeftPanel({ preset, onReady, ...props }) {
 
   // 两个组件各自保留表单、上传和导入状态，只渲染当前模式。
   return MODES.map(({ id }) => (
-    <ModeForm key={id} {...props} mode={id} active={mode === id} forms={forms} switchMode={switchMode} />
+    <ModeForm key={id} {...props} mode={id} active={mode === id} forms={forms} switchMode={switchMode}
+      visibleModels={visibleModels.filter(value => modelsByMode[id].includes(value))} />
   ));
 }
 
 function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, error, visibleModels }) {
   const UI = useUI();
   const [initial] = useState(() => readInitialForm(visibleModels, mode));
-  const [provider, setProvider] = useState(initial.provider);
   const [title, setTitle] = useState(initial.title);
   const [prompt, setPrompt] = useState(initial.prompt);
   const [negativePrompt, setNegativePrompt] = useState(initial.negativePrompt);
@@ -169,44 +156,30 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
   const [ratio, setRatio] = useState(initial.ratio);
   const [resolution, setResolution] = useState(initial.resolution);
   const [n, setN] = useState(initial.n);
-  const [model, setModel] = useState(initial.model);
+  const [selectedModel, setModel] = useState(initial.model);
   const [submittingUpload, setSubmittingUpload] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [importDraft, setImportDraft] = useState(null);
   const submitRef = useRef(() => {});
 
-  // 当前模式下所有提供商的模型并集（选模型自动联动提供商）
-  const modelItems = getAvailableProviders(mode).flatMap((p) =>
-    getModelOptions(p.id, mode, visibleModels).map((o) => ({ ...o, provider: p.id })),
-  ).filter(({ value }) => visibleModels.includes(value));
-  const ratioOptions = RATIO_OPTIONS[provider]?.[mode] || [];
-  const resolutionOptions = RESOLUTION_OPTIONS[provider]?.[mode] || [];
+  const modelItems = getModelOptions(visibleModels);
+  const model = visibleModels.includes(selectedModel) ? selectedModel : visibleModels[0] || '';
+  const provider = model.split('+')[0];
+  const ratioOptions = ratiosFor(provider, mode);
+  const resolutionOptions = resolutionsFor(model);
+  const selectedResolution = resolutionOptions.some(o => o.value === resolution) ? resolution : resolutionOptions[0].value;
 
   const applyFormPatch = useCallback((patch) => {
     if (!patch || typeof patch !== 'object') return;
     if (typeof patch.prompt === 'string') setPrompt(patch.prompt);
     if (typeof patch.negativePrompt === 'string') setNegativePrompt(patch.negativePrompt);
-    const available = getAvailableProviders(mode);
-    const requested = findModelProvider(mode, patch.model, visibleModels)
-      || available.find(p => p.id === patch.provider)?.id;
-    if (requested) {
-      setProvider(requested);
-      const models = getModelOptions(requested, mode, visibleModels).filter(o => visibleModels.includes(o.value));
-      setModel(pickModel(models, patch.model));
-      const ratios = RATIO_OPTIONS[requested][mode];
-      setRatio(prev => ratios.some(o => o.value === prev) ? prev : ratios[0].value);
-    }
-    if (RATIO_OPTIONS[requested || provider]?.[mode]?.some(option => option.value === patch.ratio)) setRatio(patch.ratio);
+    const requested = resolveModel(visibleModels, patch.model);
+    if (requested) setModel(requested);
+    const ratios = ratiosFor(requested?.split('+')[0] || provider, mode);
+    setRatio(prev => [patch.ratio, prev].find(r => ratios.some(o => o.value === r)) || ratios[0].value);
     if (typeof patch.resolution === 'string') setResolution(normalizeResolution(patch.resolution));
     if (Number.isInteger(patch.n) && patch.n >= 0 && patch.n <= 10) setN(patch.n);
   }, [mode, provider, visibleModels]);
-
-  const fallbackModel = pickModel(modelItems);
-  useEffect(() => {
-    if (!visibleModels.includes(model) && fallbackModel) {
-      applyFormPatch({ model: fallbackModel });
-    }
-  }, [visibleModels, model, fallbackModel, applyFormPatch]);
 
   useEffect(() => {
     forms.current[mode] = {
@@ -214,7 +187,6 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
       submit: () => submitRef.current(),
       useAsSource(source) {
         applyFormPatch({
-          provider: source.provider === 'openai' ? 'ai-image' : source.provider,
           model: source.model, ratio: source.ratio, prompt: source.prompt,
         });
         setTitle(source.title || '');
@@ -255,7 +227,7 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
           imagePaths,
           model,
           ratio,
-          resolution,
+          resolution: selectedResolution,
           n,
           ...fields,
         });
@@ -315,7 +287,6 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
 
   const runningTasks = taskQueue.filter(t => t.status === 'running');
   const runningCount = runningTasks.length;
-  const providerName = (id) => PROVIDERS.find(p => p.id === id)?.name || id;
   const maxImageFiles = 4;
   const canBatchGenerate = !submittingUpload && !filesUploading && !hasUploadError && provider && (
     mode === 'text_to_image' || imageFiles.length > 0
@@ -333,10 +304,13 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
         </TabsList>
       </Tabs>
 
+      {!modelItems.length && <p>请在设置中启用当前模式的模型</p>}
       {modelItems.length > 0 && (
         <div>
-          <Label style={styles.fieldLabel}>模型（选择后自动切换提供商，当前：{providerName(provider)}）</Label>
-          <RadioList options={modelItems} value={model} onChange={value => applyFormPatch({ model: value })} />
+          <Label style={styles.fieldLabel}>模型</Label>
+          <div style={{ maxHeight: '24vh', overflowY: 'auto' }}>
+            <RadioList options={modelItems} value={model} onChange={value => applyFormPatch({ model: value })} />
+          </div>
         </div>
       )}
 
@@ -415,11 +389,11 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
           {resolutionOptions.length > 0 && (
             <div>
               <Label style={styles.fieldLabel}>分辨率</Label>
-              <RadioList options={resolutionOptions} value={resolution} onChange={setResolution} />
+              <RadioList options={resolutionOptions} value={selectedResolution} onChange={setResolution} />
             </div>
           )}
 
-          {provider === 'ai-image' && (
+          {['openai', 'gemini'].includes(provider) && (
             <div>
               <Label style={styles.fieldLabel}>生成数量: {n}{n === 0 && '（接口默认）'}</Label>
               <Slider className="w-full" thumbLabel="生成数量" value={n} onValueChange={setN} min={0} max={10} minValue={0} maxValue={10} step={1} />
@@ -466,7 +440,7 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
                 >
                   <div style={styles.taskHeader}>
                     <span style={styles.taskTitle}>
-                      {task.modeLabel || task.mode} · {providerName(task.provider)}
+                      {task.modeLabel || task.mode} · {task.provider}
                     </span>
                     {task.status === 'running' && <Loader style={styles.taskLoader} />}
                     {task.status === 'completed' && <span style={styles.doneText}>✓</span>}

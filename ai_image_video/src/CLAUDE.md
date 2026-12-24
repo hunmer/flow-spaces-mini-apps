@@ -17,7 +17,7 @@ AI 绘图创作工具，支持两种模式：文生图、图生图。左侧为�
 - components/SettingsDialog.jsx — 创作者、通知、展示模型设置
 - `hooks/useUI.js` — 安全访问 `window.AgentSpacesUI` 的 Hook（轮询等待异步注入完成）
 - `hooks/useGeneration.js` — 生成逻辑：任务队列管理(taskQueue)、执行工作流、保存生成结果。loading/progress 从 taskQueue 派生，支持并发提交，已完成/失败任务自动清理
-- `utils/providers.js` — 提供商配置、模型选项(MODEL_OPTIONS)、模式/工具映射、参数构建、结果解析
+- `utils/providers.js` — 提供商配置、工作流模型读取、模式/工具映射、参数构建、结果解析
 
 ## Key Design Decisions
 
@@ -37,8 +37,7 @@ AI 绘图创作工具，支持两种模式：文生图、图生图。左侧为�
 - **结果解析**：parseWorkflowResult 跳过未执行分支，仅提取结束节点的 result。
 - **文件上传**: 使用 `window.AgentSpacesUI.FileUpload` 组件替代手动 URL 输入，支持拖拽/点击上传本地图片。本地文件先由宿主落盘。图生图模式均限 4 张
 - **ResizablePanel 尺寸**: 使用百分比字符串 `"32%"` 而非数字 `32`（数字被解释为 px）
-- **模型-提供商联动**: 不再单独选择提供商；模型 radio list 展示当前模式下所有可用提供商的模型并集（`modelItems` flatMap 自 `getAvailableProviders(mode)`），选中模型经 `findModelProvider` 反查提供商并自动切换（切换模型同步重置失效的比例；`applyFormPatch` 收到 `model` 时同样联动，agent 用 `set_form` 只发 model 即可）。两种模式独立记录模型
-- **模型选择**: 每个提供商×模式组合有不同的模型可选（`MODEL_OPTIONS` 映射）。`getModelOptions` 和 `getDefaultModel` 提供查询能力。当前精简清单：jimeng = Seedream 5.5/5.0/4.6（id `jimeng-5.5/5.0/4.6`，5.5 为新增 id，默认第一个），ai-image = `gpt-image-2.6/2.5、gemini-nano-banana-3`（去掉 sunburst/flare 变体与 dall-e）；阿里云提供商（含千问图像/万相模型）已整体移除
+- **模型选择** 通过 list_workflows 读取两个开始节点的 model 选项。设置页展示并集，生成页按模式和本机偏好过滤，调用时只传完整的 model（插件名+模型名）。
 - **左侧栏固定布局**: Tabs 固定顶部，错误提示+生成按钮固定底部（`flexShrink: 0`），仅中间表单区域使用 `ScrollArea` 滚动。外层 div 设置 `overflow: hidden` 防止溢出
 - **并发提交**: 提交按钮始终为正常状态（无 loading 变化），`canGenerate` 不包含 `!loading` 条件，用户可连续发起多个生成任务
 - **任务队列**: `useGeneration` 维护 `taskQueue` 数组追踪并发任务，每个任务有独立状态（running/completed/failed）。`loading` 和 `progress` 从 taskQueue 派生。已完成/失败任务 3 秒后自动清理
@@ -86,12 +85,11 @@ agent **不直接调用插件生成**，而是通过 broadcast 指挥前端走�
 
 ### 典型 agent 流程
 
-- **文生图**：`switch_mode('text_to_image')` → `set_form({ prompt, provider, model })` → `trigger_generate()`
+- **文生图**：`switch_mode('text_to_image')` → `set_form({ prompt, model })` → `trigger_generate()`
 - **改图**：`get_generation_history` 找候选 → `use_as_source({ mode: 'image_to_image', sourceId })` → `set_form({ prompt })` → `trigger_generate()`
 
 ### 边界
 
 - agent toolcall 之间有 LLM 推理间隔，客户端有时间渲染；`trigger_generate` 用 `setTimeout(0)` 防御性等 setState 应用
-- `applyFormPatch` 中 `provider` 字段切换会自动重置 model（与 UI 行为一致）
 - `use_as_source` 校验源类型与目标模式匹配（图→图模式，视频→视频模式）
 - `get_generation_history` 按时间倒序返回，items[].id 可作为 `use_as_source` 的 sourceId

@@ -1,5 +1,5 @@
 import { useMemo, useCallback, useRef, useState, useEffect } from 'react';
-import { MODES, ALL_MODELS, RATIO_OPTIONS, parseWorkflowResult } from '../utils/providers';
+import { MODES, RATIO_OPTIONS, parseWorkflowResult } from '../utils/providers';
 import useHistory from '../hooks/useHistory';
 import useUI from '../hooks/useUI';
 import GenerationPlaceholder, { useTileAnimation } from './GenerationPlaceholders';
@@ -14,7 +14,6 @@ const FILTERS = [
   ['model', '模型'],
   ['date', '日期'],
 ];
-const MODEL_NAMES = new Map(ALL_MODELS.map(option => [option.value, option.label]));
 
 // 旧记录没有生成参数，图片加载后仅在本地推断比例。允许像素取整造成的小幅偏差。
 function imageRatio(width, height) {
@@ -30,7 +29,7 @@ function imageRatio(width, height) {
 
 function filterLabel(key, value) {
   if (!value) return '未记录';
-  return key === 'model' ? MODEL_NAMES.get(value) || value : value;
+  return value;
 }
 
 function ResultFilters({ options, filters, onChange, disabled, UI }) {
@@ -367,7 +366,7 @@ function MasonryGrid({ items, colCount, onImageSize, onMediaClick, onUseAsSource
   );
 }
 
-export default function RightPanel({ creatorName, onCreatorChange, taskQueue, retryTask, dismissTask, onClear, onDelete, onUseAsSource, visibleModels, onModelsChange }) {
+export default function RightPanel({ modelsByMode, refreshModels, modelError, creatorName, onCreatorChange, taskQueue, retryTask, dismissTask, onClear, onDelete, onUseAsSource, visibleModels, onModelsChange }) {
   const UI = useUI();
   const containerRef = useRef(null);
   const colCount = useColumnCount(containerRef);
@@ -523,7 +522,8 @@ export default function RightPanel({ creatorName, onCreatorChange, taskQueue, re
         </div>
       )}
 
-      <SettingsDialog visibleModels={visibleModels} onModelsChange={onModelsChange}
+      <SettingsDialog modelsByMode={modelsByMode} refreshModels={refreshModels} modelError={modelError}
+        visibleModels={visibleModels} onModelsChange={onModelsChange}
         creatorName={creatorName} onCreatorChange={onCreatorChange}
         open={!creatorName || settingsOpen} onOpenChange={setSettingsOpen} />
     </div>

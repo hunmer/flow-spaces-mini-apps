@@ -12,8 +12,7 @@ export default [
         },
         provider: {
           type: 'string',
-          description: '按提供商过滤。可选值：jimeng / ai-image',
-          enum: ['jimeng', 'ai-image'],
+          description: '按提供商过滤',
         },
         limit: {
           type: 'number',
@@ -24,7 +23,7 @@ export default [
   },
   {
     name: 'get_capabilities',
-    description: '查询项目支持的创作模式与对应提供商。switch_mode / set_form 前应先调用，避免选择不支持的模式×提供商组合。',
+    description: '查询各创作模式已启用的工作流模型，返回可直接用于 set_form 的 model 值。',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -47,23 +46,18 @@ export default [
   },
   {
     name: 'set_form',
-    description: '设置左侧表单字段（不立即提交）。文生图模式至少要设 prompt；图生图还需先 use_as_source 提供输入源。切换 provider 后前端会自动重置 model，建议先 set_form({ provider }) 再 set_form({ model })。',
+    description: '设置左侧表单字段（不立即提交）。文生图模式至少要设 prompt；图生图还需先 use_as_source 提供输入源。使用 get_capabilities 返回的完整 model 值。',
     inputSchema: {
       type: 'object',
       properties: {
         prompt: { type: 'string', description: '正向提示词。所有模式必填。' },
         negativePrompt: { type: 'string', description: '反向提示词，排除不想出现的内容。' },
-        provider: {
-          type: 'string',
-          description: '提供商 id',
-          enum: ['jimeng', 'ai-image'],
-        },
         model: {
           type: 'string',
-          description: '模型 id，不同 provider×mode 组合支持不同模型。可用 get_capabilities 查询或交由前端默认值。',
+          description: '插件名+模型名，例如 imgapi+gpt-image-2.6。',
         },
         ratio: { type: 'string', description: '图片比例，如 1:1、16:9、9:16。' },
-        resolution: { type: 'string', enum: ['1k', '2k', '4k'], description: '即梦文生图和图生图分辨率，默认 2k。' },
+        resolution: { type: 'string', enum: ['1k', '1.5k', '2k', '4k'], description: '按模型选择分辨率。' },
         n: { type: 'integer', minimum: 0, maximum: 10, description: 'ai-image 生成数量，0–10，0 使用接口默认值。' },
       },
     },

@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { readVisibleModels } from './utils/providers';
+import { loadWorkflowModels, readVisibleModels } from './utils/providers';
 import LeftPanel from './components/LeftPanel';
 import RightPanel from './components/RightPanel';
 import useGeneration from './hooks/useGeneration';
@@ -9,9 +9,27 @@ export default function App() {
   const UI = useUI();
   const [creatorName, setCreatorName] = useState(() =>
     String(window.AgentSpaces?.getUserSetting?.('creatorName') || '').trim());
+
+  const [modelsByMode, setModelsByMode] = useState(null);
+  const [visibleModels, setVisibleModels] = useState([]);
+  const [modelError, setModelError] = useState('');
+  const requestId = useRef(0);
+  const refreshModels = useCallback(async () => {
+    const id = ++requestId.current;
+    try {
+      const modes = await loadWorkflowModels();
+      if (id !== requestId.current) return;
+      setModelsByMode(modes);
+      setVisibleModels(readVisibleModels(modes));
+      setModelError('');
+    } catch (err) {
+      if (id === requestId.current) setModelError(err.message);
+    }
+  }, []);
+  useEffect(() => { if (UI) refreshModels(); }, [UI, refreshModels]);
+
   const { error, taskQueue, generate, retryTask, dismissTask, clearResults, removeResult } =
-    useGeneration(creatorName);
-  const [visibleModels, setVisibleModels] = useState(readVisibleModels);
+    useGeneration(creatorName, modelsByMode);
   const [preset, setPreset] = useState(null);
   const leftPanelApiRef = useRef(null);
 
@@ -77,7 +95,11 @@ export default function App() {
         }
         case 'miniApp.clientRequest': {
           // 服务端 toolcall 通过 ctx.requestClient 读取客户端状态
-          if (data?.type === 'history') {
+          if (data?.type === 'workflowModels') {
+            const models = Object.fromEntries(Object.entries(modelsByMode || {}).map(([mode, ids]) =>
+              [mode, ids.filter(id => visibleModels.includes(id))]));
+            AS.respondClientRequest(data.requestId, { models, mode: api?.getMode() });
+          } else if (data?.type === 'history') {
             const respond = AS.respondClientRequest;
             if (!respond) return;
             AS.invokeService('list_results', { offset: data.offset, limit: data.limit })
@@ -96,7 +118,7 @@ export default function App() {
     return () => {
       try { unsubscribe(); } catch {}
     };
-  }, [removeResult, clearResults]);
+  }, [removeResult, clearResults, modelsByMode, visibleModels]);
 
   if (!UI) return null;
 
@@ -112,14 +134,15 @@ export default function App() {
         <ResizablePanel id="left-form" defaultSize="32%" minSize="25%" maxSize="45%">
           <Card style={styles.leftCard}>
             <CardContent style={styles.leftContent}>
-              <LeftPanel
+              {modelsByMode ? <LeftPanel
+                modelsByMode={modelsByMode}
                 visibleModels={visibleModels}
                 onGenerate={generate}
                 taskQueue={taskQueue}
                 error={error}
                 preset={preset}
                 onReady={handleLeftPanelReady}
-              />
+              /> : modelError ? <div role="alert">{modelError} <button onClick={refreshModels}>重试</button></div> : <p>正在读取工作流模型…</p>}
             </CardContent>
           </Card>
         </ResizablePanel>
@@ -132,6 +155,9 @@ export default function App() {
           <Card style={styles.rightCard}>
             <CardContent style={styles.rightContent}>
               <RightPanel
+                modelsByMode={modelsByMode}
+                refreshModels={refreshModels}
+                modelError={modelError}
                 creatorName={creatorName}
                 onCreatorChange={setCreatorName}
                 visibleModels={visibleModels}
