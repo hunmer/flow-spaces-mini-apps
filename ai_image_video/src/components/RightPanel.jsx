@@ -3,6 +3,7 @@ import { MODES, RATIO_OPTIONS, parseWorkflowResult } from '../utils/providers';
 import useHistory from '../hooks/useHistory';
 import useUI from '../hooks/useUI';
 import GenerationPlaceholder, { useTileAnimation } from './GenerationPlaceholders';
+import BillingStats from './BillingStats';
 import SettingsDialog from './SettingsDialog';
 
 const COLUMN_WIDTH = 220;
@@ -463,6 +464,8 @@ export default function RightPanel({ modelsByMode, refreshModels, modelError, cr
           )}
         </div>
       </div>
+
+      {creatorName && <BillingStats key={creatorName} creatorName={creatorName} />}
 
       {hasContent && (
         <ResultFilters options={options} filters={filters} disabled={!!busy} onChange={changeFilters} UI={UI} />

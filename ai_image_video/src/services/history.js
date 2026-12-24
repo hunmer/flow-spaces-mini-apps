@@ -18,7 +18,90 @@ function matches(item, { filters, ratios }) {
   return KEYS.every(key => filters?.[key] == null || field(item, key, ratios) === filters[key]);
 }
 
+// ImgAPI 参考价（人民币分/张），https://www.imgapi.vip/pricing
+const PRICES = new Map(Object.entries({
+  'gpt-image-2.6': { '1k': 3 },
+  'gpt-image-2.6-flare': { '1k': 10, '2k': 12, '4k': 15 },
+  'gpt-image-2.6-sunburst': { '1k': 12, '2k': 15, '4k': 18 },
+  'gpt-image-2.5': { '1k': 3, '2k': 8, '4k': 12 },
+  'gpt-image-2.5-flare': { '1k': 10, '2k': 15, '4k': 17 },
+  'gpt-image-2.5-sunburst': { '1k': 12, '2k': 16, '4k': 18 },
+  'gpt-image-2': { '1k': 6, '2k': 10, '4k': 12 },
+  'nano-banana-3': { '1k': 8, '2k': 10, '4k': 12 },
+  'nano-banana-2.1': { '1k': 8, '2k': 10, '4k': 12 },
+  'nano-banana-2': { '1k': 6, '2k': 8, '4k': 10 },
+  'nano-banana-pro': { '1k': 12, '2k': 16, '4k': 20 },
+  'seedream-5.5': { '1k': 18, '2k': 25, '1.5k': 20 },
+  'seedream-5.0-pro': { '1k': 10, '2k': 12 },
+}));
+
+function price(model, resolution) {
+  const rates = PRICES.get(String(model).split('+').pop());
+  if (!rates) return null;
+  // 旧记录缺少分辨率，使用默认 2K，只有一档的模型使用 1K。
+  const size = resolution || (rates['2k'] ? '2k' : '1k');
+  const cents = rates[String(size).toLowerCase()];
+  return Number.isInteger(cents) ? cents : null;
+}
+
+const ARCHIVE_PATH = 'billing-archive.json';
+function counters() {
+  return { images: 0, costCents: 0, unpriced: 0, defaultSize: 0 };
+}
+
+function countImage(stats, item) {
+  const cents = item.costCents === undefined ? price(item.model, item.resolution) : item.costCents;
+  stats.images++;
+  if (cents == null) stats.unpriced++;
+  else {
+    stats.costCents += cents;
+    if (!item.resolution) stats.defaultSize++;
+  }
+}
+
+// 删除作品不冲销消费，仅保留每天各创作者的合计。
+function removeResults(ctx, remove) {
+  const archive = ctx.readConfig(ARCHIVE_PATH) || {};
+  const kept = readHistory(ctx).filter(item => {
+    if (!remove(item)) return true;
+    const name = item.creatorName?.trim();
+    if (name && item.type !== 'video') {
+      const key = JSON.stringify([name, field(item, 'date')]);
+      countImage(archive[key] ??= counters(), item);
+    }
+    return false;
+  });
+  ctx.writeConfig(ARCHIVE_PATH, archive);
+  ctx.writeConfig(HISTORY_PATH, kept);
+  return { ok: true };
+}
+
 export default {
+  get_billing_stats: ({ creatorName }, ctx) => {
+    const name = creatorName?.trim();
+    if (!name) throw new Error('请先设置创作者名称');
+    const now = new Date();
+    const date = field({ createdAt: now.toLocaleString('zh-CN') }, 'date');
+    const today = counters();
+    const total = counters();
+    for (const [key, counts] of Object.entries(ctx.readConfig(ARCHIVE_PATH) || {})) {
+      const [creator, day] = JSON.parse(key);
+      if (creator !== name) continue;
+      for (const metric of Object.keys(total)) {
+        total[metric] += counts[metric];
+        if (day === date) today[metric] += counts[metric];
+      }
+    }
+    for (const item of readHistory(ctx)) {
+      if (item.type === 'video' || item.creatorName?.trim() !== name) continue;
+      countImage(total, item);
+      if (field(item, 'date') === date) countImage(today, item);
+    }
+    for (const stats of [today, total]) stats.amount = '¥' + (stats.costCents / 100).toFixed(2);
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    return { today, total, date, refreshAfterMs: midnight - now };
+  },
+
   list_results: (query = {}, ctx) => {
     const rows = readHistory(ctx);
     const offset = Math.max(0, Math.trunc(query.offset) || 0);
@@ -50,21 +133,23 @@ export default {
 
   remove_images: ({ ids, ...query }, ctx) => {
     const selected = new Set(ids);
-    ctx.updateConfig(HISTORY_PATH, prev => (Array.isArray(prev) ? prev : []).filter(item =>
-      item.type === 'video' || !selected.has(item.id) || !matches(item, query)
-    ));
-    return { ok: true };
+    return removeResults(ctx, item =>
+      item.type !== 'video' && selected.has(item.id) && matches(item, query));
   },
 
   // 追加生成结果（按 url 去重）
-  // payload: { items: [{type, url}], mode, provider, prompt, title, creatorName, model, ratio, batchId, submittedAt }
-  add_results: ({ items, mode, provider, prompt, title, creatorName, model, ratio, batchId, submittedAt, imageIndex, imageCount }, ctx) => {
+  // payload: { items: [{type, url}], mode, provider, prompt, title, creatorName, model, ratio, resolution, batchId, submittedAt }
+  add_results: ({ items, mode, provider, prompt, title, creatorName, model, ratio, resolution, batchId, submittedAt, imageIndex, imageCount }, ctx) => {
     ctx.updateConfig(HISTORY_PATH, (prev) => {
       const list = Array.isArray(prev) ? prev : [];
       const existing = new Set(list.map((r) => r.url));
       const timestamp = Date.now();
       const fresh = (items || [])
-        .filter((item) => item && item.url && !existing.has(item.url))
+        .filter((item) => {
+          if (!item?.url || existing.has(item.url)) return false;
+          existing.add(item.url);
+          return true;
+        })
         .map((item, i, batch) => ({
           id: (batchId || timestamp) + '-' + i,
           batchId,
@@ -78,6 +163,7 @@ export default {
           creatorName,
           model,
           ratio,
+          ...(item.type !== 'video' && { resolution, costCents: price(model, resolution) }),
           prompt,
           ...(title && { title }),
           createdAt: new Date().toLocaleString('zh-CN'),
@@ -88,16 +174,7 @@ export default {
   },
 
   // 清空全部历史
-  clear_results: (_payload, ctx) => {
-    ctx.writeConfig(HISTORY_PATH, []);
-    return { ok: true };
-  },
+  clear_results: (_payload, ctx) => removeResults(ctx, () => true),
 
-  // 删除单条结果。payload: { id }
-  remove_result: ({ id }, ctx) => {
-    ctx.updateConfig(HISTORY_PATH, (prev) =>
-      (Array.isArray(prev) ? prev : []).filter((r) => r.id !== id),
-    );
-    return { ok: true };
-  },
+  remove_result: ({ id }, ctx) => removeResults(ctx, item => item.id === id),
 };

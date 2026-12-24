@@ -163,7 +163,7 @@ export default function useGeneration(creatorName, modelsByMode) {
       batchId: meta.batchId || data.taskId, submittedAt: meta.submittedAt,
       imageIndex: meta.imageIndex, imageCount: meta.imageCount,
       items, mode, provider: meta.provider, prompt: meta.prompt, title: meta.title,
-      creatorName: meta.creatorName, model: meta.model, ratio: meta.ratio,
+      creatorName: meta.creatorName, model: meta.model, ratio: meta.ratio, resolution: meta.resolution,
     });
   }, [failTask, saveResults]);
 
@@ -198,7 +198,7 @@ export default function useGeneration(creatorName, modelsByMode) {
       const args = buildWorkflowArgs(modeId, formData, modelsByMode);
       const result = await window.AgentSpaces.callPluginTool(
         '@flow-spaces/builtin', 'execute_workflow_sync', args,
-        { taskId, meta: { ...meta, workflowId: args.workflow_id } },
+        { taskId, meta: { ...meta, resolution: args.input.size, workflowId: args.workflow_id } },
       );
       // 白名单拦截等错误没有任务事件。成功结果仅由 taskFinished 落库。
       const { error } = parseWorkflowResult(result);
