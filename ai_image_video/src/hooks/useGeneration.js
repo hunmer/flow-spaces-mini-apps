@@ -7,7 +7,6 @@ const CONFIG_PATH = 'generation-history.json';
 const MODE_LABELS = {
   text_to_image: '文生图',
   image_to_image: '图生图',
-  image_edit: '图片编辑',
 };
 
 /**

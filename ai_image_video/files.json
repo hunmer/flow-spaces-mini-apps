@@ -5,7 +5,7 @@
   "icon": "📷",
   "iconUrl": "mini-app/ai_image_video/icon.png",
   "coverUrl": "mini-app/ai_image_video/cover.jpg",
-  "description": "AI 图像创作台：文生图/图生图/图片编辑一站式生成",
+  "description": "AI 图像创作台：文生图/图生图一站式生成",
   "version": "1.1.0",
   "tags": [
     "图像生成",
@@ -13,16 +13,12 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "8e97c3689676e79efddfb29d5ca11493",
-  "updatedAt": "2026-12-23T16:11:26.983Z",
+  "md5": "3c8a53a3a3f6bc6c299ee34a9389478e",
+  "updatedAt": "2026-12-24T02:57:29.123Z",
   "files": [
     {
-      "path": "README.md",
-      "md5": "112826ba498d3ea42ad6fe2afff0a58e"
-    },
-    {
       "path": "agents.json",
-      "md5": "3e1664fd890abf925cb5db2f107d3de5"
+      "md5": "508eff55ddb712679a67e26c2669d2a4"
     },
     {
       "path": "cover.jpg",
@@ -30,7 +26,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "546dbd0f5d1d66167ea4959e24b73112"
+      "md5": "45c3d99a83b3969950b8dd12ee239165"
     },
     {
       "path": "icon.png",
@@ -38,15 +34,19 @@
     },
     {
       "path": "manifest.json",
-      "md5": "882e803b0a8edfe77d6cf268b475d7ee"
+      "md5": "07e487d115ab2c8debebc7c977601e4e"
     },
     {
-      "path": "src/CLAUDE.md",
-      "md5": "94293ec69fec7aaa7c6fec53f25d8550"
+      "path": "README.md",
+      "md5": "2a49f7a6b5eafc62375387d7eee58a83"
     },
     {
       "path": "src/api.js",
-      "md5": "afcbe6884e26c2876edccca0594c6243"
+      "md5": "edf9aa612a450f608266a5b2084a1e15"
+    },
+    {
+      "path": "src/CLAUDE.md",
+      "md5": "f4503e50109c808b686b7273b086942a"
     },
     {
       "path": "src/components/ClipboardImportDialog.jsx",
@@ -54,19 +54,19 @@
     },
     {
       "path": "src/components/LeftPanel.jsx",
-      "md5": "7f419f4799c937949172fd62d454fb76"
+      "md5": "5e34cc738bad73da26b6a90aa266d276"
     },
     {
       "path": "src/components/RightPanel.jsx",
-      "md5": "a433169a09351bc29de5ce29cc5a6a93"
+      "md5": "2e5585cc2669e8ca879f333d56609086"
     },
     {
       "path": "src/components/UploadSettingsDialog.jsx",
-      "md5": "d7cdb0d4b6d7338f0f47ee9bd4475d7e"
+      "md5": "dcc80ffbeb567e66f190ce5c2a9f77eb"
     },
     {
       "path": "src/hooks/useGeneration.js",
-      "md5": "58f49ba51a49b7176293fea29ff564df"
+      "md5": "563c41f9b5ba04e0b4837a3451997490"
     },
     {
       "path": "src/hooks/useUI.js",
@@ -74,7 +74,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "85af2933b9e2c80fab3253297fa9486f"
+      "md5": "b15675336271a6bf2b7c563d3d3c77fa"
     },
     {
       "path": "src/services/history.js",
@@ -86,11 +86,11 @@
     },
     {
       "path": "src/tools.js",
-      "md5": "8f721a975c566a9b1599ad6bbf91e85c"
+      "md5": "8609956927db88310c29f60d29d05b1e"
     },
     {
       "path": "src/utils/providers.js",
-      "md5": "22d13e09d15eb234439e41b57caad431"
+      "md5": "3267d4e7e67c5575abdb3e2652e2e32a"
     },
     {
       "path": "src/utils/upload.js",

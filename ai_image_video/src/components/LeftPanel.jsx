@@ -73,8 +73,6 @@ function isAbsoluteLocalPath(path) {
   return /^[A-Za-z]:[\\/]/.test(path || '') || String(path || '').startsWith('/');
 }
 
-const IMAGE_INPUT_MODES = new Set(['image_to_image', 'image_edit']);
-
 /** 构造远程 URL 的 FileUpload value（图片）。提交时直接当公网 URL 用，不触发本地落盘或云存储转存。 */
 function makeRemoteFile(url, name) {
   return [
@@ -94,7 +92,7 @@ function findModelProvider(modeId, modelValue) {
   return null;
 }
 
-export default function LeftPanel({ onGenerate, taskQueue, error, preset, onReady }) {
+export default function LeftPanel({ onGenerate, taskQueue, error, preset, onReady, visibleModels }) {
   const UI = useUI();
   const [mode, setMode] = useState('text_to_image');
   const [provider, setProvider] = useState('jimeng');
@@ -126,7 +124,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
   // 当前模式下所有提供商的模型并集（选模型自动联动提供商）
   const modelItems = getAvailableProviders(mode).flatMap((p) =>
     getModelOptions(p.id, mode).map((o) => ({ ...o, provider: p.id })),
-  );
+  ).filter(({ value }) => visibleModels.includes(value));
   const sizeOptions = SIZE_OPTIONS[provider]?.[mode] || [];
   const resolutionOptions = RESOLUTION_OPTIONS[provider]?.[mode] || [];
   const isSizeMode = provider === 'openai';
@@ -199,10 +197,17 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     if (typeof patch.ratio === 'string') setRatio(patch.ratio);
     if (typeof patch.resolution === 'string') setResolution(patch.resolution);
     if (patch.sampleStrength != null) setSampleStrength(Number(patch.sampleStrength));
-    if (patch.n != null) setN(Number(patch.n));
+    if (Number.isInteger(patch.n) && patch.n >= 0 && patch.n <= 10) setN(patch.n);
     if (typeof patch.quality === 'string') setQuality(patch.quality);
     if (typeof patch.outputFormat === 'string') setOutputFormat(patch.outputFormat);
   }, []);
+
+  const fallbackModel = (modelItems.find((item) => item.provider === provider) || modelItems[0])?.value;
+  useEffect(() => {
+    if (!visibleModels.includes(model) && fallbackModel) {
+      applyFormPatch({ model: fallbackModel });
+    }
+  }, [visibleModels, model, fallbackModel, applyFormPatch]);
 
   /** 切换模式（来自 agent switch_mode 广播） */
   const applySwitchMode = useCallback((targetMode) => {
@@ -212,6 +217,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
 
   /** 用远程 URL 源预填输入（来自 agent use_as_source 广播或右侧二次创作） */
   const applyUseAsSource = useCallback((source, targetMode) => {
+    if (!MODES.some((item) => item.id === targetMode)) return;
     const available = getAvailableProviders(targetMode);
     const targetProvider =
       (source.provider && available.find((p) => p.id === source.provider)?.id) ||
@@ -232,7 +238,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     }
 
     setImageFiles([]);
-    if (source.type === 'image' && IMAGE_INPUT_MODES.has(targetMode)) {
+    if (source.type === 'image' && targetMode === 'image_to_image') {
       setImageFiles(makeRemoteFile(source.url, '来源图片'));
     }
   }, []);
@@ -352,8 +358,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
   const hasUploadError = allFiles.some((item) => item.file?.uploadError);
   const canGenerate = !submittingUpload && !filesUploading && !hasUploadError && provider && (
     (mode === 'text_to_image' && prompt.trim()) ||
-    (mode === 'image_to_image' && prompt.trim() && imageFiles.length > 0) ||
-    (mode === 'image_edit' && prompt.trim() && imageFiles.length > 0)
+    (mode === 'image_to_image' && prompt.trim() && imageFiles.length > 0)
   );
 
   const runningTasks = taskQueue.filter(t => t.status === 'running');
@@ -400,7 +405,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
 
       <ScrollArea style={{ flex: 1, minHeight: 0 }}>
         <div style={styles.formBody}>
-          {(mode === 'image_to_image' || mode === 'image_edit') && (
+          {mode === 'image_to_image' && (
             <UploadField
               UI={UI}
               label={`图片（最多${maxImageFiles}张） *`}
@@ -415,7 +420,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
           <div>
             <div style={styles.promptLabelRow}>
               <Label style={styles.promptLabel}>
-              {mode === 'image_edit' ? '编辑指令 *' : '提示词 *'}
+              提示词 *
               </Label>
               <button
                 type="button"
@@ -484,8 +489,8 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
 
           {provider === 'openai' && (
             <div>
-              <Label style={styles.fieldLabel}>生成数量: {n}</Label>
-              <Slider className="w-full" value={[n]} onValueChange={([v]) => setN(v)} min={1} max={10} step={1} />
+              <Label style={styles.fieldLabel}>生成数量: {n}{n === 0 && '（接口默认）'}</Label>
+              <Slider className="w-full" thumbLabel="生成数量" value={n} onValueChange={setN} min={0} max={10} minValue={0} maxValue={10} step={1} />
             </div>
           )}
 
@@ -649,8 +654,7 @@ function RadioList({ options, value, onChange }) {
 
 function getPromptPlaceholder(mode) {
   if (mode === 'text_to_image') return '描述你想生成的图片...';
-  if (mode === 'image_to_image') return '描述生成方向...';
-  return '描述编辑操作，如：将背景改为星空、移除图中的汽车...';
+  return '描述生成方向或修改要求，如将背景改为星空...';
 }
 
 const styles = {
@@ -665,7 +669,7 @@ const styles = {
     width: '100%',
     height: 'auto',
     display: 'grid',
-    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
     gap: '4px',
   },
   tabTrigger: {

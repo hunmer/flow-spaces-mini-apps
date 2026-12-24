@@ -7,8 +7,8 @@ export default [
       properties: {
         mode: {
           type: 'string',
-          description: '按模式过滤。可选值：text_to_image / image_to_image / image_edit',
-          enum: ['text_to_image', 'image_to_image', 'image_edit'],
+          description: '按模式过滤。可选值：text_to_image / image_to_image',
+          enum: ['text_to_image', 'image_to_image'],
         },
         provider: {
           type: 'string',
@@ -32,14 +32,14 @@ export default [
   },
   {
     name: 'switch_mode',
-    description: '切换左侧面板的创作模式。切换后前端会自动联动可用提供商并重置默认模型。注意：图生图/图片编辑需要图片输入，切换到这些模式后必须再用 use_as_source 预填输入源。',
+    description: '切换左侧面板的创作模式。切换后前端会自动联动可用提供商并重置默认模型。注意：图生图需要图片输入，切换到该模式后必须再用 use_as_source 预填输入源。',
     inputSchema: {
       type: 'object',
       properties: {
         mode: {
           type: 'string',
           description: '目标模式 id',
-          enum: ['text_to_image', 'image_to_image', 'image_edit'],
+          enum: ['text_to_image', 'image_to_image'],
         },
       },
       required: ['mode'],
@@ -47,7 +47,7 @@ export default [
   },
   {
     name: 'set_form',
-    description: '设置左侧表单字段（不立即提交）。文生图模式至少要设 prompt；图生图/图片编辑还需先 use_as_source 提供输入源。切换 provider 后前端会自动重置 model，建议先 set_form({ provider }) 再 set_form({ model })。',
+    description: '设置左侧表单字段（不立即提交）。文生图模式至少要设 prompt；图生图还需先 use_as_source 提供输入源。切换 provider 后前端会自动重置 model，建议先 set_form({ provider }) 再 set_form({ model })。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -65,7 +65,7 @@ export default [
         size: { type: 'string', description: '尺寸。openai 使用，如 1024x1024、1536x1024。' },
         ratio: { type: 'string', description: '比例。jimeng 使用，如 1:1、16:9、9:16。' },
         resolution: { type: 'string', description: '分辨率。jimeng 文生图使用 1k/2k/4k。' },
-        n: { type: 'number', description: '生成数量，1-10。' },
+        n: { type: 'integer', minimum: 0, maximum: 10, description: '生成数量，0–10，0 使用接口默认值。' },
         quality: {
           type: 'string',
           description: 'OpenAI 质量',
@@ -96,8 +96,8 @@ export default [
       properties: {
         mode: {
           type: 'string',
-          description: '目标模式（源类型必须匹配：图片→image_to_image/image_edit）',
-          enum: ['image_to_image', 'image_edit'],
+          description: '目标模式（源类型必须匹配：图片→image_to_image）',
+          enum: ['image_to_image'],
         },
         sourceId: {
           type: 'string',

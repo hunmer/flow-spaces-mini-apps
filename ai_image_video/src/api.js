@@ -12,13 +12,12 @@
 const MODE_LIST = [
   { id: 'text_to_image', label: '文生图', needInput: 'none' },
   { id: 'image_to_image', label: '图生图', needInput: 'image' },
-  { id: 'image_edit', label: '图片编辑', needInput: 'image' },
 ];
 
 // 提供商×模式支持矩阵（与 utils/providers.js 同步）
 const PROVIDER_MATRIX = {
   jimeng: ['text_to_image', 'image_to_image'],
-  openai: ['text_to_image', 'image_to_image', 'image_edit'],
+  openai: ['text_to_image', 'image_to_image'],
 };
 
 const PROVIDER_LABELS = {
@@ -138,6 +137,9 @@ export default {
     if (Object.keys(patch).length === 0) {
       return { ok: false, message: '未提供任何字段。可用字段：' + allowed.join(', ') };
     }
+    if ('n' in patch && (!Number.isInteger(patch.n) || patch.n < 0 || patch.n > 10)) {
+      return { ok: false, message: '生成数量必须是 0–10 的整数' };
+    }
     if (patch.provider) {
       const valid = Object.keys(PROVIDER_MATRIX).includes(patch.provider);
       if (!valid) {
@@ -170,11 +172,11 @@ export default {
    */
   use_as_source: (input, ctx) => {
     const targetMode = String(input?.mode || '').trim();
-    const valid = MODE_LIST.some((m) => m.id === targetMode);
+    const valid = targetMode === 'image_to_image';
     if (!valid) {
       return {
         ok: false,
-        message: `未知目标模式：${targetMode || '(空)'}。可选用：${MODE_LIST.map((m) => m.id).join(', ')}`,
+        message: '目标模式必须是 image_to_image',
       };
     }
 

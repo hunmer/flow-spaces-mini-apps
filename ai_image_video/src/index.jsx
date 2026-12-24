@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { readVisibleModels } from './utils/providers';
 import LeftPanel from './components/LeftPanel';
 import RightPanel from './components/RightPanel';
 import useGeneration from './hooks/useGeneration';
@@ -8,6 +9,7 @@ export default function App() {
   const UI = useUI();
   const { results, loading, progress, error, taskQueue, generate, clearResults, removeResult } =
     useGeneration();
+  const [visibleModels, setVisibleModels] = useState(readVisibleModels);
   const [preset, setPreset] = useState(null);
   const leftPanelApiRef = useRef(null);
 
@@ -111,6 +113,7 @@ export default function App() {
           <Card style={styles.leftCard}>
             <CardContent style={styles.leftContent}>
               <LeftPanel
+                visibleModels={visibleModels}
                 onGenerate={generate}
                 taskQueue={taskQueue}
                 error={error}
@@ -129,6 +132,8 @@ export default function App() {
           <Card style={styles.rightCard}>
             <CardContent style={styles.rightContent}>
               <RightPanel
+                visibleModels={visibleModels}
+                onModelsChange={setVisibleModels}
                 results={results}
                 loading={loading}
                 progress={progress}

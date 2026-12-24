@@ -7,7 +7,6 @@
 export const MODES = [
   { id: 'text_to_image', label: '文生图', icon: '🖼' },
   { id: 'image_to_image', label: '图生图', icon: '🎨' },
-  { id: 'image_edit', label: '图片编辑', icon: '✏️' },
 ];
 
 // ====== 提供商定义 ======
@@ -22,7 +21,7 @@ export const PROVIDERS = [
     id: 'openai',
     name: 'OpenAI',
     pluginId: 'workflow.openai',
-    supportedModes: ['text_to_image', 'image_to_image', 'image_edit'],
+    supportedModes: ['text_to_image', 'image_to_image'],
   },
 ];
 
@@ -55,12 +54,6 @@ export const SIZE_OPTIONS = {
       { value: '1024x1536', label: '1024×1536 (2:3)' },
     ],
     image_to_image: [
-      { value: 'auto', label: '自动' },
-      { value: '1024x1024', label: '1024×1024' },
-      { value: '1536x1024', label: '1536×1024 (3:2)' },
-      { value: '1024x1536', label: '1024×1536 (2:3)' },
-    ],
-    image_edit: [
       { value: 'auto', label: '自动' },
       { value: '1024x1024', label: '1024×1024' },
       { value: '1536x1024', label: '1536×1024 (3:2)' },
@@ -100,14 +93,12 @@ export const MODEL_OPTIONS = {
   openai: {
     text_to_image: [
       { value: 'gpt-image-2.6', label: 'gpt-image-2.6' },
+      { value: 'gemini-nano-banana-3', label: 'gemini-nano-banana-3' },
       { value: 'gpt-image-2.5', label: 'gpt-image-2.5' },
     ],
     image_to_image: [
       { value: 'gpt-image-2.6', label: 'gpt-image-2.6' },
-      { value: 'gpt-image-2.5', label: 'gpt-image-2.5' },
-    ],
-    image_edit: [
-      { value: 'gpt-image-2.6', label: 'gpt-image-2.6' },
+      { value: 'gemini-nano-banana-3', label: 'gemini-nano-banana-3' },
       { value: 'gpt-image-2.5', label: 'gpt-image-2.5' },
     ],
   },
@@ -125,7 +116,17 @@ export const MODEL_OPTIONS = {
   },
 };
 
-// ====== 辅助函数 ======
+export const DEFAULT_MODELS = ['gpt-image-2.6', 'gemini-nano-banana-3', 'jimeng-5.5'];
+export const ALL_MODELS = Array.from(new Map(
+  Object.values(MODEL_OPTIONS).flatMap((modes) => Object.values(modes).flat())
+    .map((option) => [option.value, option]),
+).values());
+
+export function readVisibleModels() {
+  const saved = window.AgentSpaces?.getUserSetting?.('visibleModels', DEFAULT_MODELS);
+  const valid = ALL_MODELS.filter(({ value }) => Array.isArray(saved) && saved.includes(value));
+  return valid.length ? valid.map(({ value }) => value) : DEFAULT_MODELS;
+}
 
 /** 获取指定模式下可用的提供商列表 */
 export function getAvailableProviders(modeId) {
@@ -205,26 +206,6 @@ export function buildToolCall(providerId, modeId, formData) {
           args: {
             prompt: formData.prompt,
             images: images.map((url) => ({ image_url: url })),
-            ...(formData.model && { model: formData.model }),
-            ...(formData.size && formData.size !== 'auto' && { size: formData.size }),
-            ...(formData.quality && formData.quality !== 'auto' && { quality: formData.quality }),
-            ...(formData.n && formData.n > 1 && { n: formData.n }),
-          },
-        };
-      }
-      return null;
-    }
-
-    // ---------- 图片编辑 ----------
-    case 'image_edit': {
-      const editImages = formData.imageUrls.filter(Boolean);
-      if (providerId === 'openai') {
-        return {
-          pluginId: provider.pluginId,
-          toolName: 'openai_edit_image',
-          args: {
-            prompt: formData.prompt,
-            images: editImages.map((url) => ({ image_url: url })),
             ...(formData.model && { model: formData.model }),
             ...(formData.size && formData.size !== 'auto' && { size: formData.size }),
             ...(formData.quality && formData.quality !== 'auto' && { quality: formData.quality }),

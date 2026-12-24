@@ -6,7 +6,7 @@
     "icon": "📷",
     "iconUrl": "mini-app/ai_image_video/icon.png",
     "coverUrl": "mini-app/ai_image_video/cover.jpg",
-    "description": "AI 图像创作台：文生图/图生图/图片编辑一站式生成",
+    "description": "AI 图像创作台：文生图/图生图一站式生成",
     "version": "1.1.0",
     "tags": [
       "图像生成",
@@ -14,8 +14,8 @@
     ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "8e97c3689676e79efddfb29d5ca11493",
-    "updatedAt": "2026-12-23T16:11:26.983Z"
+    "md5": "3c8a53a3a3f6bc6c299ee34a9389478e",
+    "updatedAt": "2026-12-24T02:57:29.123Z"
   },
   {
     "id": "ai_music",

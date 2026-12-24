@@ -178,9 +178,6 @@ function MediaCard({ item, group, index, onMediaClick, onUseAsSource, onDelete, 
                   <DropdownMenuItem onClick={() => onUseAsSource(item, 'image_to_image')}>
                     🎨 图生图
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onUseAsSource(item, 'image_edit')}>
-                    ✏️ 图片编辑
-                  </DropdownMenuItem>
                 </>
               )}
             </DropdownMenuContent>
@@ -217,25 +214,7 @@ function MasonryGrid({ items, colCount, group, onMediaClick, onUseAsSource, onDe
   );
 }
 
-/** 通知开关：状态保存在 localStorage（workflow_setting_<projectId>.notification.enabled） */
-function NotificationToggle({ UI }) {
-  const { Switch } = UI;
-  const [enabled, setEnabled] = useState(
-    () => !!window.AgentSpaces?.getUserSetting?.('notification', 'enabled', false),
-  );
-  const handleToggle = useCallback((next) => {
-    setEnabled(next);
-    window.AgentSpaces?.setUserSetting?.('notification', 'enabled', next);
-  }, []);
-  return (
-    <div style={styles.notifyToggle} title="开启后，任务完成时桌面通知">
-      <span style={styles.notifyIcon}>🔔</span>
-      <Switch checked={enabled} onCheckedChange={handleToggle} />
-    </div>
-  );
-}
-
-export default function RightPanel({ results, loading, progress, onClear, onDelete, onUseAsSource }) {
+export default function RightPanel({ results, loading, progress, onClear, onDelete, onUseAsSource, visibleModels, onModelsChange }) {
   const UI = useUI();
   const containerRef = useRef(null);
   const colCount = useColumnCount(containerRef);
@@ -286,22 +265,25 @@ export default function RightPanel({ results, loading, progress, onClear, onDele
 
   return (
     <div ref={containerRef} style={styles.root}>
-      {/* 卡片操作入口已移至底部三点菜单 */}
+      <div style={styles.toolbar}>
+        <span style={styles.resultCount}>
+          {loading ? `⏳ ${progress || '生成中...'}` : `共 ${results.length} 个结果`}
+        </span>
+        <div style={styles.toolbarActions}>
+          <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)} style={{ fontSize: '12px' }}>
+            ⚙ 设置
+          </Button>
+          {results.length > 0 && (
+            <Button variant="ghost" size="sm" onClick={onClear} style={{ fontSize: '12px' }}>
+              清空全部
+            </Button>
+          )}
+        </div>
+      </div>
 
       {/* ====== 空状态（含加载中无结果） ====== */}
       {results.length === 0 && (
         <>
-          <div style={styles.toolbar}>
-            <span style={styles.resultCount}>
-              {loading ? `⏳ ${progress || '生成中...'}` : '共 0 个结果'}
-            </span>
-            <div style={styles.toolbarActions}>
-              <NotificationToggle UI={UI} />
-              <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)} style={{ fontSize: '12px' }}>
-                ☁ 上传设置
-              </Button>
-            </div>
-          </div>
           <div style={styles.emptyRoot}>
             <Empty>
               <EmptyHeader>
@@ -310,9 +292,9 @@ export default function RightPanel({ results, loading, progress, onClear, onDele
               </EmptyHeader>
               <EmptyContent>
                 <div style={styles.emptyHint}>
-                  <span>支持 文生图 · 图生图 · 图片编辑</span>
+                  <span>支持 文生图 · 图生图</span>
                   <span style={{ opacity: 0.5, fontSize: '12px' }}>
-                    即梦 · 阿里云 · OpenAI
+                    即梦 · OpenAI 兼容接口
                   </span>
                 </div>
               </EmptyContent>
@@ -324,21 +306,6 @@ export default function RightPanel({ results, loading, progress, onClear, onDele
       {/* ====== 分组平铺展示 ====== */}
       {results.length > 0 && (
         <>
-          <div style={styles.toolbar}>
-            <span style={styles.resultCount}>
-              {loading ? `⏳ ${progress || '生成中...'}` : `共 ${results.length} 个结果`}
-            </span>
-            <div style={styles.toolbarActions}>
-              <NotificationToggle UI={UI} />
-              <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)} style={{ fontSize: '12px' }}>
-                ☁ 上传设置
-              </Button>
-              <Button variant="ghost" size="sm" onClick={onClear} style={{ fontSize: '12px' }}>
-                清空全部
-              </Button>
-            </div>
-          </div>
-
           <ScrollArea style={styles.scrollArea}>
             <div style={styles.accordion}>
               {groups.map((group) => (
@@ -369,7 +336,7 @@ export default function RightPanel({ results, loading, progress, onClear, onDele
         </>
       )}
 
-      <UploadSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <UploadSettingsDialog visibleModels={visibleModels} onModelsChange={onModelsChange} open={settingsOpen} onOpenChange={setSettingsOpen} />
     </div>
   );
 }
@@ -425,16 +392,6 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     gap: '8px',
-  },
-  notifyToggle: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '6px',
-    paddingLeft: '4px',
-  },
-  notifyIcon: {
-    fontSize: '13px',
-    lineHeight: 1,
   },
   resultCount: {
     fontSize: '13px',
