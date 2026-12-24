@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "37dc2858246cd28edbd4dd1ca791521f",
-  "updatedAt": "2026-12-24T03:31:46.578Z",
+  "md5": "94479831cda5eea50883f0b2c98b9544",
+  "updatedAt": "2026-12-24T03:37:11.617Z",
   "files": [
     {
       "path": "agents.json",
@@ -26,7 +26,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "d8efe3b5150a78ea208391f648956a04"
+      "md5": "54d7ecaa7046ef93fd8b9294cfef990a"
     },
     {
       "path": "icon.png",
@@ -38,19 +38,19 @@
     },
     {
       "path": "README.md",
-      "md5": "eb63bbafe8555f39521229c5d13d7e63"
+      "md5": "827818f56ad6ab882815e4060c60181b"
     },
     {
       "path": "src/api.js",
-      "md5": "bce9d94d6fb6e4d27006658a80b1b7e9"
+      "md5": "8fb18f66c4e93612dd9a094104faf4c8"
     },
     {
       "path": "src/CLAUDE.md",
-      "md5": "247fdf994d648cbf47f205126542ee39"
+      "md5": "294c63ada35aeaab79d6427c8c6a3eab"
     },
     {
       "path": "src/components/ClipboardImportDialog.jsx",
-      "md5": "6db590b2c21c8efcbb4300295abd3583"
+      "md5": "2ae806b079a15c4503b7a825a8393f8b"
     },
     {
       "path": "src/components/GenerationPlaceholders.jsx",
@@ -58,11 +58,11 @@
     },
     {
       "path": "src/components/LeftPanel.jsx",
-      "md5": "98ee90510614124e582ef1ed17befe60"
+      "md5": "c14c118f4e46da0690c9e9742bfab430"
     },
     {
       "path": "src/components/RightPanel.jsx",
-      "md5": "01f12214ee8d73196f276fdd89a75cd7"
+      "md5": "f2aca8b951c526fa057b7ff62b96d641"
     },
     {
       "path": "src/components/UploadSettingsDialog.jsx",
@@ -70,7 +70,7 @@
     },
     {
       "path": "src/hooks/useGeneration.js",
-      "md5": "7b9e9881cc63a55667d858b117787951"
+      "md5": "ed8c3088f95a31bcad3c5da3597123ff"
     },
     {
       "path": "src/hooks/useUI.js",
@@ -78,11 +78,11 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "c377f8b5b2316a066161953e757d9b6b"
+      "md5": "846fc57d0dfa543ee770ddf66c32ca1f"
     },
     {
       "path": "src/services/history.js",
-      "md5": "747f748c01baa25274fa299c94472394"
+      "md5": "68cab48f1637cedada35544fb97dad95"
     },
     {
       "path": "src/services/queue.js",
@@ -91,6 +91,10 @@
     {
       "path": "src/tools.js",
       "md5": "a1654f96f1831ef4c94d8eca17e4b771"
+    },
+    {
+      "path": "src/utils/clipboard.js",
+      "md5": "5470e1197c3aad8e6481124ea1834a48"
     },
     {
       "path": "src/utils/providers.js",

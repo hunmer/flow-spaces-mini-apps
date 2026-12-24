@@ -60,6 +60,7 @@ export default {
         modeLabel: MODE_LIST.find((m) => m.id === item.mode)?.label || item.mode,
         provider: item.provider,
         providerLabel: PROVIDER_LABELS[item.provider] || item.provider,
+        title: item.title,
         prompt: item.prompt,
         createdAt: item.createdAt,
       })),
@@ -191,7 +192,7 @@ export default {
       if (!found) {
         return { ok: false, message: `未找到 id=${sourceId} 的历史结果` };
       }
-      resolved = { type: found.type, url: found.url, prompt: found.prompt || '', provider: found.provider };
+      resolved = { type: found.type, url: found.url, title: found.title, prompt: found.prompt || '', provider: found.provider };
     }
 
     if (!resolved) {

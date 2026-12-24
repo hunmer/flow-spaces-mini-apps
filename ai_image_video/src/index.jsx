@@ -55,6 +55,7 @@ export default function App() {
               item: {
                 type: data.source.type,
                 url: data.source.url,
+                title: data.source.title,
                 prompt: data.source.prompt || '',
                 provider: data.source.provider,
               },

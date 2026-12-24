@@ -5,8 +5,8 @@ const HISTORY_PATH = 'generation-history.json';
 
 export default {
   // 追加生成结果（按 url 去重）
-  // payload: { items: [{type, url}], mode, provider, prompt }
-  add_results: ({ items, mode, provider, prompt }, ctx) => {
+  // payload: { items: [{type, url}], mode, provider, prompt, title }
+  add_results: ({ items, mode, provider, prompt, title }, ctx) => {
     ctx.updateConfig(HISTORY_PATH, (prev) => {
       const list = Array.isArray(prev) ? prev : [];
       const existing = new Set(list.map((r) => r.url));
@@ -20,6 +20,7 @@ export default {
           mode,
           provider,
           prompt,
+          ...(title && { title }),
           createdAt: new Date().toLocaleString('zh-CN'),
         }));
       return fresh.length ? [...fresh, ...list] : list;

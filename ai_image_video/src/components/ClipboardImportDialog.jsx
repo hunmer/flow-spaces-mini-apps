@@ -1,56 +1,57 @@
+import { useState } from 'react';
 import useUI from '../hooks/useUI';
 
-/**
- * 剪切板多行导入确认弹窗。
- *
- * 剪切板文本按换行拆成多条提示词；多行时由用户选择：
- * - 「批量生成」：每行一个生成任务，直接用当前表单参数提交
- * - 「合并为单条」：整段文本填入提示词输入框，由用户确认后再生成
- */
-export default function ClipboardImportDialog({ open, lines, batchDisabled, onClose, onBatch, onSingle }) {
+export default function ClipboardImportDialog({ draft, batchDisabled, onClose, onParse, onApply, onBatch }) {
+  const [input, setInput] = useState(draft.text || '');
   const UI = useUI();
-  if (!UI || !open) return null;
-
-  const {
-    Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
-    Button, Label, ScrollArea,
-  } = UI;
+  if (!UI) return null;
+  const { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, Button, Textarea } = UI;
+  const { entries, structured, error } = draft;
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent style={styles.content}>
-        <DialogHeader>
-          <DialogTitle>剪切板导入</DialogTitle>
-        </DialogHeader>
-
-        <div style={styles.section}>
-          <Label style={styles.label}>
-            检测到剪切板有 {lines.length} 行文本，每行将作为一条独立提示词：
-          </Label>
-          <div style={styles.previewWrap}>
-            <ScrollArea style={styles.preview}>
-              {lines.map((line, index) => (
-                <div key={index} style={styles.lineRow}>
-                  <span style={styles.lineIndex}>#{index + 1}</span>
-                  <span style={styles.lineText}>
-                    {line.length > 80 ? `${line.slice(0, 80)}…` : line}
-                  </span>
-                </div>
+    <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogContent style={{ maxWidth: 520, maxHeight: '90vh', overflowY: 'auto' }}>
+        <DialogHeader><DialogTitle>剪贴板导入</DialogTitle></DialogHeader>
+        {entries ? (
+          <>
+            <p style={styles.hint}>
+              共 {entries.length} 条。点击一条填入表单，或批量提交。未指定的参数沿用当前表单。
+            </p>
+            <div style={styles.preview}>
+              {entries.map((entry, index) => (
+                <button type="button" key={index} style={styles.row} onClick={() => onApply(entry)}>
+                  <strong>#{index + 1} {entry.title}</strong>
+                  <span style={styles.prompt}>{entry.prompt}</span>
+                  {structured && <span style={styles.hint}>
+                    {[entry.model, entry.ratio, entry.resolution, entry.n != null && '数量 ' + entry.n].filter(Boolean).join(' · ')}
+                  </span>}
+                </button>
               ))}
-            </ScrollArea>
-          </div>
-          <p style={styles.hint}>
-            「生成 {lines.length} 张图片」将使用当前表单参数（模型/比例/数量等）为每行各提交一个生成任务；
-            「合并为单条」则把整段文本填入提示词输入框。
-          </p>
-        </div>
-
+            </div>
+          </>
+        ) : (
+          <>
+            <p style={styles.hint}>请在下方粘贴文本或 JSON，支持多行、单个对象和数组。</p>
+            <Textarea autoFocus aria-label="粘贴内容" rows={6} value={input}
+              placeholder={'{"title":"日落","prompt":"海边日落","ratio":"16:9"}'}
+              onChange={e => setInput(e.target.value)} />
+            {error && <div role="alert" style={{ fontSize: 13 }}>{error}</div>}
+          </>
+        )}
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>取消</Button>
-          <Button variant="outline" onClick={onSingle}>合并为单条</Button>
-          <Button onClick={onBatch} disabled={batchDisabled}>
-            {batchDisabled ? '缺少生成条件' : `生成 ${lines.length} 张图片`}
-          </Button>
+          {!entries ? (
+            <Button onClick={() => onParse(input)}>识别并导入</Button>
+          ) : (
+            <>
+              {!structured && <Button variant="outline" onClick={() => onApply({
+                prompt: entries.map(entry => entry.prompt).join('\n'),
+              })}>合并为单条</Button>}
+              <Button onClick={() => onBatch(entries)} disabled={batchDisabled}>
+                {batchDisabled ? '缺少生成条件' : '批量生成 ' + entries.length + ' 个任务'}
+              </Button>
+            </>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -58,47 +59,12 @@ export default function ClipboardImportDialog({ open, lines, batchDisabled, onCl
 }
 
 const styles = {
-  content: {
-    maxWidth: '480px',
+  hint: { margin: 0, fontSize: 12, opacity: 0.75, lineHeight: 1.6 },
+  preview: { maxHeight: '45vh', overflowY: 'auto' },
+  row: {
+    display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 4,
+    width: '100%', padding: 10, textAlign: 'left', color: 'inherit', fontSize: 13,
+    background: 'transparent', border: 0, borderBottom: '1px solid #8884', cursor: 'pointer',
   },
-  section: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px',
-  },
-  label: {
-    fontSize: '13px',
-    fontWeight: 600,
-  },
-  previewWrap: {
-    border: '1px solid #e5e7eb',
-    borderRadius: '8px',
-    overflow: 'hidden',
-  },
-  preview: {
-    height: '180px',
-    padding: '8px 10px',
-  },
-  lineRow: {
-    display: 'flex',
-    gap: '8px',
-    alignItems: 'baseline',
-    padding: '3px 0',
-    fontSize: '12px',
-  },
-  lineIndex: {
-    flexShrink: 0,
-    color: '#9ca3af',
-    fontSize: '11px',
-  },
-  lineText: {
-    color: '#111827',
-    wordBreak: 'break-all',
-  },
-  hint: {
-    margin: '6px 0 0 0',
-    fontSize: '12px',
-    color: '#6b7280',
-    lineHeight: 1.5,
-  },
+  prompt: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
 };

@@ -182,7 +182,7 @@ export default function useGeneration() {
 
     if (!final.length) return failTask(data.taskId, '生成结束，未返回图片');
     await saveResults(data.taskId, {
-      items: final, mode, provider: meta.provider, prompt: meta.prompt,
+      items: final, mode, provider: meta.provider, prompt: meta.prompt, title: meta.title,
     });
   }, [failTask, saveResults]);
 
@@ -196,7 +196,7 @@ export default function useGeneration() {
     const taskId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const modeLabel = MODE_LABELS[modeId] || modeId;
     const meta = {
-      mode: modeId, provider: providerId, modeLabel, prompt: formData.prompt || '',
+      mode: modeId, provider: providerId, modeLabel, prompt: formData.prompt || '', title: formData.title || '',
       count: providerId === 'ai-image' ? formData.n || 1 : 1,
       ratio: formData.ratio || '1:1',
     };

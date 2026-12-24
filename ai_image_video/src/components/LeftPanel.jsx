@@ -10,6 +10,7 @@ import {
   getDefaultModel,
 } from '../utils/providers';
 import useUI from '../hooks/useUI';
+import { looksLikeJson, parseImport, readClipboardText } from '../utils/clipboard';
 import ClipboardImportDialog from './ClipboardImportDialog';
 
 const IMAGE_ACCEPT = { 'image/*': ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'] };
@@ -110,6 +111,7 @@ function readInitialForm(visibleModels) {
     : [];
   return {
     mode, provider, model, images,
+    title: form.title || '',
     prompt: form.prompt || '',
     negativePrompt: form.negativePrompt || '',
     ratio: ratios.find(({ value }) => value === form.ratio)?.value || ratios[0].value,
@@ -123,6 +125,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
   const [initial] = useState(() => readInitialForm(visibleModels));
   const [mode, setMode] = useState(initial.mode);
   const [provider, setProvider] = useState(initial.provider);
+  const [title, setTitle] = useState(initial.title);
   const [prompt, setPrompt] = useState(initial.prompt);
   const [negativePrompt, setNegativePrompt] = useState(initial.negativePrompt);
   const [imageFiles, setImageFiles] = useState(initial.images);
@@ -132,7 +135,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
   const [model, setModel] = useState(initial.model);
   const [submittingUpload, setSubmittingUpload] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const [clipboardLines, setClipboardLines] = useState(null);
+  const [importDraft, setImportDraft] = useState(null);
   const modeRef = useRef(mode);
   const providerRef = useRef(provider);
   modeRef.current = mode;
@@ -237,6 +240,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     setModel(getDefaultModel(targetProvider, targetMode));
     const ratioVals = (RATIO_OPTIONS[targetProvider]?.[targetMode] || []).map((o) => o.value);
     if (!ratioVals.includes(ratioRef.current)) setRatio(ratioVals[0] || '');
+    setTitle(source.title || '');
     if (typeof source.prompt === 'string' && source.prompt.trim()) {
       setPrompt(source.prompt);
     }
@@ -297,7 +301,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuGroup,
   } = UI;
 
-  /** 按当前表单参数提交若干条提示词（每条各一个生成任务；剪切板批量导入复用） */
+  /** 按当前表单参数提交若干条提示词（每条各一个生成任务；剪贴板批量导入复用） */
   const submitPrompts = async (prompts) => {
     if (!provider || !prompts.length) return;
 
@@ -307,9 +311,9 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
       const imageUrls = await Promise.all(imageFiles.map(resolveFileUrl));
       const imagePaths = await Promise.all(imageFiles.map(resolveFilePath));
 
-      for (const line of prompts) {
-        onGenerate(provider, mode, {
-          prompt: line,
+      for (const entry of prompts) {
+        const { provider: targetProvider = provider, ...fields } = entry;
+        onGenerate(targetProvider, mode, {
           negativePrompt: negativePrompt.trim(),
           imageUrls,
           imagePath: imagePaths[0] || '',
@@ -318,6 +322,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
           ratio,
           resolution,
           n,
+          ...fields,
         });
       }
     } catch (err) {
@@ -328,25 +333,30 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     }
   };
 
-  const handleGenerate = () => submitPrompts([prompt.trim()]);
+  const handleGenerate = () => submitPrompts([{ title, prompt: prompt.trim() }]);
 
-  /** 剪切板导入：按行拆分；多行弹窗选择批量生成（当前参数）或合并为单条提示词 */
-  const handleClipboardImport = async () => {
+  const applyImport = (entry) => {
+    setTitle(entry.title || '');
+    applyFormPatch(entry);
+    setImportDraft(null);
+    setSubmitError('');
+  };
+
+  const importText = (text) => {
     try {
-      const text = (await navigator.clipboard.readText()) || '';
-      const lines = text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-      if (!lines.length) {
-        setSubmitError('剪切板中没有可用文本');
-        return;
-      }
-      if (lines.length === 1) {
-        setPrompt(lines[0]);
-        return;
-      }
-      setClipboardLines(lines);
-    } catch {
-      setSubmitError('读取剪切板失败，请直接粘贴到提示词输入框');
+      const parsed = parseImport(text, { mode, model, ratio, visibleModels });
+      if (parsed.entries.length === 1) applyImport(parsed.entries[0]);
+      else setImportDraft(parsed);
+    } catch (error) {
+      setImportDraft({ text, error: error.message });
     }
+  };
+
+  const handleClipboardImport = async () => {
+    setSubmitError('');
+    const text = await readClipboardText().catch(() => '');
+    if (text.trim()) importText(text);
+    else setImportDraft({ text: '' });
   };
 
   // 保持 submitRef 持有最新 handleGenerate 闭包，供 agent trigger_generate 调用
@@ -422,14 +432,27 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
                 type="button"
                 onClick={handleClipboardImport}
                 style={styles.clipboardBtn}
-                title="读取剪切板文本：多行时可批量生成"
+                title="导入纯文本或 JSON，可批量生成"
               >
-                📋 剪切板导入
+                📋 剪贴板导入
               </button>
             </div>
+            {title && (
+              <div style={styles.promptLabelRow}>
+                <span style={styles.fieldLabel}>{title}</span>
+                <button type="button" style={styles.clipboardBtn} onClick={() => setTitle('')}>移除标题</button>
+              </div>
+            )}
             <Textarea
               className="w-full"
               placeholder={getPromptPlaceholder(mode)}
+              onPaste={(event) => {
+                const text = event.clipboardData.getData('text/plain');
+                const field = event.currentTarget;
+                if (!looksLikeJson(text) || field.selectionEnd - field.selectionStart !== prompt.length) return;
+                event.preventDefault();
+                importText(text);
+              }}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               rows={4}
@@ -537,21 +560,19 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
         }
       `}</style>
 
-      <ClipboardImportDialog
-        open={Boolean(clipboardLines)}
-        lines={clipboardLines || []}
-        batchDisabled={!canBatchGenerate}
-        onClose={() => setClipboardLines(null)}
-        onSingle={() => {
-          setPrompt((clipboardLines || []).join('\n'));
-          setClipboardLines(null);
-        }}
-        onBatch={() => {
-          const lines = clipboardLines || [];
-          setClipboardLines(null);
-          submitPrompts(lines);
-        }}
-      />
+      {importDraft && (
+        <ClipboardImportDialog
+          draft={importDraft}
+          batchDisabled={!canBatchGenerate}
+          onClose={() => setImportDraft(null)}
+          onParse={importText}
+          onApply={applyImport}
+          onBatch={(entries) => {
+            setImportDraft(null);
+            submitPrompts(entries);
+          }}
+        />
+      )}
     </div>
   );
 }

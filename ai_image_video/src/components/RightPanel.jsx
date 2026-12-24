@@ -155,6 +155,7 @@ function MediaCard({ item, group, index, onMediaClick, onUseAsSource, onDelete, 
   }, []);
 
   const isVideo = item.type === 'video';
+  const caption = item.title || item.prompt;
 
   return (
     <Card style={styles.mediaCard}>
@@ -191,9 +192,9 @@ function MediaCard({ item, group, index, onMediaClick, onUseAsSource, onDelete, 
           </div>
         </div>
         <div style={styles.mediaActions}>
-          {downloading ? <span style={styles.mediaPrompt}>下载中…</span> : item.prompt && (
+          {downloading ? <span style={styles.mediaPrompt}>下载中…</span> : caption && (
             <span style={styles.mediaPrompt} title={item.prompt}>
-              {item.prompt.length > 30 ? item.prompt.slice(0, 30) + '...' : item.prompt}
+              {caption.length > 30 ? caption.slice(0, 30) + '...' : caption}
             </span>
           )}
           <DropdownMenu>
