@@ -13,12 +13,12 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "3c8a53a3a3f6bc6c299ee34a9389478e",
-  "updatedAt": "2026-12-24T02:57:29.123Z",
+  "md5": "694e0c94ee7620d2867e3087a03d9faf",
+  "updatedAt": "2026-12-24T03:02:41.464Z",
   "files": [
     {
       "path": "agents.json",
-      "md5": "508eff55ddb712679a67e26c2669d2a4"
+      "md5": "c70b3b0092451485664294aedd8ff89c"
     },
     {
       "path": "cover.jpg",
@@ -26,7 +26,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "45c3d99a83b3969950b8dd12ee239165"
+      "md5": "44a28851cdbaeddfa61abd87b452f443"
     },
     {
       "path": "icon.png",
@@ -34,31 +34,31 @@
     },
     {
       "path": "manifest.json",
-      "md5": "07e487d115ab2c8debebc7c977601e4e"
+      "md5": "edb89ad16bba3555261780ad321bcd32"
     },
     {
       "path": "README.md",
-      "md5": "2a49f7a6b5eafc62375387d7eee58a83"
+      "md5": "eb63bbafe8555f39521229c5d13d7e63"
     },
     {
       "path": "src/api.js",
-      "md5": "edf9aa612a450f608266a5b2084a1e15"
+      "md5": "4c16caa0ad7376009bbab4783cefa435"
     },
     {
       "path": "src/CLAUDE.md",
-      "md5": "f4503e50109c808b686b7273b086942a"
+      "md5": "412ad2025e5716407acb79e5c2a5ff18"
     },
     {
       "path": "src/components/ClipboardImportDialog.jsx",
-      "md5": "ccfed58edb41a9b808caf66edf93f377"
+      "md5": "6db590b2c21c8efcbb4300295abd3583"
     },
     {
       "path": "src/components/LeftPanel.jsx",
-      "md5": "5e34cc738bad73da26b6a90aa266d276"
+      "md5": "cde63fc5f9c4c28897aae08defc90ddc"
     },
     {
       "path": "src/components/RightPanel.jsx",
-      "md5": "2e5585cc2669e8ca879f333d56609086"
+      "md5": "557da78eb78623ad7a57daaf799463b6"
     },
     {
       "path": "src/components/UploadSettingsDialog.jsx",
@@ -86,11 +86,11 @@
     },
     {
       "path": "src/tools.js",
-      "md5": "8609956927db88310c29f60d29d05b1e"
+      "md5": "a781a3d38ca201e2ee1c99799a32955e"
     },
     {
       "path": "src/utils/providers.js",
-      "md5": "3267d4e7e67c5575abdb3e2652e2e32a"
+      "md5": "713c407bdd76cef48b04fef92b93b9f1"
     },
     {
       "path": "src/utils/upload.js",

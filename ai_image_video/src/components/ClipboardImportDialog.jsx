@@ -40,7 +40,7 @@ export default function ClipboardImportDialog({ open, lines, batchDisabled, onCl
             </ScrollArea>
           </div>
           <p style={styles.hint}>
-            「生成 {lines.length} 张图片」将使用当前表单参数（模型/尺寸/数量等）为每行各提交一个生成任务；
+            「生成 {lines.length} 张图片」将使用当前表单参数（模型/比例/数量等）为每行各提交一个生成任务；
             「合并为单条」则把整段文本填入提示词输入框。
           </p>
         </div>

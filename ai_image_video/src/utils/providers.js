@@ -18,47 +18,25 @@ export const PROVIDERS = [
     supportedModes: ['text_to_image', 'image_to_image'],
   },
   {
-    id: 'openai',
-    name: 'OpenAI',
-    pluginId: 'workflow.openai',
+    id: 'ai-image',
+    name: 'AI 图片生成与编辑',
+    pluginId: 'workflow.ai-image',
     supportedModes: ['text_to_image', 'image_to_image'],
   },
 ];
 
-// ====== 尺寸选项 ======
-export const SIZE_OPTIONS = {
+// ====== 比例选项 ======
+const ratios = (...values) => values.map((value) => ({ value, label: value }));
+const referenceRatios = ratios('1:1', '4:3', '3:4', '16:9', '9:16');
+const textRatios = [...referenceRatios, ...ratios('3:2', '2:3')];
+export const RATIO_OPTIONS = {
   jimeng: {
-    text_to_image: [
-      { value: '1:1', label: '1:1' },
-      { value: '4:3', label: '4:3' },
-      { value: '3:4', label: '3:4' },
-      { value: '16:9', label: '16:9' },
-      { value: '9:16', label: '9:16' },
-      { value: '3:2', label: '3:2' },
-      { value: '2:3', label: '2:3' },
-      { value: '21:9', label: '21:9' },
-    ],
-    image_to_image: [
-      { value: '1:1', label: '1:1' },
-      { value: '4:3', label: '4:3' },
-      { value: '3:4', label: '3:4' },
-      { value: '16:9', label: '16:9' },
-      { value: '9:16', label: '9:16' },
-    ],
+    text_to_image: [...textRatios, ...ratios('21:9')],
+    image_to_image: referenceRatios,
   },
-  openai: {
-    text_to_image: [
-      { value: 'auto', label: '自动' },
-      { value: '1024x1024', label: '1024×1024' },
-      { value: '1536x1024', label: '1536×1024 (3:2)' },
-      { value: '1024x1536', label: '1024×1536 (2:3)' },
-    ],
-    image_to_image: [
-      { value: 'auto', label: '自动' },
-      { value: '1024x1024', label: '1024×1024' },
-      { value: '1536x1024', label: '1536×1024 (3:2)' },
-      { value: '1024x1536', label: '1024×1536 (2:3)' },
-    ],
+  'ai-image': {
+    text_to_image: textRatios,
+    image_to_image: referenceRatios,
   },
 };
 
@@ -73,24 +51,9 @@ export const RESOLUTION_OPTIONS = {
   },
 };
 
-// ====== OpenAI 质量选项 ======
-export const QUALITY_OPTIONS = [
-  { value: 'auto', label: '自动' },
-  { value: 'low', label: '低' },
-  { value: 'medium', label: '中' },
-  { value: 'high', label: '高' },
-];
-
-// ====== OpenAI 输出格式选项 ======
-export const OUTPUT_FORMAT_OPTIONS = [
-  { value: 'png', label: 'PNG' },
-  { value: 'jpeg', label: 'JPEG' },
-  { value: 'webp', label: 'WebP' },
-];
-
 // ====== 模型选项（按提供商 × 模式映射） ======
 export const MODEL_OPTIONS = {
-  openai: {
+  'ai-image': {
     text_to_image: [
       { value: 'gpt-image-2.6', label: 'gpt-image-2.6' },
       { value: 'gemini-nano-banana-3', label: 'gemini-nano-banana-3' },
@@ -149,6 +112,22 @@ export function buildToolCall(providerId, modeId, formData) {
   const provider = PROVIDERS.find((p) => p.id === providerId);
   if (!provider || provider.disabled) return null;
 
+  if (!provider.supportedModes.includes(modeId)) return null;
+  if (providerId === 'ai-image') {
+    const useReference = modeId === 'image_to_image';
+    return {
+      pluginId: provider.pluginId,
+      toolName: useReference ? 'ai_image_edit' : 'ai_image_generate',
+      args: {
+        prompt: formData.prompt,
+        model: formData.model,
+        ...(useReference && { image: formData.imageUrls.filter(Boolean) }),
+        ...(formData.ratio && { aspectRatio: formData.ratio }),
+        ...(formData.n > 0 && { n: formData.n }),
+      },
+    };
+  }
+
   switch (modeId) {
     // ---------- 文生图 ----------
     case 'text_to_image': {
@@ -162,20 +141,6 @@ export function buildToolCall(providerId, modeId, formData) {
             ...(formData.negativePrompt && { negativePrompt: formData.negativePrompt }),
             ...(formData.ratio && { ratio: formData.ratio }),
             ...(formData.resolution && { resolution: formData.resolution }),
-          },
-        };
-      }
-      if (providerId === 'openai') {
-        return {
-          pluginId: provider.pluginId,
-          toolName: 'openai_create_image',
-          args: {
-            prompt: formData.prompt,
-            ...(formData.model && { model: formData.model }),
-            ...(formData.size && formData.size !== 'auto' && { size: formData.size }),
-            ...(formData.quality && formData.quality !== 'auto' && { quality: formData.quality }),
-            ...(formData.n && formData.n > 1 && { n: formData.n }),
-            ...(formData.outputFormat && formData.outputFormat !== 'png' && { output_format: formData.outputFormat }),
           },
         };
       }
@@ -196,20 +161,6 @@ export function buildToolCall(providerId, modeId, formData) {
             ...(formData.negativePrompt && { negativePrompt: formData.negativePrompt }),
             ...(formData.ratio && { ratio: formData.ratio }),
             ...(formData.sampleStrength != null && { sampleStrength: formData.sampleStrength }),
-          },
-        };
-      }
-      if (providerId === 'openai') {
-        return {
-          pluginId: provider.pluginId,
-          toolName: 'openai_edit_image',
-          args: {
-            prompt: formData.prompt,
-            images: images.map((url) => ({ image_url: url })),
-            ...(formData.model && { model: formData.model }),
-            ...(formData.size && formData.size !== 'auto' && { size: formData.size }),
-            ...(formData.quality && formData.quality !== 'auto' && { quality: formData.quality }),
-            ...(formData.n && formData.n > 1 && { n: formData.n }),
           },
         };
       }
@@ -243,7 +194,7 @@ export function checkResultError(result) {
  *   { success: boolean, message: string, data: { ... } }
  *
  * 图片类 tool data 结构：
- *   - openai_create_image / openai_edit_image → { images: string[], created, usage }
+ *   - ai_image_generate / ai_image_edit → { images: string[], taskId, model }
  *   - jimeng_text_to_image / jimeng_image_to_image → { images: string[], created }
  */
 export function extractMediaUrls(result, modeId) {

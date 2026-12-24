@@ -17,12 +17,12 @@ const MODE_LIST = [
 // 提供商×模式支持矩阵（与 utils/providers.js 同步）
 const PROVIDER_MATRIX = {
   jimeng: ['text_to_image', 'image_to_image'],
-  openai: ['text_to_image', 'image_to_image'],
+  'ai-image': ['text_to_image', 'image_to_image'],
 };
 
 const PROVIDER_LABELS = {
   jimeng: '即梦',
-  openai: 'OpenAI',
+  'ai-image': 'AI 图片生成与编辑',
 };
 
 export default {
@@ -119,14 +119,13 @@ export default {
 
   /**
    * 设置左侧表单字段。仅更新表单状态，不立即提交。
-   * 支持字段：prompt, negativePrompt, provider, model, size, ratio, resolution,
-   *           n, quality, outputFormat, sampleStrength。
+   * 支持字段：prompt, negativePrompt, provider, model, ratio, resolution,
+   *           n, sampleStrength。
    */
   set_form: (input, ctx) => {
     const allowed = [
       'prompt', 'negativePrompt', 'provider', 'model',
-      'size', 'ratio', 'resolution', 'n', 'quality',
-      'outputFormat', 'sampleStrength',
+      'ratio', 'resolution', 'n', 'sampleStrength',
     ];
     const patch = {};
     for (const key of allowed) {

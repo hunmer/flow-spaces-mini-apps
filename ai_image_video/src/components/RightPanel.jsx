@@ -13,7 +13,7 @@ const LEGACY_MODE_LABELS = {
   video_editing: '视频编辑',
   video_retalk: '数字人',
 };
-const LEGACY_PROVIDER_LABELS = { minimax: 'MiniMax' };
+const LEGACY_PROVIDER_LABELS = { minimax: 'MiniMax', openai: 'OpenAI' };
 
 /** 根据容器宽度动态计算列数 */
 function useColumnCount(containerRef) {
@@ -294,7 +294,7 @@ export default function RightPanel({ results, loading, progress, onClear, onDele
                 <div style={styles.emptyHint}>
                   <span>支持 文生图 · 图生图</span>
                   <span style={{ opacity: 0.5, fontSize: '12px' }}>
-                    即梦 · OpenAI 兼容接口
+                    即梦 · AI 图片生成与编辑
                   </span>
                 </div>
               </EmptyContent>

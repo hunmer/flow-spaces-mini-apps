@@ -12,8 +12,8 @@ export default [
         },
         provider: {
           type: 'string',
-          description: '按提供商过滤。可选值：jimeng / openai',
-          enum: ['jimeng', 'openai'],
+          description: '按提供商过滤。可选值：jimeng / ai-image',
+          enum: ['jimeng', 'ai-image'],
         },
         limit: {
           type: 'number',
@@ -56,26 +56,15 @@ export default [
         provider: {
           type: 'string',
           description: '提供商 id',
-          enum: ['jimeng', 'openai'],
+          enum: ['jimeng', 'ai-image'],
         },
         model: {
           type: 'string',
           description: '模型 id，不同 provider×mode 组合支持不同模型。可用 get_capabilities 查询或交由前端默认值。',
         },
-        size: { type: 'string', description: '尺寸。openai 使用，如 1024x1024、1536x1024。' },
-        ratio: { type: 'string', description: '比例。jimeng 使用，如 1:1、16:9、9:16。' },
+        ratio: { type: 'string', description: '图片比例，如 1:1、16:9、9:16。' },
         resolution: { type: 'string', description: '分辨率。jimeng 文生图使用 1k/2k/4k。' },
-        n: { type: 'integer', minimum: 0, maximum: 10, description: '生成数量，0–10，0 使用接口默认值。' },
-        quality: {
-          type: 'string',
-          description: 'OpenAI 质量',
-          enum: ['auto', 'low', 'medium', 'high'],
-        },
-        outputFormat: {
-          type: 'string',
-          description: 'OpenAI 输出格式',
-          enum: ['png', 'jpeg', 'webp'],
-        },
+        n: { type: 'integer', minimum: 0, maximum: 10, description: 'ai-image 生成数量，0–10，0 使用接口默认值。' },
         sampleStrength: { type: 'number', description: '采样强度 0-1，jimeng 图生图使用，默认 0.7。' },
       },
     },

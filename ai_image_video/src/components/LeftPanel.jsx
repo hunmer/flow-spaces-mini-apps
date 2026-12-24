@@ -2,10 +2,8 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import {
   MODES,
   PROVIDERS,
-  SIZE_OPTIONS,
+  RATIO_OPTIONS,
   RESOLUTION_OPTIONS,
-  QUALITY_OPTIONS,
-  OUTPUT_FORMAT_OPTIONS,
   getAvailableProviders,
   getModelOptions,
   getDefaultModel,
@@ -99,13 +97,10 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
   const [prompt, setPrompt] = useState('');
   const [negativePrompt, setNegativePrompt] = useState('');
   const [imageFiles, setImageFiles] = useState([]);
-  const [ratio, setRatio] = useState(() => (SIZE_OPTIONS.jimeng?.text_to_image || [])[0]?.value || '');
-  const [size, setSize] = useState('');
+  const [ratio, setRatio] = useState(() => (RATIO_OPTIONS.jimeng?.text_to_image || [])[0]?.value || '');
   const [resolution, setResolution] = useState('2k');
   const [sampleStrength, setSampleStrength] = useState(0.7);
   const [n, setN] = useState(1);
-  const [quality, setQuality] = useState('auto');
-  const [outputFormat, setOutputFormat] = useState('png');
   const [model, setModel] = useState(() => getDefaultModel('jimeng', 'text_to_image'));
   const [submittingUpload, setSubmittingUpload] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -115,19 +110,16 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
   modeRef.current = mode;
   providerRef.current = provider;
   const modelRef = useRef(model);
-  const sizeRef = useRef(size);
   const ratioRef = useRef(ratio);
   modelRef.current = model;
-  sizeRef.current = size;
   ratioRef.current = ratio;
 
   // 当前模式下所有提供商的模型并集（选模型自动联动提供商）
   const modelItems = getAvailableProviders(mode).flatMap((p) =>
     getModelOptions(p.id, mode).map((o) => ({ ...o, provider: p.id })),
   ).filter(({ value }) => visibleModels.includes(value));
-  const sizeOptions = SIZE_OPTIONS[provider]?.[mode] || [];
+  const ratioOptions = RATIO_OPTIONS[provider]?.[mode] || [];
   const resolutionOptions = RESOLUTION_OPTIONS[provider]?.[mode] || [];
-  const isSizeMode = provider === 'openai';
 
   const clearUploads = () => {
     setImageFiles([]);
@@ -151,10 +143,9 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     // 模型在新 provider+mode 列表中仍有效则保留，否则回到默认
     const modelOpts = getModelOptions(effectiveProvider, newMode);
     if (!modelOpts.some((o) => o.value === modelRef.current)) setModel(modelOpts[0]?.value || '');
-    // 尺寸/比例选项随 provider+mode 变化，失效则回落到第一个可用值（无「默认」空值项）
-    const sizeVals = (SIZE_OPTIONS[effectiveProvider]?.[newMode] || []).map((o) => o.value);
-    if (!sizeVals.includes(sizeRef.current)) setSize(sizeVals[0] || '');
-    if (!sizeVals.includes(ratioRef.current)) setRatio(sizeVals[0] || '');
+    // 比例选项随 provider+mode 变化，失效则回落到第一个可用值（无「默认」空值项）
+    const ratioVals = (RATIO_OPTIONS[effectiveProvider]?.[newMode] || []).map((o) => o.value);
+    if (!ratioVals.includes(ratioRef.current)) setRatio(ratioVals[0] || '');
     // 重置分辨率到当前 provider+mode 的第一个可用选项
     const resOpts = RESOLUTION_OPTIONS[effectiveProvider]?.[newMode];
     setResolution(resOpts ? resOpts[0]?.value : '');
@@ -174,9 +165,8 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
         setModel(getDefaultModel(patch.provider, currentMode));
         const resOpts = RESOLUTION_OPTIONS[patch.provider]?.[currentMode];
         setResolution(resOpts ? resOpts[0]?.value : '');
-        const sizeVals = (SIZE_OPTIONS[patch.provider]?.[currentMode] || []).map((o) => o.value);
-        if (!sizeVals.includes(sizeRef.current)) setSize(sizeVals[0] || '');
-        if (!sizeVals.includes(ratioRef.current)) setRatio(sizeVals[0] || '');
+        const ratioVals = (RATIO_OPTIONS[patch.provider]?.[currentMode] || []).map((o) => o.value);
+        if (!ratioVals.includes(ratioRef.current)) setRatio(ratioVals[0] || '');
       }
     }
     if (typeof patch.model === 'string') {
@@ -188,18 +178,14 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
         setProvider(nextProvider);
         const resOpts = RESOLUTION_OPTIONS[nextProvider]?.[modeRef.current];
         setResolution(resOpts ? resOpts[0]?.value : '');
-        const sizeVals = (SIZE_OPTIONS[nextProvider]?.[modeRef.current] || []).map((o) => o.value);
-        if (!sizeVals.includes(sizeRef.current)) setSize(sizeVals[0] || '');
-        if (!sizeVals.includes(ratioRef.current)) setRatio(sizeVals[0] || '');
+        const ratioVals = (RATIO_OPTIONS[nextProvider]?.[modeRef.current] || []).map((o) => o.value);
+        if (!ratioVals.includes(ratioRef.current)) setRatio(ratioVals[0] || '');
       }
     }
-    if (typeof patch.size === 'string') setSize(patch.size);
     if (typeof patch.ratio === 'string') setRatio(patch.ratio);
     if (typeof patch.resolution === 'string') setResolution(patch.resolution);
     if (patch.sampleStrength != null) setSampleStrength(Number(patch.sampleStrength));
     if (Number.isInteger(patch.n) && patch.n >= 0 && patch.n <= 10) setN(patch.n);
-    if (typeof patch.quality === 'string') setQuality(patch.quality);
-    if (typeof patch.outputFormat === 'string') setOutputFormat(patch.outputFormat);
   }, []);
 
   const fallbackModel = (modelItems.find((item) => item.provider === provider) || modelItems[0])?.value;
@@ -219,8 +205,9 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
   const applyUseAsSource = useCallback((source, targetMode) => {
     if (!MODES.some((item) => item.id === targetMode)) return;
     const available = getAvailableProviders(targetMode);
+    const sourceProvider = source.provider === 'openai' ? 'ai-image' : source.provider;
     const targetProvider =
-      (source.provider && available.find((p) => p.id === source.provider)?.id) ||
+      available.find((p) => p.id === sourceProvider)?.id ||
       available[0]?.id ||
       '';
     modeRef.current = targetMode;
@@ -230,9 +217,8 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     setModel(getDefaultModel(targetProvider, targetMode));
     const resOpts = RESOLUTION_OPTIONS[targetProvider]?.[targetMode];
     setResolution(resOpts ? resOpts[0]?.value : '');
-    const sizeVals = (SIZE_OPTIONS[targetProvider]?.[targetMode] || []).map((o) => o.value);
-    if (!sizeVals.includes(sizeRef.current)) setSize(sizeVals[0] || '');
-    if (!sizeVals.includes(ratioRef.current)) setRatio(sizeVals[0] || '');
+    const ratioVals = (RATIO_OPTIONS[targetProvider]?.[targetMode] || []).map((o) => o.value);
+    if (!ratioVals.includes(ratioRef.current)) setRatio(ratioVals[0] || '');
     if (typeof source.prompt === 'string' && source.prompt.trim()) {
       setPrompt(source.prompt);
     }
@@ -313,12 +299,9 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
           imagePaths,
           model,
           ratio,
-          size,
           resolution,
           sampleStrength,
           n,
-          quality,
-          outputFormat,
         });
       }
     } catch (err) {
@@ -369,16 +352,15 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     mode === 'text_to_image' || imageFiles.length > 0
   );
 
-  /** 选择模型：自动联动提供商，并重置失效的尺寸/比例/分辨率 */
+  /** 选择模型：自动联动提供商，并重置失效的比例/分辨率 */
   const selectModel = (value) => {
     setModel(value);
     const nextProvider = findModelProvider(mode, value);
     if (nextProvider && nextProvider !== provider) {
       providerRef.current = nextProvider;
       setProvider(nextProvider);
-      const sizeVals = (SIZE_OPTIONS[nextProvider]?.[mode] || []).map((o) => o.value);
-      if (!sizeVals.includes(size)) setSize(sizeVals[0] || '');
-      if (!sizeVals.includes(ratio)) setRatio(sizeVals[0] || '');
+      const ratioVals = (RATIO_OPTIONS[nextProvider]?.[mode] || []).map((o) => o.value);
+      if (!ratioVals.includes(ratio)) setRatio(ratioVals[0] || '');
       const resOpts = RESOLUTION_OPTIONS[nextProvider]?.[mode];
       setResolution(resOpts ? resOpts[0]?.value : '');
     }
@@ -451,13 +433,13 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
             />
           </div>
 
-          {sizeOptions.length > 0 && (
+          {ratioOptions.length > 0 && (
             <div>
-              <Label style={styles.fieldLabel}>{isSizeMode ? '尺寸' : '比例'}</Label>
+              <Label style={styles.fieldLabel}>比例</Label>
               <RadioList
-                options={sizeOptions}
-                value={isSizeMode ? size : ratio}
-                onChange={(v) => (isSizeMode ? setSize(v) : setRatio(v))}
+                options={ratioOptions}
+                value={ratio}
+                onChange={setRatio}
               />
             </div>
           )}
@@ -487,48 +469,13 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
             </div>
           )}
 
-          {provider === 'openai' && (
+          {provider === 'ai-image' && (
             <div>
               <Label style={styles.fieldLabel}>生成数量: {n}{n === 0 && '（接口默认）'}</Label>
               <Slider className="w-full" thumbLabel="生成数量" value={n} onValueChange={setN} min={0} max={10} minValue={0} maxValue={10} step={1} />
             </div>
           )}
 
-          {provider === 'openai' && (
-            <div>
-              <Label style={styles.fieldLabel}>质量</Label>
-              <Select value={quality} onValueChange={setQuality}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {QUALITY_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-
-          {mode === 'text_to_image' && provider === 'openai' && (
-            <div>
-              <Label style={styles.fieldLabel}>输出格式</Label>
-              <Select value={outputFormat} onValueChange={setOutputFormat}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {OUTPUT_FORMAT_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
         </div>
       </ScrollArea>
 
