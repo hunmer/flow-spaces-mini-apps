@@ -221,7 +221,7 @@ export default function GenerationPlaceholders({ tasks, columns, Skeleton, retry
 
   return (
     <div ref={grid} role="status" aria-label="图片生成任务"
-      style={{ display: 'grid', gridTemplateColumns: 'repeat(' + columns + ', minmax(0, 1fr))', gap: 12, padding: '12px 8px', alignItems: 'start' }}>
+      style={{ display: 'grid', gridTemplateColumns: columns ? 'repeat(' + columns + ', minmax(0, 1fr))' : 'repeat(auto-fill, minmax(min(100%, 110px), 1fr))', gap: 12, padding: '12px 8px', alignItems: 'start' }}>
       {tasks.flatMap((task) => Array.from({ length: task.count }, (_, index) => (
         <div key={task.id + '-' + index} title={task.prompt}
           style={{ position: 'relative', aspectRatio: task.ratio.replace(':', '/'), overflow: 'hidden', borderRadius: 8 }}>

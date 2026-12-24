@@ -7,7 +7,6 @@ import {
   normalizeResolution,
   getAvailableProviders,
   getModelOptions,
-  getDefaultModel,
 } from '../utils/providers';
 import useUI from '../hooks/useUI';
 import { looksLikeJson, parseImport, readClipboardText } from '../utils/clipboard';
@@ -92,10 +91,10 @@ function findModelProvider(modeId, modelValue) {
   return null;
 }
 
-function readInitialForm(visibleModels) {
-  const saved = window.AgentSpaces?.getUserSetting?.('lastSubmission') || {};
-  const form = saved.formData || {};
-  const mode = saved.mode === 'image_to_image' ? saved.mode : 'text_to_image';
+function readInitialForm(visibleModels, mode) {
+  const saved = window.AgentSpaces?.getUserSetting?.('submissions', mode, null)
+    || window.AgentSpaces?.getUserSetting?.('lastSubmission');
+  const form = saved?.mode === mode ? saved.formData || {} : {};
   const models = getAvailableProviders(mode).flatMap(({ id }) => getModelOptions(id, mode))
     .filter(({ value }) => visibleModels.includes(value));
   const model = models.find(({ value }) => value === form.model)?.value || models[0]?.value;
@@ -120,10 +119,47 @@ function readInitialForm(visibleModels) {
   };
 }
 
-export default function LeftPanel({ onGenerate, taskQueue, error, preset, onReady, visibleModels }) {
+export default function LeftPanel({ preset, onReady, ...props }) {
+  const [mode, setMode] = useState(() => {
+    const host = window.AgentSpaces;
+    const last = host?.getUserSetting?.('lastMode') || host?.getUserSetting?.('lastSubmission')?.mode;
+    return last === 'image_to_image' ? last : 'text_to_image';
+  });
+  const active = useRef(mode);
+  const forms = useRef({});
+  const switchMode = useCallback((next) => {
+    if (!MODES.some(m => m.id === next)) return;
+    active.current = next;
+    setMode(next);
+  }, []);
+
+  useEffect(() => {
+    onReady?.({
+      switchMode,
+      applyFormPatch: patch => forms.current[active.current]?.applyFormPatch(patch),
+      submit: () => forms.current[active.current]?.submit(),
+    });
+    return () => onReady?.(null);
+  }, [onReady, switchMode]);
+
+  useEffect(() => {
+    if (!preset) return;
+    if (preset.mode) switchMode(preset.mode);
+    const form = forms.current[active.current];
+    if (preset.kind === 'setForm') form?.applyFormPatch(preset.patch);
+    else if (preset.kind === 'triggerGenerate') form?.submit();
+    else if (preset.item) form?.useAsSource(preset.item);
+  }, [preset, switchMode]);
+
+  // 两个组件各自保留表单、上传和导入状态，只渲染当前模式。
+  return MODES.map(({ id }) => (
+    <ModeForm key={id} {...props} mode={id} active={mode === id} forms={forms} switchMode={switchMode} />
+  ));
+}
+
+function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, error, visibleModels }) {
   const UI = useUI();
-  const [initial] = useState(() => readInitialForm(visibleModels));
-  const [mode, setMode] = useState(initial.mode);
+  const [initial] = useState(() => readInitialForm(visibleModels, mode));
   const [provider, setProvider] = useState(initial.provider);
   const [title, setTitle] = useState(initial.title);
   const [prompt, setPrompt] = useState(initial.prompt);
@@ -136,14 +172,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
   const [submittingUpload, setSubmittingUpload] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [importDraft, setImportDraft] = useState(null);
-  const modeRef = useRef(mode);
-  const providerRef = useRef(provider);
-  modeRef.current = mode;
-  providerRef.current = provider;
-  const modelRef = useRef(model);
-  const ratioRef = useRef(ratio);
-  modelRef.current = model;
-  ratioRef.current = ratio;
+  const submitRef = useRef(() => {});
 
   // 当前模式下所有提供商的模型并集（选模型自动联动提供商）
   const modelItems = getAvailableProviders(mode).flatMap((p) =>
@@ -152,64 +181,24 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
   const ratioOptions = RATIO_OPTIONS[provider]?.[mode] || [];
   const resolutionOptions = RESOLUTION_OPTIONS[provider]?.[mode] || [];
 
-  const clearUploads = () => {
-    setImageFiles([]);
-  };
-
-  // ====== 预设应用：支持 agent 广播的多类操作（switchMode / setForm / triggerGenerate / useAsSource） ======
-  // preset.kind 缺省时走 useAsSource（向后兼容右侧卡片的二次创作入口）
-  const lastPresetSeq = useRef(0);
-  const submitRef = useRef(() => {});
-
-  const handleModeChange = useCallback((newMode) => {
-    modeRef.current = newMode;
-    setMode(newMode);
-    clearUploads();
-    const available = getAvailableProviders(newMode);
-    const currentProvider = providerRef.current;
-    const current = available.find((p) => p.id === currentProvider);
-    const effectiveProvider = current ? currentProvider : (available[0]?.id || '');
-    providerRef.current = effectiveProvider;
-    if (!current) setProvider(effectiveProvider);
-    // 模型在新 provider+mode 列表中仍有效则保留，否则回到默认
-    const modelOpts = getModelOptions(effectiveProvider, newMode);
-    if (!modelOpts.some((o) => o.value === modelRef.current)) setModel(modelOpts[0]?.value || '');
-    // 比例选项随 provider+mode 变化，失效则回落到第一个可用值（无「默认」空值项）
-    const ratioVals = (RATIO_OPTIONS[effectiveProvider]?.[newMode] || []).map((o) => o.value);
-    if (!ratioVals.includes(ratioRef.current)) setRatio(ratioVals[0] || '');
-  }, []);
-
-  /** 批量应用表单字段（来自 agent set_form 广播） */
   const applyFormPatch = useCallback((patch) => {
     if (!patch || typeof patch !== 'object') return;
     if (typeof patch.prompt === 'string') setPrompt(patch.prompt);
     if (typeof patch.negativePrompt === 'string') setNegativePrompt(patch.negativePrompt);
-    if (typeof patch.provider === 'string') {
-      const currentMode = modeRef.current;
-      const available = getAvailableProviders(currentMode);
-      if (available.some((p) => p.id === patch.provider)) {
-        providerRef.current = patch.provider;
-        setProvider(patch.provider);
-        setModel(getDefaultModel(patch.provider, currentMode));
-        const ratioVals = (RATIO_OPTIONS[patch.provider]?.[currentMode] || []).map((o) => o.value);
-        if (!ratioVals.includes(ratioRef.current)) setRatio(ratioVals[0] || '');
-      }
+    const available = getAvailableProviders(mode);
+    const requested = findModelProvider(mode, patch.model)
+      || available.find(p => p.id === patch.provider)?.id;
+    if (requested) {
+      setProvider(requested);
+      const models = getModelOptions(requested, mode).filter(o => visibleModels.includes(o.value));
+      setModel(models.find(o => o.value === patch.model)?.value || models[0]?.value || '');
+      const ratios = RATIO_OPTIONS[requested][mode];
+      setRatio(prev => ratios.some(o => o.value === prev) ? prev : ratios[0].value);
     }
-    if (typeof patch.model === 'string') {
-      setModel(patch.model);
-      // 模型自动联动提供商（模型 id 全局唯一）
-      const nextProvider = findModelProvider(modeRef.current, patch.model);
-      if (nextProvider && nextProvider !== providerRef.current) {
-        providerRef.current = nextProvider;
-        setProvider(nextProvider);
-        const ratioVals = (RATIO_OPTIONS[nextProvider]?.[modeRef.current] || []).map((o) => o.value);
-        if (!ratioVals.includes(ratioRef.current)) setRatio(ratioVals[0] || '');
-      }
-    }
-    if (typeof patch.ratio === 'string') setRatio(patch.ratio);
+    if (RATIO_OPTIONS[requested || provider]?.[mode]?.some(option => option.value === patch.ratio)) setRatio(patch.ratio);
     if (typeof patch.resolution === 'string') setResolution(normalizeResolution(patch.resolution));
     if (Number.isInteger(patch.n) && patch.n >= 0 && patch.n <= 10) setN(patch.n);
-  }, []);
+  }, [mode, provider, visibleModels]);
 
   const fallbackModel = (modelItems.find((item) => item.provider === provider) || modelItems[0])?.value;
   useEffect(() => {
@@ -218,78 +207,23 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     }
   }, [visibleModels, model, fallbackModel, applyFormPatch]);
 
-  /** 切换模式（来自 agent switch_mode 广播） */
-  const applySwitchMode = useCallback((targetMode) => {
-    if (!MODES.some((m) => m.id === targetMode)) return;
-    handleModeChange(targetMode);
-  }, [handleModeChange]);
-
-  /** 用远程 URL 源预填输入（来自 agent use_as_source 广播或右侧二次创作） */
-  const applyUseAsSource = useCallback((source, targetMode) => {
-    if (!MODES.some((item) => item.id === targetMode)) return;
-    const available = getAvailableProviders(targetMode);
-    const sourceProvider = source.provider === 'openai' ? 'ai-image' : source.provider;
-    const targetProvider =
-      available.find((p) => p.id === sourceProvider)?.id ||
-      available[0]?.id ||
-      '';
-    modeRef.current = targetMode;
-    providerRef.current = targetProvider;
-    setMode(targetMode);
-    setProvider(targetProvider);
-    setModel(getDefaultModel(targetProvider, targetMode));
-    const ratioVals = (RATIO_OPTIONS[targetProvider]?.[targetMode] || []).map((o) => o.value);
-    if (!ratioVals.includes(ratioRef.current)) setRatio(ratioVals[0] || '');
-    setTitle(source.title || '');
-    if (typeof source.prompt === 'string' && source.prompt.trim()) {
-      setPrompt(source.prompt);
-    }
-
-    setImageFiles([]);
-    if (source.type === 'image' && targetMode === 'image_to_image') {
-      setImageFiles(makeRemoteFile(source.url, '来源图片'));
-    }
-  }, []);
-
   useEffect(() => {
-    if (!preset || preset.seq === lastPresetSeq.current) return;
-    lastPresetSeq.current = preset.seq;
-
-    const kind = preset.kind || 'useAsSource';
-    if (kind === 'switchMode') {
-      applySwitchMode(preset.mode);
-      return;
-    }
-    if (kind === 'setForm') {
-      applyFormPatch(preset.patch);
-      return;
-    }
-    if (kind === 'triggerGenerate') {
-      // submitRef.current 在每次渲染同步为最新 handleGenerate，调用时拿到最新 state
-      submitRef.current();
-      return;
-    }
-
-    // 默认：useAsSource（兼容右侧卡片二次创作入口的旧 preset 结构）
-    applyUseAsSource(preset.item, preset.mode);
-  }, [preset, applySwitchMode, applyFormPatch, applyUseAsSource]);
-
-  // ====== 暴露 imperative API 给 App（供 agent broadcast 调用） ======
-  // 用 ref 持有最新的 applySwitchMode / applyFormPatch / submitRef，确保 onReady
-  // 只触发一次（避免 setLeftPanelApi 频繁触发 re-render），但调用时拿到最新闭包。
-  const switchModeRef = useRef(applySwitchMode);
-  const applyFormPatchRef = useRef(applyFormPatch);
-  switchModeRef.current = applySwitchMode;
-  applyFormPatchRef.current = applyFormPatch;
-  useEffect(() => {
-    if (typeof onReady !== 'function') return;
-    onReady({
-      switchMode: (mode) => switchModeRef.current(mode),
-      applyFormPatch: (patch) => applyFormPatchRef.current(patch),
+    forms.current[mode] = {
+      applyFormPatch,
       submit: () => submitRef.current(),
-    });
-    return () => onReady(null);
-  }, [onReady]);
+      useAsSource(source) {
+        applyFormPatch({
+          provider: source.provider === 'openai' ? 'ai-image' : source.provider,
+          model: source.model, ratio: source.ratio, prompt: source.prompt,
+        });
+        setTitle(source.title || '');
+        if (mode === 'image_to_image' && source.type === 'image') {
+          setImageFiles(makeRemoteFile(source.url, '来源图片'));
+        }
+      },
+    };
+    return () => { delete forms.current[mode]; };
+  }, [mode, forms, applyFormPatch]);
 
   if (!UI) return null;
 
@@ -368,6 +302,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
 
   // 保持 submitRef 持有最新 handleGenerate 闭包，供 agent trigger_generate 调用
   submitRef.current = handleGenerate;
+  if (!active) return null;
 
   const allFiles = [...imageFiles];
   const filesUploading = allFiles.some((item) => item.file?.uploading);
@@ -385,21 +320,9 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     mode === 'text_to_image' || imageFiles.length > 0
   );
 
-  /** 选择模型：自动联动提供商，并重置失效的比例 */
-  const selectModel = (value) => {
-    setModel(value);
-    const nextProvider = findModelProvider(mode, value);
-    if (nextProvider && nextProvider !== provider) {
-      providerRef.current = nextProvider;
-      setProvider(nextProvider);
-      const ratioVals = (RATIO_OPTIONS[nextProvider]?.[mode] || []).map((o) => o.value);
-      if (!ratioVals.includes(ratio)) setRatio(ratioVals[0] || '');
-    }
-  };
-
   return (
     <div style={styles.root}>
-      <Tabs value={mode} onValueChange={handleModeChange} style={{ flexShrink: 0 }}>
+      <Tabs value={mode} onValueChange={switchMode} style={{ flexShrink: 0 }}>
         <TabsList style={styles.tabsList}>
           {MODES.map((m) => (
             <TabsTrigger key={m.id} value={m.id} style={styles.tabTrigger}>
@@ -412,7 +335,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
       {modelItems.length > 0 && (
         <div>
           <Label style={styles.fieldLabel}>模型（选择后自动切换提供商，当前：{providerName(provider)}）</Label>
-          <RadioList options={modelItems} value={model} onChange={selectModel} />
+          <RadioList options={modelItems} value={model} onChange={value => applyFormPatch({ model: value })} />
         </div>
       )}
 

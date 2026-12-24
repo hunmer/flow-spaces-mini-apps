@@ -1,5 +1,5 @@
 import { useMemo, useCallback, useRef, useState, useEffect } from 'react';
-import { MODES, PROVIDERS } from '../utils/providers';
+import { MODES, ALL_MODELS, RATIO_OPTIONS } from '../utils/providers';
 import useUI from '../hooks/useUI';
 import GenerationPlaceholders from './GenerationPlaceholders';
 import UploadSettingsDialog from './UploadSettingsDialog';
@@ -7,14 +7,62 @@ import UploadSettingsDialog from './UploadSettingsDialog';
 const COLUMN_WIDTH = 220;
 const COLUMN_GAP = 12;
 
-// 已下线的模式/提供商（历史记录中可能仍存在，仅用于展示标签）
-const LEGACY_MODE_LABELS = {
-  image_to_video: '图生视频',
-  image_outpainting: '扩图',
-  video_editing: '视频编辑',
-  video_retalk: '数字人',
-};
-const LEGACY_PROVIDER_LABELS = { minimax: 'MiniMax', openai: 'OpenAI' };
+const FILTERS = [
+  ['creatorName', '创作者'],
+  ['ratio', '比例'],
+  ['model', '模型'],
+  ['date', '日期'],
+];
+const MODEL_NAMES = new Map(ALL_MODELS.map(option => [option.value, option.label]));
+
+// 旧记录没有生成参数，图片加载后仅在本地推断比例。允许像素取整造成的小幅偏差。
+function imageRatio(width, height) {
+  const known = RATIO_OPTIONS.jimeng.text_to_image.find(({ value }) => {
+    const [w, h] = value.split(':').map(Number);
+    return Math.abs(width * h / (height * w) - 1) < 0.02;
+  });
+  if (known) return known.value;
+  const gcd = (a, b) => b ? gcd(b, a % b) : a;
+  const divisor = gcd(width, height);
+  return width / divisor + ':' + height / divisor;
+}
+
+function filterValue(item, key) {
+  if (key !== 'date') return item[key] || '';
+  const parts = String(item.createdAt || '').match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  return parts ? [parts[1], parts[2].padStart(2, '0'), parts[3].padStart(2, '0')].join('-') : '';
+}
+
+function filterLabel(key, value) {
+  if (!value) return '未记录';
+  return key === 'model' ? MODEL_NAMES.get(value) || value : value;
+}
+
+function ResultFilters({ results, filters, onChange, UI }) {
+  const { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } = UI;
+  const options = useMemo(() => FILTERS.map(([key, label]) => {
+    const values = [...new Set(results.map(item => filterValue(item, key)))].sort();
+    if (key === 'date') values.reverse();
+    return { key, label, values };
+  }), [results]);
+
+  return (
+    <div style={styles.filters}>
+      {options.map(({ key, label, values }) => (
+        <Select key={key} aria-label={label} value={filters[key] == null ? 'all' : 'v:' + filters[key]}
+          onValueChange={value => onChange({ ...filters, [key]: value === 'all' ? undefined : value.slice(2) })}>
+          <SelectTrigger size="sm"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{'全部' + label}</SelectItem>
+            {values.map(value => (
+              <SelectItem key={value} value={'v:' + value}>{filterLabel(key, value)}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ))}
+    </div>
+  );
+}
 
 /** 根据容器宽度动态计算列数 */
 function useColumnCount(containerRef) {
@@ -46,44 +94,6 @@ function distributeToColumns(items, colCount) {
   return cols;
 }
 
-/**
- * 将结果按日期+模式+提供商分组
- */
-function groupResults(results) {
-  const modeLabel = (id) => MODES.find((m) => m.id === id)?.label || LEGACY_MODE_LABELS[id] || id;
-  const providerLabel = (id) => PROVIDERS.find((p) => p.id === id)?.name || LEGACY_PROVIDER_LABELS[id] || id;
-
-  const map = new Map();
-  for (const item of results) {
-    const date = item.createdAt?.split(' ')[0] || '未知日期';
-    const key = `${date}|${item.mode}|${item.provider}`;
-
-    if (!map.has(key)) {
-      map.set(key, {
-        key,
-        date,
-        mode: item.mode,
-        modeLabel: modeLabel(item.mode),
-        provider: item.provider,
-        providerLabel: providerLabel(item.provider),
-        items: [],
-        prompts: [],
-      });
-    }
-    const group = map.get(key);
-    group.items.push(item);
-    if (item.prompt && !group.prompts.includes(item.prompt)) {
-      group.prompts.push(item.prompt);
-    }
-  }
-
-  return Array.from(map.values()).sort((a, b) => {
-    const timeA = a.items[0]?.createdAt || '';
-    const timeB = b.items[0]?.createdAt || '';
-    return timeB.localeCompare(timeA);
-  });
-}
-
 async function downloadMedia(item) {
   const response = await fetch(item.url).catch((error) => {
     const proxy = window.AgentSpaces?.proxyImageUrl?.(item.url);
@@ -112,7 +122,7 @@ async function downloadMedia(item) {
 }
 
 /** 单个媒体卡片（懒加载：进入视口后才挂载真实资源，避免一次性请求全部图片/视频） */
-function MediaCard({ item, group, index, onMediaClick, onUseAsSource, onDelete, UI }) {
+function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDelete, UI }) {
   const {
     Card, CardContent, Skeleton,
     DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
@@ -163,7 +173,7 @@ function MediaCard({ item, group, index, onMediaClick, onUseAsSource, onDelete, 
         <div
           ref={wrapRef}
           style={styles.mediaWrapper}
-          onClick={() => onMediaClick(group, index)}
+          onClick={() => onMediaClick(index)}
           title="点击查看大图"
         >
           {!visible ? (
@@ -180,6 +190,10 @@ function MediaCard({ item, group, index, onMediaClick, onUseAsSource, onDelete, 
               src={item.url}
               alt={item.prompt || ''}
               loading="lazy"
+              onLoad={item.ratio ? undefined : e => {
+                const { naturalWidth, naturalHeight } = e.currentTarget;
+                if (naturalWidth && naturalHeight) onImageSize(item.url, imageRatio(naturalWidth, naturalHeight));
+              }}
               style={styles.mediaPreview}
               onError={(e) => {
                 e.target.alt = '加载失败';
@@ -190,6 +204,10 @@ function MediaCard({ item, group, index, onMediaClick, onUseAsSource, onDelete, 
           <div style={styles.hoverOverlay}>
             <span style={styles.zoomIcon}>🔍</span>
           </div>
+        </div>
+        <div style={styles.metadata} title={item.createdAt}>
+          <span style={styles.creator}>{item.creatorName || '未记录'}</span>
+          <span>{[filterLabel('model', item.model), item.ratio, filterValue(item, 'date')].filter(Boolean).join(' · ')}</span>
         </div>
         <div style={styles.mediaActions}>
           {downloading ? <span style={styles.mediaPrompt}>下载中…</span> : caption && (
@@ -233,7 +251,7 @@ function MediaCard({ item, group, index, onMediaClick, onUseAsSource, onDelete, 
 }
 
 /** 瀑布流布局：Flex 行包含 N 个纵向列 */
-function MasonryGrid({ items, colCount, group, onMediaClick, onUseAsSource, onDelete, UI }) {
+function MasonryGrid({ items, colCount, onImageSize, onMediaClick, onUseAsSource, onDelete, UI }) {
   const columns = useMemo(() => distributeToColumns(items, colCount), [items, colCount]);
 
   return (
@@ -244,8 +262,8 @@ function MasonryGrid({ items, colCount, group, onMediaClick, onUseAsSource, onDe
             <MediaCard
               key={item.id}
               item={item}
-              group={group}
               index={originalIndex}
+              onImageSize={onImageSize}
               onMediaClick={onMediaClick}
               onUseAsSource={onUseAsSource}
               onDelete={onDelete}
@@ -258,28 +276,42 @@ function MasonryGrid({ items, colCount, group, onMediaClick, onUseAsSource, onDe
   );
 }
 
-export default function RightPanel({ results, taskQueue, retryTask, dismissTask, onClear, onDelete, onUseAsSource, visibleModels, onModelsChange }) {
+export default function RightPanel({ results, creatorName, onCreatorChange, taskQueue, retryTask, dismissTask, onClear, onDelete, onUseAsSource, visibleModels, onModelsChange }) {
   const UI = useUI();
   const containerRef = useRef(null);
   const colCount = useColumnCount(containerRef);
   const pending = taskQueue.filter((task) => task.status === 'running' || task.status === 'failed');
-  const hasContent = results.length > 0 || pending.length > 0;
-  const groups = useMemo(() => groupResults(results), [results]);
+  const [ratios, setRatios] = useState(() => new Map());
+  const rememberRatio = useCallback((url, ratio) => {
+    setRatios(prev => prev.has(url) ? prev : new Map(prev).set(url, ratio));
+  }, []);
+  const gallery = useMemo(() => results.map(item =>
+    !item.ratio && ratios.has(item.url) ? { ...item, ratio: ratios.get(item.url) } : item
+  ), [results, ratios]);
+  const [filters, setFilters] = useState({});
+  const filtering = FILTERS.some(([key]) => filters[key] != null);
+  const filtered = useMemo(() => gallery.filter(item => FILTERS.every(([key]) =>
+    filters[key] == null || filterValue(item, key) === filters[key]
+  )), [gallery, filters]);
+
+  useEffect(() => {
+    if (!results.length) setFilters({});
+  }, [results]);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const handleMediaClick = useCallback((group, index) => {
+  const handleMediaClick = useCallback((index) => {
     const openFn = window.AgentSpacesUI?.openMediaGallery;
     if (!openFn) {
       console.warn('openMediaGallery 不可用');
       return;
     }
-    const items = group.items.map((item) => ({
+    const items = filtered.map((item) => ({
       src: item.url,
       type: item.type === 'video' ? 'video' : 'image',
       alt: item.prompt || '',
     }));
     openFn(items, index);
-  }, []);
+  }, [filtered]);
 
   // 任务完成/失败时发送桌面通知（仅自己发起的任务 + 通知开关开启时）
   useEffect(() => {
@@ -305,7 +337,7 @@ export default function RightPanel({ results, taskQueue, retryTask, dismissTask,
   if (!UI) return null;
 
   const {
-    Button, Badge, ScrollArea,
+    Button,
     Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle,
   } = UI;
 
@@ -313,13 +345,15 @@ export default function RightPanel({ results, taskQueue, retryTask, dismissTask,
     <div ref={containerRef} style={styles.root}>
       <div style={styles.toolbar}>
         <span style={styles.resultCount}>
-          共 {results.length} 个结果
+          {filtering ? filtered.length + ' / ' + results.length : '共 ' + results.length} 个结果
         </span>
         <div style={styles.toolbarActions}>
           <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)} style={{ fontSize: '12px' }}>
             ⚙ 设置
           </Button>
-          {results.length > 0 && (
+          {filtering ? (
+            <Button variant="ghost" size="sm" onClick={() => setFilters({})}>重置筛选</Button>
+          ) : results.length > 0 && (
             <Button variant="ghost" size="sm" onClick={onClear} style={{ fontSize: '12px' }}>
               清空全部
             </Button>
@@ -327,8 +361,11 @@ export default function RightPanel({ results, taskQueue, retryTask, dismissTask,
         </div>
       </div>
 
-      {/* ====== 空状态 ====== */}
-      {!hasContent && (
+      {results.length > 0 && (
+        <ResultFilters results={gallery} filters={filters} onChange={setFilters} UI={UI} />
+      )}
+
+      {!results.length && !pending.length && (
         <>
           <div style={styles.emptyRoot}>
             <Empty>
@@ -349,43 +386,28 @@ export default function RightPanel({ results, taskQueue, retryTask, dismissTask,
         </>
       )}
 
-      {/* ====== 分组平铺展示 ====== */}
-      {hasContent && (
-        <>
-          <ScrollArea style={styles.scrollArea}>
-            <div style={styles.accordion}>
-              {pending.length > 0 && (
-                <GenerationPlaceholders tasks={pending} retryTask={retryTask} dismissTask={dismissTask} columns={colCount} Skeleton={UI.Skeleton} />
-              )}
-              {groups.map((group) => (
-                <div key={group.key} style={styles.accordionItem}>
-                  <div style={styles.trigger}>
-                    <div style={styles.triggerContent}>
-                      <div style={styles.triggerLeft}>
-                        <span style={styles.dateText}>{group.date}</span>
-                      </div>
-                      <span style={styles.countBadge}>{group.items.length} 张</span>
-                    </div>
-                  </div>
-                  <div style={styles.accordionContent}>
-                    <MasonryGrid
-                      items={group.items}
-                      colCount={colCount}
-                      group={group}
-                      onMediaClick={handleMediaClick}
-                      onUseAsSource={onUseAsSource}
-                      onDelete={onDelete}
-                      UI={UI}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </ScrollArea>
-        </>
+      {results.length > 0 && (
+        <div role="region" aria-label="生成结果" tabIndex={0} style={styles.scrollArea}>
+          {filtered.length ? (
+            <MasonryGrid items={filtered} colCount={colCount} onImageSize={rememberRatio} onMediaClick={handleMediaClick}
+              onUseAsSource={onUseAsSource} onDelete={onDelete} UI={UI} />
+          ) : (
+            <div style={styles.emptyHint}>没有符合条件的图片</div>
+          )}
+        </div>
       )}
 
-      <UploadSettingsDialog visibleModels={visibleModels} onModelsChange={onModelsChange} open={settingsOpen} onOpenChange={setSettingsOpen} />
+      {pending.length > 0 && (
+        <div style={results.length ? styles.taskTray : styles.taskGrid}>
+          <GenerationPlaceholders tasks={pending} retryTask={retryTask} dismissTask={dismissTask}
+            columns={results.length ? undefined : colCount}
+            Skeleton={UI.Skeleton} />
+        </div>
+      )}
+
+      <UploadSettingsDialog visibleModels={visibleModels} onModelsChange={onModelsChange}
+        creatorName={creatorName} onCreatorChange={onCreatorChange}
+        open={!creatorName || settingsOpen} onOpenChange={setSettingsOpen} />
     </div>
   );
 }
@@ -449,70 +471,34 @@ const styles = {
   scrollArea: {
     flex: 1,
     minHeight: 0,
+    overflowY: 'auto',
+    scrollbarGutter: 'stable',
   },
-  accordion: {
-    width: '100%',
-  },
-  accordionItem: {
-    borderBottom: '1px solid #f0f0f0',
-  },
-  trigger: {
-    padding: '10px 4px',
-    width: '100%',
-    textAlign: 'left',
-  },
-  triggerContent: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    width: '100%',
-    paddingRight: '8px',
-  },
-  triggerLeft: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-  },
-  dateText: {
-    fontSize: '13px',
-    fontWeight: 600,
-    color: '#374151',
-  },
-  countBadge: {
-    fontSize: '12px',
-    color: '#9ca3af',
-    backgroundColor: '#f3f4f6',
-    padding: '2px 8px',
-    borderRadius: '10px',
-  },
-  promptLine: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '6px',
-    marginTop: '4px',
-    paddingRight: '8px',
-    minWidth: 0,
-  },
-  promptLabel: {
-    fontSize: '11px',
-    color: '#9ca3af',
-    backgroundColor: '#f3f4f6',
-    padding: '1px 6px',
-    borderRadius: '4px',
+  filters: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 124px), 1fr))',
+    gap: 6,
+    padding: '0 4px 10px',
     flexShrink: 0,
   },
-  promptText: {
-    fontSize: '12px',
-    color: '#4b5563',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-    minWidth: 0,
-    flex: 1,
+  metadata: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 4,
+    padding: '8px 8px 0',
+    fontSize: 11,
+    opacity: 0.75,
+    overflowWrap: 'anywhere',
   },
-  accordionContent: {
-    padding: '0 4px 12px 4px',
+  creator: { fontWeight: 600 },
+  taskTray: {
+    flexShrink: 0,
+    maxHeight: '32%',
+    overflowY: 'auto',
+    borderTop: '1px solid #8884',
   },
+  taskGrid: { flex: 1, minHeight: 0, overflowY: 'auto' },
   mediaCard: {
     overflow: 'hidden',
     padding: 0,

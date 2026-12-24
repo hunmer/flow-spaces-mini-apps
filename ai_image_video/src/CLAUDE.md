@@ -4,7 +4,7 @@
 
 ## Project Overview
 
-AI 绘图创作工具，支持两种模式：文生图、图生图。左侧为表单面板，右侧为结果分组平铺展示（含图片懒加载）。支持即梦(Jimeng)、AI 图片生成与编辑 两个提供商；开启自动转存时会把本地图片转存到 OSS/COS。
+AI 绘图创作工具，支持两种模式：文生图、图生图。左侧为表单面板，右侧为结果平铺展示（含图片懒加载）。支持即梦(Jimeng)、AI 图片生成与编辑 两个提供商；开启自动转存时会把本地图片转存到 OSS/COS。
 
 ## File Structure
 
@@ -12,9 +12,9 @@ AI 绘图创作工具，支持两种模式：文生图、图生图。左侧为�
 - `agents.json` — agent 配置（与 manifest.json 同步），定义创作管家 agent，引用全局 preset 借密钥
 - `src/api.js` — agent 可调用的项目 API：get_generation_history / get_capabilities / switch_mode / set_form / trigger_generate / use_as_source / delete_result / clear_history
 - `src/tools.js` — api.js 中带参方法的结构化参数说明（agent 据此知道传什么）
-- `components/LeftPanel.jsx` — 左侧表单：模式选择(Tabs 3个标签，固定顶部)、模型选择(当前模式全部提供商的模型并集 pill radio list，选中模型自动联动提供商，含 `findModelProvider` 模块级查找)、图片上传(FileUpload)、错误提示+生成按钮(固定底部)。按钮始终显示正常状态，旁边有队列图标（DropdownMenu 展示任务详情）；接收 preset 应用二次创作预设（切模式+预填远程 URL 源，不触发本地落盘/云转存）；通过 onReady prop 暴露 imperative API（switchMode/applyFormPatch/submit），供 agent 广播事件调用；submitRef 在每次渲染同步最新 handleGenerate 闭包，避免 agent trigger_generate 拿到陈旧 state。「剪贴板导入」支持纯文本、JSON 对象及数组。Electron 端通过 preload 调用主进程 clipboard.readText()，仅浏览器端读取受限时弹窗手动粘贴。批量导入按条预览、选择或提交，title 作为结果标题，prompt 用于生成。
-- `components/RightPanel.jsx` — 右侧结果展示：统一设置入口、单张图片骨架占位、按日期+模式+提供商分组平铺（最新在前，已取消折叠）、分组头部展示指令文本、Flex 瀑布流布局、IntersectionObserver 媒体懒加载、MediaGallery 灯箱预览、空状态；卡片底部三点菜单（下载/重新生成/图生图），图片贴卡片顶部。历史中旧视频类结果仅保留展示/下载/删除（LEGACY_MODE_LABELS/LEGACY_PROVIDER_LABELS 兜底标签）
-- `components/UploadSettingsDialog.jsx` — 统一设置弹窗（上传、通知、展示模型）：选择腾讯云 COS / 阿里云 OSS，并控制提交时是否自动转存本地文件
+- `components/LeftPanel.jsx` — 左侧表单：模式选择(Tabs 2个标签，固定顶部)、模型选择(当前模式全部提供商的模型并集 pill radio list，选中模型自动联动提供商，含 `findModelProvider` 模块级查找)、图片上传(FileUpload)、错误提示+生成按钮(固定底部)。按钮始终显示正常状态，旁边有队列图标（DropdownMenu 展示任务详情）；接收 preset 应用二次创作预设（切模式+预填远程 URL 源，不触发本地落盘/云转存）；通过 onReady prop 暴露 imperative API（switchMode/applyFormPatch/submit），供 agent 广播事件调用；submitRef 在每次渲染同步最新 handleGenerate 闭包，避免 agent trigger_generate 拿到陈旧 state。「剪贴板导入」支持纯文本、JSON 对象及数组。Electron 端通过 preload 调用主进程 clipboard.readText()，仅浏览器端读取受限时弹窗手动粘贴。批量导入按条预览、选择或提交，title 作为结果标题，prompt 用于生成。
+- `components/RightPanel.jsx` — 右侧结果展示：统一设置入口、单张图片骨架占位、按最新在前平铺结果、支持创作者/比例/模型/日期组合筛选、Flex 瀑布流布局、IntersectionObserver 媒体懒加载、MediaGallery 灯箱预览、空状态；卡片底部三点菜单（下载/重新生成/图生图），图片贴卡片顶部。历史中旧视频类结果仅保留展示/下载/删除（保留兼容展示）
+- `components/UploadSettingsDialog.jsx` — 统一设置弹窗（创作者、上传、通知、展示模型）：选择腾讯云 COS / 阿里云 OSS，并控制提交时是否自动转存本地文件
 - `hooks/useUI.js` — 安全访问 `window.AgentSpacesUI` 的 Hook（轮询等待异步注入完成）
 - `hooks/useGeneration.js` — 生成逻辑：任务队列管理(taskQueue)、调用插件工具、管理结果数组。loading/progress 从 taskQueue 派生，支持并发提交，已完成/失败任务自动清理
 - `utils/providers.js` — 提供商配置、模型选项(MODEL_OPTIONS)、模式/工具映射、参数构建、结果解析
@@ -26,8 +26,8 @@ AI 绘图创作工具，支持两种模式：文生图、图生图。左侧为�
 - **FileUpload 上传开关**: host `FileUpload` 支持 `autoUpload` 开关。当前项目显式传 `autoUpload={false}`，选择文件时只进入表单状态，不立即落盘
 - **提交时落盘**: 左侧提交时调用 `window.AgentSpacesUI.uploadFile(file)` POST `/api/upload`，并把返回值写到 `uploadedPath/uploadedUrl/uploadedHttpPath`。提交上传完成前生成按钮禁用；业务侧只使用 `uploadedPath` 或绝对路径，避免把浏览器 `File.path` 的相对文件名传给云存储插件
 - **公网 URL 转存**: 开启自动转存时，`useGeneration` 调用 `uploadToCloud`，把本地 `imagePath/imagePaths` 转成 OSS/COS URL 后再构建工具参数。凭据由插件配置注入，前端不收集密钥
-- **分组平铺展示**: 结果按日期+模式+提供商自动分组，分组头部（日期 + 模式/提供商 Badge + 数量）与内容直接平铺渲染，已取消 Accordion 折叠交互。最新分组在前
-- **分组指令展示**: `groupResults` 为每个分组收集去重后的 `prompt`（指令）。分组头部第二行展示指令文本（单行省略）；同组含多个不同指令时显示首个并标注 `+N`，`title` 悬停可查看全部指令
+- **表单独立**：每种模式对应一个 ModeForm，切换时保留输入和上传状态。按模式保存上次提交，兼容旧 lastSubmission。
+- **结果展示**：首次进入需设置本机创作者名称。按提交时的创作者、比例、模型及结果日期组合筛选，旧记录缺失比例时按图片尺寸推断。已有结果时，占位和重试卡片显示在独立的底部区域。
 - **媒体懒加载**: `MediaCard` 通过 `IntersectionObserver`（`rootMargin: 300px`）控制真实 `src` 挂载——图片/视频进入视口预加载区前只渲染 `Skeleton` 骨架占位，避免大量历史结果一次性请求资源。`<img>` 同时保留原生 `loading="lazy"` 双保险
 - **MediaGallery 灯箱**: 点击卡片图片调用 `window.AgentSpacesUI.openMediaGallery(items, startIndex)` 打开全屏灯箱预览，支持缩放、视频播放、缩略图导航
 - **卡片三点菜单与二次创作联动**: MediaCard 移除悬浮下载/删除按钮，改为底部 `⋮` 三点 DropdownMenu。菜单项点击（图生图(仅图)/重新生成(仅现存模式)）通过 `onUseAsSource(item, mode)` 上抛到 App，App 写入 `preset`（带递增 seq）传给 LeftPanel；LeftPanel 在 useEffect 中应用：切目标模式、联动 provider/model（优先沿用生成该媒体的提供商）、回填 prompt、用 `makeRemoteFile(url)` 预填 FileUpload。预填的远程 URL 对象非 File 实例且无 uploadedPath，提交时 `resolveFileUrl` 直接返回公网 URL，不触发本地落盘或云存储转存。`useRef` 记录上次 seq 防重复应用
@@ -38,12 +38,12 @@ AI 绘图创作工具，支持两种模式：文生图、图生图。左侧为�
 - **结果解析**: `extractMediaUrls` 兼容多种返回格式（直接 URL / 嵌套对象 / 数组）
 - **文件上传**: 使用 `window.AgentSpacesUI.FileUpload` 组件替代手动 URL 输入，支持拖拽/点击上传本地图片。host 会先落盘，普通模式可回退 data URL，开启自动转存会转存云存储。图生图模式均限 4 张
 - **ResizablePanel 尺寸**: 使用百分比字符串 `"32%"` 而非数字 `32`（数字被解释为 px）
-- **模型-提供商联动**: 不再单独选择提供商；模型 radio list 展示当前模式下所有可用提供商的模型并集（`modelItems` flatMap 自 `getAvailableProviders(mode)`），选中模型经 `findModelProvider` 反查提供商并自动切换（`selectModel` 同步重置失效的比例；`applyFormPatch` 收到 `model` 时同样联动，agent 用 `set_form` 只发 model 即可）。切换模式时若当前模型在新列表仍有效则保留
+- **模型-提供商联动**: 不再单独选择提供商；模型 radio list 展示当前模式下所有可用提供商的模型并集（`modelItems` flatMap 自 `getAvailableProviders(mode)`），选中模型经 `findModelProvider` 反查提供商并自动切换（切换模型同步重置失效的比例；`applyFormPatch` 收到 `model` 时同样联动，agent 用 `set_form` 只发 model 即可）。两种模式独立记录模型
 - **模型选择**: 每个提供商×模式组合有不同的模型可选（`MODEL_OPTIONS` 映射）。`getModelOptions` 和 `getDefaultModel` 提供查询能力。当前精简清单：jimeng = Seedream 5.5/5.0/4.6（id `jimeng-5.5/5.0/4.6`，5.5 为新增 id，默认第一个），ai-image = `gpt-image-2.6/2.5、gemini-nano-banana-3`（去掉 sunburst/flare 变体与 dall-e）；阿里云提供商（含千问图像/万相模型）已整体移除
 - **左侧栏固定布局**: Tabs 固定顶部，错误提示+生成按钮固定底部（`flexShrink: 0`），仅中间表单区域使用 `ScrollArea` 滚动。外层 div 设置 `overflow: hidden` 防止溢出
 - **并发提交**: 提交按钮始终为正常状态（无 loading 变化），`canGenerate` 不包含 `!loading` 条件，用户可连续发起多个生成任务
 - **任务队列**: `useGeneration` 维护 `taskQueue` 数组追踪并发任务，每个任务有独立状态（running/completed/failed）。`loading` 和 `progress` 从 taskQueue 派生。已完成/失败任务 3 秒后自动清理
-- **比例选择**：按模式展示支持的比例。即梦文生图、图生图共用分辨率 RadioList（1k/2k/4k，默认 2k），切换模式保留选择。ai-image 数量 0–10，0 使用接口默认值。
+- **比例选择**：按模式展示支持的比例。即梦文生图、图生图共用分辨率 RadioList（1k/2k/4k，默认 2k），两种模式分别记录选择。ai-image 数量 0–10，0 使用接口默认值。
 - **队列图标**: 生成按钮旁显示运行任务计数徽标（红色角标），点击展开 DropdownMenu 查看每个任务的模式、提供商、进度/错误信息
 - **单张骨架占位**: 加载中时右侧仅显示一张居中图片骨架占位，替代之前的多卡片网格
 

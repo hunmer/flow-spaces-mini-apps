@@ -18,7 +18,7 @@ const MODE_LABELS = {
  *   invokeService('add_results' / 'remove_result' / 'clear_results')。
  *   服务端 writeConfig 后广播 configChanged，所有客户端同步更新，杜绝互相覆盖。
  */
-export default function useGeneration() {
+export default function useGeneration(creatorName) {
   const [results, setResults] = useState([]);
   const [taskQueue, setTaskQueue] = useState([]); // [{id, status, progress, provider, mode, modeLabel, prompt, executorId, error}]
   const [error, setError] = useState(null);
@@ -100,7 +100,8 @@ export default function useGeneration() {
   /** 后端 Task → 前端 taskQueue 项 */
   function mapBackendTask(t) {
     const meta = t.meta || {};
-    const saved = window.AgentSpaces?.getUserSetting?.('lastSubmission');
+    const saved = window.AgentSpaces?.getUserSetting?.('submissions', meta.mode, null)
+      || window.AgentSpaces?.getUserSetting?.('lastSubmission');
 
     return {
       id: t.taskId,
@@ -109,6 +110,8 @@ export default function useGeneration() {
       progress: t.status === 'running'
         ? '正在生成...'
         : t.status === 'completed' ? '已完成' : (t.error || '失败'),
+      creatorName: meta.creatorName,
+      model: meta.model,
       count: meta.count || 1,
       ratio: meta.ratio || '1:1',
       provider: meta.provider || '',
@@ -183,6 +186,7 @@ export default function useGeneration() {
     if (!final.length) return failTask(data.taskId, '生成结束，未返回图片');
     await saveResults(data.taskId, {
       items: final, mode, provider: meta.provider, prompt: meta.prompt, title: meta.title,
+      creatorName: meta.creatorName, model: meta.model, ratio: meta.ratio,
     });
   }, [failTask, saveResults]);
 
@@ -193,10 +197,12 @@ export default function useGeneration() {
 
   /** 调用插件生成内容 */
   const generate = useCallback(async (providerId, modeId, formData, replaceId) => {
+    if (!creatorName) return setError('请先设置创作者名称');
     const taskId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const modeLabel = MODE_LABELS[modeId] || modeId;
     const meta = {
       mode: modeId, provider: providerId, modeLabel, prompt: formData.prompt || '', title: formData.title || '',
+      creatorName, model: formData.model,
       count: providerId === 'ai-image' ? formData.n || 1 : 1,
       ratio: formData.ratio || '1:1',
     };
@@ -208,7 +214,8 @@ export default function useGeneration() {
       : [...prev, task]);
     // 只在本机保存可复用的引用，不把临时 blob 或大段图片数据写入用户设置。
     const imageUrls = (formData.imageUrls || []).map(url => /^(blob|data):/i.test(url) ? '' : url);
-    window.AgentSpaces?.setUserSetting?.('lastSubmission', {
+    window.AgentSpaces?.setUserSetting?.('lastMode', modeId);
+    window.AgentSpaces?.setUserSetting?.('submissions', modeId, {
       taskId, mode: modeId, formData: { ...formData, imageUrls },
     });
     setError(null);
@@ -237,7 +244,7 @@ export default function useGeneration() {
       const msg = err?.message || err?.toString() || '生成失败，请检查参数后重试';
       failTask(taskId, msg);
     }
-  }, [updateTask, failTask]);
+  }, [creatorName, updateTask, failTask]);
 
   const retryTask = useCallback(async (task) => {
     if (task.status !== 'failed' || retrying.current.has(task.id)) return;

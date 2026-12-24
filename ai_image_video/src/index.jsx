@@ -7,8 +7,10 @@ import useUI from './hooks/useUI';
 
 export default function App() {
   const UI = useUI();
+  const [creatorName, setCreatorName] = useState(() =>
+    String(window.AgentSpaces?.getUserSetting?.('creatorName') || '').trim());
   const { results, error, taskQueue, generate, retryTask, dismissTask, clearResults, removeResult } =
-    useGeneration();
+    useGeneration(creatorName);
   const [visibleModels, setVisibleModels] = useState(readVisibleModels);
   const [preset, setPreset] = useState(null);
   const leftPanelApiRef = useRef(null);
@@ -58,6 +60,8 @@ export default function App() {
                 title: data.source.title,
                 prompt: data.source.prompt || '',
                 provider: data.source.provider,
+                model: data.source.model,
+                ratio: data.source.ratio,
               },
             });
           }
@@ -133,6 +137,8 @@ export default function App() {
           <Card style={styles.rightCard}>
             <CardContent style={styles.rightContent}>
               <RightPanel
+                creatorName={creatorName}
+                onCreatorChange={setCreatorName}
                 visibleModels={visibleModels}
                 onModelsChange={setVisibleModels}
                 results={results}
