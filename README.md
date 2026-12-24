@@ -17,6 +17,19 @@ node generate-index.mjs   # 或 pnpm build
 - `icon.png` / `avatar.png`（若存在）直指为 `iconUrl`；emoji 图标走 `manifest.icon`
 - `README.md` 存在时 `hasIntro: true`，商店详情页直接读 `mini-app/{id}/README.md`
 
+## 导出离线 ZIP
+
+在仓库根目录运行，依赖 Git 和 Python 3.8+。
+
+```bash
+pnpm zip                       # 默认 ai_image_video
+python pack-miniapp.py ai_music # 指定应用 ID
+```
+
+脚本读取当前分支最新提交，输出到 `exports/<应用 ID>-<版本>.zip`，同版本会覆盖。未提交的修改不会进入 ZIP。
+
+导入包只包含精简的 `manifest.json`、`src/` 下允许的源码和静态资源、应用图标及封面等图片。保留工作流依赖和内置助手指令，移除个人助手绑定。不打包运行数据、用户配置、聊天记录、构建缓存或开发文档。分享前请确认已提交的源码、图片及助手指令中没有手写密钥或私人内容。
+
 ## 新增 mini-app 模板
 
 1. 新建目录：`manifest.json`（name/description/version/type/icon…）+ `src/` 源码 + `README.md`（可选，会作为商店介绍）
