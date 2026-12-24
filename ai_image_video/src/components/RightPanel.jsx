@@ -1,9 +1,9 @@
 import { useMemo, useCallback, useRef, useState, useEffect } from 'react';
-import { MODES, ALL_MODELS, RATIO_OPTIONS } from '../utils/providers';
+import { MODES, ALL_MODELS, RATIO_OPTIONS, parseWorkflowResult } from '../utils/providers';
 import useHistory from '../hooks/useHistory';
 import useUI from '../hooks/useUI';
 import GenerationPlaceholder, { useTileAnimation } from './GenerationPlaceholders';
-import UploadSettingsDialog from './UploadSettingsDialog';
+import SettingsDialog from './SettingsDialog';
 
 const COLUMN_WIDTH = 220;
 const COLUMN_GAP = 12;
@@ -423,13 +423,14 @@ export default function RightPanel({ creatorName, onCreatorChange, taskQueue, re
       if (event !== 'miniApp.taskFinished' && event !== 'miniApp.taskFailed') return;
       if (!data || data.executorId !== myId) return;
       if (!AS.getUserSetting('notification', 'enabled', false)) return;
-      const ok = event === 'miniApp.taskFinished';
+      const failure = event === 'miniApp.taskFinished' ? parseWorkflowResult(data.result).error : data.error || '生成失败';
+      const ok = !failure;
       const meta = data.meta || {};
       AS.sendNotifiction(
         ok ? '生成完成 ✅' : '生成失败 ❌',
         ok
           ? `${meta.modeLabel || meta.mode || '任务'} 已完成`
-          : data.error || '请查看详情',
+          : String(failure),
       ).catch(() => {});
     });
     return () => { try { unsubscribe(); } catch {} };
@@ -522,7 +523,7 @@ export default function RightPanel({ creatorName, onCreatorChange, taskQueue, re
         </div>
       )}
 
-      <UploadSettingsDialog visibleModels={visibleModels} onModelsChange={onModelsChange}
+      <SettingsDialog visibleModels={visibleModels} onModelsChange={onModelsChange}
         creatorName={creatorName} onCreatorChange={onCreatorChange}
         open={!creatorName || settingsOpen} onOpenChange={setSettingsOpen} />
     </div>

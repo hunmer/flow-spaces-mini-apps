@@ -14,13 +14,11 @@ export const PROVIDERS = [
   {
     id: 'jimeng',
     name: '即梦',
-    pluginId: 'workflow.jimeng',
     supportedModes: ['text_to_image', 'image_to_image'],
   },
   {
     id: 'ai-image',
     name: 'AI 图片生成与编辑',
-    pluginId: 'workflow.ai-image',
     supportedModes: ['text_to_image', 'image_to_image'],
   },
 ];
@@ -114,106 +112,59 @@ export function getDefaultModel(providerId, modeId) {
   return pickModel(getModelOptions(providerId, modeId));
 }
 
-/** 根据提供商+模式构建插件工具调用参数（callPluginTool 使用默认配置） */
-export function buildToolCall(providerId, modeId, formData) {
-  const provider = PROVIDERS.find((p) => p.id === providerId);
-  if (!provider || provider.disabled) return null;
+// 工作流按 plugin 路由。openai 是 GPT 分支的名称，实际节点为 workflow.ai-image。
+const WORKFLOWS = {
+  text_to_image: 'd88dcb7c-7f5f-47c8-962c-89217a2c0ad6',
+  image_to_image: '19f5f8a9-305d-43a6-9b05-584597213a8f',
+};
 
-  if (!provider.supportedModes.includes(modeId)) return null;
-  if (providerId === 'ai-image') {
-    const useReference = modeId === 'image_to_image';
-    return {
-      pluginId: provider.pluginId,
-      toolName: useReference ? 'ai_image_edit' : 'ai_image_generate',
-      args: {
-        prompt: formData.prompt,
-        model: formData.model,
-        ...(useReference && { image: formData.imageUrls.filter(Boolean) }),
-        ...(formData.ratio && { aspectRatio: formData.ratio }),
-        ...(formData.n > 0 && { n: formData.n }),
-      },
-    };
+export function buildWorkflowArgs(provider, mode, form) {
+  const workflow_id = WORKFLOWS[mode];
+  if (!workflow_id || !getModelOptions(provider, mode).some(o => o.value === form.model)) {
+    throw new Error('不支持的模式或模型');
   }
-
-  switch (modeId) {
-    // ---------- 文生图 ----------
-    case 'text_to_image': {
-      if (providerId === 'jimeng') {
-        return {
-          pluginId: provider.pluginId,
-          toolName: 'jimeng_text_to_image',
-          args: {
-            prompt: formData.prompt,
-            ...(formData.model && { model: formData.model }),
-            ...(formData.negativePrompt && { negativePrompt: formData.negativePrompt }),
-            ...(formData.ratio && { ratio: formData.ratio }),
-            ...(formData.resolution && { resolution: formData.resolution }),
-          },
-        };
-      }
-      return null;
+  const input = {
+    plugin: provider === 'jimeng' ? 'jimeng' : form.model.startsWith('gemini-') ? 'gemini' : 'openai',
+    model: form.model,
+    prompt: form.negativePrompt ? form.prompt + '\n\n请避免：' + form.negativePrompt : form.prompt,
+    aspect: form.ratio || '1:1',
+    size: normalizeResolution(form.resolution),
+  };
+  if (mode === 'image_to_image') {
+    // edit_image 的上传子工作流接收服务器路径或远程 URL 字符串。
+    input.images = (form.imageUrls || []).map((url, i) => form.imagePaths?.[i] || url);
+    if (!input.images.length || input.images.some(path => !path || /^(blob|data):/i.test(path))) {
+      throw new Error('参考图不可用，请重新选择图片');
     }
-
-    // ---------- 图生图 ----------
-    case 'image_to_image': {
-      const images = formData.imageUrls.filter(Boolean);
-      if (providerId === 'jimeng') {
-        return {
-          pluginId: provider.pluginId,
-          toolName: 'jimeng_image_to_image',
-          args: {
-            prompt: formData.prompt,
-            images,
-            ...(formData.model && { model: formData.model }),
-            ...(formData.negativePrompt && { negativePrompt: formData.negativePrompt }),
-            ...(formData.ratio && { ratio: formData.ratio }),
-            ...(formData.resolution && { resolution: formData.resolution }),
-          },
-        };
-      }
-      return null;
-    }
-
-    default:
-      return null;
   }
+  return { workflow_id, input, max_wait_ms: 600000, fault_tolerance: 'stop' };
 }
 
-/**
- * 检查插件返回是否有错误
- *
- * 所有插件统一返回 { success: boolean, message: string, data: {...} }
- * @param {object} result - callPluginTool 返回值
- * @returns {string|null} 错误信息，无错误返回 null
- */
-export function checkResultError(result) {
-  if (!result) return '生成返回为空';
-  if (result.success === false) {
-    return result.message || '生成失败';
+export function parseWorkflowResult(result) {
+  let payload = result;
+  for (let i = 0; i < 5 && payload; i++) {
+    if (payload.error || payload.success === false) {
+      return { error: payload.error?.message || payload.error || payload.message || '工作流调用失败' };
+    }
+    if (payload.steps || payload.status || !payload.data && !payload.result) break;
+    payload = payload.data || payload.result;
   }
-  return null;
-}
-
-/**
- * 从插件返回结果中提取媒体 URL 列表
- *
- * 基于 get_plugin_tool_detail outputs 定义，所有插件统一返回：
- *   { success: boolean, message: string, data: { ... } }
- *
- * 图片类 tool data 结构：
- *   - ai_image_generate / ai_image_edit → { images: string[], taskId, model }
- *   - jimeng_text_to_image / jimeng_image_to_image → { images: string[], created }
- */
-export function extractMediaUrls(result, modeId) {
-  if (!result) return [];
-  const data = result.data || result;
-
-  // 图片结果: 所有提供商统一 data.images (string[])
-  if (Array.isArray(data.images)) {
-    return data.images
-      .map((img) => ({ type: 'image', url: typeof img === 'string' ? img.trim() : (img.url || '') }))
-      .filter((item) => item.url);
+  if (!payload) return { error: '工作流未返回结果' };
+  // 执行器也会给未选中的分支写入 error: 'Inactive branch'。
+  const steps = Array.isArray(payload.steps) ? payload.steps.filter(step => step.status !== 'skipped') : [];
+  const failed = steps.find(step => step.error || step.output?.success === false);
+  if (payload.timedOut) return { error: '工作流仍在运行，请先查看执行记录，避免重复提交' };
+  if (failed || (payload.status && !['completed', 'success'].includes(payload.status))) {
+    return { error: failed?.error?.message || failed?.error || failed?.output?.message || '工作流执行失败' };
   }
-
-  return [];
+  // 只采集结束节点，避免把上传子工作流返回的参考图存入历史。
+  const end = steps.findLast(step => step.nodeType === 'end' || step.nodeId === 'node_1782272191524_rvv1lk'
+    || step.nodeId?.endsWith('_end') || step.nodeLabel?.includes('结束'));
+  if (end?.output?.error) return { error: end.output.error };
+  const images = end?.output?.result ?? (Array.isArray(payload) ? payload : payload.images);
+  const items = (Array.isArray(images) ? images : [images])
+    .map(image => typeof image === 'string' ? image : image?.url || image?.imageUrl)
+    .filter(url => typeof url === 'string' && url.trim())
+    .map(url => ({ type: 'image', url: url.trim() }));
+  return items.length ? { items } : { error: '工作流未返回图片' };
 }

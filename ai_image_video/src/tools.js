@@ -70,7 +70,7 @@ export default [
   },
   {
     name: 'trigger_generate',
-    description: '触发左侧表单提交，前端会走完整任务流程（callPluginTool → 任务队列 → 自动落库 + 多端同步）。无参数。提交后用户可在右侧结果区看到生成进度。生成完成后结果会自动加入历史，可调用 get_generation_history 查询。',
+    description: '触发左侧表单提交，前端会走完整任务流程（execute_workflow_sync → 任务队列 → 自动落库 + 多端同步）。无参数。提交后用户可在右侧结果区看到生成进度。生成完成后结果会自动加入历史，可调用 get_generation_history 查询。',
     inputSchema: {
       type: 'object',
       properties: {},

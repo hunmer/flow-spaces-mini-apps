@@ -58,7 +58,7 @@ export default {
 
   // 追加生成结果（按 url 去重）
   // payload: { items: [{type, url}], mode, provider, prompt, title, creatorName, model, ratio, batchId, submittedAt }
-  add_results: ({ items, mode, provider, prompt, title, creatorName, model, ratio, batchId, submittedAt }, ctx) => {
+  add_results: ({ items, mode, provider, prompt, title, creatorName, model, ratio, batchId, submittedAt, imageIndex, imageCount }, ctx) => {
     ctx.updateConfig(HISTORY_PATH, (prev) => {
       const list = Array.isArray(prev) ? prev : [];
       const existing = new Set(list.map((r) => r.url));
@@ -69,8 +69,8 @@ export default {
           id: (batchId || timestamp) + '-' + i,
           batchId,
           submittedAt,
-          batchIndex: i,
-          batchSize: batch.length,
+          batchIndex: imageCount > 1 ? imageIndex : i,
+          batchSize: imageCount > 1 ? imageCount : batch.length,
           type: item.type,
           url: item.url,
           mode,

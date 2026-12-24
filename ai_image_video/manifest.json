@@ -8,11 +8,10 @@
     "创作"
   ],
   "pagedConfigs": ["generation-history.json"],
-  "enabledPlugins": [
-    "workflow.jimeng",
-    "workflow.aliyun-oss",
-    "workflow.tencent-cos",
-    "workflow.ai-image"
+  "enabledPlugins": ["@flow-spaces/builtin"],
+  "enabledWorkflows": [
+    "d88dcb7c-7f5f-47c8-962c-89217a2c0ad6",
+    "19f5f8a9-305d-43a6-9b05-584597213a8f"
   ],
   "mainFile": "index.jsx",
   "createdAt": "2026-06-12T20:28:17.221Z",

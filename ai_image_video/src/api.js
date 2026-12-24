@@ -2,7 +2,7 @@
  * Agent 可调用的项目 API。
  *
  * 设计原则：与 ai_image_video 的「任务驱动模型」对齐——agent 不直接
- * 调插件生成，而是通过 broadcast 指挥前端走完整的 callPluginTool →
+ * 调插件生成，而是通过 broadcast 指挥前端走完整的 execute_workflow_sync →
  * task 队列 → 自动落库流程；agent 自己负责读历史 / 切 UI 状态。
  *
  * 对应前端事件监听见 src/index.jsx。
@@ -160,7 +160,7 @@ export default {
   },
 
   /**
-   * 触发当前左侧表单提交。前端会走完整任务流程（callPluginTool → task 队列 → 自动落库）。
+   * 触发当前左侧表单提交。前端会走完整任务流程（execute_workflow_sync → task 队列 → 自动落库）。
    * 提交前确保必填字段已通过 set_form 设置（不同模式要求不同）。
    */
   trigger_generate: (_input, ctx) => {

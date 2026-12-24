@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { buildToolCall, extractMediaUrls, checkResultError } from '../utils/providers';
-import { readUploadSettings, uploadToCloud } from '../utils/upload';
+import { buildWorkflowArgs, parseWorkflowResult } from '../utils/providers';
+
+const newId = () => crypto.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2);
 
 const MODE_LABELS = {
   text_to_image: '文生图',
@@ -86,7 +87,9 @@ export default function useGeneration(creatorName) {
       batchId: meta.batchId || t.taskId,
       submittedAt: meta.submittedAt || t.startedAt,
       title: meta.title,
-      formData: saved?.taskId === t.taskId ? saved.formData : undefined,
+      imageIndex: meta.imageIndex, imageCount: meta.imageCount,
+      submissionId: meta.submissionId,
+      formData: saved?.taskId === (meta.submissionId || t.taskId) ? saved.formData : undefined,
       status: t.status,
       progress: t.status === 'running'
         ? '正在生成...'
@@ -154,20 +157,12 @@ export default function useGeneration(creatorName) {
     const meta = data.meta || {};
     const mode = meta.mode;
 
-    const err = checkResultError(data.result);
-    if (err) return failTask(data.taskId, err);
-
-    const mediaItems = extractMediaUrls(data.result, mode);
-    const fallback =
-      !mediaItems.length && typeof data.result === 'string' && data.result.startsWith('http')
-        ? [{ type: 'image', url: data.result }]
-        : [];
-    const final = mediaItems.length ? mediaItems : fallback;
-
-    if (!final.length) return failTask(data.taskId, '生成结束，未返回图片');
+    const { error, items } = parseWorkflowResult(data.result);
+    if (error) return failTask(data.taskId, error);
     await saveResults(data.taskId, {
       batchId: meta.batchId || data.taskId, submittedAt: meta.submittedAt,
-      items: final, mode, provider: meta.provider, prompt: meta.prompt, title: meta.title,
+      imageIndex: meta.imageIndex, imageCount: meta.imageCount,
+      items, mode, provider: meta.provider, prompt: meta.prompt, title: meta.title,
       creatorName: meta.creatorName, model: meta.model, ratio: meta.ratio,
     });
   }, [failTask, saveResults]);
@@ -177,10 +172,9 @@ export default function useGeneration(creatorName) {
     failTask(data.taskId, data.error || '生成失败');
   }, [failTask]);
 
-  /** 调用插件生成内容 */
-  const generate = useCallback(async (providerId, modeId, formData, previous) => {
+  const submitOne = useCallback(async (providerId, modeId, formData, submissionId, imageIndex, imageCount, previous) => {
     if (!creatorName) return setError('请先设置创作者名称');
-    const taskId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const taskId = 'task-' + newId();
     const modeLabel = MODE_LABELS[modeId] || modeId;
     // 同一毫秒内批量提交也保持稳定顺序，重试沿用原位置。
     const submittedAt = previous?.submittedAt || Math.max(Date.now(), lastSubmittedAt.current + 1);
@@ -189,7 +183,7 @@ export default function useGeneration(creatorName) {
       batchId: previous?.batchId || taskId, submittedAt,
       mode: modeId, provider: providerId, modeLabel, prompt: formData.prompt || '', title: formData.title || '',
       creatorName, model: formData.model,
-      count: providerId === 'ai-image' ? formData.n || 1 : 1,
+      count: 1, submissionId, imageIndex, imageCount,
       ratio: formData.ratio || '1:1',
     };
 
@@ -198,39 +192,38 @@ export default function useGeneration(creatorName) {
     setTaskQueue(prev => previous
       ? prev.map(item => item.id === previous.id ? task : item)
       : [...prev, task]);
-    // 只在本机保存可复用的引用，不把临时 blob 或大段图片数据写入用户设置。
-    const imageUrls = (formData.imageUrls || []).map(url => /^(blob|data):/i.test(url) ? '' : url);
-    window.AgentSpaces?.setUserSetting?.('lastMode', modeId);
-    window.AgentSpaces?.setUserSetting?.('submissions', modeId, {
-      taskId, mode: modeId, formData: { ...formData, imageUrls },
-    });
     setError(null);
 
     try {
-      const preparedFormData = await prepareFormDataForGeneration(
-        formData,
-        (progress) => updateTask(taskId, { progress }),
-      );
-      const toolCall = buildToolCall(providerId, modeId, preparedFormData);
-      if (!toolCall) return failTask(taskId, '不支持的提供商/模式组合');
-
-      // 同步/异步结果都由 taskFinished 事件统一落库，此处不本地处理 result
+      const args = buildWorkflowArgs(providerId, modeId, formData);
       const result = await window.AgentSpaces.callPluginTool(
-        toolCall.pluginId,
-        toolCall.toolName,
-        toolCall.args,
-        { taskId, meta },
+        '@flow-spaces/builtin', 'execute_workflow_sync', args,
+        { taskId, meta: { ...meta, workflowId: args.workflow_id } },
       );
-
-      const err = checkResultError(result);
-      if (err) return failTask(taskId, err);
-      // 生成结果由 taskFinished 事件统一落库
+      // 白名单拦截等错误没有任务事件。成功结果仅由 taskFinished 落库。
+      const { error } = parseWorkflowResult(result);
+      if (error) failTask(taskId, error);
     } catch (err) {
       console.error('Generation error:', err);
       const msg = err?.message || err?.toString() || '生成失败，请检查参数后重试';
       failTask(taskId, msg);
     }
-  }, [creatorName, updateTask, failTask]);
+  }, [creatorName, failTask]);
+
+  // 两个工作流均没有数量入参，AI 图片节点每次只生成一张。
+  const generate = useCallback((provider, mode, formData) => {
+    const submissionId = newId();
+    // 同一次提交只保存一次表单，刷新后每个分任务均可独立重试。
+    const imageUrls = (formData.imageUrls || []).map(url => /^(blob|data):/i.test(url) ? '' : url);
+    window.AgentSpaces?.setUserSetting?.('lastMode', mode);
+    window.AgentSpaces?.setUserSetting?.('submissions', mode, {
+      taskId: submissionId, mode, formData: { ...formData, imageUrls },
+    });
+    const count = provider === 'ai-image' ? Math.min(10, Math.max(1, formData.n || 1)) : 1;
+    return Promise.all(Array.from({ length: count }, (_, index) =>
+      submitOne(provider, mode, formData, submissionId, index, count)
+    ));
+  }, [submitOne]);
 
   const retryTask = useCallback(async (task) => {
     if (task.status !== 'failed' || retrying.current.has(task.id)) return;
@@ -241,12 +234,12 @@ export default function useGeneration(creatorName) {
         updateTask(task.id, { status: 'running', progress: '正在保存...' });
         await saveResults(task.id, task.unsaved);
       } else if (task.formData) {
-        await generate(task.provider, task.mode, task.formData, task);
+        await submitOne(task.provider, task.mode, task.formData, task.submissionId, task.imageIndex, task.imageCount, task);
       }
     } finally {
       retrying.current.delete(task.id);
     }
-  }, [generate, saveResults, updateTask]);
+  }, [submitOne, saveResults, updateTask]);
 
   const dismissTask = useCallback((id) => {
     setTaskQueue(prev => prev.filter(task => task.id !== id));
@@ -272,33 +265,4 @@ export default function useGeneration(creatorName) {
     removeResult,
     clearResults,
   };
-}
-
-async function prepareFormDataForGeneration(formData, updateProgress) {
-  const settings = await readUploadSettings();
-  if (!settings.autoUpload) return formData;
-
-  const next = { ...formData };
-  const uploadOne = async (path, fallbackUrl, fileName) => {
-    if (!path) return fallbackUrl || '';
-    return uploadToCloud(path, settings.provider, fileName || path);
-  };
-
-  const hasUploadWork =
-    next.imagePath ||
-    next.imagePaths?.some(Boolean);
-
-  if (!hasUploadWork) return next;
-
-  updateProgress('正在上传到云存储...');
-
-  if (Array.isArray(next.imagePaths) && next.imagePaths.length > 0) {
-    next.imageUrls = await Promise.all(
-      next.imagePaths.map((path, index) => uploadOne(path, next.imageUrls?.[index])),
-    );
-  } else if (next.imagePath) {
-    next.imageUrls = [await uploadOne(next.imagePath, next.imageUrls?.[0])];
-  }
-
-  return next;
 }
