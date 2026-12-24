@@ -98,11 +98,7 @@ export function buildWorkflowArgs(mode, form, modes) {
     size: options.some(o => o.value === size) ? size : options[0].value,
   };
   if (mode === 'image_to_image') {
-    // edit_image 的上传子工作流接收服务器路径或远程 URL 字符串。
     input.images = (form.imageUrls || []).map((url, i) => form.imagePaths?.[i] || url);
-    if (!input.images.length || input.images.some(path => !path || /^(blob|data):/i.test(path))) {
-      throw new Error('参考图不可用，请重新选择图片');
-    }
   }
   return { workflow_id, input, max_wait_ms: 600000, fault_tolerance: 'stop' };
 }

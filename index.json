@@ -14,8 +14,8 @@
     ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "d874b22cfae9866f81d64007c9ff60fd",
-    "updatedAt": "2026-12-24T10:02:34.186Z"
+    "md5": "448d87727635bed1b1067f8259bee8cb",
+    "updatedAt": "2026-12-24T10:13:18.102Z"
   },
   {
     "id": "ai_music",
@@ -207,8 +207,8 @@
     ],
     "hasIntro": false,
     "hasDevelopment": false,
-    "md5": "45c58ba1ff0d9860a1452abc2f39792d",
-    "updatedAt": "2026-12-24T09:25:19.724Z"
+    "md5": "7eb153858505fd1cf3cda0ab6cf9a9c1",
+    "updatedAt": "2026-12-24T10:13:18.865Z"
   },
   {
     "id": "tts",

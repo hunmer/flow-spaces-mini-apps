@@ -1,6 +1,8 @@
+import { UPLOAD_WORKFLOW_ID, uploadReferences } from '../utils/uploadReferences';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { buildWorkflowArgs, parseWorkflowResult } from '../utils/providers';
 
+const isUpload = task => task?.meta?.workflowId === UPLOAD_WORKFLOW_ID;
 const newId = () => crypto.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2);
 
 const MODE_LABELS = {
@@ -34,13 +36,14 @@ export default function useGeneration(creatorName, modelsByMode) {
       .then((tasks) => {
         if (!active) return;
         const mine = (Array.isArray(tasks) ? tasks : [])
-          .filter((t) => t.executorId === myIdRef.current)
+          .filter((t) => !isUpload(t) && t.executorId === myIdRef.current)
           .map(mapBackendTask);
         setTaskQueue(prev => [...prev, ...mine.filter(task => !prev.some(local => local.id === task.id))]);
       })
       .catch((e) => console.warn('get_queue failed:', e));
 
     const unsubscribe = AS.onTaskEvent((event, data) => {
+      if (isUpload(data)) return;
       if (event === 'miniApp.taskSnapshot') {
         applySnapshot(data?.tasks);
       } else if (event === 'miniApp.taskStarted') {
@@ -112,7 +115,7 @@ export default function useGeneration(creatorName, modelsByMode) {
     setTaskQueue(prev => {
       const byId = new Map();
       for (const bt of tasks || []) {
-        if (bt.executorId !== myId || bt.status !== 'running') continue;
+        if (isUpload(bt) || bt.executorId !== myId || bt.status !== 'running') continue;
         byId.set(bt.taskId, mapBackendTask(bt));
       }
       for (const local of prev) {
@@ -172,7 +175,7 @@ export default function useGeneration(creatorName, modelsByMode) {
     failTask(data.taskId, data.error || '生成失败');
   }, [failTask]);
 
-  const submitOne = useCallback(async (providerId, modeId, formData, submissionId, imageIndex, imageCount, previous) => {
+  const submitOne = useCallback(async (providerId, modeId, formData, submissionId, imageIndex, imageCount, previous, upload) => {
     if (!creatorName) return setError('请先设置创作者名称');
     const taskId = 'task-' + newId();
     const modeLabel = MODE_LABELS[modeId] || modeId;
@@ -196,6 +199,12 @@ export default function useGeneration(creatorName, modelsByMode) {
 
     try {
       const args = buildWorkflowArgs(modeId, formData, modelsByMode);
+      if (modeId === 'image_to_image') {
+        updateTask(taskId, { progress: '正在上传参考图...' });
+        args.input.images = await (upload || uploadReferences)(window.AgentSpaces, args.input.images);
+        args.input.imageSource = 'public';
+        updateTask(taskId, { progress: '正在提交...' });
+      }
       const result = await window.AgentSpaces.callPluginTool(
         '@flow-spaces/builtin', 'execute_workflow_sync', args,
         { taskId, meta: { ...meta, resolution: args.input.size, workflowId: args.workflow_id } },
@@ -208,7 +217,7 @@ export default function useGeneration(creatorName, modelsByMode) {
       const msg = err?.message || err?.toString() || '生成失败，请检查参数后重试';
       failTask(taskId, msg);
     }
-  }, [creatorName, failTask, modelsByMode]);
+  }, [creatorName, failTask, modelsByMode, updateTask]);
 
   // 两个工作流均没有数量入参，AI 图片节点每次只生成一张。
   const generate = useCallback((provider, mode, formData) => {
@@ -220,8 +229,11 @@ export default function useGeneration(creatorName, modelsByMode) {
       taskId: submissionId, mode, formData: { ...formData, imageUrls },
     });
     const count = ['openai', 'gemini'].includes(provider) ? Math.min(10, Math.max(1, formData.n || 1)) : 1;
+    // 同一批次的所有生成任务共享一次上传，单独重试时重新上传。
+    let pending;
+    const upload = (host, urls) => pending ??= uploadReferences(host, urls);
     return Promise.all(Array.from({ length: count }, (_, index) =>
-      submitOne(provider, mode, formData, submissionId, index, count)
+      submitOne(provider, mode, formData, submissionId, index, count, null, upload)
     ));
   }, [submitOne]);
 

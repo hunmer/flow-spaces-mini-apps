@@ -15,8 +15,8 @@
   ],
   "hasIntro": false,
   "hasDevelopment": false,
-  "md5": "45c58ba1ff0d9860a1452abc2f39792d",
-  "updatedAt": "2026-12-24T09:25:19.724Z",
+  "md5": "7eb153858505fd1cf3cda0ab6cf9a9c1",
+  "updatedAt": "2026-12-24T10:13:18.865Z",
   "files": [
     {
       "path": "agents.json",
@@ -28,7 +28,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "99185aabe220da03c93ccfb84f23ba3f"
+      "md5": "5392b9187b5268f3afdc4247a9c8d31e"
     },
     {
       "path": "icon.png",
@@ -36,11 +36,11 @@
     },
     {
       "path": "manifest.json",
-      "md5": "b8e6d333b4078316616376f86ca6ee3f"
+      "md5": "53d7c7790c527b197f3777af3a2b7314"
     },
     {
       "path": "src/CLAUDE.md",
-      "md5": "97ce3845d5440719b94e98cbca7f1d0b"
+      "md5": "00b9d4cef92f5c8ebfb4894cf9639998"
     },
     {
       "path": "src/components/ControlPanel.jsx",
@@ -131,8 +131,12 @@
       "md5": "342f1255edd5daafd85b2796f58db217"
     },
     {
+      "path": "src/utils/uploadReferences.js",
+      "md5": "c5cd6c7983ab08a57f1f3c259de3529a"
+    },
+    {
       "path": "src/utils/workflow.js",
-      "md5": "a4bb310346dee36102cac8e011647b33"
+      "md5": "420592f44dae6532659cddc0a481e6de"
     }
   ]
 }

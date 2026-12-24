@@ -1,3 +1,4 @@
+import { uploadReferences } from './uploadReferences.js';
 import { BUILTIN_PLUGIN, DEFAULT_TEXT_TO_IMAGE_WORKFLOW_ID, DEFAULT_EDIT_IMAGE_WORKFLOW_ID } from './settings.js';
 export { DEFAULT_TEXT_TO_IMAGE_WORKFLOW_ID, DEFAULT_EDIT_IMAGE_WORKFLOW_ID };
 
@@ -56,7 +57,12 @@ export async function runStickerWorkflow({
     aspect: aspect || '1:1',
     size: size || '1k',
   };
-  if (hasRefs) input.images = builtIn ? images.map(image => image.path || image.url) : images;
+  if (hasRefs && workflowId === DEFAULT_EDIT_IMAGE_WORKFLOW_ID) {
+    input.images = await uploadReferences(AS, images.map(image => image.path || image.url));
+    input.imageSource = 'public';
+  } else if (hasRefs) {
+    input.images = builtIn ? images.map(image => image.path || image.url) : images;
+  }
 
   const taskId = `sticker-${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const result = await AS.callPluginTool(

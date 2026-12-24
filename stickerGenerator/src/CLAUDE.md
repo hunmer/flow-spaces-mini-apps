@@ -6,7 +6,7 @@
 
 AI 贴图生成器：用户输入提示词 + 选择风格/比例/分辨率/布局/文字/背景，点击生成调用工作流产出贴纸图。
 - **文生图**（无参考图）→ workflow `d88dcb7c-7f5f-47c8-962c-89217a2c0ad6` (text_to_image)，input `{prompt, model, aspect, size}`
-- **图生图**（有参考图）→ workflow `19f5f8a9-305d-43a6-9b05-584597213a8f` (edit_image)，input `{images, prompt, model, aspect, size}`
+- **图生图**（有参考图）→ 默认先调用批量上传文件（c6730a9e-4ca1-43c7-a46d-121c7b55df7d）获取公网地址，再调用 workflow `19f5f8a9-305d-43a6-9b05-584597213a8f` (edit_image)，input `{images, imageSource: 'public', prompt, model, aspect, size}`
 - **提示词助手** → `agent_run`（先 `list_agent_presets` 取 preset，用默认 preset 生成英文贴纸提示词）
 - 风格 / 文字 / 背景 / 布局 / 白边等可选项全部拼进 prompt 提交给工作流（见 `utils/styles.js#buildPrompt`）
 

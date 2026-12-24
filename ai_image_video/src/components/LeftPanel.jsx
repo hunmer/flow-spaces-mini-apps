@@ -71,7 +71,7 @@ function isAbsoluteLocalPath(path) {
   return /^[A-Za-z]:[\\/]/.test(path || '') || String(path || '').startsWith('/');
 }
 
-/** 构造远程 URL 的 FileUpload value（图片）。提交时直接当公网 URL 用，不触发本地落盘或云存储转存。 */
+/** 构造远程 URL 的 FileUpload value（图片）。预填不落盘，提交时统一批量上传。 */
 function makeRemoteFile(url, name) {
   return [
     {
