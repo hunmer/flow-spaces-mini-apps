@@ -9,7 +9,7 @@ export default function App() {
   const UI = useUI();
   const [creatorName, setCreatorName] = useState(() =>
     String(window.AgentSpaces?.getUserSetting?.('creatorName') || '').trim());
-  const { results, error, taskQueue, generate, retryTask, dismissTask, clearResults, removeResult } =
+  const { error, taskQueue, generate, retryTask, dismissTask, clearResults, removeResult } =
     useGeneration(creatorName);
   const [visibleModels, setVisibleModels] = useState(readVisibleModels);
   const [preset, setPreset] = useState(null);
@@ -80,16 +80,11 @@ export default function App() {
           if (data?.type === 'history') {
             const respond = AS.respondClientRequest;
             if (!respond) return;
-            try {
-              const history = AS.getConfig?.('generation-history.json') || [];
-              respond(data.requestId, {
-                updatedAt: new Date().toISOString(),
-                count: Array.isArray(history) ? history.length : 0,
-                items: Array.isArray(history) ? history : [],
-              });
-            } catch (err) {
-              respond(data.requestId, null, false, err?.message || String(err));
-            }
+            AS.invokeService('list_results', { offset: data.offset, limit: data.limit })
+              .then(page => respond(data.requestId, {
+                updatedAt: new Date().toISOString(), count: page.total, items: page.items,
+              }))
+              .catch(err => respond(data.requestId, null, false, err?.message || String(err)));
           }
           break;
         }
@@ -141,7 +136,6 @@ export default function App() {
                 onCreatorChange={setCreatorName}
                 visibleModels={visibleModels}
                 onModelsChange={setVisibleModels}
-                results={results}
                 retryTask={retryTask}
                 dismissTask={dismissTask}
                 taskQueue={taskQueue}

@@ -7,6 +7,7 @@
     "图像生成",
     "创作"
   ],
+  "pagedConfigs": ["generation-history.json"],
   "enabledPlugins": [
     "workflow.jimeng",
     "workflow.aliyun-oss",

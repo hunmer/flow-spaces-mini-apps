@@ -34,7 +34,7 @@ AI 绘图创作工具，支持两种模式：文生图、图生图。左侧为�
 - **卡片图片贴顶**: host Card 默认带 `py-4` 内边距且 `has-[>img:first-child]:pt-0` 对 CardContent 首子不生效，故给 mediaCard 显式 `padding: 0` 让图片紧贴卡片顶部
 - **瀑布流布局**: 资源使用 CSS Columns（`column-count: 2`）实现瀑布流布局，图片以原始比例展示（无 `aspect-ratio` 裁剪），卡片高度自适应
 - **凭据持久化**: 通过 `window.AgentSpacesUI.writeConfigJson/readConfigJson` 保存 API Key / Session ID
-- **结果持久化**: 生成结果通过 `writeConfigJson('generation-history.json')` 自动保存，页面重载后通过 `readConfigJson` 恢复历史记录
+- **结果持久化**：服务端维护 generation-history.json。manifest.pagedConfigs 使宿主快照和变更广播只发标记。hooks/useHistory.js 调用 list_results 每页加载 24 条，首屏返回全库筛选项。多选按图片 ID 跨页操作，切换筛选清空选择。
 - **结果解析**: `extractMediaUrls` 兼容多种返回格式（直接 URL / 嵌套对象 / 数组）
 - **文件上传**: 使用 `window.AgentSpacesUI.FileUpload` 组件替代手动 URL 输入，支持拖拽/点击上传本地图片。host 会先落盘，普通模式可回退 data URL，开启自动转存会转存云存储。图生图模式均限 4 张
 - **ResizablePanel 尺寸**: 使用百分比字符串 `"32%"` 而非数字 `32`（数字被解释为 px）

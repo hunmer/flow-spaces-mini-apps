@@ -1,5 +1,6 @@
 import { useMemo, useCallback, useRef, useState, useEffect } from 'react';
 import { MODES, ALL_MODELS, RATIO_OPTIONS } from '../utils/providers';
+import useHistory from '../hooks/useHistory';
 import useUI from '../hooks/useUI';
 import GenerationPlaceholder, { useTileAnimation } from './GenerationPlaceholders';
 import UploadSettingsDialog from './UploadSettingsDialog';
@@ -27,34 +28,22 @@ function imageRatio(width, height) {
   return width / divisor + ':' + height / divisor;
 }
 
-function filterValue(item, key) {
-  if (key !== 'date') return item[key] || '';
-  const parts = String(item.createdAt || '').match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-  return parts ? [parts[1], parts[2].padStart(2, '0'), parts[3].padStart(2, '0')].join('-') : '';
-}
-
 function filterLabel(key, value) {
   if (!value) return '未记录';
   return key === 'model' ? MODEL_NAMES.get(value) || value : value;
 }
 
-function ResultFilters({ results, filters, onChange, UI }) {
+function ResultFilters({ options, filters, onChange, disabled, UI }) {
   const { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } = UI;
-  const options = useMemo(() => FILTERS.map(([key, label]) => {
-    const values = [...new Set(results.map(item => filterValue(item, key)))].sort();
-    if (key === 'date') values.reverse();
-    return { key, label, values };
-  }), [results]);
-
   return (
     <div style={styles.filters}>
-      {options.map(({ key, label, values }) => (
-        <Select key={key} aria-label={label} value={filters[key] == null ? 'all' : 'v:' + filters[key]}
+      {FILTERS.map(([key, label]) => (
+        <Select disabled={disabled} key={key} aria-label={label} value={filters[key] == null ? 'all' : 'v:' + filters[key]}
           onValueChange={value => onChange({ ...filters, [key]: value === 'all' ? undefined : value.slice(2) })}>
           <SelectTrigger size="sm"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{'全部' + label}</SelectItem>
-            {values.map(value => (
+            {(options[key] || []).map(value => (
               <SelectItem key={value} value={'v:' + value}>{filterLabel(key, value)}</SelectItem>
             ))}
           </SelectContent>
@@ -105,7 +94,7 @@ function downloadName(item, extension) {
   return (name || 'AI-' + (item.id || Date.now())) + '.' + extension;
 }
 
-async function downloadMedia(item) {
+async function fetchMedia(item) {
   const response = await fetch(item.url).catch((error) => {
     const proxy = window.AgentSpaces?.proxyImageUrl?.(item.url);
     if (!proxy || proxy === item.url || error.name === 'AbortError') throw error;
@@ -120,9 +109,14 @@ async function downloadMedia(item) {
     || mime.match(/^(?:image|video)\/([a-z0-9]+)$/i)?.[1]
     || item.url.match(/\.(png|jpe?g|webp|gif|avif|mp4|webm|mov)(?:[?#]|$)/i)?.[1]
     || (item.type === 'video' ? 'mp4' : 'png');
+  return { blob, filename: downloadName(item, extension) };
+}
+
+async function downloadMedia(item) {
+  const { blob, filename } = await fetchMedia(item);
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = downloadName(item, extension);
+  link.download = filename;
   document.body.appendChild(link);
   try {
     link.click();
@@ -132,8 +126,76 @@ async function downloadMedia(item) {
   }
 }
 
+async function downloadImages(ids, progress) {
+  const files = [];
+  const used = new Set();
+  try {
+    for (let start = 0; start < ids.length; start += 50) {
+      const items = await window.AgentSpaces.invokeService('download_images', { ids: ids.slice(start, start + 50) });
+      for (const item of items) {
+        progress('下载中 ' + (files.length + 1) + '/' + ids.length);
+        const { blob, filename } = await fetchMedia(item);
+        let name = filename;
+        let n = 2;
+        while (used.has(name.toLowerCase())) name = filename.replace(/\.[^.]+$/, '-' + n++ + '$&');
+        used.add(name.toLowerCase());
+        files.push({ url: URL.createObjectURL(blob), filename: name });
+      }
+    }
+    if (files.length !== ids.length) throw new Error('部分图片已被移除，请重新选择');
+    progress('打包中…');
+    await window.AgentSpaces.downloadZip(files, '生成图片.zip');
+  } finally {
+    files.forEach(file => URL.revokeObjectURL(file.url));
+  }
+}
+
+function useSelection(filters, ratios) {
+  const [selected, setSelected] = useState(null);
+  const [busy, setBusy] = useState('');
+  const [message, setMessage] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const reset = (next = null) => {
+    setSelected(next);
+    setMessage('');
+    setConfirming(false);
+  };
+  const toggle = id => {
+    if (busy) return;
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    reset(next);
+  };
+  const run = async action => {
+    if (busy) return;
+    setMessage('');
+    setConfirming(false);
+    const ids = [...(selected || [])];
+    try {
+      if (action === 'all') {
+        setBusy('选择中…');
+        const matches = await window.AgentSpaces.invokeService('select_images', { filters, ratios });
+        reset(new Set(matches));
+      } else if (action === 'download') {
+        setBusy('准备下载…');
+        await downloadImages(ids, setBusy);
+      } else if (action === 'delete') {
+        setBusy('删除中…');
+        await window.AgentSpaces.invokeService('remove_images', { ids, filters, ratios });
+        reset();
+      }
+    } catch (e) {
+      setMessage(e.message || '操作失败，请重试');
+    } finally {
+      setBusy('');
+    }
+  };
+  return { selected, toggle, reset, busy, message, run, confirming, setConfirming };
+}
+
 /** 单个媒体卡片（懒加载：进入视口后才挂载真实资源，避免一次性请求全部图片/视频） */
-function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDelete, retryTask, dismissTask, UI }) {
+function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDelete, retryTask, dismissTask, selection, UI }) {
   const {
     Card, CardContent, Skeleton,
     DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
@@ -179,6 +241,8 @@ function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDe
   const { task } = item;
   const aspectRatio = (task || item.batchId) && item.ratio?.replace(':', '/');
   const previewStyle = aspectRatio ? { ...styles.mediaPreview, height: '100%', objectFit: 'contain' } : styles.mediaPreview;
+  const selectable = selection.selected && !task && !isVideo;
+  const checked = selectable && selection.selected.has(item.id);
   const caption = item.title || item.prompt;
 
   return (
@@ -187,8 +251,8 @@ function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDe
         <div
           ref={wrapRef}
           style={{ ...styles.mediaWrapper, aspectRatio, cursor: task ? 'default' : 'pointer' }}
-          onClick={task ? undefined : () => onMediaClick(index)}
-          title={task ? task.error : '点击查看大图'}
+          onClick={task ? undefined : () => selectable ? selection.toggle(item.id) : onMediaClick(index)}
+          title={task ? task.error : selectable ? '切换选择' : '点击查看大图'}
         >
           {task ? (
             <GenerationPlaceholder task={task} Skeleton={Skeleton} retryTask={retryTask} dismissTask={dismissTask} />
@@ -208,7 +272,7 @@ function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDe
               loading="lazy"
               onLoad={item.ratio ? undefined : e => {
                 const { naturalWidth, naturalHeight } = e.currentTarget;
-                if (naturalWidth && naturalHeight) onImageSize(item.url, imageRatio(naturalWidth, naturalHeight));
+                if (naturalWidth && naturalHeight) onImageSize(item.id, imageRatio(naturalWidth, naturalHeight));
               }}
               style={previewStyle}
               onError={(e) => {
@@ -217,13 +281,19 @@ function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDe
               }}
             />
           )}
-          {!task && <div style={styles.hoverOverlay}>
+          {selectable && (
+            <input type="checkbox" aria-label={'选择 ' + (caption || item.id)} checked={checked}
+              disabled={!!selection.busy} onClick={e => e.stopPropagation()} onChange={() => selection.toggle(item.id)}
+              style={styles.checkbox} />
+          )}
+          {checked && <div style={styles.selectedBorder} />}
+          {!task && !selectable && <div style={styles.hoverOverlay}>
             <span style={styles.zoomIcon}>🔍</span>
           </div>}
         </div>
         <div style={styles.metadata} title={item.createdAt}>
           <span style={styles.creator}>{item.creatorName || '未记录'}</span>
-          <span>{[filterLabel('model', item.model), item.ratio, filterValue(item, 'date')].filter(Boolean).join(' · ')}</span>
+          <span>{[filterLabel('model', item.model), item.ratio, item.date].filter(Boolean).join(' · ')}</span>
         </div>
         <div style={styles.mediaActions}>
           {downloading ? <span style={styles.mediaPrompt}>下载中…</span> : caption && (
@@ -231,7 +301,7 @@ function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDe
               {caption.length > 30 ? caption.slice(0, 30) + '...' : caption}
             </span>
           )}
-          {task ? <span style={{ height: 24 }} /> : <DropdownMenu>
+          {task || selectable ? <span style={{ height: 24 }} /> : <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button type="button" style={styles.moreBtn} title="更多操作">
                 ⋮
@@ -267,7 +337,7 @@ function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDe
 }
 
 /** 瀑布流布局：Flex 行包含 N 个纵向列 */
-function MasonryGrid({ items, colCount, onImageSize, onMediaClick, onUseAsSource, onDelete, retryTask, dismissTask, UI }) {
+function MasonryGrid({ items, colCount, onImageSize, onMediaClick, onUseAsSource, onDelete, retryTask, dismissTask, selection, UI }) {
   const grid = useRef(null);
   useTileAnimation(grid, items.some(item => item.task && item.task.status !== 'failed'));
   const columns = useMemo(() => distributeToColumns(items, colCount), [items, colCount]);
@@ -280,6 +350,7 @@ function MasonryGrid({ items, colCount, onImageSize, onMediaClick, onUseAsSource
             <MediaCard
               key={item.id}
               item={item}
+              selection={selection}
               index={originalIndex}
               retryTask={retryTask}
               dismissTask={dismissTask}
@@ -296,18 +367,19 @@ function MasonryGrid({ items, colCount, onImageSize, onMediaClick, onUseAsSource
   );
 }
 
-export default function RightPanel({ results, creatorName, onCreatorChange, taskQueue, retryTask, dismissTask, onClear, onDelete, onUseAsSource, visibleModels, onModelsChange }) {
+export default function RightPanel({ creatorName, onCreatorChange, taskQueue, retryTask, dismissTask, onClear, onDelete, onUseAsSource, visibleModels, onModelsChange }) {
   const UI = useUI();
   const containerRef = useRef(null);
   const colCount = useColumnCount(containerRef);
-  const [ratios, setRatios] = useState(() => new Map());
-  const rememberRatio = useCallback((url, ratio) => {
-    setRatios(prev => prev.has(url) ? prev : new Map(prev).set(url, ratio));
-  }, []);
-  const gallery = useMemo(() => results.map(item =>
-    !item.ratio && ratios.has(item.url) ? { ...item, ratio: ratios.get(item.url) } : item
-  ), [results, ratios]);
-  const [filters, setFilters] = useState({});
+  const { gallery, total, matched, options, filters, setFilters, ratios, rememberRatio,
+    scroll, end, more, loading, error, retry } = useHistory();
+  const selection = useSelection(filters, ratios);
+  const { selected, busy, confirming, setConfirming } = selection;
+  const changeFilters = next => {
+    if (busy) return;
+    selection.reset();
+    setFilters(next);
+  };
   const filtering = FILTERS.some(([key]) => filters[key] != null);
   const tiles = useMemo(() => {
     // 保存回执和历史广播可能先后到达，同一批次只显示一次。
@@ -322,17 +394,10 @@ export default function RightPanel({ results, creatorName, onCreatorChange, task
         model: task.model, ratio: task.ratio,
       }));
     });
-    const matches = gallery.filter(item => FILTERS.every(([key]) =>
-      filters[key] == null || filterValue(item, key) === filters[key]
-    ));
-    return [...slots, ...matches].sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
-  }, [taskQueue, gallery, filters]);
-  const filtered = useMemo(() => tiles.filter(item => !item.task), [tiles]);
-  const hasContent = results.length > 0 || tiles.length > 0;
+    return [...slots, ...gallery].sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
+  }, [taskQueue, gallery]);
+  const hasContent = total > 0 || tiles.length > 0 || filtering || loading || !!error;
 
-  useEffect(() => {
-    if (!results.length) setFilters({});
-  }, [results]);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const handleMediaClick = useCallback((index) => {
@@ -341,13 +406,13 @@ export default function RightPanel({ results, creatorName, onCreatorChange, task
       console.warn('openMediaGallery 不可用');
       return;
     }
-    const items = filtered.map((item) => ({
+    const items = gallery.map((item) => ({
       src: item.url,
       type: item.type === 'video' ? 'video' : 'image',
       alt: item.prompt || '',
     }));
     openFn(items, index);
-  }, [filtered]);
+  }, [gallery]);
 
   // 任务完成/失败时发送桌面通知（仅自己发起的任务 + 通知开关开启时）
   useEffect(() => {
@@ -381,15 +446,17 @@ export default function RightPanel({ results, creatorName, onCreatorChange, task
     <div ref={containerRef} style={styles.root}>
       <div style={styles.toolbar}>
         <span style={styles.resultCount}>
-          {filtering ? filtered.length + ' / ' + results.length : '共 ' + results.length} 个结果
+          {filtering ? matched + ' / ' + total : '共 ' + total} 个结果
         </span>
         <div style={styles.toolbarActions}>
           <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)} style={{ fontSize: '12px' }}>
             ⚙ 设置
           </Button>
+          {(total > 0 || selected) && <Button variant="ghost" size="sm" disabled={!!busy}
+            onClick={() => selection.reset(selected ? null : new Set())}>{selected ? '退出多选' : '多选'}</Button>}
           {filtering ? (
-            <Button variant="ghost" size="sm" onClick={() => setFilters({})}>重置筛选</Button>
-          ) : results.length > 0 && (
+            <Button variant="ghost" size="sm" disabled={!!busy} onClick={() => changeFilters({})}>重置筛选</Button>
+          ) : total > 0 && !selected && (
             <Button variant="ghost" size="sm" onClick={onClear} style={{ fontSize: '12px' }}>
               清空全部
             </Button>
@@ -398,7 +465,27 @@ export default function RightPanel({ results, creatorName, onCreatorChange, task
       </div>
 
       {hasContent && (
-        <ResultFilters results={gallery} filters={filters} onChange={setFilters} UI={UI} />
+        <ResultFilters options={options} filters={filters} disabled={!!busy} onChange={changeFilters} UI={UI} />
+      )}
+
+      {selected && (
+        <div style={styles.batchBar}>
+          <span aria-live="polite">{busy || ('已选 ' + selected.size + ' 张')}</span>
+          {confirming ? (
+            <>
+              <Button size="sm" variant="destructive" onClick={() => selection.run('delete')}>确认删除 {selected.size} 张</Button>
+              <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>取消</Button>
+            </>
+          ) : (
+            <>
+              <Button size="sm" variant="outline" disabled={!!busy} onClick={() => selection.run('all')}>全选</Button>
+              <Button size="sm" variant="ghost" disabled={!!busy || !selected.size} onClick={() => selection.reset(new Set())}>取消选择</Button>
+              <Button size="sm" disabled={!!busy || !selected.size} onClick={() => selection.run('download')}>批量下载</Button>
+              <Button size="sm" variant="destructive" disabled={!!busy || !selected.size} onClick={() => setConfirming(true)}>批量删除</Button>
+            </>
+          )}
+          {selection.message && <span role="alert">{selection.message}</span>}
+        </div>
       )}
 
       {!hasContent && (
@@ -423,13 +510,15 @@ export default function RightPanel({ results, creatorName, onCreatorChange, task
       )}
 
       {hasContent && (
-        <div role="region" aria-label="生成结果" tabIndex={0} style={styles.scrollArea}>
+        <div ref={scroll} role="region" aria-label="生成结果" tabIndex={0} style={styles.scrollArea}>
           {tiles.length ? (
-            <MasonryGrid items={tiles} retryTask={retryTask} dismissTask={dismissTask} colCount={colCount} onImageSize={rememberRatio} onMediaClick={handleMediaClick}
+            <MasonryGrid selection={selection} items={tiles} retryTask={retryTask} dismissTask={dismissTask} colCount={colCount} onImageSize={rememberRatio} onMediaClick={handleMediaClick}
               onUseAsSource={onUseAsSource} onDelete={onDelete} UI={UI} />
-          ) : (
+          ) : !loading && !error && (
             <div style={styles.emptyHint}>没有符合条件的图片</div>
           )}
+          {error && <div role="alert">{error} <Button size="sm" onClick={retry}>重试</Button></div>}
+          {(loading || more) && !error && <div ref={end} style={styles.emptyHint}>{loading ? '加载中…' : '滚动加载更多'}</div>}
         </div>
       )}
 
@@ -480,8 +569,19 @@ const styles = {
     flexDirection: 'column',
     gap: `${COLUMN_GAP}px`,
   },
+  checkbox: {
+    position: 'absolute', top: 8, left: 8, width: 20, height: 20, cursor: 'pointer',
+    margin: 0, accentColor: '#2563eb', boxShadow: '0 1px 5px #0003',
+  },
+  selectedBorder: {
+    position: 'absolute', inset: 0, pointerEvents: 'none', boxShadow: 'inset 0 0 0 3px #2563eb',
+  },
+  batchBar: {
+    display: 'flex', alignItems: 'center', gap: 6, padding: '0 4px 10px', flexWrap: 'wrap', fontSize: 12,
+  },
   toolbar: {
     display: 'flex',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: '0 4px 8px 4px',
@@ -489,6 +589,7 @@ const styles = {
   },
   toolbarActions: {
     display: 'flex',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: '8px',
   },

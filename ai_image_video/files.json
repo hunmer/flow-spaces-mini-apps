@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "0d6e4d4ba8601c8f5d2d80364cba41c5",
-  "updatedAt": "2026-12-24T03:57:18.487Z",
+  "md5": "948fa7771ff6994855a60854889d0715",
+  "updatedAt": "2026-12-24T04:11:37.713Z",
   "files": [
     {
       "path": "agents.json",
@@ -26,7 +26,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "2e6f57715a96cfdde48d3e2a4456653c"
+      "md5": "77f2348e7a6aac64737b49f9ab0eaf1b"
     },
     {
       "path": "icon.png",
@@ -34,11 +34,11 @@
     },
     {
       "path": "manifest.json",
-      "md5": "edb89ad16bba3555261780ad321bcd32"
+      "md5": "1ca2cb059cb02950b0a4e2f266742a35"
     },
     {
       "path": "README.md",
-      "md5": "9fc982443c6070bafb6f37805c274998"
+      "md5": "e52c7d0a255b8528ce1fbf4219e08673"
     },
     {
       "path": "src/api.js",
@@ -46,7 +46,7 @@
     },
     {
       "path": "src/CLAUDE.md",
-      "md5": "c3cd01938edecd0c7913023e2d85e7de"
+      "md5": "73b1cafca6e34e0a4124a2421a910db9"
     },
     {
       "path": "src/components/ClipboardImportDialog.jsx",
@@ -62,7 +62,7 @@
     },
     {
       "path": "src/components/RightPanel.jsx",
-      "md5": "c85c125943b4ad4e340474ad9ba42284"
+      "md5": "7263c8f95488bdc706f9e2bcfc510e72"
     },
     {
       "path": "src/components/UploadSettingsDialog.jsx",
@@ -70,7 +70,11 @@
     },
     {
       "path": "src/hooks/useGeneration.js",
-      "md5": "7ff16cb465b0f8c60a6ae52604021f32"
+      "md5": "00d7aa16f95cdfee210c619b5f947312"
+    },
+    {
+      "path": "src/hooks/useHistory.js",
+      "md5": "1be88ca72c443e83c2bf748fada92d06"
     },
     {
       "path": "src/hooks/useUI.js",
@@ -78,11 +82,11 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "02f396070b59b72cbf170008fca5ad45"
+      "md5": "c446668cf7487af43d1118b6b8a1b29b"
     },
     {
       "path": "src/services/history.js",
-      "md5": "fd91f05a3f301e30f179b03cdcb5a179"
+      "md5": "dcf3d10b0c1426d1ea9270082a176a7e"
     },
     {
       "path": "src/services/queue.js",
