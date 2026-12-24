@@ -15,8 +15,8 @@
   ],
   "hasIntro": false,
   "hasDevelopment": false,
-  "md5": "e1fb9457be089d5f7e1e73ca0038dff6",
-  "updatedAt": "2026-12-24T09:17:59.386Z",
+  "md5": "45c58ba1ff0d9860a1452abc2f39792d",
+  "updatedAt": "2026-12-24T09:25:19.724Z",
   "files": [
     {
       "path": "agents.json",
@@ -28,7 +28,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "94962b1965c1283b47b4bdbaa0d7bac3"
+      "md5": "99185aabe220da03c93ccfb84f23ba3f"
     },
     {
       "path": "icon.png",
@@ -40,7 +40,7 @@
     },
     {
       "path": "src/CLAUDE.md",
-      "md5": "c39c86c9a7445d495b2ddd7d5c5fdc69"
+      "md5": "97ce3845d5440719b94e98cbca7f1d0b"
     },
     {
       "path": "src/components/ControlPanel.jsx",
@@ -64,7 +64,7 @@
     },
     {
       "path": "src/components/SettingsDialog.jsx",
-      "md5": "41174cf156bd6709f4f96df9ef85f611"
+      "md5": "a6005e9324fbe40fe163d9d4c86f036f"
     },
     {
       "path": "src/components/SplitConfirmDialog.jsx",
@@ -104,7 +104,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "fa69a798245d65c46036697eb506bebc"
+      "md5": "ffa6c2402f22f21e44fc24805af7e11d"
     },
     {
       "path": "src/services/store.js",
@@ -132,7 +132,7 @@
     },
     {
       "path": "src/utils/workflow.js",
-      "md5": "a6f311200a58d477335ce83a093d5105"
+      "md5": "a4bb310346dee36102cac8e011647b33"
     }
   ]
 }

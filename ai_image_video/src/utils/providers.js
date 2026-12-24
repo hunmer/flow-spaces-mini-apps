@@ -43,24 +43,13 @@ const WORKFLOWS = {
 };
 
 export async function loadWorkflowModels() {
-  const modes = {};
-  for (let page = 1; ; page++) {
-    const response = await window.AgentSpaces.callPluginTool(
-      '@flow-spaces/builtin', 'list_workflows', { page, page_size: 50 },
-    );
-    if (!Array.isArray(response?.workflows)) throw new Error('无法读取工作流模型');
-    for (const [mode, id] of Object.entries(WORKFLOWS)) {
-      const workflow = response.workflows.find(w => w.workflow_id === id);
-      if (!workflow) continue;
-      const fields = workflow.nodes?.find(n => n.type === 'start')?.data?.inputFields;
-      const options = fields?.find(f => f.key === 'model' && f.type === 'select')?.options;
-      if (!Array.isArray(options)) continue;
-      modes[mode] = [...new Set(options.filter(id => typeof id === 'string' && /^[^+]+\+.+$/.test(id)))];
-    }
-    if (MODES.every(({ id }) => modes[id]?.length)) return modes;
-    if (page >= (response.total_pages || 1)) break;
-  }
-  throw new Error('请检查文生图和图生图工作流的 model 选项');
+  const entries = await Promise.all(Object.entries(WORKFLOWS).map(async ([mode, id]) => {
+    const options = await window.AgentSpaces.getWorkflowParameterOptions(id, 'model');
+    const models = options.filter(value => /^[^+]+\+.+$/.test(value));
+    if (!models.length) throw new Error('请检查文生图和图生图工作流的 model 选项');
+    return [mode, models];
+  }));
+  return Object.fromEntries(entries);
 }
 
 export function resolveModel(options, value) {

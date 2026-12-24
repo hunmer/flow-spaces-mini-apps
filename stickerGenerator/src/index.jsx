@@ -299,9 +299,12 @@ function App() {
     model: AS.getUserSetting?.(SETTING_KEYS.draftModel, '') || '',
   }));
   const [preview, setPreview] = React.useState(null);
-  const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const [draftSettings, setDraftSettings] = React.useState(null);
   const [splitTarget, setSplitTarget] = React.useState(null); // 待拆分项（打开数量确认对话框）
 
+  const selected = draftSettings || settings;
+  const textId = selected.textToImageWorkflowId || DEFAULT_SETTINGS.textToImageWorkflowId;
+  const editId = selected.editImageWorkflowId || DEFAULT_SETTINGS.editImageWorkflowId;
   const [catalog, setCatalog] = React.useState(null);
   const [modelError, setModelError] = React.useState('');
   const [revision, refreshModels] = React.useReducer(n => n + 1, 0);
@@ -309,12 +312,12 @@ function App() {
     let active = true;
     setCatalog(null);
     setModelError('');
-    loadWorkflowModels(AS).then(
+    loadWorkflowModels(AS, [textId, editId]).then(
       result => { if (active) setCatalog(result); },
       err => { if (active) setModelError(err.message || '读取工作流失败'); },
     );
     return () => { active = false; };
-  }, [revision]);
+  }, [revision, textId, editId]);
 
   const workflowKey = form.references?.length ? 'editImageWorkflowId' : 'textToImageWorkflowId';
   const models = catalog?.get(settings[workflowKey] || DEFAULT_SETTINGS[workflowKey]) || [];
@@ -347,13 +350,13 @@ function App() {
       [SETTING_KEYS.agentConfigId]: next.agentConfigId || '',
       [SETTING_KEYS.agentMeta]: { name: next.agentName, modelProvider: next.agentModelProvider },
     });
-    setSettingsOpen(false);
+    setDraftSettings(null);
   };
 
   return (
     <div className="sg-root">
       <Style />
-      <Header count={history.length} onOpenSettings={() => { refreshModels(); setSettingsOpen(true); }} />
+      <Header count={history.length} onOpenSettings={() => { refreshModels(); setDraftSettings(settings); }} />
       {modelError && <div className="sg-error-bar">{modelError} <Button onClick={refreshModels}>重试</Button></div>}
       {error && <div className="sg-error-bar"><AlertCircle className="sg-icon-sm" />{error}</div>}
       {splitError && <div className="sg-error-bar"><AlertCircle className="sg-icon-sm" />{splitError}</div>}
@@ -413,12 +416,13 @@ function App() {
 
       {/* 设置对话框 */}
       <SettingsDialog
-        open={settingsOpen}
+        open={!!draftSettings}
         catalog={catalog}
         modelError={modelError}
         refreshModels={refreshModels}
-        value={settings}
-        onClose={() => setSettingsOpen(false)}
+        cfg={selected}
+        setCfg={setDraftSettings}
+        onClose={() => setDraftSettings(null)}
         onSave={onSaveSettings}
       />
 

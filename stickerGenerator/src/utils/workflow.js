@@ -4,22 +4,12 @@ export { DEFAULT_TEXT_TO_IMAGE_WORKFLOW_ID, DEFAULT_EDIT_IMAGE_WORKFLOW_ID };
 const isQualified = value => /^[^+]+\+.+$/.test(value);
 const isBuiltIn = id => id === DEFAULT_TEXT_TO_IMAGE_WORKFLOW_ID || id === DEFAULT_EDIT_IMAGE_WORKFLOW_ID;
 
-// 只保留模型选项，设置中切换工作流时可以直接使用对应的列表。
-export async function loadWorkflowModels(AS) {
-  const models = new Map();
-  for (let page = 1; ; page++) {
-    const result = await AS.callPluginTool(BUILTIN_PLUGIN, 'list_workflows', { page, page_size: 50 });
-    if (!Array.isArray(result?.workflows)) throw new Error('无法读取工作流模型');
-    for (const workflow of result.workflows) {
-      const fields = workflow.nodes?.find(node => node.type === 'start')?.data?.inputFields;
-      const options = fields?.find(field => field.key === 'model' && field.type === 'select')?.options;
-      if (!Array.isArray(options)) continue;
-      const id = workflow.workflow_id;
-      const values = options.filter(v => typeof v === 'string' && v.trim() && (!isBuiltIn(id) || isQualified(v)));
-      models.set(id, [...new Set(values)]);
-    }
-    if (page >= (result.total_pages || 1)) return models;
-  }
+export async function loadWorkflowModels(AS, workflowIds) {
+  const entries = await Promise.all([...new Set(workflowIds)].map(async id => {
+    const options = await AS.getWorkflowParameterOptions(id, 'model');
+    return [id, isBuiltIn(id) ? options.filter(isQualified) : options];
+  }));
+  return new Map(entries);
 }
 
 export function resolveModel(options, value) {

@@ -30,18 +30,14 @@ function WorkflowSlot({ slot, value, onPick }) {
   );
 }
 
-export default function SettingsDialog({ open, value, onClose, onSave, catalog, modelError, refreshModels }) {
+export default function SettingsDialog({ open, cfg, setCfg, onClose, onSave, catalog, modelError, refreshModels }) {
   const AS = window.AgentSpaces;
-  const [cfg, setCfg] = React.useState(value || {});
   const [error, setError] = React.useState('');
   const [agentBusy, setAgentBusy] = React.useState(false);
 
   React.useEffect(() => {
-    if (open) {
-      setCfg(value || {});
-      setError('');
-    }
-  }, [open, value]);
+    if (open) setError('');
+  }, [open]);
 
   const lists = WORKFLOW_SLOTS.map(slot => catalog?.get(cfg[slot.idKey] || slot.defaultId) || []);
   const options = [...new Set(lists.flat())];
@@ -55,7 +51,6 @@ export default function SettingsDialog({ open, value, onClose, onSave, catalog, 
       const slot = WORKFLOW_SLOTS.find((item) => item.key === slotKey);
       if (!slot) return;
       const id = workflow.id || workflow.workflow_id;
-      if (!catalog?.has(id)) refreshModels();
       const name = workflow.name || workflow.title || '未命名工作流';
       setCfg((prev) => ({ ...prev, [slot.idKey]: id, [slot.nameKey]: name }));
     } catch (err) {

@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "e92a9cae80cafedfc0dc4694ba8208a0",
-  "updatedAt": "2026-12-24T09:10:01.346Z",
+  "md5": "986529667c3b7409e7e832f386e12539",
+  "updatedAt": "2026-12-24T09:25:18.554Z",
   "files": [
     {
       "path": "agents.json",
@@ -26,7 +26,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "78a6a214bd8ace3c1c83a885d7701951"
+      "md5": "22f77e857a4752ec646c77db281174ae"
     },
     {
       "path": "icon.png",
@@ -46,7 +46,7 @@
     },
     {
       "path": "src/CLAUDE.md",
-      "md5": "566abaf4b69bdcd2bf2a2ba77fbd6b1b"
+      "md5": "4d5101c0659833834b62f15b390bda46"
     },
     {
       "path": "src/components/ClipboardImportDialog.jsx",
@@ -102,7 +102,7 @@
     },
     {
       "path": "src/utils/providers.js",
-      "md5": "a2fa796a25927e91755064b265585100"
+      "md5": "98d12c7b0a3050da74b2ddcfe7e441c0"
     }
   ]
 }

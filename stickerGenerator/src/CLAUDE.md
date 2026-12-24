@@ -42,12 +42,12 @@ AI 贴图生成器：用户输入提示词 + 选择风格/比例/分辨率/布�
 5. **多端同步**：历史记录、自定义风格、设置全部走 `invokeService` + 服务端 `src/services/store.js` 单点写入，客户端只读 `getConfig` / `onConfigChanged`，避免并发覆盖。
 6. **任务事件**：生成调用带 `{taskId, meta}`，通过 `onTaskEvent` 订阅 `miniApp.taskStarted/Finished/Failed` 同步 running 状态。
 7. **草稿持久化**：表单草稿走 `getUserSetting/saveUserSettings`（浏览器本地），参考图用 `persistableReferences` 序列化掉 File 对象。
-8. **模型选择** 通过 list_workflows 读取开始节点 model 下拉选项。设置显示两个工作流的并集，生成面板按参考图切换列表，直接传递选项值。
+8. **模型选择** 通过 AgentSpaces.getWorkflowParameterOptions 读取开始节点 model 下拉选项。设置显示两个工作流的并集，生成面板按参考图切换列表，直接传递选项值。
 9. **一键拆分**：贴纸集合图可在卡片上点「剪刀」按钮，`imageSplit.js` 在浏览器端用 Canvas 跑连通域检测 + 透明沟谷切分，拆出多张子贴纸，dataURL 直接作为 url 落库（`add_split_pieces`），子贴纸带 `isSplitPiece` 标记。
 
 ## Dependencies
 
-- 启用插件：`@flow-spaces/builtin`（提供 `execute_workflow_sync` / `list_workflows` / `list_agent_presets` / `agent_run`）
+- 启用插件：`@flow-spaces/builtin`（提供 `execute_workflow_sync` / `list_agent_presets` / `agent_run`）
 - 宿主组件：`window.AgentSpacesUI` 的 Button/Card/Select/Switch/Popover/Dialog/FileUpload/Badge/WorkflowListDialog 等
 - 宿主能力：`AS.openAgentEditor`（配置 agent）
 - 工作流：默认 `text_to_image` (d88dcb7c...) 与 `edit_image` (19f5f8a9...)，可在设置里替换
