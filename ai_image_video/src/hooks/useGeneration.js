@@ -22,6 +22,7 @@ export default function useGeneration(creatorName) {
   const [results, setResults] = useState([]);
   const [taskQueue, setTaskQueue] = useState([]); // [{id, status, progress, provider, mode, modeLabel, prompt, executorId, error}]
   const [error, setError] = useState(null);
+  const lastSubmittedAt = useRef(0);
   const retrying = useRef(new Set());
   const myIdRef = useRef('');
 
@@ -105,6 +106,9 @@ export default function useGeneration(creatorName) {
 
     return {
       id: t.taskId,
+      batchId: meta.batchId || t.taskId,
+      submittedAt: meta.submittedAt || t.startedAt,
+      title: meta.title,
       formData: saved?.taskId === t.taskId ? saved.formData : undefined,
       status: t.status,
       progress: t.status === 'running'
@@ -159,7 +163,7 @@ export default function useGeneration(creatorName) {
   const saveResults = useCallback(async (id, payload) => {
     try {
       await window.AgentSpaces.invokeService('add_results', payload);
-      updateTask(id, { status: 'completed', progress: '已完成' });
+      updateTask(id, { status: 'completed', progress: '已完成', outputUrls: payload.items.map(item => item.url) });
       scheduleRemoval(id);
     } catch (e) {
       failTask(id, e?.message || '保存生成结果失败', payload);
@@ -185,6 +189,7 @@ export default function useGeneration(creatorName) {
 
     if (!final.length) return failTask(data.taskId, '生成结束，未返回图片');
     await saveResults(data.taskId, {
+      batchId: meta.batchId || data.taskId, submittedAt: meta.submittedAt,
       items: final, mode, provider: meta.provider, prompt: meta.prompt, title: meta.title,
       creatorName: meta.creatorName, model: meta.model, ratio: meta.ratio,
     });
@@ -196,11 +201,15 @@ export default function useGeneration(creatorName) {
   }, [failTask]);
 
   /** 调用插件生成内容 */
-  const generate = useCallback(async (providerId, modeId, formData, replaceId) => {
+  const generate = useCallback(async (providerId, modeId, formData, previous) => {
     if (!creatorName) return setError('请先设置创作者名称');
     const taskId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const modeLabel = MODE_LABELS[modeId] || modeId;
+    // 同一毫秒内批量提交也保持稳定顺序，重试沿用原位置。
+    const submittedAt = previous?.submittedAt || Math.max(Date.now(), lastSubmittedAt.current + 1);
+    lastSubmittedAt.current = Math.max(lastSubmittedAt.current, submittedAt);
     const meta = {
+      batchId: previous?.batchId || taskId, submittedAt,
       mode: modeId, provider: providerId, modeLabel, prompt: formData.prompt || '', title: formData.title || '',
       creatorName, model: formData.model,
       count: providerId === 'ai-image' ? formData.n || 1 : 1,
@@ -209,8 +218,8 @@ export default function useGeneration(creatorName) {
 
     // 乐观插入（taskStarted 事件回来前先占位）
     const task = { id: taskId, status: 'running', progress: '正在提交...', ...meta, formData };
-    setTaskQueue(prev => replaceId
-      ? prev.map(item => item.id === replaceId ? task : item)
+    setTaskQueue(prev => previous
+      ? prev.map(item => item.id === previous.id ? task : item)
       : [...prev, task]);
     // 只在本机保存可复用的引用，不把临时 blob 或大段图片数据写入用户设置。
     const imageUrls = (formData.imageUrls || []).map(url => /^(blob|data):/i.test(url) ? '' : url);
@@ -255,7 +264,7 @@ export default function useGeneration(creatorName) {
         updateTask(task.id, { status: 'running', progress: '正在保存...' });
         await saveResults(task.id, task.unsaved);
       } else if (task.formData) {
-        await generate(task.provider, task.mode, task.formData, task.id);
+        await generate(task.provider, task.mode, task.formData, task);
       }
     } finally {
       retrying.current.delete(task.id);

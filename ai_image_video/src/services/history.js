@@ -5,16 +5,20 @@ const HISTORY_PATH = 'generation-history.json';
 
 export default {
   // 追加生成结果（按 url 去重）
-  // payload: { items: [{type, url}], mode, provider, prompt, title, creatorName, model, ratio }
-  add_results: ({ items, mode, provider, prompt, title, creatorName, model, ratio }, ctx) => {
+  // payload: { items: [{type, url}], mode, provider, prompt, title, creatorName, model, ratio, batchId, submittedAt }
+  add_results: ({ items, mode, provider, prompt, title, creatorName, model, ratio, batchId, submittedAt }, ctx) => {
     ctx.updateConfig(HISTORY_PATH, (prev) => {
       const list = Array.isArray(prev) ? prev : [];
       const existing = new Set(list.map((r) => r.url));
       const timestamp = Date.now();
       const fresh = (items || [])
         .filter((item) => item && item.url && !existing.has(item.url))
-        .map((item, i) => ({
-          id: `${timestamp}-${i}`,
+        .map((item, i, batch) => ({
+          id: (batchId || timestamp) + '-' + i,
+          batchId,
+          submittedAt,
+          batchIndex: i,
+          batchSize: batch.length,
           type: item.type,
           url: item.url,
           mode,

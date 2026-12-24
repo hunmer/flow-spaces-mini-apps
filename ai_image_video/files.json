@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "88aeb7fc01974943029b84ca586d6ae2",
-  "updatedAt": "2026-12-24T03:52:19.098Z",
+  "md5": "0d6e4d4ba8601c8f5d2d80364cba41c5",
+  "updatedAt": "2026-12-24T03:57:18.487Z",
   "files": [
     {
       "path": "agents.json",
@@ -26,7 +26,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "76b82d148c9b89b4971a517d511082fa"
+      "md5": "2e6f57715a96cfdde48d3e2a4456653c"
     },
     {
       "path": "icon.png",
@@ -38,7 +38,7 @@
     },
     {
       "path": "README.md",
-      "md5": "87dfa8f992bd5514b621363178316865"
+      "md5": "9fc982443c6070bafb6f37805c274998"
     },
     {
       "path": "src/api.js",
@@ -46,7 +46,7 @@
     },
     {
       "path": "src/CLAUDE.md",
-      "md5": "daacb9ebc013d28f133a53ce771a096c"
+      "md5": "c3cd01938edecd0c7913023e2d85e7de"
     },
     {
       "path": "src/components/ClipboardImportDialog.jsx",
@@ -54,7 +54,7 @@
     },
     {
       "path": "src/components/GenerationPlaceholders.jsx",
-      "md5": "47b60f23ff347f3908785578432da1c0"
+      "md5": "571b55a687119d3c66e54f21c3c94385"
     },
     {
       "path": "src/components/LeftPanel.jsx",
@@ -62,7 +62,7 @@
     },
     {
       "path": "src/components/RightPanel.jsx",
-      "md5": "d2f5cb12c3a9b33cfd63cca1d8aabb1f"
+      "md5": "c85c125943b4ad4e340474ad9ba42284"
     },
     {
       "path": "src/components/UploadSettingsDialog.jsx",
@@ -70,7 +70,7 @@
     },
     {
       "path": "src/hooks/useGeneration.js",
-      "md5": "8bde5a2d014b970c7153b0384e1a6cc8"
+      "md5": "7ff16cb465b0f8c60a6ae52604021f32"
     },
     {
       "path": "src/hooks/useUI.js",
@@ -82,7 +82,7 @@
     },
     {
       "path": "src/services/history.js",
-      "md5": "6d27b03d3d39cd9a06349e71cbfd7020"
+      "md5": "fd91f05a3f301e30f179b03cdcb5a179"
     },
     {
       "path": "src/services/queue.js",

@@ -1,7 +1,7 @@
 import { useMemo, useCallback, useRef, useState, useEffect } from 'react';
 import { MODES, ALL_MODELS, RATIO_OPTIONS } from '../utils/providers';
 import useUI from '../hooks/useUI';
-import GenerationPlaceholders from './GenerationPlaceholders';
+import GenerationPlaceholder, { useTileAnimation } from './GenerationPlaceholders';
 import UploadSettingsDialog from './UploadSettingsDialog';
 
 const COLUMN_WIDTH = 220;
@@ -90,8 +90,19 @@ function useColumnCount(containerRef) {
 /** 将 items 轮询分配到 N 列 */
 function distributeToColumns(items, colCount) {
   const cols = Array.from({ length: colCount }, () => []);
-  items.forEach((item, i) => cols[i % colCount].push({ item, originalIndex: i }));
+  let mediaIndex = 0;
+  items.forEach((item, i) => cols[i % colCount].push({ item, originalIndex: item.task ? -1 : mediaIndex++ }));
   return cols;
+}
+
+function downloadName(item, extension) {
+  const clean = String(item.title || '').trim()
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
+    .replace(/\.(png|jpe?g|webp|gif|avif|mp4|webm|mov)$/i, '');
+  let name = Array.from(clean).slice(0, 70).join('').replace(/[. ]+$/, '');
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) name = '_' + name;
+  if (name && item.batchSize > 1) name += '-' + (item.batchIndex + 1);
+  return (name || 'AI-' + (item.id || Date.now())) + '.' + extension;
 }
 
 async function downloadMedia(item) {
@@ -111,7 +122,7 @@ async function downloadMedia(item) {
     || (item.type === 'video' ? 'mp4' : 'png');
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = `AI-${item.id || Date.now()}.${extension}`;
+  link.download = downloadName(item, extension);
   document.body.appendChild(link);
   try {
     link.click();
@@ -122,7 +133,7 @@ async function downloadMedia(item) {
 }
 
 /** 单个媒体卡片（懒加载：进入视口后才挂载真实资源，避免一次性请求全部图片/视频） */
-function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDelete, UI }) {
+function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDelete, retryTask, dismissTask, UI }) {
   const {
     Card, CardContent, Skeleton,
     DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
@@ -165,6 +176,9 @@ function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDe
   }, []);
 
   const isVideo = item.type === 'video';
+  const { task } = item;
+  const aspectRatio = (task || item.batchId) && item.ratio?.replace(':', '/');
+  const previewStyle = aspectRatio ? { ...styles.mediaPreview, height: '100%', objectFit: 'contain' } : styles.mediaPreview;
   const caption = item.title || item.prompt;
 
   return (
@@ -172,17 +186,19 @@ function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDe
       <CardContent style={styles.mediaCardContent}>
         <div
           ref={wrapRef}
-          style={styles.mediaWrapper}
-          onClick={() => onMediaClick(index)}
-          title="点击查看大图"
+          style={{ ...styles.mediaWrapper, aspectRatio, cursor: task ? 'default' : 'pointer' }}
+          onClick={task ? undefined : () => onMediaClick(index)}
+          title={task ? task.error : '点击查看大图'}
         >
-          {!visible ? (
-            <Skeleton style={styles.mediaPlaceholder} />
+          {task ? (
+            <GenerationPlaceholder task={task} Skeleton={Skeleton} retryTask={retryTask} dismissTask={dismissTask} />
+          ) : !visible ? (
+            <Skeleton style={aspectRatio ? previewStyle : styles.mediaPlaceholder} />
           ) : isVideo ? (
             <video
               src={item.url}
               preload="metadata"
-              style={styles.mediaPreview}
+              style={previewStyle}
               onError={(e) => { e.target.style.background = '#1a1a2e'; }}
             />
           ) : (
@@ -194,16 +210,16 @@ function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDe
                 const { naturalWidth, naturalHeight } = e.currentTarget;
                 if (naturalWidth && naturalHeight) onImageSize(item.url, imageRatio(naturalWidth, naturalHeight));
               }}
-              style={styles.mediaPreview}
+              style={previewStyle}
               onError={(e) => {
                 e.target.alt = '加载失败';
                 e.target.style.background = '#f5f5f5';
               }}
             />
           )}
-          <div style={styles.hoverOverlay}>
+          {!task && <div style={styles.hoverOverlay}>
             <span style={styles.zoomIcon}>🔍</span>
-          </div>
+          </div>}
         </div>
         <div style={styles.metadata} title={item.createdAt}>
           <span style={styles.creator}>{item.creatorName || '未记录'}</span>
@@ -215,7 +231,7 @@ function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDe
               {caption.length > 30 ? caption.slice(0, 30) + '...' : caption}
             </span>
           )}
-          <DropdownMenu>
+          {task ? <span style={{ height: 24 }} /> : <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button type="button" style={styles.moreBtn} title="更多操作">
                 ⋮
@@ -242,7 +258,7 @@ function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDe
                 </>
               )}
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu>}
         </div>
         {downloadError && <div role="alert" style={{ padding: '0 8px 8px', fontSize: 12 }}>{downloadError}</div>}
       </CardContent>
@@ -251,11 +267,13 @@ function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDe
 }
 
 /** 瀑布流布局：Flex 行包含 N 个纵向列 */
-function MasonryGrid({ items, colCount, onImageSize, onMediaClick, onUseAsSource, onDelete, UI }) {
+function MasonryGrid({ items, colCount, onImageSize, onMediaClick, onUseAsSource, onDelete, retryTask, dismissTask, UI }) {
+  const grid = useRef(null);
+  useTileAnimation(grid, items.some(item => item.task && item.task.status !== 'failed'));
   const columns = useMemo(() => distributeToColumns(items, colCount), [items, colCount]);
 
   return (
-    <div style={styles.masonryRow}>
+    <div ref={grid} style={styles.masonryRow}>
       {columns.map((col, ci) => (
         <div key={ci} style={styles.masonryCol}>
           {col.map(({ item, originalIndex }) => (
@@ -263,6 +281,8 @@ function MasonryGrid({ items, colCount, onImageSize, onMediaClick, onUseAsSource
               key={item.id}
               item={item}
               index={originalIndex}
+              retryTask={retryTask}
+              dismissTask={dismissTask}
               onImageSize={onImageSize}
               onMediaClick={onMediaClick}
               onUseAsSource={onUseAsSource}
@@ -280,7 +300,6 @@ export default function RightPanel({ results, creatorName, onCreatorChange, task
   const UI = useUI();
   const containerRef = useRef(null);
   const colCount = useColumnCount(containerRef);
-  const pending = taskQueue.filter((task) => task.status === 'running' || task.status === 'failed');
   const [ratios, setRatios] = useState(() => new Map());
   const rememberRatio = useCallback((url, ratio) => {
     setRatios(prev => prev.has(url) ? prev : new Map(prev).set(url, ratio));
@@ -290,9 +309,26 @@ export default function RightPanel({ results, creatorName, onCreatorChange, task
   ), [results, ratios]);
   const [filters, setFilters] = useState({});
   const filtering = FILTERS.some(([key]) => filters[key] != null);
-  const filtered = useMemo(() => gallery.filter(item => FILTERS.every(([key]) =>
-    filters[key] == null || filterValue(item, key) === filters[key]
-  )), [gallery, filters]);
+  const tiles = useMemo(() => {
+    // 保存回执和历史广播可能先后到达，同一批次只显示一次。
+    const batches = new Set(gallery.map(item => item.batchId));
+    const urls = new Set(gallery.map(item => item.url));
+    const slots = taskQueue.flatMap(task => {
+      const batchId = task.batchId || task.id;
+      if (batches.has(batchId) || task.outputUrls?.some(url => urls.has(url))) return [];
+      return Array.from({ length: task.count || 1 }, (_, index) => ({
+        id: batchId + '-' + index, task, submittedAt: task.submittedAt,
+        title: task.title, prompt: task.prompt, creatorName: task.creatorName,
+        model: task.model, ratio: task.ratio,
+      }));
+    });
+    const matches = gallery.filter(item => FILTERS.every(([key]) =>
+      filters[key] == null || filterValue(item, key) === filters[key]
+    ));
+    return [...slots, ...matches].sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
+  }, [taskQueue, gallery, filters]);
+  const filtered = useMemo(() => tiles.filter(item => !item.task), [tiles]);
+  const hasContent = results.length > 0 || tiles.length > 0;
 
   useEffect(() => {
     if (!results.length) setFilters({});
@@ -361,11 +397,11 @@ export default function RightPanel({ results, creatorName, onCreatorChange, task
         </div>
       </div>
 
-      {results.length > 0 && (
+      {hasContent && (
         <ResultFilters results={gallery} filters={filters} onChange={setFilters} UI={UI} />
       )}
 
-      {!results.length && !pending.length && (
+      {!hasContent && (
         <>
           <div style={styles.emptyRoot}>
             <Empty>
@@ -386,22 +422,14 @@ export default function RightPanel({ results, creatorName, onCreatorChange, task
         </>
       )}
 
-      {results.length > 0 && (
+      {hasContent && (
         <div role="region" aria-label="生成结果" tabIndex={0} style={styles.scrollArea}>
-          {filtered.length ? (
-            <MasonryGrid items={filtered} colCount={colCount} onImageSize={rememberRatio} onMediaClick={handleMediaClick}
+          {tiles.length ? (
+            <MasonryGrid items={tiles} retryTask={retryTask} dismissTask={dismissTask} colCount={colCount} onImageSize={rememberRatio} onMediaClick={handleMediaClick}
               onUseAsSource={onUseAsSource} onDelete={onDelete} UI={UI} />
           ) : (
             <div style={styles.emptyHint}>没有符合条件的图片</div>
           )}
-        </div>
-      )}
-
-      {pending.length > 0 && (
-        <div style={results.length ? styles.taskTray : styles.taskGrid}>
-          <GenerationPlaceholders tasks={pending} retryTask={retryTask} dismissTask={dismissTask}
-            columns={results.length ? undefined : colCount}
-            Skeleton={UI.Skeleton} />
         </div>
       )}
 
@@ -492,13 +520,6 @@ const styles = {
     overflowWrap: 'anywhere',
   },
   creator: { fontWeight: 600 },
-  taskTray: {
-    flexShrink: 0,
-    maxHeight: '32%',
-    overflowY: 'auto',
-    borderTop: '1px solid #8884',
-  },
-  taskGrid: { flex: 1, minHeight: 0, overflowY: 'auto' },
   mediaCard: {
     overflow: 'hidden',
     padding: 0,
@@ -513,7 +534,6 @@ const styles = {
   },
   mediaWrapper: {
     position: 'relative',
-    cursor: 'pointer',
     overflow: 'hidden',
   },
   mediaPreview: {

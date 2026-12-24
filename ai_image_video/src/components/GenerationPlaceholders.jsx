@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 
 const VERTEX_SHADER = `
 attribute vec2 a_position;
@@ -145,7 +145,7 @@ function animateTiles(grid) {
     if (now - last >= 1000 / 30) {
       gl.uniform1f(time, now / 1000);
       const groups = new Map();
-      for (const tile of grid.querySelectorAll('canvas')) {
+      for (const tile of grid.querySelectorAll('canvas[data-generating]')) {
         const key = tile.width + 'x' + tile.height;
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(tile);
@@ -176,7 +176,7 @@ function TileCanvas({ ratio }) {
   const [w, h] = ratio.split(':').map(Number);
   const scale = LONG_EDGE / Math.max(w, h);
   return (
-    <canvas width={Math.round(w * scale)} height={Math.round(h * scale)} aria-hidden="true"
+    <canvas data-generating="" width={Math.round(w * scale)} height={Math.round(h * scale)} aria-hidden="true"
       style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
   );
 }
@@ -212,29 +212,20 @@ const styles = {
   },
 };
 
-export default function GenerationPlaceholders({ tasks, columns, Skeleton, retryTask, dismissTask }) {
-  const grid = useRef(null);
-  const running = tasks.some(task => task.status === 'running');
+export function useTileAnimation(grid, running) {
   useEffect(() => {
-    if (running) return animateTiles(grid.current);
-  }, [running]);
+    if (running && grid.current) return animateTiles(grid.current);
+  }, [grid, running]);
+}
 
+export default function GenerationPlaceholder({ task, Skeleton, retryTask, dismissTask }) {
+  if (task.status === 'failed') {
+    return <FailedTile task={task} retryTask={retryTask} dismissTask={dismissTask} />;
+  }
   return (
-    <div ref={grid} role="status" aria-label="图片生成任务"
-      style={{ display: 'grid', gridTemplateColumns: columns ? 'repeat(' + columns + ', minmax(0, 1fr))' : 'repeat(auto-fill, minmax(min(100%, 110px), 1fr))', gap: 12, padding: '12px 8px', alignItems: 'start' }}>
-      {tasks.flatMap((task) => Array.from({ length: task.count }, (_, index) => (
-        <div key={task.id + '-' + index} title={task.prompt}
-          style={{ position: 'relative', aspectRatio: task.ratio.replace(':', '/'), overflow: 'hidden', borderRadius: 8 }}>
-          {task.status === 'failed' ? (
-            <FailedTile task={task} retryTask={retryTask} dismissTask={dismissTask} />
-          ) : (
-            <>
-              <Skeleton style={{ width: '100%', height: '100%' }} />
-              <TileCanvas ratio={task.ratio} />
-            </>
-          )}
-        </div>
-      )))}
+    <div role="status" aria-label="图片生成中" style={{ position: 'absolute', inset: 0 }}>
+      <Skeleton style={{ width: '100%', height: '100%' }} />
+      <TileCanvas ratio={task.ratio} />
     </div>
   );
 }
