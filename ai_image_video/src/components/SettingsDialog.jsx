@@ -111,7 +111,7 @@ export default function SettingsDialog({ modelsByMode, refreshModels, modelError
               </div>
 
               <div className="ai-image-settings-models" style={styles.section}>
-                <Label style={styles.label}>展示模型（至少选择一个）</Label>
+                <Label style={styles.label}>展示模型（已选 {models.length}，至少选择一个）</Label>
                 {modelError && <div role="alert">{modelError} <Button variant="ghost" onClick={refreshModels}>重试</Button></div>}
                 <Input aria-label="搜索模型" placeholder="搜索插件或模型" value={search} onChange={e => setSearch(e.target.value)} />
                 <div className="ai-image-settings-options">
@@ -123,7 +123,6 @@ export default function SettingsDialog({ modelsByMode, refreshModels, modelError
                       <Switch
                         aria-label={value}
                         checked={models.includes(value)}
-                        isDisabled={models.length === 1 && models.includes(value)}
                         onCheckedChange={(checked) => setModels((prev) =>
                           checked ? [...prev, value] : prev.filter((id) => id !== value)
                         )}
@@ -167,6 +166,7 @@ const styles = {
     fontWeight: 600,
   },
   modelRow: {
+    position: 'relative',
     padding: '5px 0',
     display: 'flex',
     justifyContent: 'space-between',
