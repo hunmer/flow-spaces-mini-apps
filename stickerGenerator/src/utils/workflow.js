@@ -1,5 +1,36 @@
-import { MODEL_OPTIONS, DEFAULT_TEXT_TO_IMAGE_WORKFLOW_ID, DEFAULT_EDIT_IMAGE_WORKFLOW_ID } from './settings.js';
+import { BUILTIN_PLUGIN, DEFAULT_TEXT_TO_IMAGE_WORKFLOW_ID, DEFAULT_EDIT_IMAGE_WORKFLOW_ID } from './settings.js';
 export { DEFAULT_TEXT_TO_IMAGE_WORKFLOW_ID, DEFAULT_EDIT_IMAGE_WORKFLOW_ID };
+
+const isQualified = value => /^[^+]+\+.+$/.test(value);
+const isBuiltIn = id => id === DEFAULT_TEXT_TO_IMAGE_WORKFLOW_ID || id === DEFAULT_EDIT_IMAGE_WORKFLOW_ID;
+
+// 只保留模型选项，设置中切换工作流时可以直接使用对应的列表。
+export async function loadWorkflowModels(AS) {
+  const models = new Map();
+  for (let page = 1; ; page++) {
+    const result = await AS.callPluginTool(BUILTIN_PLUGIN, 'list_workflows', { page, page_size: 50 });
+    if (!Array.isArray(result?.workflows)) throw new Error('无法读取工作流模型');
+    for (const workflow of result.workflows) {
+      const fields = workflow.nodes?.find(node => node.type === 'start')?.data?.inputFields;
+      const options = fields?.find(field => field.key === 'model' && field.type === 'select')?.options;
+      if (!Array.isArray(options)) continue;
+      const id = workflow.workflow_id;
+      const values = options.filter(v => typeof v === 'string' && v.trim() && (!isBuiltIn(id) || isQualified(v)));
+      models.set(id, [...new Set(values)]);
+    }
+    if (page >= (result.total_pages || 1)) return models;
+  }
+}
+
+export function resolveModel(options, value) {
+  if (typeof value !== 'string' || !value) return '';
+  if (options.includes(value)) return value;
+  if (value.includes('+')) return '';
+  // 旧版 GPT/Flux 草稿由 OpenAI 分支处理，保留原渠道。
+  if (options.includes('openai+' + value)) return 'openai+' + value;
+  const matches = options.filter(id => id.endsWith('+' + value));
+  return matches.length === 1 ? matches[0] : '';
+}
 
 // 调用工作流的统一入口：根据是否有参考图自动选择文生图 / 图生图工作流
 // workflowIds: { textToImage, editImage } 来自设置，缺省用默认 ID
@@ -14,9 +45,8 @@ export async function runStickerWorkflow({
   workflowIds = {},
 }) {
   const finalPrompt = prompt;
-  let modelId = model;
   if (!finalPrompt) throw new Error('请输入贴图描述');
-  if (!modelId) throw new Error('请选择模型');
+  if (!model) throw new Error('请选择模型');
 
   const hasRefs = Array.isArray(references) && references.length > 0;
   const workflowId = hasRefs
@@ -24,19 +54,15 @@ export async function runStickerWorkflow({
     : (workflowIds.textToImage || DEFAULT_TEXT_TO_IMAGE_WORKFLOW_ID);
   const kind = hasRefs ? 'edit_image' : 'text_to_image';
 
-  const builtIn = [DEFAULT_TEXT_TO_IMAGE_WORKFLOW_ID, DEFAULT_EDIT_IMAGE_WORKFLOW_ID].includes(workflowId);
-  if (builtIn && !modelId.includes('+')) {
-    const option = MODEL_OPTIONS.find(item => item.value === modelId);
-    if (!option) throw new Error('自定义模型请填写插件名+模型名');
-    modelId = option.provider + '+' + option.value;
-  }
+  const builtIn = isBuiltIn(workflowId);
+  if (builtIn && !isQualified(model)) throw new Error('请从工作流中选择插件名+模型名');
 
   // 图生图需要把参考图解析成 { name, path, url }
   const images = hasRefs ? await Promise.all(references.map(resolveUploadItem)) : [];
 
   const input = {
     prompt: finalPrompt,
-    model: modelId,
+    model,
     aspect: aspect || '1:1',
     size: size || '1k',
   };
@@ -44,10 +70,10 @@ export async function runStickerWorkflow({
 
   const taskId = `sticker-${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const result = await AS.callPluginTool(
-    '@flow-spaces/builtin',
+    BUILTIN_PLUGIN,
     'execute_workflow_sync',
     { workflow_id: workflowId, input, max_wait_ms: 600000 },
-    { taskId, meta: { workflowId, kind, prompt: finalPrompt, model: modelId, label: '贴图生成' } },
+    { taskId, meta: { workflowId, kind, prompt: finalPrompt, model, label: '贴图生成' } },
   );
 
   const payload = unwrapWorkflowPayload(result);

@@ -3,10 +3,9 @@
 import StylePicker from './StylePicker';
 import PromptAgentPanel from './PromptAgentPanel';
 import {
-  ASPECT_RATIOS, SIZES, BACKGROUND_COLORS, FONTS, TEXT_LANGUAGES, PRESET_PROMPTS,
+  ASPECT_RATIOS, BACKGROUND_COLORS, FONTS, TEXT_LANGUAGES, PRESET_PROMPTS,
   LAYOUT_MODES, COLLECTION_COUNT_PRESETS, getStyle,
 } from '../utils/styles';
-import { MODEL_OPTIONS } from '../utils/settings';
 import { persistableReferences } from '../utils/workflow';
 
 const {
@@ -45,10 +44,10 @@ function Field({ label, children }) {
 }
 
 export default function ControlPanel({
-  form, onChange, customStyles, running, onGenerate, onSaveCustomStyle, onDeleteCustomStyle,
+  form, models, sizes, loadingModels, onChange, customStyles, running, onGenerate, onSaveCustomStyle, onDeleteCustomStyle,
   promptAgent,
 }) {
-  const update = (patch) => onChange({ ...form, ...patch });
+  const update = (patch) => onChange(prev => ({ ...prev, ...patch }));
   const style = getStyle(form.styleId, customStyles);
   const itemsBusy = !!promptAgent?.itemsBusy;
 
@@ -244,34 +243,19 @@ export default function ControlPanel({
             <Select value={form.size} onValueChange={(v) => update({ size: v })} disabled={running}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                {SIZES.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+                {sizes.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
               </SelectContent>
             </Select>
           </Field>
         </div>
         <Field label="模型">
-          <Select
-            value={MODEL_OPTIONS.some((m) => m.value === form.model) ? form.model : '__custom__'}
-            onValueChange={(v) => update({ model: v === '__custom__' ? form.model : v })}
-            disabled={running}
-          >
-            <SelectTrigger><SelectValue placeholder="选择模型" /></SelectTrigger>
+          <Select value={form.model} onValueChange={v => update({ model: v })} disabled={running || !models.length}>
+            <SelectTrigger><SelectValue placeholder={loadingModels ? '正在读取模型…' : '选择模型'} /></SelectTrigger>
             <SelectContent>
-              {MODEL_OPTIONS.map((m) => (
-                <SelectItem key={m.value} value={m.value}>{m.label} · {m.providerLabel}</SelectItem>
-              ))}
-              <SelectItem value="__custom__">自定义（手动填写）</SelectItem>
+              {models.map(id => <SelectItem key={id} value={id}>{id}</SelectItem>)}
             </SelectContent>
           </Select>
-          {(!MODEL_OPTIONS.some((m) => m.value === form.model)) && (
-            <Input
-              value={form.model}
-              onChange={(e) => update({ model: e.target.value })}
-              placeholder="输入自定义模型名称"
-              disabled={running}
-              className="sg-model-custom"
-            />
-          )}
+          {!loadingModels && !models.length && <div className="sg-style-hint">当前工作流没有可用的 model 选项，请检查设置。</div>}
         </Field>
       </Section>
 

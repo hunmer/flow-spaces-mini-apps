@@ -15,8 +15,8 @@
   ],
   "hasIntro": false,
   "hasDevelopment": false,
-  "md5": "c26c41c6a0e4350ae48fc8f63ab9d1f7",
-  "updatedAt": "2026-12-24T09:10:52.401Z",
+  "md5": "e1fb9457be089d5f7e1e73ca0038dff6",
+  "updatedAt": "2026-12-24T09:17:59.386Z",
   "files": [
     {
       "path": "agents.json",
@@ -28,7 +28,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "50fd462cc79b16ddc3eab3aae4ebf0c3"
+      "md5": "94962b1965c1283b47b4bdbaa0d7bac3"
     },
     {
       "path": "icon.png",
@@ -40,11 +40,11 @@
     },
     {
       "path": "src/CLAUDE.md",
-      "md5": "5f58e73fde7ede544c110bf539acfe99"
+      "md5": "c39c86c9a7445d495b2ddd7d5c5fdc69"
     },
     {
       "path": "src/components/ControlPanel.jsx",
-      "md5": "1e793234a098e95e7adb08267be057ca"
+      "md5": "ecf6aa939757233d4d6a62c2840fc665"
     },
     {
       "path": "src/components/Gallery.jsx",
@@ -64,7 +64,7 @@
     },
     {
       "path": "src/components/SettingsDialog.jsx",
-      "md5": "51113d7f4bbb21a7d64a1ec0cd6e255d"
+      "md5": "41174cf156bd6709f4f96df9ef85f611"
     },
     {
       "path": "src/components/SplitConfirmDialog.jsx",
@@ -92,7 +92,7 @@
     },
     {
       "path": "src/hooks/useGeneration.js",
-      "md5": "d174d7fb669069a4d4a3eb568646e838"
+      "md5": "875430711764c1a7b42f51b12f93c325"
     },
     {
       "path": "src/hooks/usePromptAgent.js",
@@ -104,7 +104,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "bda0139c06484d1c4e2dcac4571d2d1a"
+      "md5": "fa69a798245d65c46036697eb506bebc"
     },
     {
       "path": "src/services/store.js",
@@ -124,15 +124,15 @@
     },
     {
       "path": "src/utils/settings.js",
-      "md5": "5d0424c57e2d7e6cb62cde399f1e9a32"
+      "md5": "912c71a4e7597524c6dc8a7ab2c5ca6a"
     },
     {
       "path": "src/utils/styles.js",
-      "md5": "e3e795dd78536a0decd31714ab32058f"
+      "md5": "342f1255edd5daafd85b2796f58db217"
     },
     {
       "path": "src/utils/workflow.js",
-      "md5": "275be70c2d4a1fce894dd51b7b99851a"
+      "md5": "a6f311200a58d477335ce83a093d5105"
     }
   ]
 }

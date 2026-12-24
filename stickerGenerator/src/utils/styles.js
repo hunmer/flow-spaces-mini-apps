@@ -28,11 +28,18 @@ export const ASPECT_RATIOS = [
   { value: '16:9', label: '横屏 16:9' },
 ];
 
-export const SIZES = [
+const SIZES = [
   { value: '1k', label: '标准 1K' },
   { value: '2k', label: '高清 2K' },
   { value: '4k', label: '超清 4K' },
 ];
+
+export function sizesFor(model) {
+  if (model === 'imgapi+gpt-image-2.6') return SIZES.slice(0, 1);
+  if (model === 'imgapi+seedream-5.5') return [SIZES[0], { value: '1.5k', label: '1.5K' }, SIZES[1]];
+  if (model === 'imgapi+seedream-5.0-pro') return SIZES.slice(0, 2);
+  return SIZES;
+}
 
 export const BACKGROUND_COLORS = [
   { name: '白色', value: 'white', hex: '#ffffff' },

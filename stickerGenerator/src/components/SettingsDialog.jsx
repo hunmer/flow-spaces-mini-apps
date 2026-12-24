@@ -1,9 +1,10 @@
 // 设置对话框：文生图 / 图生图工作流选择 + 默认模型 + Agent 配置
 // 参考 文案转分镜/Dialogs.jsx 的 SettingsDialog + AgentConfigButton 模式
 import {
-  WORKFLOW_SLOTS, MODEL_OPTIONS,
+  WORKFLOW_SLOTS,
   AGENT_INIT_NAME, AGENT_INIT_PROMPT,
 } from '../utils/settings';
+import { resolveModel } from '../utils/workflow';
 
 const {
   Dialog, DialogContent, DialogHeader, DialogTitle,
@@ -29,7 +30,7 @@ function WorkflowSlot({ slot, value, onPick }) {
   );
 }
 
-export default function SettingsDialog({ open, value, onClose, onSave }) {
+export default function SettingsDialog({ open, value, onClose, onSave, catalog, modelError, refreshModels }) {
   const AS = window.AgentSpaces;
   const [cfg, setCfg] = React.useState(value || {});
   const [error, setError] = React.useState('');
@@ -42,6 +43,10 @@ export default function SettingsDialog({ open, value, onClose, onSave }) {
     }
   }, [open, value]);
 
+  const lists = WORKFLOW_SLOTS.map(slot => catalog?.get(cfg[slot.idKey] || slot.defaultId) || []);
+  const options = [...new Set(lists.flat())];
+  const selected = resolveModel(options, cfg.defaultModel);
+
   // 打开宿主工作流选择器
   const openPicker = async (slotKey) => {
     try {
@@ -50,6 +55,7 @@ export default function SettingsDialog({ open, value, onClose, onSave }) {
       const slot = WORKFLOW_SLOTS.find((item) => item.key === slotKey);
       if (!slot) return;
       const id = workflow.id || workflow.workflow_id;
+      if (!catalog?.has(id)) refreshModels();
       const name = workflow.name || workflow.title || '未命名工作流';
       setCfg((prev) => ({ ...prev, [slot.idKey]: id, [slot.nameKey]: name }));
     } catch (err) {
@@ -117,19 +123,25 @@ export default function SettingsDialog({ open, value, onClose, onSave }) {
           <div className="sg-set-field">
             <Label className="sg-set-label">生成贴图使用的模型</Label>
             <Select
-              value={MODEL_OPTIONS.some((m) => m.value === cfg.defaultModel) ? cfg.defaultModel : ''}
+              value={selected}
+              disabled={!options.length}
               onValueChange={(v) => patch({ defaultModel: v })}
             >
               <SelectTrigger className="w-full"><SelectValue placeholder="选择模型" /></SelectTrigger>
               <SelectContent>
-                {MODEL_OPTIONS.map((m) => (
-                  <SelectItem key={m.value} value={m.value}>
-                    {m.label} · {m.providerLabel}
+                {options.map(id => (
+                  <SelectItem key={id} value={id}>
+                    {id} · {lists.map((ids, i) => ids.includes(id) ? WORKFLOW_SLOTS[i].label.replace('工作流', '') : '').filter(Boolean).join(' / ')}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <div className="sg-set-desc">在左侧控制面板未单独填写模型时使用此默认值。</div>
+            <div className="sg-set-desc">左侧未选择模型时使用默认值。添加参考图后仅显示图生图模型。</div>
+            {modelError && <div className="sg-set-error">{modelError} <Button onClick={refreshModels}>重试</Button></div>}
+            {!catalog && !modelError && <div className="sg-set-desc">正在读取工作流模型…</div>}
+            {catalog && WORKFLOW_SLOTS.map((slot, i) => !lists[i].length && (
+              <div key={slot.key} className="sg-set-error">{slot.label}缺少 model 下拉选项</div>
+            ))}
           </div>
 
           {/* Agent 配置 */}
@@ -151,7 +163,7 @@ export default function SettingsDialog({ open, value, onClose, onSave }) {
 
         <div className="sg-set-foot">
           <Button variant="outline" onClick={onClose}>取消</Button>
-          <Button onClick={() => onSave(cfg)}>保存</Button>
+          <Button onClick={() => onSave({ ...cfg, defaultModel: options.length ? selected : cfg.defaultModel })}>保存</Button>
         </div>
       </DialogContent>
 

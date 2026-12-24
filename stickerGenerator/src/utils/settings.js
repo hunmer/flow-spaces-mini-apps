@@ -16,56 +16,6 @@ export const DEFAULT_SETTINGS = {
   agentModelProvider: '',
 };
 
-// 图片模型选项（按常见 provider 整理，用户可在设置里覆盖 defaultModel）
-export const PROVIDER_OPTIONS = [
-  {
-    value: 'openai',
-    label: 'OpenAI / 第三方',
-    models: [
-      { value: 'gpt-image-2', label: 'gpt-image-2' },
-      { value: 'gpt-image-2.5', label: 'gpt-image-2.5' },
-      { value: 'gpt-image-2.5-sunburst', label: 'gpt-image-2.5-sunburst' },
-      { value: 'gpt-image-2.5-flare', label: 'gpt-image-2.5-flare' },
-      { value: 'gpt-image-2.6-sunburst', label: 'gpt-image-2.6-sunburst' },
-      { value: 'gpt-image-2.6-flare', label: 'gpt-image-2.6-flare' },
-      { value: 'flux-kontext-pro', label: 'flux-kontext-pro' },
-      { value: 'flux-kontext-max', label: 'flux-kontext-max' },
-      { value: 'nano-banana-2', label: 'nano-banana-2' },
-    ],
-  },
-  {
-    value: 'jimeng',
-    label: '即梦 Jimeng',
-    models: [
-      { value: 'jimeng-5.0', label: 'jimeng-5.0' },
-      { value: 'jimeng-4.6', label: 'jimeng-4.6' },
-      { value: 'jimeng-4.5', label: 'jimeng-4.5' },
-    ],
-  },
-  {
-    value: 'qwen',
-    label: '通义 Qwen',
-    models: [
-      { value: 'qwen-image-2.0-pro', label: 'qwen-image-2.0-pro' },
-      { value: 'wan2.7-image-pro', label: 'wan2.7-image-pro' },
-      { value: 'qwen-image-edit', label: 'qwen-image-edit' },
-    ],
-  },
-  {
-    value: 'keling',
-    label: '可灵 Keling',
-    models: [
-      { value: 'kling/kling-v3-image-generation', label: 'kling-v3' },
-      { value: 'kling/kling-v3-omni-image-generation', label: 'kling-v3-omni' },
-    ],
-  },
-];
-
-// 扁平模型列表，供下拉用
-export const MODEL_OPTIONS = PROVIDER_OPTIONS.flatMap((p) =>
-  p.models.map((m) => ({ ...m, provider: p.value, providerLabel: p.label })),
-);
-
 // 工作流槽位定义（设置对话框里逐项展示）
 export const WORKFLOW_SLOTS = [
   {

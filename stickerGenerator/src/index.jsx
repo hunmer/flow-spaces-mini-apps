@@ -10,9 +10,9 @@ import { useConfigData } from './hooks/useConfigData';
 import { useGeneration } from './hooks/useGeneration';
 import { usePromptAgent } from './hooks/usePromptAgent';
 import { useStickerSplit } from './hooks/useStickerSplit';
-import { DEFAULT_FORM } from './utils/styles';
-import { persistableReferences } from './utils/workflow';
-import { SETTING_KEYS } from './utils/settings';
+import { DEFAULT_FORM, sizesFor } from './utils/styles';
+import { loadWorkflowModels, persistableReferences, resolveModel } from './utils/workflow';
+import { SETTING_KEYS, DEFAULT_SETTINGS } from './utils/settings';
 
 const {
   Button, Check, AlertCircle,
@@ -280,9 +280,6 @@ function Style() {
       .sg-set-error { font-size: 12px; color: #991b1b; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 8px 10px; }
       .sg-set-foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 12px; border-top: 1px solid var(--sg-border); margin-top: 4px; }
 
-      /* control panel model custom input */
-      .sg-model-custom { margin-top: 6px; }
-
       @media (max-width: 900px) {
         .sg-main { grid-template-columns: 1fr; }
         .sg-left { border-right: 0; border-bottom: 1px solid var(--sg-border); max-height: none; }
@@ -299,19 +296,32 @@ function App() {
   const [form, setForm] = React.useState(() => ({
     ...DEFAULT_FORM,
     ...(AS.getUserSetting?.(DRAFT_KEY, {}) || {}),
-    model: AS.getUserSetting?.(SETTING_KEYS.draftModel, '') || settings.defaultModel || '',
+    model: AS.getUserSetting?.(SETTING_KEYS.draftModel, '') || '',
   }));
   const [preview, setPreview] = React.useState(null);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [splitTarget, setSplitTarget] = React.useState(null); // 待拆分项（打开数量确认对话框）
 
-  // settings 里的默认模型变化时，若用户未单独选过模型，则同步填入
+  const [catalog, setCatalog] = React.useState(null);
+  const [modelError, setModelError] = React.useState('');
+  const [revision, refreshModels] = React.useReducer(n => n + 1, 0);
   React.useEffect(() => {
-    const draftModel = AS.getUserSetting?.(SETTING_KEYS.draftModel, '');
-    if (!draftModel && settings.defaultModel) {
-      setForm((prev) => (prev.model ? prev : { ...prev, model: settings.defaultModel }));
-    }
-  }, [settings.defaultModel]);
+    let active = true;
+    setCatalog(null);
+    setModelError('');
+    loadWorkflowModels(AS).then(
+      result => { if (active) setCatalog(result); },
+      err => { if (active) setModelError(err.message || '读取工作流失败'); },
+    );
+    return () => { active = false; };
+  }, [revision]);
+
+  const workflowKey = form.references?.length ? 'editImageWorkflowId' : 'textToImageWorkflowId';
+  const models = catalog?.get(settings[workflowKey] || DEFAULT_SETTINGS[workflowKey]) || [];
+  const model = resolveModel(models, form.model) || resolveModel(models, settings.defaultModel);
+
+  const sizes = sizesFor(model);
+  const activeForm = { ...form, model, size: sizes.some(s => s.value === form.size) ? form.size : sizes[0].value };
 
   // 草稿持久化（不含 File 对象）
   React.useEffect(() => {
@@ -321,7 +331,7 @@ function App() {
     });
   }, [form]);
 
-  const { running, status, error, generate } = useGeneration({ form, customStyles, settings });
+  const { running, status, error, generate } = useGeneration({ form: activeForm, customStyles, settings });
 
   // 提示词 AI 助手：内嵌在提示词输入框右下角（由 ControlPanel 渲染）
   const promptAgent = usePromptAgent({ settings, currentPrompt: form.prompt });
@@ -343,7 +353,8 @@ function App() {
   return (
     <div className="sg-root">
       <Style />
-      <Header count={history.length} onOpenSettings={() => setSettingsOpen(true)} />
+      <Header count={history.length} onOpenSettings={() => { refreshModels(); setSettingsOpen(true); }} />
+      {modelError && <div className="sg-error-bar">{modelError} <Button onClick={refreshModels}>重试</Button></div>}
       {error && <div className="sg-error-bar"><AlertCircle className="sg-icon-sm" />{error}</div>}
       {splitError && <div className="sg-error-bar"><AlertCircle className="sg-icon-sm" />{splitError}</div>}
       {status && !running && <div className="sg-success-bar"><Check className="sg-icon-sm" />{status}</div>}
@@ -351,7 +362,10 @@ function App() {
       <main className="sg-main">
         <div className="sg-left">
           <ControlPanel
-            form={form}
+            form={activeForm}
+            models={models}
+            sizes={sizes}
+            loadingModels={!catalog && !modelError}
             onChange={setForm}
             customStyles={customStyles}
             running={running}
@@ -400,6 +414,9 @@ function App() {
       {/* 设置对话框 */}
       <SettingsDialog
         open={settingsOpen}
+        catalog={catalog}
+        modelError={modelError}
+        refreshModels={refreshModels}
         value={settings}
         onClose={() => setSettingsOpen(false)}
         onSave={onSaveSettings}

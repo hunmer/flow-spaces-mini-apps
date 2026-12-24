@@ -18,8 +18,8 @@ export function useGeneration({ form, customStyles, settings, onComplete }) {
     setError('');
     const userPrompt = String(form.prompt || '').trim();
     if (!userPrompt) { setError('请输入贴图描述'); return; }
-    const model = form.model || settings?.defaultModel || '';
-    if (!model) { setError('请先在设置中选择模型'); return; }
+    const model = form.model;
+    if (!model) { setError('请先选择当前工作流的模型'); return; }
 
     const finalPrompt = buildPrompt(form, customStyles);
     setRunning(true);

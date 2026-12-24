@@ -27,7 +27,7 @@ AI 贴图生成器：用户输入提示词 + 选择风格/比例/分辨率/布�
 - `hooks/useStickerSplit.js` — 一键拆分：调用 imageSplit 算法 → 子贴纸落库
 - `hooks/useAgentPresets.js` — 拉取 agent_run 可用 preset（仅未配置 agent 时作兜底）
 - `utils/styles.js` — 风格/比例/分辨率/字体/背景/预设常量 + buildPrompt
-- `utils/settings.js` — DEFAULT_SETTINGS / MODEL_OPTIONS / WORKFLOW_SLOTS / AGENT 预设 / SETTING_KEYS
+- `utils/settings.js` — DEFAULT_SETTINGS / WORKFLOW_SLOTS / AGENT 预设 / SETTING_KEYS
 - `utils/workflow.js` — 工作流调用入口（ID 由参数传入）+ 结果解析 + 上传项解析
 - `utils/imageSplit.js` — 贴纸集合拆分算法（连通域检测 + 透明沟谷切分，移植自 StickerCraft）
 - `services/store.js` — 服务端 configs 单一写入方（add_results/add_split_pieces/remove/clear/save_custom_style/save_settings）
@@ -42,7 +42,7 @@ AI 贴图生成器：用户输入提示词 + 选择风格/比例/分辨率/布�
 5. **多端同步**：历史记录、自定义风格、设置全部走 `invokeService` + 服务端 `src/services/store.js` 单点写入，客户端只读 `getConfig` / `onConfigChanged`，避免并发覆盖。
 6. **任务事件**：生成调用带 `{taskId, meta}`，通过 `onTaskEvent` 订阅 `miniApp.taskStarted/Finished/Failed` 同步 running 状态。
 7. **草稿持久化**：表单草稿走 `getUserSetting/saveUserSettings`（浏览器本地），参考图用 `persistableReferences` 序列化掉 File 对象。
-8. **模型选择**：ControlPanel 模型字段改为下拉（MODEL_OPTIONS），选「自定义」时回退文本框；默认值来自 settings.defaultModel。
+8. **模型选择** 通过 list_workflows 读取开始节点 model 下拉选项。设置显示两个工作流的并集，生成面板按参考图切换列表，直接传递选项值。
 9. **一键拆分**：贴纸集合图可在卡片上点「剪刀」按钮，`imageSplit.js` 在浏览器端用 Canvas 跑连通域检测 + 透明沟谷切分，拆出多张子贴纸，dataURL 直接作为 url 落库（`add_split_pieces`），子贴纸带 `isSplitPiece` 标记。
 
 ## Dependencies
