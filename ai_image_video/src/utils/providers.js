@@ -85,10 +85,15 @@ export const ALL_MODELS = Array.from(new Map(
     .map((option) => [option.value, option]),
 ).values());
 
+export function isBuiltinModel(id) {
+  return ALL_MODELS.some(({ value }) => value === id);
+}
+
 export function readVisibleModels() {
   const saved = window.AgentSpaces?.getUserSetting?.('visibleModels', DEFAULT_MODELS);
-  const valid = ALL_MODELS.filter(({ value }) => Array.isArray(saved) && saved.includes(value));
-  return valid.length ? valid.map(({ value }) => value) : DEFAULT_MODELS;
+  if (!Array.isArray(saved)) return DEFAULT_MODELS;
+  const valid = saved.filter(id => typeof id === 'string' && id.trim()).map(id => id.trim());
+  return valid.length ? [...new Set(valid)] : DEFAULT_MODELS;
 }
 
 /** 获取指定模式下可用的提供商列表 */
@@ -97,8 +102,11 @@ export function getAvailableProviders(modeId) {
 }
 
 /** 获取提供商+模式对应的模型选项列表 */
-export function getModelOptions(providerId, modeId) {
-  return MODEL_OPTIONS[providerId]?.[modeId] || [];
+export function getModelOptions(providerId, modeId, visibleModels = []) {
+  const options = MODEL_OPTIONS[providerId]?.[modeId];
+  if (!options || providerId !== 'ai-image') return options || [];
+  const custom = visibleModels.filter(id => !isBuiltinModel(id));
+  return [...options, ...custom.map(value => ({ value, label: value }))];
 }
 
 export function pickModel(options, requested) {
@@ -120,7 +128,7 @@ const WORKFLOWS = {
 
 export function buildWorkflowArgs(provider, mode, form) {
   const workflow_id = WORKFLOWS[mode];
-  if (!workflow_id || !getModelOptions(provider, mode).some(o => o.value === form.model)) {
+  if (!workflow_id || !getModelOptions(provider, mode, readVisibleModels()).some(o => o.value === form.model)) {
     throw new Error('不支持的模式或模型');
   }
   const input = {

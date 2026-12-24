@@ -49,7 +49,7 @@ export function parseImport(text, { mode, model, ratio, visibleModels }) {
   const rows = Array.isArray(data) ? data : data.items ?? data.prompts ?? [data];
   if (!Array.isArray(rows) || !rows.length) throw new Error('JSON 中没有可导入的提示词');
   const models = getAvailableProviders(mode).flatMap(p =>
-    getModelOptions(p.id, mode).map(option => ({ ...option, provider: p.id })));
+    getModelOptions(p.id, mode, visibleModels).map(option => ({ ...option, provider: p.id })));
   const entries = rows.map((row, index) => {
     const fail = message => { throw new Error('第 ' + (index + 1) + ' 条：' + message); };
     if (typeof row === 'string') row = { prompt: row };

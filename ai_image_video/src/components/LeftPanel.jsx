@@ -84,10 +84,10 @@ function makeRemoteFile(url, name) {
 }
 
 /** 查找某模式下模型所属的提供商（模型 id 全局唯一） */
-function findModelProvider(modeId, modelValue) {
+function findModelProvider(modeId, modelValue, visibleModels) {
   for (const p of PROVIDERS) {
     if (!p.supportedModes.includes(modeId)) continue;
-    if (getModelOptions(p.id, modeId).some((o) => o.value === modelValue)) return p.id;
+    if (getModelOptions(p.id, modeId, visibleModels).some((o) => o.value === modelValue)) return p.id;
   }
   return null;
 }
@@ -96,10 +96,10 @@ function readInitialForm(visibleModels, mode) {
   const saved = window.AgentSpaces?.getUserSetting?.('submissions', mode, null)
     || window.AgentSpaces?.getUserSetting?.('lastSubmission');
   const form = saved?.mode === mode ? saved.formData || {} : {};
-  const models = getAvailableProviders(mode).flatMap(({ id }) => getModelOptions(id, mode))
+  const models = getAvailableProviders(mode).flatMap(({ id }) => getModelOptions(id, mode, visibleModels))
     .filter(({ value }) => visibleModels.includes(value));
   const model = pickModel(models, form.model);
-  const provider = findModelProvider(mode, model) || 'jimeng';
+  const provider = findModelProvider(mode, model, visibleModels) || 'jimeng';
   const ratios = RATIO_OPTIONS[provider][mode];
   const images = mode === 'image_to_image' && Array.isArray(form.imageUrls)
     ? form.imageUrls.slice(0, 4).flatMap((url, i) => {
@@ -177,7 +177,7 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
 
   // 当前模式下所有提供商的模型并集（选模型自动联动提供商）
   const modelItems = getAvailableProviders(mode).flatMap((p) =>
-    getModelOptions(p.id, mode).map((o) => ({ ...o, provider: p.id })),
+    getModelOptions(p.id, mode, visibleModels).map((o) => ({ ...o, provider: p.id })),
   ).filter(({ value }) => visibleModels.includes(value));
   const ratioOptions = RATIO_OPTIONS[provider]?.[mode] || [];
   const resolutionOptions = RESOLUTION_OPTIONS[provider]?.[mode] || [];
@@ -187,11 +187,11 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
     if (typeof patch.prompt === 'string') setPrompt(patch.prompt);
     if (typeof patch.negativePrompt === 'string') setNegativePrompt(patch.negativePrompt);
     const available = getAvailableProviders(mode);
-    const requested = findModelProvider(mode, patch.model)
+    const requested = findModelProvider(mode, patch.model, visibleModels)
       || available.find(p => p.id === patch.provider)?.id;
     if (requested) {
       setProvider(requested);
-      const models = getModelOptions(requested, mode).filter(o => visibleModels.includes(o.value));
+      const models = getModelOptions(requested, mode, visibleModels).filter(o => visibleModels.includes(o.value));
       setModel(pickModel(models, patch.model));
       const ratios = RATIO_OPTIONS[requested][mode];
       setRatio(prev => ratios.some(o => o.value === prev) ? prev : ratios[0].value);

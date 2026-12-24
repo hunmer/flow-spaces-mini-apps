@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ALL_MODELS } from '../utils/providers';
+import { ALL_MODELS, isBuiltinModel } from '../utils/providers';
 import useUI from '../hooks/useUI';
 
 export default function SettingsDialog({ open, onOpenChange, visibleModels, onModelsChange, creatorName, onCreatorChange }) {
@@ -24,9 +24,10 @@ export default function SettingsDialog({ open, onOpenChange, visibleModels, onMo
 
   const {
     Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
-    Button, Input, Label, Switch,
+    Button, Input, Label, Switch, TagInput,
   } = UI;
 
+  const customModels = models.filter(id => !isBuiltinModel(id));
   const disabled = saving || !name.trim() || (!firstVisit && !models.length);
   const handleSave = () => {
     if (disabled) return;
@@ -91,6 +92,16 @@ export default function SettingsDialog({ open, onOpenChange, visibleModels, onMo
                   />
                 </div>
               ))}
+            </div>
+            <div style={styles.section}>
+              <Label style={styles.label}>自定义模型</Label>
+              <TagInput
+                value={customModels}
+                placeholder="输入模型 ID，按回车添加"
+                addLabel="添加"
+                onChange={tags => setModels(prev => [...new Set([...prev.filter(isBuiltinModel), ...tags])])}
+              />
+              <p style={styles.hint}>自定义模型使用 AI 图片生成与编辑服务。点击标签可修改模型 ID。</p>
             </div>
           </>
         )}
