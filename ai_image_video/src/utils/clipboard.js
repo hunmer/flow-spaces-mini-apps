@@ -1,6 +1,12 @@
 import { getAvailableProviders, getModelOptions, RATIO_OPTIONS, normalizeResolution } from './providers.js';
 
 export async function readClipboardText() {
+  const desktop = window.electronAPI;
+  if (desktop?.isElectron) {
+    if (!desktop.clipboard?.readText) throw new Error('请重启桌面应用以启用原生剪贴板');
+    return desktop.clipboard.readText();
+  }
+
   const clipboard = navigator.clipboard;
   try {
     const text = await clipboard?.readText?.();

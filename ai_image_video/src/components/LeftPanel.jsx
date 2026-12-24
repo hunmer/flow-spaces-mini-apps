@@ -354,9 +354,16 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
 
   const handleClipboardImport = async () => {
     setSubmitError('');
-    const text = await readClipboardText().catch(() => '');
-    if (text.trim()) importText(text);
-    else setImportDraft({ text: '' });
+    try {
+      const text = await readClipboardText();
+      if (text.trim()) importText(text);
+      else if (window.electronAPI?.isElectron) setSubmitError('剪贴板中没有可导入的文本');
+      else setImportDraft({ text: '' });
+    } catch (error) {
+      if (!window.electronAPI?.isElectron) return setImportDraft({ text: '' });
+      console.error('Electron 剪贴板读取失败', error);
+      setSubmitError(error.message || '系统剪贴板读取失败');
+    }
   };
 
   // 保持 submitRef 持有最新 handleGenerate 闭包，供 agent trigger_generate 调用
