@@ -1,6 +1,7 @@
 import { useMemo, useCallback, useRef, useState, useEffect } from 'react';
 import { MODES, PROVIDERS } from '../utils/providers';
 import useUI from '../hooks/useUI';
+import GenerationPlaceholders from './GenerationPlaceholders';
 import UploadSettingsDialog from './UploadSettingsDialog';
 
 const COLUMN_WIDTH = 220;
@@ -214,10 +215,12 @@ function MasonryGrid({ items, colCount, group, onMediaClick, onUseAsSource, onDe
   );
 }
 
-export default function RightPanel({ results, loading, progress, onClear, onDelete, onUseAsSource, visibleModels, onModelsChange }) {
+export default function RightPanel({ results, taskQueue, onClear, onDelete, onUseAsSource, visibleModels, onModelsChange }) {
   const UI = useUI();
   const containerRef = useRef(null);
   const colCount = useColumnCount(containerRef);
+  const pending = taskQueue.filter((task) => task.status === 'running');
+  const hasContent = results.length > 0 || pending.length > 0;
   const groups = useMemo(() => groupResults(results), [results]);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -267,7 +270,7 @@ export default function RightPanel({ results, loading, progress, onClear, onDele
     <div ref={containerRef} style={styles.root}>
       <div style={styles.toolbar}>
         <span style={styles.resultCount}>
-          {loading ? `⏳ ${progress || '生成中...'}` : `共 ${results.length} 个结果`}
+          共 {results.length} 个结果
         </span>
         <div style={styles.toolbarActions}>
           <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)} style={{ fontSize: '12px' }}>
@@ -281,8 +284,8 @@ export default function RightPanel({ results, loading, progress, onClear, onDele
         </div>
       </div>
 
-      {/* ====== 空状态（含加载中无结果） ====== */}
-      {results.length === 0 && (
+      {/* ====== 空状态 ====== */}
+      {!hasContent && (
         <>
           <div style={styles.emptyRoot}>
             <Empty>
@@ -304,10 +307,13 @@ export default function RightPanel({ results, loading, progress, onClear, onDele
       )}
 
       {/* ====== 分组平铺展示 ====== */}
-      {results.length > 0 && (
+      {hasContent && (
         <>
           <ScrollArea style={styles.scrollArea}>
             <div style={styles.accordion}>
+              {pending.length > 0 && (
+                <GenerationPlaceholders tasks={pending} columns={colCount} Skeleton={UI.Skeleton} />
+              )}
               {groups.map((group) => (
                 <div key={group.key} style={styles.accordionItem}>
                   <div style={styles.trigger}>

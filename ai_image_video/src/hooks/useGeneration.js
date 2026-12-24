@@ -22,17 +22,11 @@ export default function useGeneration() {
   const [results, setResults] = useState([]);
   const [taskQueue, setTaskQueue] = useState([]); // [{id, status, progress, provider, mode, modeLabel, prompt, executorId, error}]
   const [error, setError] = useState(null);
-  const initializedRef = useRef(false);
   const myIdRef = useRef('');
-
-  // 派生：是否有运行中的任务
-  const loading = taskQueue.some(t => t.status === 'running');
-  const progress = taskQueue.find(t => t.status === 'running')?.progress || '';
 
   // ====== 初始化：加载配置快照 + 主动拉取队列 + 订阅事件 ======
   useEffect(() => {
-    if (initializedRef.current) return;
-    initializedRef.current = true;
+    let active = true;
 
     const AS = window.AgentSpaces;
     if (!AS) return;
@@ -56,10 +50,11 @@ export default function useGeneration() {
     // 主动请求当前 running 任务，按 executorId 过滤出自己发起的
     AS.invokeService('get_queue')
       .then((tasks) => {
+        if (!active) return;
         const mine = (Array.isArray(tasks) ? tasks : [])
           .filter((t) => t.executorId === myIdRef.current)
           .map(mapBackendTask);
-        setTaskQueue(mine);
+        setTaskQueue(prev => [...prev, ...mine.filter(task => !prev.some(local => local.id === task.id))]);
       })
       .catch((e) => console.warn('get_queue failed:', e));
 
@@ -76,6 +71,7 @@ export default function useGeneration() {
     });
 
     return () => {
+      active = false;
       unsubReady();
       unsubConfig();
       unsubscribe();
@@ -109,6 +105,8 @@ export default function useGeneration() {
       progress: t.status === 'running'
         ? '正在生成...'
         : t.status === 'completed' ? '已完成' : (t.error || '失败'),
+      count: meta.count || 1,
+      ratio: meta.ratio || '1:1',
       provider: meta.provider || '',
       mode: meta.mode || '',
       modeLabel: meta.modeLabel || meta.mode || '',
@@ -136,27 +134,17 @@ export default function useGeneration() {
 
   const onTaskStarted = useCallback((data) => {
     if (!data || data.executorId !== myIdRef.current) return;
-    const meta = data.meta || {};
     setTaskQueue(prev => {
       const idx = prev.findIndex(t => t.id === data.taskId);
-      const item = {
-        id: data.taskId,
-        status: 'running',
-        progress: '正在生成...',
-        provider: meta.provider || '',
-        mode: meta.mode || '',
-        modeLabel: meta.modeLabel || meta.mode || '',
-        prompt: meta.prompt || '',
-        executorId: data.executorId,
-      };
+      const item = mapBackendTask({ ...data, status: 'running' });
       if (idx === -1) return [...prev, item];
       const next = prev.slice();
-      next[idx] = { ...next[idx], ...item, progress: next[idx].progress || item.progress };
+      next[idx] = { ...item, ...next[idx], progress: item.progress };
       return next;
     });
   }, []);
 
-  const onTaskFinished = useCallback((data) => {
+  const onTaskFinished = useCallback(async (data) => {
     // 仅处理自己发起的任务：自己落库 → configChanged 广播 → 所有客户端 results 同步。
     // 他人发起的 taskFinished 不处理（结果由对方的 add_results → configChanged 推来）。
     if (!data || data.executorId !== myIdRef.current) return;
@@ -165,6 +153,7 @@ export default function useGeneration() {
 
     const err = checkResultError(data.result);
     if (err) {
+      setError(err);
       updateTask(data.taskId, { status: 'failed', error: err });
       scheduleRemoval(data.taskId);
       return;
@@ -179,17 +168,27 @@ export default function useGeneration() {
 
     if (final.length) {
       // 落库交给服务端 services（唯一写入方）；返回的 configChanged 会回填 results
-      window.AgentSpaces.invokeService('add_results', {
-        items: final,
-        mode,
-        provider: meta.provider,
-        prompt: meta.prompt,
-      }).catch((e) => console.warn('add_results failed:', e));
+      try {
+        await window.AgentSpaces.invokeService('add_results', {
+          items: final,
+          mode,
+          provider: meta.provider,
+          prompt: meta.prompt,
+        });
+      } catch (e) {
+        const message = e?.message || '保存生成结果失败';
+        setError(message);
+        updateTask(data.taskId, { status: 'failed', error: message });
+        scheduleRemoval(data.taskId);
+        return;
+      }
       updateTask(data.taskId, { status: 'completed', progress: `已完成 (${final.length}个结果)` });
       scheduleRemoval(data.taskId);
     } else {
-      // 无媒体的中间态 → 保持 running
-      updateTask(data.taskId, { status: 'running', progress: '处理中...' });
+      const message = '生成结束，未返回图片';
+      setError(message);
+      updateTask(data.taskId, { status: 'failed', error: message });
+      scheduleRemoval(data.taskId);
     }
   }, [updateTask, scheduleRemoval]);
 
@@ -205,17 +204,18 @@ export default function useGeneration() {
   const generate = useCallback(async (providerId, modeId, formData) => {
     const taskId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const modeLabel = MODE_LABELS[modeId] || modeId;
-    const meta = { mode: modeId, provider: providerId, modeLabel, prompt: formData.prompt || '' };
+    const meta = {
+      mode: modeId, provider: providerId, modeLabel, prompt: formData.prompt || '',
+      count: providerId === 'ai-image' ? formData.n || 1 : 1,
+      ratio: formData.ratio || '1:1',
+    };
 
     // 乐观插入（taskStarted 事件回来前先占位）
     setTaskQueue(prev => [...prev, {
       id: taskId,
       status: 'running',
       progress: '正在提交...',
-      provider: providerId,
-      mode: modeId,
-      modeLabel,
-      prompt: meta.prompt,
+      ...meta,
     }]);
     setError(null);
 
@@ -232,7 +232,6 @@ export default function useGeneration() {
         return;
       }
 
-      updateTask(taskId, { progress: '正在提交生成请求...' });
       // 同步/异步结果都由 taskFinished 事件统一落库，此处不本地处理 result
       const result = await window.AgentSpaces.callPluginTool(
         toolCall.pluginId,
@@ -270,8 +269,6 @@ export default function useGeneration() {
 
   return {
     results,
-    loading,
-    progress,
     error,
     taskQueue,
     generate,

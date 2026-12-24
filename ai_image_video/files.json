@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "694e0c94ee7620d2867e3087a03d9faf",
-  "updatedAt": "2026-12-24T03:02:41.464Z",
+  "md5": "b7b95aed81fb13f6ad7c4b7eca9aa690",
+  "updatedAt": "2026-12-24T03:10:47.981Z",
   "files": [
     {
       "path": "agents.json",
@@ -26,7 +26,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "44a28851cdbaeddfa61abd87b452f443"
+      "md5": "3e45f20ea4bb2a04efffcbb2c25eee36"
     },
     {
       "path": "icon.png",
@@ -53,12 +53,16 @@
       "md5": "6db590b2c21c8efcbb4300295abd3583"
     },
     {
+      "path": "src/components/GenerationPlaceholders.jsx",
+      "md5": "108cc2968c6af8bb3d2c462a19e09914"
+    },
+    {
       "path": "src/components/LeftPanel.jsx",
       "md5": "cde63fc5f9c4c28897aae08defc90ddc"
     },
     {
       "path": "src/components/RightPanel.jsx",
-      "md5": "557da78eb78623ad7a57daaf799463b6"
+      "md5": "e646c7d97ea5999a49cdc95d01c8025e"
     },
     {
       "path": "src/components/UploadSettingsDialog.jsx",
@@ -66,7 +70,7 @@
     },
     {
       "path": "src/hooks/useGeneration.js",
-      "md5": "563c41f9b5ba04e0b4837a3451997490"
+      "md5": "d69b8dcabee111967f5c0ae65522ff45"
     },
     {
       "path": "src/hooks/useUI.js",
@@ -74,7 +78,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "b15675336271a6bf2b7c563d3d3c77fa"
+      "md5": "99fcc980ebb85f9677bc7242ba893678"
     },
     {
       "path": "src/services/history.js",
