@@ -35,6 +35,11 @@ const PRICES = new Map(Object.entries({
   'seedream-5.0-pro': { '1k': 10, '2k': 12 },
 }));
 
+const referencePrices = Array.from(PRICES, ([model, rates]) => ({
+  model,
+  rates: Object.fromEntries(Object.entries(rates).map(([size, cents]) => [size, (cents / 100).toFixed(2)])),
+}));
+
 function price(model, resolution) {
   const rates = PRICES.get(String(model).split('+').pop());
   if (!rates) return null;
@@ -99,7 +104,7 @@ export default {
     }
     for (const stats of [today, total]) stats.amount = '¥' + (stats.costCents / 100).toFixed(2);
     const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-    return { today, total, date, refreshAfterMs: midnight - now };
+    return { today, total, date, referencePrices, refreshAfterMs: midnight - now };
   },
 
   list_results: (query = {}, ctx) => {

@@ -61,7 +61,7 @@ export function resolveModel(options, value) {
   return matches.length === 1 ? matches[0] : '';
 }
 
-const DEFAULT_MODELS = [
+export const DEFAULT_MODELS = [
   'imgapi+gpt-image-2.6',
   'imgapi+nano-banana-3',
   'imgapi+seedream-5.5',

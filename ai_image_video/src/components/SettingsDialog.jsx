@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MODES } from '../utils/providers';
+import { DEFAULT_MODELS, MODES } from '../utils/providers';
 import useUI from '../hooks/useUI';
 
 export default function SettingsDialog({ modelsByMode, refreshModels, modelError, open, onOpenChange, visibleModels, onModelsChange, creatorName, onCreatorChange }) {
@@ -40,6 +40,7 @@ export default function SettingsDialog({ modelsByMode, refreshModels, modelError
   } = UI;
 
   const options = [...new Set(Object.values(modelsByMode || {}).flat())];
+  const defaults = DEFAULT_MODELS.filter(id => options.includes(id));
   const filtered = options.filter(id => id.toLowerCase().includes(search.trim().toLowerCase()));
   const disabled = saving || !name.trim() || (!firstVisit && (refreshing || !models.length || !!modelError));
   const handleSave = () => {
@@ -111,7 +112,14 @@ export default function SettingsDialog({ modelsByMode, refreshModels, modelError
               </div>
 
               <div className="ai-image-settings-models" style={styles.section}>
-                <Label style={styles.label}>展示模型（已选 {models.length}，至少选择一个）</Label>
+                <div style={styles.switchRow}>
+                  <Label style={styles.label}>展示模型（已选 {models.length}，至少选择一个）</Label>
+                  <Button type="button" variant="ghost" size="sm"
+                    disabled={saving || refreshing || !!modelError || !defaults.length}
+                    onClick={() => { setSearch(''); setModels(defaults); }}>
+                    恢复默认
+                  </Button>
+                </div>
                 {modelError && <div role="alert">{modelError} <Button variant="ghost" onClick={refreshModels}>重试</Button></div>}
                 <Input aria-label="搜索模型" placeholder="搜索插件或模型" value={search} onChange={e => setSearch(e.target.value)} />
                 <div className="ai-image-settings-options">

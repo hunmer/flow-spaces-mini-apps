@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "52b1c377917299afa975ef9d0bd13afd",
-  "updatedAt": "2026-12-24T09:58:51.683Z",
+  "md5": "d874b22cfae9866f81d64007c9ff60fd",
+  "updatedAt": "2026-12-24T10:02:34.186Z",
   "files": [
     {
       "path": "agents.json",
@@ -26,7 +26,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "a6a40827ee989ddd2401dfa012bdbd73"
+      "md5": "e5a25e9890527d1d5f38cb0c1715a1d5"
     },
     {
       "path": "icon.png",
@@ -50,7 +50,7 @@
     },
     {
       "path": "src/components/BillingStats.jsx",
-      "md5": "e01919b9b375959719b3c6692fef0f6a"
+      "md5": "983a44fb3cafd7a48c766e534015aeaf"
     },
     {
       "path": "src/components/ClipboardImportDialog.jsx",
@@ -70,7 +70,7 @@
     },
     {
       "path": "src/components/SettingsDialog.jsx",
-      "md5": "2c6c0ff4b037bde0dbcf08af156448af"
+      "md5": "0acdc34cac1097b94713cb95205e72d4"
     },
     {
       "path": "src/hooks/useGeneration.js",
@@ -90,7 +90,7 @@
     },
     {
       "path": "src/services/history.js",
-      "md5": "540d0f79b959c3cde0448d76f05479d0"
+      "md5": "50c3dad13d1ac765b4003f826e07efaa"
     },
     {
       "path": "src/services/queue.js",
@@ -106,7 +106,7 @@
     },
     {
       "path": "src/utils/providers.js",
-      "md5": "469e82fd30a9065d81ebf99a6d21e096"
+      "md5": "145ea5f25097f863f8cc3db3a437afe7"
     }
   ]
 }
