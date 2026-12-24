@@ -6,15 +6,15 @@
   "iconUrl": "mini-app/ai_image_video/icon.png",
   "coverUrl": "mini-app/ai_image_video/cover.jpg",
   "description": "AI 图像创作台：文生图/图生图一站式生成",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "tags": [
     "图像生成",
     "创作"
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "a54f102391a0718aaf0141d969deeed1",
-  "updatedAt": "2026-12-24T11:19:14.234Z",
+  "md5": "c5be4f2ede4d177c4388706ce26c57eb",
+  "updatedAt": "2026-12-24T11:35:18.655Z",
   "files": [
     {
       "path": "agents.json",
@@ -34,7 +34,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "a6487bb8c047e219fe5f953d4ead119d"
+      "md5": "cefc91f7ca2bf4b046d1c725019af9b4"
     },
     {
       "path": "README.md",
@@ -66,7 +66,7 @@
     },
     {
       "path": "src/components/RightPanel.jsx",
-      "md5": "2f56df644193a85d06d3137fe1e270bf"
+      "md5": "90de3f82eff494aee2d5f43ac898e134"
     },
     {
       "path": "src/components/SettingsDialog.jsx",
