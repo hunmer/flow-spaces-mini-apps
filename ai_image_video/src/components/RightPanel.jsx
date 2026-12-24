@@ -451,17 +451,10 @@ export default function RightPanel({ modelsByMode, refreshModels, modelError, cr
         </span>
         <div style={styles.toolbarActions}>
           <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)} style={{ fontSize: '12px' }}>
-            ⚙ 设置
+            设置
           </Button>
           {(total > 0 || selected) && <Button variant="ghost" size="sm" disabled={!!busy}
             onClick={() => selection.reset(selected ? null : new Set())}>{selected ? '退出多选' : '多选'}</Button>}
-          {filtering ? (
-            <Button variant="ghost" size="sm" disabled={!!busy} onClick={() => changeFilters({})}>重置筛选</Button>
-          ) : total > 0 && !selected && (
-            <Button variant="ghost" size="sm" onClick={onClear} style={{ fontSize: '12px' }}>
-              清空全部
-            </Button>
-          )}
         </div>
       </div>
 
