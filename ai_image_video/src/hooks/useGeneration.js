@@ -1,8 +1,7 @@
-import { UPLOAD_WORKFLOW_ID, uploadReferences } from '../utils/uploadReferences';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { buildWorkflowArgs, parseWorkflowResult } from '../utils/providers';
 
-const isUpload = task => task?.meta?.workflowId === UPLOAD_WORKFLOW_ID;
+const isUpload = task => task?.meta?.kind === 'publicUpload';
 const newId = () => crypto.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2);
 
 const MODE_LABELS = {
@@ -201,7 +200,7 @@ export default function useGeneration(creatorName, modelsByMode) {
       const args = buildWorkflowArgs(modeId, formData, modelsByMode);
       if (modeId === 'image_to_image') {
         updateTask(taskId, { progress: '正在上传参考图...' });
-        args.input.images = await (upload || uploadReferences)(window.AgentSpaces, args.input.images);
+        args.input.images = await (upload || window.AgentSpaces.uploadFilesToPublic)(args.input.images);
         args.input.imageSource = 'public';
         updateTask(taskId, { progress: '正在提交...' });
       }
@@ -231,7 +230,7 @@ export default function useGeneration(creatorName, modelsByMode) {
     const count = ['openai', 'gemini'].includes(provider) ? Math.min(10, Math.max(1, formData.n || 1)) : 1;
     // 同一批次的所有生成任务共享一次上传，单独重试时重新上传。
     let pending;
-    const upload = (host, urls) => pending ??= uploadReferences(host, urls);
+    const upload = urls => pending ??= window.AgentSpaces.uploadFilesToPublic(urls);
     return Promise.all(Array.from({ length: count }, (_, index) =>
       submitOne(provider, mode, formData, submissionId, index, count, null, upload)
     ));

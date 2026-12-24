@@ -15,8 +15,8 @@
   ],
   "hasIntro": false,
   "hasDevelopment": false,
-  "md5": "7eb153858505fd1cf3cda0ab6cf9a9c1",
-  "updatedAt": "2026-12-24T10:13:18.865Z",
+  "md5": "6eaacf609870a511eff0db70359c9291",
+  "updatedAt": "2026-12-24T10:22:00.985Z",
   "files": [
     {
       "path": "agents.json",
@@ -28,7 +28,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "5392b9187b5268f3afdc4247a9c8d31e"
+      "md5": "4037af6cd0ef364377c6830ba44082d7"
     },
     {
       "path": "icon.png",
@@ -131,12 +131,8 @@
       "md5": "342f1255edd5daafd85b2796f58db217"
     },
     {
-      "path": "src/utils/uploadReferences.js",
-      "md5": "c5cd6c7983ab08a57f1f3c259de3529a"
-    },
-    {
       "path": "src/utils/workflow.js",
-      "md5": "420592f44dae6532659cddc0a481e6de"
+      "md5": "3ba4567184a908ca42c9345b7156efcb"
     }
   ]
 }

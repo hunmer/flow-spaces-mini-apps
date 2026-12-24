@@ -1,4 +1,3 @@
-import { uploadReferences } from './uploadReferences.js';
 import { BUILTIN_PLUGIN, DEFAULT_TEXT_TO_IMAGE_WORKFLOW_ID, DEFAULT_EDIT_IMAGE_WORKFLOW_ID } from './settings.js';
 export { DEFAULT_TEXT_TO_IMAGE_WORKFLOW_ID, DEFAULT_EDIT_IMAGE_WORKFLOW_ID };
 
@@ -58,7 +57,7 @@ export async function runStickerWorkflow({
     size: size || '1k',
   };
   if (hasRefs && workflowId === DEFAULT_EDIT_IMAGE_WORKFLOW_ID) {
-    input.images = await uploadReferences(AS, images.map(image => image.path || image.url));
+    input.images = await AS.uploadFilesToPublic(images.map(image => image.path || image.url));
     input.imageSource = 'public';
   } else if (hasRefs) {
     input.images = builtIn ? images.map(image => image.path || image.url) : images;
