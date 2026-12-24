@@ -16,7 +16,6 @@ uniform float u_dotScale;
 uniform float u_dispersion;
 uniform float u_bevel;
 uniform float u_intensity;
-uniform float u_matte;
 uniform vec2 u_pointer;
 
 const float TAU = 6.28318530718;
@@ -26,32 +25,19 @@ void main() {
   vec2 uv = gl_FragCoord.xy / u_resolution.xy;
   vec2 p = (uv - 0.5) * 2.0;
 
-  if (u_resolution.x > u_resolution.y) {
-    p.x *= u_resolution.x / u_resolution.y;
-  } else {
-    p.y *= u_resolution.y / u_resolution.x;
-  }
-
-  // Rounded-squircle SDF matching the pillowed CRT tile silhouette
-  vec2 boxHalf = vec2(0.92);
-  float cornerRadius = 0.27;
+  // 按短边统一坐标尺度，保证任意宽高比下网点保持圆形。
+  vec2 boxHalf = u_resolution / min(u_resolution.x, u_resolution.y);
+  p *= boxHalf;
+  float cornerRadius = 0.07;
   vec2 q = abs(p) - boxHalf + cornerRadius;
   float d = min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - cornerRadius;
 
   float px = 2.0 / min(u_resolution.x, u_resolution.y);
-  float shapeMask = 1.0 - smoothstep(-px * 1.25, px * 1.25, d);
-  float outerAlpha = u_matte > 0.5 ? 1.0 : shapeMask;
-
-  if (outerAlpha <= 0.0001) {
-    gl_FragColor = vec4(0.0);
-    return;
-  }
-
   // Smooth C-infinity continuous-curvature outward bevel normal
   vec2 gradD = normalize(sign(p) * pow(abs(p) + 0.0001, vec2(3.0)));
 
   float edgeDist = max(-d, 0.0);
-  float vignette = smoothstep(0.0, 0.095, edgeDist) * shapeMask;
+  float vignette = smoothstep(0.0, 0.095, edgeDist);
   float bevelZone = 1.0 - smoothstep(0.0, 0.30, edgeDist);
   float bevelPull = pow(bevelZone, 2.1) * 0.42 * u_bevel;
 
@@ -112,16 +98,17 @@ void main() {
   color *= vec3(0.97, 0.98, 1.02);
   color = clamp(color, 0.0, 1.0);
 
-  // Premultiplied alpha output for clean compositing on both light and dark themes
-  gl_FragColor = vec4(color * outerAlpha, outerAlpha);
+  gl_FragColor = vec4(color, 1.0);
 }
 `;
 
-// 所有占位共用一次着色器绘制，避免批量生成耗尽 WebGL 上下文。
+const LONG_EDGE = 448;
+
+// 同比例占位共用一次绘制，不同尺寸复用同一个 WebGL 上下文。
 function animateTiles(grid) {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   const surface = document.createElement('canvas');
-  surface.width = surface.height = 256;
+  surface.width = surface.height = LONG_EDGE;
   const gl = surface.getContext('webgl');
   if (!gl) return;
 
@@ -148,7 +135,7 @@ function animateTiles(grid) {
   gl.enableVertexAttribArray(position);
   gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
   const uniform = (name) => gl.getUniformLocation(program, name);
-  gl.uniform2f(uniform('u_resolution'), surface.width, surface.height);
+  const resolution = uniform('u_resolution');
   gl.uniform1f(uniform('u_dotScale'), 40);
   for (const name of ['u_dispersion', 'u_bevel', 'u_intensity']) gl.uniform1f(uniform(name), 1);
   const time = uniform('u_time');
@@ -157,12 +144,20 @@ function animateTiles(grid) {
   function draw(now) {
     if (now - last >= 1000 / 30) {
       gl.uniform1f(time, now / 1000);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const groups = new Map();
       for (const tile of grid.querySelectorAll('canvas')) {
-        const ctx = tile.getContext('2d');
-        if (!ctx) continue;
-        ctx.globalCompositeOperation = 'copy';
-        ctx.drawImage(surface, 0, 0);
+        const key = tile.width + 'x' + tile.height;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(tile);
+      }
+      for (const tiles of groups.values()) {
+        const { width, height } = tiles[0];
+        gl.viewport(0, 0, width, height);
+        gl.uniform2f(resolution, width, height);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        for (const tile of tiles) {
+          tile.getContext('2d')?.drawImage(surface, 0, surface.height - height, width, height, 0, 0, width, height);
+        }
       }
       last = now;
     }
@@ -177,6 +172,15 @@ function animateTiles(grid) {
   };
 }
 
+function TileCanvas({ ratio }) {
+  const [w, h] = ratio.split(':').map(Number);
+  const scale = LONG_EDGE / Math.max(w, h);
+  return (
+    <canvas width={Math.round(w * scale)} height={Math.round(h * scale)} aria-hidden="true"
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+  );
+}
+
 export default function GenerationPlaceholders({ tasks, columns, Skeleton }) {
   const grid = useRef(null);
   useEffect(() => animateTiles(grid.current), []);
@@ -188,8 +192,7 @@ export default function GenerationPlaceholders({ tasks, columns, Skeleton }) {
         <div key={task.id + '-' + index} title={task.prompt}
           style={{ position: 'relative', aspectRatio: task.ratio.replace(':', '/'), overflow: 'hidden', borderRadius: 8 }}>
           <Skeleton style={{ width: '100%', height: '100%' }} />
-          <canvas width={256} height={256} aria-hidden="true"
-            style={{ position: 'absolute', inset: 0, margin: 'auto', width: '72%', height: '72%', objectFit: 'contain' }} />
+          <TileCanvas ratio={task.ratio} />
         </div>
       )))}
     </div>

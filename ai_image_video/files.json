@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "b7b95aed81fb13f6ad7c4b7eca9aa690",
-  "updatedAt": "2026-12-24T03:10:47.981Z",
+  "md5": "785db4d3ec7434f71181814bcee6aae7",
+  "updatedAt": "2026-12-24T03:13:39.084Z",
   "files": [
     {
       "path": "agents.json",
@@ -26,7 +26,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "3e45f20ea4bb2a04efffcbb2c25eee36"
+      "md5": "68e53507b8135d4dc49e8465c717d406"
     },
     {
       "path": "icon.png",
@@ -54,7 +54,7 @@
     },
     {
       "path": "src/components/GenerationPlaceholders.jsx",
-      "md5": "108cc2968c6af8bb3d2c462a19e09914"
+      "md5": "22bfb05ff42519d97dba65b12bebe393"
     },
     {
       "path": "src/components/LeftPanel.jsx",
