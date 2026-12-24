@@ -1,8 +1,5 @@
-// 工作流 ID 与结果解析工具
-
-// 默认工作流 ID（设置对话框未配置时的兜底）
-export const DEFAULT_TEXT_TO_IMAGE_WORKFLOW_ID = 'd88dcb7c-7f5f-47c8-962c-89217a2c0ad6';
-export const DEFAULT_EDIT_IMAGE_WORKFLOW_ID = '19f5f8a9-305d-43a6-9b05-584597213a8f';
+import { MODEL_OPTIONS, DEFAULT_TEXT_TO_IMAGE_WORKFLOW_ID, DEFAULT_EDIT_IMAGE_WORKFLOW_ID } from './settings.js';
+export { DEFAULT_TEXT_TO_IMAGE_WORKFLOW_ID, DEFAULT_EDIT_IMAGE_WORKFLOW_ID };
 
 // 调用工作流的统一入口：根据是否有参考图自动选择文生图 / 图生图工作流
 // workflowIds: { textToImage, editImage } 来自设置，缺省用默认 ID
@@ -17,7 +14,7 @@ export async function runStickerWorkflow({
   workflowIds = {},
 }) {
   const finalPrompt = prompt;
-  const modelId = model;
+  let modelId = model;
   if (!finalPrompt) throw new Error('请输入贴图描述');
   if (!modelId) throw new Error('请选择模型');
 
@@ -26,6 +23,13 @@ export async function runStickerWorkflow({
     ? (workflowIds.editImage || DEFAULT_EDIT_IMAGE_WORKFLOW_ID)
     : (workflowIds.textToImage || DEFAULT_TEXT_TO_IMAGE_WORKFLOW_ID);
   const kind = hasRefs ? 'edit_image' : 'text_to_image';
+
+  const builtIn = [DEFAULT_TEXT_TO_IMAGE_WORKFLOW_ID, DEFAULT_EDIT_IMAGE_WORKFLOW_ID].includes(workflowId);
+  if (builtIn && !modelId.includes('+')) {
+    const option = MODEL_OPTIONS.find(item => item.value === modelId);
+    if (!option) throw new Error('自定义模型请填写插件名+模型名');
+    modelId = option.provider + '+' + option.value;
+  }
 
   // 图生图需要把参考图解析成 { name, path, url }
   const images = hasRefs ? await Promise.all(references.map(resolveUploadItem)) : [];
@@ -36,7 +40,7 @@ export async function runStickerWorkflow({
     aspect: aspect || '1:1',
     size: size || '1k',
   };
-  if (hasRefs) input.images = images;
+  if (hasRefs) input.images = builtIn ? images.map(image => image.path || image.url) : images;
 
   const taskId = `sticker-${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const result = await AS.callPluginTool(
@@ -120,10 +124,11 @@ export function unwrapWorkflowPayload(value) {
 export function extractImages(payload) {
   const steps = Array.isArray(payload?.steps) ? payload.steps : [];
   const endStep = steps.find((step) =>
-    step?.nodeId === 'node_1782272191524_rvv1lk'
+    step?.status !== 'skipped' && (step?.nodeType === 'end'
+    || step?.nodeId === 'node_1782272191524_rvv1lk'
     || step?.nodeId === 'node_1781681576137_end'
     || String(step?.nodeId || '').endsWith('_end')
-    || String(step?.nodeLabel || '').includes('结束'),
+    || String(step?.nodeLabel || '').includes('结束')),
   );
   const result = endStep?.output?.result
     || payload?.result

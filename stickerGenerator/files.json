@@ -15,8 +15,8 @@
   ],
   "hasIntro": false,
   "hasDevelopment": false,
-  "md5": "edf2157c32cc5179f5fee664d3bec914",
-  "updatedAt": "2026-11-30T13:26:01.987Z",
+  "md5": "c26c41c6a0e4350ae48fc8f63ab9d1f7",
+  "updatedAt": "2026-12-24T09:10:52.401Z",
   "files": [
     {
       "path": "agents.json",
@@ -28,7 +28,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "4ea1359ee09b3cb8b4915bea5684b957"
+      "md5": "50fd462cc79b16ddc3eab3aae4ebf0c3"
     },
     {
       "path": "icon.png",
@@ -132,7 +132,7 @@
     },
     {
       "path": "src/utils/workflow.js",
-      "md5": "6e1b40bbb91075ca61eb063b2f4ecb6f"
+      "md5": "275be70c2d4a1fce894dd51b7b99851a"
     }
   ]
 }
