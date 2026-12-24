@@ -61,11 +61,19 @@ export function resolveModel(options, value) {
   return matches.length === 1 ? matches[0] : '';
 }
 
+const DEFAULT_MODELS = [
+  'imgapi+gpt-image-2.6',
+  'imgapi+nano-banana-3',
+  'imgapi+seedream-5.5',
+];
+
 export function readVisibleModels(modes) {
   const options = [...new Set(Object.values(modes).flat())];
   const saved = window.AgentSpaces.getUserSetting('visibleModels', []);
   const selected = Array.isArray(saved) ? saved.map(id => resolveModel(options, id)).filter(Boolean) : [];
-  return [...new Set(selected.length ? selected : Object.values(modes).map(ids => ids[0]))];
+  if (selected.length) return [...new Set(selected)];
+  const defaults = DEFAULT_MODELS.filter(id => options.includes(id));
+  return defaults.length ? defaults : [...new Set(Object.values(modes).map(ids => ids[0]))];
 }
 
 export function getModelOptions(ids) {
