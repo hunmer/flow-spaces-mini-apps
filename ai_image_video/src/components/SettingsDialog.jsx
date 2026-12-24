@@ -70,52 +70,73 @@ export default function SettingsDialog({ modelsByMode, refreshModels, modelError
           <DialogTitle>{firstVisit ? '设置创作者名称' : '设置'}</DialogTitle>
         </DialogHeader>
 
-        <div style={styles.section}>
-          <Label style={styles.label} htmlFor="creator-name">创作者名称</Label>
-          <Input id="creator-name" aria-label="创作者名称" autoFocus={firstVisit} maxLength={32}
-            value={name} placeholder="请输入创作者名称" onChange={e => setName(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                handleSave();
-              }
-            }} />
-          <p style={styles.hint}>名称保存在本机，将显示在新生成的图片卡片上。历史记录保持原署名。</p>
-        </div>
+        <style>{`
+          .ai-image-settings-body {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+          }
+          .ai-image-settings-models { min-height: 0; }
+          .ai-image-settings-options {
+            position: relative;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            max-height: 36dvh;
+          }
+          @media (max-height: 600px) {
+            .ai-image-settings-body { display: block; overflow-y: auto; overscroll-behavior: contain; }
+            .ai-image-settings-options { max-height: none; overflow: visible; }
+          }
+        `}</style>
+        <div className="ai-image-settings-body">
+          <div style={styles.section}>
+            <Label style={styles.label} htmlFor="creator-name">创作者名称</Label>
+            <Input id="creator-name" aria-label="创作者名称" autoFocus={firstVisit} maxLength={32}
+              value={name} placeholder="请输入创作者名称" onChange={e => setName(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  handleSave();
+                }
+              }} />
+            <p style={styles.hint}>名称保存在本机，将显示在新生成的图片卡片上。历史记录保持原署名。</p>
+          </div>
 
-        {!firstVisit && (
-          <>
-            <div style={styles.switchRow}>
-              <Label style={styles.label}>任务完成或失败时发送桌面通知</Label>
-              <Switch aria-label="桌面通知" checked={notify} onCheckedChange={setNotify} />
-            </div>
-
-            <div style={styles.section}>
-              <Label style={styles.label}>展示模型（至少选择一个）</Label>
-              {modelError && <div role="alert">{modelError} <Button variant="ghost" onClick={refreshModels}>重试</Button></div>}
-              <Input aria-label="搜索模型" placeholder="搜索插件或模型" value={search} onChange={e => setSearch(e.target.value)} />
-              <div style={styles.options}>
-                {refreshing ? <p>正在读取工作流模型…</p> : filtered.map(value => (
-                  <div key={value} style={styles.modelRow}>
-                    <span>{value}
-                      <small style={styles.hint}> {MODES.filter(m => modelsByMode[m.id].includes(value)).map(m => m.label).join(' / ')}</small>
-                    </span>
-                    <Switch
-                      aria-label={value}
-                      checked={models.includes(value)}
-                      isDisabled={models.length === 1 && models.includes(value)}
-                      onCheckedChange={(checked) => setModels((prev) =>
-                        checked ? [...prev, value] : prev.filter((id) => id !== value)
-                      )}
-                    />
-                  </div>
-                ))}
-                {!refreshing && !modelError && !filtered.length && <p>没有匹配的模型</p>}
+          {!firstVisit && (
+            <>
+              <div style={styles.switchRow}>
+                <Label style={styles.label}>任务完成或失败时发送桌面通知</Label>
+                <Switch aria-label="桌面通知" checked={notify} onCheckedChange={setNotify} />
               </div>
-            </div>
-          </>
-        )}
-        {error && <div role="alert">{error}</div>}
+
+              <div className="ai-image-settings-models" style={styles.section}>
+                <Label style={styles.label}>展示模型（至少选择一个）</Label>
+                {modelError && <div role="alert">{modelError} <Button variant="ghost" onClick={refreshModels}>重试</Button></div>}
+                <Input aria-label="搜索模型" placeholder="搜索插件或模型" value={search} onChange={e => setSearch(e.target.value)} />
+                <div className="ai-image-settings-options">
+                  {refreshing ? <p>正在读取工作流模型…</p> : filtered.map(value => (
+                    <div key={value} style={styles.modelRow}>
+                      <span>{value}
+                        <small style={styles.hint}> {MODES.filter(m => modelsByMode[m.id].includes(value)).map(m => m.label).join(' / ')}</small>
+                      </span>
+                      <Switch
+                        aria-label={value}
+                        checked={models.includes(value)}
+                        isDisabled={models.length === 1 && models.includes(value)}
+                        onCheckedChange={(checked) => setModels((prev) =>
+                          checked ? [...prev, value] : prev.filter((id) => id !== value)
+                        )}
+                      />
+                    </div>
+                  ))}
+                  {!refreshing && !modelError && !filtered.length && <p>没有匹配的模型</p>}
+                </div>
+              </div>
+            </>
+          )}
+          {error && <div role="alert">{error}</div>}
+        </div>
 
         <DialogFooter>
           {!firstVisit && <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
@@ -133,8 +154,8 @@ export default function SettingsDialog({ modelsByMode, refreshModels, modelError
 const styles = {
   content: {
     maxWidth: '460px',
-    maxHeight: '90vh',
-    overflowY: 'auto',
+    maxHeight: 'min(90dvh, calc(100dvh - 56px))',
+    overflow: 'hidden',
   },
   section: {
     display: 'flex',
@@ -145,7 +166,6 @@ const styles = {
     fontSize: '13px',
     fontWeight: 600,
   },
-  options: { maxHeight: '36vh', overflowY: 'auto' },
   modelRow: {
     padding: '5px 0',
     display: 'flex',
