@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "f2b9fc18b8e759ea7b6bb0079982a373",
-  "updatedAt": "2026-12-24T11:12:36.937Z",
+  "md5": "a54f102391a0718aaf0141d969deeed1",
+  "updatedAt": "2026-12-24T11:19:14.234Z",
   "files": [
     {
       "path": "agents.json",
@@ -54,7 +54,7 @@
     },
     {
       "path": "src/components/ClipboardImportDialog.jsx",
-      "md5": "2ae806b079a15c4503b7a825a8393f8b"
+      "md5": "c613e61202aafa65a2d1ee8e2ab0ef6f"
     },
     {
       "path": "src/components/GenerationPlaceholders.jsx",
@@ -102,7 +102,7 @@
     },
     {
       "path": "src/utils/characterSheet.js",
-      "md5": "08a2dac61cfa7752f9f5626c5a19d4d0"
+      "md5": "4a6af2cc3d8959539323ccc995c3d61a"
     },
     {
       "path": "src/utils/clipboard.js",
