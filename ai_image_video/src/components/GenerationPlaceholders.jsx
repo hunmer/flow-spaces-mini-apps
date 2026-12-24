@@ -181,18 +181,58 @@ function TileCanvas({ ratio }) {
   );
 }
 
-export default function GenerationPlaceholders({ tasks, columns, Skeleton }) {
+function FailedTile({ task, retryTask, dismissTask }) {
+  const canRetry = task.unsaved || task.formData;
+  const label = task.unsaved ? '保存失败' : '生成失败';
+  return (
+    <div style={styles.failure} title={task.error}>
+      <button type="button" disabled={!canRetry} onClick={() => retryTask(task)} style={styles.retry}>
+        <span style={{ fontSize: 12, opacity: 0.75 }}>{label}</span>
+        <strong>{!canRetry ? '请重新提交' : task.unsaved ? '重试保存' : '点击重试'}</strong>
+        {canRetry && !task.unsaved && task.count > 1 && <span>整组 {task.count} 张</span>}
+      </button>
+      <button type="button" aria-label="移除失败任务" onClick={() => dismissTask(task.id)} style={styles.close}>×</button>
+    </div>
+  );
+}
+
+const styles = {
+  failure: {
+    position: 'absolute', inset: 0, background: 'rgba(220, 38, 38, 0.06)',
+    border: '1px solid rgba(220, 38, 38, 0.2)', borderRadius: 8,
+  },
+  retry: {
+    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+    width: '100%', height: '100%', gap: 4, cursor: 'pointer', fontSize: 13,
+    background: 'transparent', border: 0, color: 'inherit',
+  },
+  close: {
+    position: 'absolute', top: 2, right: 2, width: 28, height: 28, fontSize: 18,
+    cursor: 'pointer', background: 'transparent', border: 0, color: 'inherit',
+  },
+};
+
+export default function GenerationPlaceholders({ tasks, columns, Skeleton, retryTask, dismissTask }) {
   const grid = useRef(null);
-  useEffect(() => animateTiles(grid.current), []);
+  const running = tasks.some(task => task.status === 'running');
+  useEffect(() => {
+    if (running) return animateTiles(grid.current);
+  }, [running]);
 
   return (
-    <div ref={grid} role="status" aria-label="图片生成中"
+    <div ref={grid} role="status" aria-label="图片生成任务"
       style={{ display: 'grid', gridTemplateColumns: 'repeat(' + columns + ', minmax(0, 1fr))', gap: 12, padding: '12px 8px', alignItems: 'start' }}>
       {tasks.flatMap((task) => Array.from({ length: task.count }, (_, index) => (
         <div key={task.id + '-' + index} title={task.prompt}
           style={{ position: 'relative', aspectRatio: task.ratio.replace(':', '/'), overflow: 'hidden', borderRadius: 8 }}>
-          <Skeleton style={{ width: '100%', height: '100%' }} />
-          <TileCanvas ratio={task.ratio} />
+          {task.status === 'failed' ? (
+            <FailedTile task={task} retryTask={retryTask} dismissTask={dismissTask} />
+          ) : (
+            <>
+              <Skeleton style={{ width: '100%', height: '100%' }} />
+              <TileCanvas ratio={task.ratio} />
+            </>
+          )}
         </div>
       )))}
     </div>

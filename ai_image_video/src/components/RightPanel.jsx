@@ -215,11 +215,11 @@ function MasonryGrid({ items, colCount, group, onMediaClick, onUseAsSource, onDe
   );
 }
 
-export default function RightPanel({ results, taskQueue, onClear, onDelete, onUseAsSource, visibleModels, onModelsChange }) {
+export default function RightPanel({ results, taskQueue, retryTask, dismissTask, onClear, onDelete, onUseAsSource, visibleModels, onModelsChange }) {
   const UI = useUI();
   const containerRef = useRef(null);
   const colCount = useColumnCount(containerRef);
-  const pending = taskQueue.filter((task) => task.status === 'running');
+  const pending = taskQueue.filter((task) => task.status === 'running' || task.status === 'failed');
   const hasContent = results.length > 0 || pending.length > 0;
   const groups = useMemo(() => groupResults(results), [results]);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -312,7 +312,7 @@ export default function RightPanel({ results, taskQueue, onClear, onDelete, onUs
           <ScrollArea style={styles.scrollArea}>
             <div style={styles.accordion}>
               {pending.length > 0 && (
-                <GenerationPlaceholders tasks={pending} columns={colCount} Skeleton={UI.Skeleton} />
+                <GenerationPlaceholders tasks={pending} retryTask={retryTask} dismissTask={dismissTask} columns={colCount} Skeleton={UI.Skeleton} />
               )}
               {groups.map((group) => (
                 <div key={group.key} style={styles.accordionItem}>

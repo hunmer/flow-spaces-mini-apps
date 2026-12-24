@@ -90,18 +90,48 @@ function findModelProvider(modeId, modelValue) {
   return null;
 }
 
+function readInitialForm(visibleModels) {
+  const saved = window.AgentSpaces?.getUserSetting?.('lastSubmission') || {};
+  const form = saved.formData || {};
+  const mode = saved.mode === 'image_to_image' ? saved.mode : 'text_to_image';
+  const models = getAvailableProviders(mode).flatMap(({ id }) => getModelOptions(id, mode))
+    .filter(({ value }) => visibleModels.includes(value));
+  const model = models.find(({ value }) => value === form.model)?.value || models[0]?.value;
+  const provider = findModelProvider(mode, model) || 'jimeng';
+  const ratios = RATIO_OPTIONS[provider][mode];
+  const resolution = RESOLUTION_OPTIONS[provider]?.[mode] || [];
+  const images = mode === 'image_to_image' && Array.isArray(form.imageUrls)
+    ? form.imageUrls.slice(0, 4).flatMap((url, i) => {
+        if (!url) return [];
+        const [item] = makeRemoteFile(url, '参考图 ' + (i + 1));
+        item.file.uploadedPath = form.imagePaths?.[i] || '';
+        return [item];
+      })
+    : [];
+  return {
+    mode, provider, model, images,
+    prompt: form.prompt || '',
+    negativePrompt: form.negativePrompt || '',
+    ratio: ratios.find(({ value }) => value === form.ratio)?.value || ratios[0].value,
+    resolution: resolution.some(({ value }) => value === form.resolution) ? form.resolution : '2k',
+    sampleStrength: form.sampleStrength ?? 0.7,
+    n: Number.isInteger(form.n) && form.n >= 0 && form.n <= 10 ? form.n : 1,
+  };
+}
+
 export default function LeftPanel({ onGenerate, taskQueue, error, preset, onReady, visibleModels }) {
   const UI = useUI();
-  const [mode, setMode] = useState('text_to_image');
-  const [provider, setProvider] = useState('jimeng');
-  const [prompt, setPrompt] = useState('');
-  const [negativePrompt, setNegativePrompt] = useState('');
-  const [imageFiles, setImageFiles] = useState([]);
-  const [ratio, setRatio] = useState(() => (RATIO_OPTIONS.jimeng?.text_to_image || [])[0]?.value || '');
-  const [resolution, setResolution] = useState('2k');
-  const [sampleStrength, setSampleStrength] = useState(0.7);
-  const [n, setN] = useState(1);
-  const [model, setModel] = useState(() => getDefaultModel('jimeng', 'text_to_image'));
+  const [initial] = useState(() => readInitialForm(visibleModels));
+  const [mode, setMode] = useState(initial.mode);
+  const [provider, setProvider] = useState(initial.provider);
+  const [prompt, setPrompt] = useState(initial.prompt);
+  const [negativePrompt, setNegativePrompt] = useState(initial.negativePrompt);
+  const [imageFiles, setImageFiles] = useState(initial.images);
+  const [ratio, setRatio] = useState(initial.ratio);
+  const [resolution, setResolution] = useState(initial.resolution);
+  const [sampleStrength, setSampleStrength] = useState(initial.sampleStrength);
+  const [n, setN] = useState(initial.n);
+  const [model, setModel] = useState(initial.model);
   const [submittingUpload, setSubmittingUpload] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [clipboardLines, setClipboardLines] = useState(null);

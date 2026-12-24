@@ -7,7 +7,7 @@ import useUI from './hooks/useUI';
 
 export default function App() {
   const UI = useUI();
-  const { results, error, taskQueue, generate, clearResults, removeResult } =
+  const { results, error, taskQueue, generate, retryTask, dismissTask, clearResults, removeResult } =
     useGeneration();
   const [visibleModels, setVisibleModels] = useState(readVisibleModels);
   const [preset, setPreset] = useState(null);
@@ -135,6 +135,8 @@ export default function App() {
                 visibleModels={visibleModels}
                 onModelsChange={setVisibleModels}
                 results={results}
+                retryTask={retryTask}
+                dismissTask={dismissTask}
                 taskQueue={taskQueue}
                 onClear={clearResults}
                 onDelete={removeResult}
