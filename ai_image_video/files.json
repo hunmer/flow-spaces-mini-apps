@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "610a5bc0d393146df46aeb490af1e102",
-  "updatedAt": "2026-12-24T03:24:34.991Z",
+  "md5": "3f55107e7a045addb9689cc56dadbef0",
+  "updatedAt": "2026-12-24T03:26:06.188Z",
   "files": [
     {
       "path": "agents.json",
@@ -26,7 +26,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "ee19ee1e78b0b114f8e466cd6bd2597a"
+      "md5": "53896d6b7888c36a42296c5696104d35"
     },
     {
       "path": "icon.png",
@@ -62,7 +62,7 @@
     },
     {
       "path": "src/components/RightPanel.jsx",
-      "md5": "1cf4bb7b2f4526d6d964d702d41639ec"
+      "md5": "01f12214ee8d73196f276fdd89a75cd7"
     },
     {
       "path": "src/components/UploadSettingsDialog.jsx",

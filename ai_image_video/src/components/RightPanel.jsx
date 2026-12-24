@@ -84,6 +84,33 @@ function groupResults(results) {
   });
 }
 
+async function downloadMedia(item) {
+  const response = await fetch(item.url).catch((error) => {
+    const proxy = window.AgentSpaces?.proxyImageUrl?.(item.url);
+    if (!proxy || proxy === item.url || error.name === 'AbortError') throw error;
+    return fetch(proxy);
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const blob = await response.blob();
+  if (!blob.size || /^(text\/|application\/json)/i.test(blob.type)) throw new Error('未获取到媒体文件');
+
+  const mime = blob.type.split(';')[0];
+  const extension = { 'image/jpeg': 'jpg', 'video/quicktime': 'mov' }[mime]
+    || mime.match(/^(?:image|video)\/([a-z0-9]+)$/i)?.[1]
+    || item.url.match(/\.(png|jpe?g|webp|gif|avif|mp4|webm|mov)(?:[?#]|$)/i)?.[1]
+    || (item.type === 'video' ? 'mp4' : 'png');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `AI-${item.id || Date.now()}.${extension}`;
+  document.body.appendChild(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  }
+}
+
 /** 单个媒体卡片（懒加载：进入视口后才挂载真实资源，避免一次性请求全部图片/视频） */
 function MediaCard({ item, group, index, onMediaClick, onUseAsSource, onDelete, UI }) {
   const {
@@ -91,6 +118,20 @@ function MediaCard({ item, group, index, onMediaClick, onUseAsSource, onDelete, 
     DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
     DropdownMenuItem, DropdownMenuSeparator,
   } = UI;
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
+  const handleDownload = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    setDownloadError('');
+    try {
+      await downloadMedia(item);
+    } catch (err) {
+      if (err.name !== 'AbortError') setDownloadError('下载失败，' + err.message);
+    } finally {
+      setDownloading(false);
+    }
+  };
   const wrapRef = useRef(null);
   const [visible, setVisible] = useState(false);
 
@@ -150,7 +191,7 @@ function MediaCard({ item, group, index, onMediaClick, onUseAsSource, onDelete, 
           </div>
         </div>
         <div style={styles.mediaActions}>
-          {item.prompt && (
+          {downloading ? <span style={styles.mediaPrompt}>下载中…</span> : item.prompt && (
             <span style={styles.mediaPrompt} title={item.prompt}>
               {item.prompt.length > 30 ? item.prompt.slice(0, 30) + '...' : item.prompt}
             </span>
@@ -162,7 +203,7 @@ function MediaCard({ item, group, index, onMediaClick, onUseAsSource, onDelete, 
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" style={{ minWidth: '140px' }}>
-              <DropdownMenuItem onClick={() => window.open(item.url, '_blank')}>
+              <DropdownMenuItem disabled={downloading} onClick={handleDownload}>
                 ⬇ 下载
               </DropdownMenuItem>
               {MODES.some((m) => m.id === item.mode) && (
@@ -184,6 +225,7 @@ function MediaCard({ item, group, index, onMediaClick, onUseAsSource, onDelete, 
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+        {downloadError && <div role="alert" style={{ padding: '0 8px 8px', fontSize: 12 }}>{downloadError}</div>}
       </CardContent>
     </Card>
   );
