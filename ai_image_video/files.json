@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "3f55107e7a045addb9689cc56dadbef0",
-  "updatedAt": "2026-12-24T03:26:06.188Z",
+  "md5": "37dc2858246cd28edbd4dd1ca791521f",
+  "updatedAt": "2026-12-24T03:31:46.578Z",
   "files": [
     {
       "path": "agents.json",
@@ -26,7 +26,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "53896d6b7888c36a42296c5696104d35"
+      "md5": "d8efe3b5150a78ea208391f648956a04"
     },
     {
       "path": "icon.png",
@@ -42,11 +42,11 @@
     },
     {
       "path": "src/api.js",
-      "md5": "4c16caa0ad7376009bbab4783cefa435"
+      "md5": "bce9d94d6fb6e4d27006658a80b1b7e9"
     },
     {
       "path": "src/CLAUDE.md",
-      "md5": "412ad2025e5716407acb79e5c2a5ff18"
+      "md5": "247fdf994d648cbf47f205126542ee39"
     },
     {
       "path": "src/components/ClipboardImportDialog.jsx",
@@ -58,7 +58,7 @@
     },
     {
       "path": "src/components/LeftPanel.jsx",
-      "md5": "a788ccb22c533e0b3787dd3b248522bf"
+      "md5": "98ee90510614124e582ef1ed17befe60"
     },
     {
       "path": "src/components/RightPanel.jsx",
@@ -90,11 +90,11 @@
     },
     {
       "path": "src/tools.js",
-      "md5": "a781a3d38ca201e2ee1c99799a32955e"
+      "md5": "a1654f96f1831ef4c94d8eca17e4b771"
     },
     {
       "path": "src/utils/providers.js",
-      "md5": "713c407bdd76cef48b04fef92b93b9f1"
+      "md5": "177c7721e1d596e739e2b922a3f90111"
     },
     {
       "path": "src/utils/upload.js",

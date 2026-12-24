@@ -119,13 +119,12 @@ export default {
 
   /**
    * 设置左侧表单字段。仅更新表单状态，不立即提交。
-   * 支持字段：prompt, negativePrompt, provider, model, ratio, resolution,
-   *           n, sampleStrength。
+   * 支持字段：prompt, negativePrompt, provider, model, ratio, resolution, n。
    */
   set_form: (input, ctx) => {
     const allowed = [
       'prompt', 'negativePrompt', 'provider', 'model',
-      'ratio', 'resolution', 'n', 'sampleStrength',
+      'ratio', 'resolution', 'n',
     ];
     const patch = {};
     for (const key of allowed) {

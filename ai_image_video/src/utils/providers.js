@@ -40,16 +40,17 @@ export const RATIO_OPTIONS = {
   },
 };
 
-// ====== 分辨率选项（即梦文生图） ======
+// 即梦的文生图和图生图使用相同的分辨率档位。
+const resolutions = ['1k', '2k', '4k'].map(value => ({ value, label: value }));
 export const RESOLUTION_OPTIONS = {
-  jimeng: {
-    text_to_image: [
-      { value: '1k', label: '1K' },
-      { value: '2k', label: '2K (默认)' },
-      { value: '4k', label: '4K' },
-    ],
-  },
+  jimeng: { text_to_image: resolutions, image_to_image: resolutions },
 };
+
+export function normalizeResolution(value) {
+  const key = String(value || '').trim().toLowerCase().replace('×', 'x');
+  const pixels = { '1024x1024': '1k', '2048x2048': '2k', '4096x4096': '4k' };
+  return resolutions.find(({ value }) => value === key || value === pixels[key])?.value || '2k';
+}
 
 // ====== 模型选项（按提供商 × 模式映射） ======
 export const MODEL_OPTIONS = {
@@ -160,7 +161,7 @@ export function buildToolCall(providerId, modeId, formData) {
             ...(formData.model && { model: formData.model }),
             ...(formData.negativePrompt && { negativePrompt: formData.negativePrompt }),
             ...(formData.ratio && { ratio: formData.ratio }),
-            ...(formData.sampleStrength != null && { sampleStrength: formData.sampleStrength }),
+            ...(formData.resolution && { resolution: formData.resolution }),
           },
         };
       }

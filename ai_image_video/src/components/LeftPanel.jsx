@@ -4,6 +4,7 @@ import {
   PROVIDERS,
   RATIO_OPTIONS,
   RESOLUTION_OPTIONS,
+  normalizeResolution,
   getAvailableProviders,
   getModelOptions,
   getDefaultModel,
@@ -99,7 +100,6 @@ function readInitialForm(visibleModels) {
   const model = models.find(({ value }) => value === form.model)?.value || models[0]?.value;
   const provider = findModelProvider(mode, model) || 'jimeng';
   const ratios = RATIO_OPTIONS[provider][mode];
-  const resolution = RESOLUTION_OPTIONS[provider]?.[mode] || [];
   const images = mode === 'image_to_image' && Array.isArray(form.imageUrls)
     ? form.imageUrls.slice(0, 4).flatMap((url, i) => {
         if (!url) return [];
@@ -113,8 +113,7 @@ function readInitialForm(visibleModels) {
     prompt: form.prompt || '',
     negativePrompt: form.negativePrompt || '',
     ratio: ratios.find(({ value }) => value === form.ratio)?.value || ratios[0].value,
-    resolution: resolution.some(({ value }) => value === form.resolution) ? form.resolution : '2k',
-    sampleStrength: form.sampleStrength ?? 0.7,
+    resolution: normalizeResolution(form.resolution),
     n: Number.isInteger(form.n) && form.n >= 0 && form.n <= 10 ? form.n : 1,
   };
 }
@@ -129,7 +128,6 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
   const [imageFiles, setImageFiles] = useState(initial.images);
   const [ratio, setRatio] = useState(initial.ratio);
   const [resolution, setResolution] = useState(initial.resolution);
-  const [sampleStrength, setSampleStrength] = useState(initial.sampleStrength);
   const [n, setN] = useState(initial.n);
   const [model, setModel] = useState(initial.model);
   const [submittingUpload, setSubmittingUpload] = useState(false);
@@ -176,9 +174,6 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     // 比例选项随 provider+mode 变化，失效则回落到第一个可用值（无「默认」空值项）
     const ratioVals = (RATIO_OPTIONS[effectiveProvider]?.[newMode] || []).map((o) => o.value);
     if (!ratioVals.includes(ratioRef.current)) setRatio(ratioVals[0] || '');
-    // 重置分辨率到当前 provider+mode 的第一个可用选项
-    const resOpts = RESOLUTION_OPTIONS[effectiveProvider]?.[newMode];
-    setResolution(resOpts ? resOpts[0]?.value : '');
   }, []);
 
   /** 批量应用表单字段（来自 agent set_form 广播） */
@@ -193,8 +188,6 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
         providerRef.current = patch.provider;
         setProvider(patch.provider);
         setModel(getDefaultModel(patch.provider, currentMode));
-        const resOpts = RESOLUTION_OPTIONS[patch.provider]?.[currentMode];
-        setResolution(resOpts ? resOpts[0]?.value : '');
         const ratioVals = (RATIO_OPTIONS[patch.provider]?.[currentMode] || []).map((o) => o.value);
         if (!ratioVals.includes(ratioRef.current)) setRatio(ratioVals[0] || '');
       }
@@ -206,15 +199,12 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
       if (nextProvider && nextProvider !== providerRef.current) {
         providerRef.current = nextProvider;
         setProvider(nextProvider);
-        const resOpts = RESOLUTION_OPTIONS[nextProvider]?.[modeRef.current];
-        setResolution(resOpts ? resOpts[0]?.value : '');
         const ratioVals = (RATIO_OPTIONS[nextProvider]?.[modeRef.current] || []).map((o) => o.value);
         if (!ratioVals.includes(ratioRef.current)) setRatio(ratioVals[0] || '');
       }
     }
     if (typeof patch.ratio === 'string') setRatio(patch.ratio);
-    if (typeof patch.resolution === 'string') setResolution(patch.resolution);
-    if (patch.sampleStrength != null) setSampleStrength(Number(patch.sampleStrength));
+    if (typeof patch.resolution === 'string') setResolution(normalizeResolution(patch.resolution));
     if (Number.isInteger(patch.n) && patch.n >= 0 && patch.n <= 10) setN(patch.n);
   }, []);
 
@@ -245,8 +235,6 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     setMode(targetMode);
     setProvider(targetProvider);
     setModel(getDefaultModel(targetProvider, targetMode));
-    const resOpts = RESOLUTION_OPTIONS[targetProvider]?.[targetMode];
-    setResolution(resOpts ? resOpts[0]?.value : '');
     const ratioVals = (RATIO_OPTIONS[targetProvider]?.[targetMode] || []).map((o) => o.value);
     if (!ratioVals.includes(ratioRef.current)) setRatio(ratioVals[0] || '');
     if (typeof source.prompt === 'string' && source.prompt.trim()) {
@@ -303,7 +291,6 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
 
   const {
     Button, Card, CardContent, Label,
-    Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
     Tabs, TabsList, TabsTrigger, Textarea, Slider, ScrollArea, Loader,
     Badge,
     DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
@@ -330,7 +317,6 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
           model,
           ratio,
           resolution,
-          sampleStrength,
           n,
         });
       }
@@ -382,7 +368,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
     mode === 'text_to_image' || imageFiles.length > 0
   );
 
-  /** 选择模型：自动联动提供商，并重置失效的比例/分辨率 */
+  /** 选择模型：自动联动提供商，并重置失效的比例 */
   const selectModel = (value) => {
     setModel(value);
     const nextProvider = findModelProvider(mode, value);
@@ -391,8 +377,6 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
       setProvider(nextProvider);
       const ratioVals = (RATIO_OPTIONS[nextProvider]?.[mode] || []).map((o) => o.value);
       if (!ratioVals.includes(ratio)) setRatio(ratioVals[0] || '');
-      const resOpts = RESOLUTION_OPTIONS[nextProvider]?.[mode];
-      setResolution(resOpts ? resOpts[0]?.value : '');
     }
   };
 
@@ -477,25 +461,7 @@ export default function LeftPanel({ onGenerate, taskQueue, error, preset, onRead
           {resolutionOptions.length > 0 && (
             <div>
               <Label style={styles.fieldLabel}>分辨率</Label>
-              <Select value={resolution || resolutionOptions[0]?.value} onValueChange={setResolution}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {resolutionOptions.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-
-          {mode === 'image_to_image' && provider === 'jimeng' && (
-            <div>
-              <Label style={styles.fieldLabel}>采样强度: {sampleStrength.toFixed(2)}</Label>
-              <Slider className="w-full" value={[sampleStrength]} onValueChange={([v]) => setSampleStrength(v)} min={0} max={1} step={0.05} />
+              <RadioList options={resolutionOptions} value={resolution} onChange={setResolution} />
             </div>
           )}
 
