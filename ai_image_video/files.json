@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "dc25845c3bebf954741c2260cc43a071",
-  "updatedAt": "2026-12-24T10:22:00.258Z",
+  "md5": "f2b9fc18b8e759ea7b6bb0079982a373",
+  "updatedAt": "2026-12-24T11:12:36.937Z",
   "files": [
     {
       "path": "agents.json",
@@ -50,7 +50,7 @@
     },
     {
       "path": "src/components/BillingStats.jsx",
-      "md5": "983a44fb3cafd7a48c766e534015aeaf"
+      "md5": "c212601c310dd79e8c1c03f1790d8f52"
     },
     {
       "path": "src/components/ClipboardImportDialog.jsx",
@@ -62,11 +62,11 @@
     },
     {
       "path": "src/components/LeftPanel.jsx",
-      "md5": "7366a39e4fa84bb9e80142e1bccbe261"
+      "md5": "aec0afd060ce2d87ec62f017590bdb0d"
     },
     {
       "path": "src/components/RightPanel.jsx",
-      "md5": "0c03fa3a457a6ef80ebe82b400fb9e6a"
+      "md5": "2f56df644193a85d06d3137fe1e270bf"
     },
     {
       "path": "src/components/SettingsDialog.jsx",
@@ -99,6 +99,10 @@
     {
       "path": "src/tools.js",
       "md5": "c54f063c512f18020f171eb45916c178"
+    },
+    {
+      "path": "src/utils/characterSheet.js",
+      "md5": "08a2dac61cfa7752f9f5626c5a19d4d0"
     },
     {
       "path": "src/utils/clipboard.js",

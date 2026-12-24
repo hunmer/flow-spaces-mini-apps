@@ -10,6 +10,7 @@ import {
 import useUI from '../hooks/useUI';
 import { looksLikeJson, parseImport, readClipboardText } from '../utils/clipboard';
 import ClipboardImportDialog from './ClipboardImportDialog';
+import { characterSheetInstruction } from '../utils/characterSheet';
 
 const IMAGE_ACCEPT = { 'image/*': ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'] };
 
@@ -160,6 +161,12 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
   const [submittingUpload, setSubmittingUpload] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [importDraft, setImportDraft] = useState(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
   const submitRef = useRef(() => {});
 
   const modelItems = getModelOptions(visibleModels);
@@ -259,6 +266,17 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
     }
   };
 
+  const copyCharacterSheet = async () => {
+    setSubmitError('');
+    try {
+      await window.AgentSpaces.copyText(characterSheetInstruction);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+      setSubmitError('复制失败，请检查剪贴板权限');
+    }
+  };
+
   const handleClipboardImport = async () => {
     setSubmitError('');
     try {
@@ -331,8 +349,16 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
           <div>
             <div style={styles.promptLabelRow}>
               <Label style={styles.promptLabel}>
-              提示词 *
+                提示词 *
               </Label>
+              <button
+                type="button"
+                onClick={copyCharacterSheet}
+                style={styles.clipboardBtn}
+                title="将指令和人物素材发给 AI，再用剪贴板导入返回的 JSON"
+              >
+                {copied ? '已复制' : '复制三视图提示词'}
+              </button>
               <button
                 type="button"
                 onClick={handleClipboardImport}
@@ -560,12 +586,14 @@ const styles = {
   },
   promptLabelRow: {
     display: 'flex',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: '8px',
     marginBottom: '6px',
   },
   promptLabel: {
+    marginRight: 'auto',
     fontSize: '12px',
     color: '#888',
   },
