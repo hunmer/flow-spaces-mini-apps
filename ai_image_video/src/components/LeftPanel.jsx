@@ -7,6 +7,7 @@ import {
   normalizeResolution,
   getAvailableProviders,
   getModelOptions,
+  pickModel,
 } from '../utils/providers';
 import useUI from '../hooks/useUI';
 import { looksLikeJson, parseImport, readClipboardText } from '../utils/clipboard';
@@ -97,7 +98,7 @@ function readInitialForm(visibleModels, mode) {
   const form = saved?.mode === mode ? saved.formData || {} : {};
   const models = getAvailableProviders(mode).flatMap(({ id }) => getModelOptions(id, mode))
     .filter(({ value }) => visibleModels.includes(value));
-  const model = models.find(({ value }) => value === form.model)?.value || models[0]?.value;
+  const model = pickModel(models, form.model);
   const provider = findModelProvider(mode, model) || 'jimeng';
   const ratios = RATIO_OPTIONS[provider][mode];
   const images = mode === 'image_to_image' && Array.isArray(form.imageUrls)
@@ -191,7 +192,7 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
     if (requested) {
       setProvider(requested);
       const models = getModelOptions(requested, mode).filter(o => visibleModels.includes(o.value));
-      setModel(models.find(o => o.value === patch.model)?.value || models[0]?.value || '');
+      setModel(pickModel(models, patch.model));
       const ratios = RATIO_OPTIONS[requested][mode];
       setRatio(prev => ratios.some(o => o.value === prev) ? prev : ratios[0].value);
     }
@@ -200,7 +201,7 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
     if (Number.isInteger(patch.n) && patch.n >= 0 && patch.n <= 10) setN(patch.n);
   }, [mode, provider, visibleModels]);
 
-  const fallbackModel = (modelItems.find((item) => item.provider === provider) || modelItems[0])?.value;
+  const fallbackModel = pickModel(modelItems);
   useEffect(() => {
     if (!visibleModels.includes(model) && fallbackModel) {
       applyFormPatch({ model: fallbackModel });

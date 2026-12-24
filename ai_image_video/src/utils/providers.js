@@ -80,7 +80,8 @@ export const MODEL_OPTIONS = {
   },
 };
 
-export const DEFAULT_MODELS = ['gpt-image-2.6', 'gemini-nano-banana-3', 'jimeng-5.5'];
+export const DEFAULT_MODEL = 'gemini-nano-banana-3';
+export const DEFAULT_MODELS = ['gpt-image-2.6', DEFAULT_MODEL, 'jimeng-5.5'];
 export const ALL_MODELS = Array.from(new Map(
   Object.values(MODEL_OPTIONS).flatMap((modes) => Object.values(modes).flat())
     .map((option) => [option.value, option]),
@@ -102,10 +103,15 @@ export function getModelOptions(providerId, modeId) {
   return MODEL_OPTIONS[providerId]?.[modeId] || [];
 }
 
+export function pickModel(options, requested) {
+  return options.find(o => o.value === requested)?.value
+    || options.find(o => o.value === DEFAULT_MODEL)?.value
+    || options[0]?.value || '';
+}
+
 /** 获取提供商+模式的默认模型值 */
 export function getDefaultModel(providerId, modeId) {
-  const options = getModelOptions(providerId, modeId);
-  return options[0]?.value || '';
+  return pickModel(getModelOptions(providerId, modeId));
 }
 
 /** 根据提供商+模式构建插件工具调用参数（callPluginTool 使用默认配置） */

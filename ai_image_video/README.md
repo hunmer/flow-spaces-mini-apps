@@ -18,7 +18,7 @@ AI 创作是一个集成多种主流 AI 模型的可视化图像创作工作台�
 - **即梦 (Jimeng)**：文生图、图生图
 - **AI 图片生成与编辑**：文生图、图生图
 
-右上角「设置」可配置上传、任务通知和展示模型。默认展示 gpt-image-2.6、gemini-nano-banana-3 和 Seedream 5.5。
+右上角「设置」可配置上传、任务通知和展示模型。默认展示 gpt-image-2.6、gemini-nano-banana-3 和 Seedream 5.5。文生图和图生图首次使用默认选中 gemini-nano-banana-3，之后优先恢复各自上次提交的模型。
 
 ## 使用流程
 
