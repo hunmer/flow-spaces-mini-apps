@@ -309,11 +309,11 @@ function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDe
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" style={{ minWidth: '140px' }}>
               <DropdownMenuItem disabled={downloading} onClick={handleDownload}>
-                ⬇ 下载
+                下载
               </DropdownMenuItem>
               {MODES.some((m) => m.id === item.mode) && (
                 <DropdownMenuItem onClick={() => onUseAsSource(item, item.mode)}>
-                  🔄 重新生成
+                  重新生成
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem onClick={() => onDelete?.(item.id)} style={{ color: '#dc2626' }}>
@@ -323,7 +323,7 @@ function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDe
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => onUseAsSource(item, 'image_to_image')}>
-                    🎨 图生图
+                    图生图
                   </DropdownMenuItem>
                 </>
               )}

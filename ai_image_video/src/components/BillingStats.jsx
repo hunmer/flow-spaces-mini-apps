@@ -97,11 +97,6 @@ export default function BillingStats({ creatorName }) {
           </div>
         ))}
       </div>
-      <div style={styles.note}>
-        {creatorName} · 按 ImgAPI 参考价估算
-        {!!total?.defaultSize && ' · ' + total.defaultSize + ' 张按默认分辨率估算'}
-        {!!total?.unpriced && ' · ' + total.unpriced + ' 张未计价'}
-      </div>
     </section>
   );
 }
