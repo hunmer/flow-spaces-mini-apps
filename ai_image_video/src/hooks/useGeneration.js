@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { buildWorkflowArgs, parseWorkflowResult } from '../utils/providers';
-import { createGenerationQueue, imgApiTaskId, queryImgApi, isMissingTask } from '../utils/generation';
+import { createGenerationQueue, createTaskNotifications, imgApiTaskId, queryImgApi, isMissingTask } from '../utils/generation';
 
 const isAuxiliary = task => ['publicUpload', 'imgapiQuery'].includes(task?.meta?.kind);
 const newId = () => crypto.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2);
@@ -20,6 +20,7 @@ export default function useGeneration(creatorName, modelsByMode) {
   const [taskQueue, setTaskQueue] = useState([]); // [{id, status, progress, provider, mode, modeLabel, prompt, executorId, error}]
   const [error, setError] = useState(null);
   const [queue] = useState(() => createGenerationQueue());
+  const [notifications] = useState(createTaskNotifications);
   const initialQueue = useRef(null);
   const lastSubmittedAt = useRef(0);
   const retrying = useRef(new Set());
@@ -40,7 +41,11 @@ export default function useGeneration(creatorName, modelsByMode) {
         const mine = (Array.isArray(tasks) ? tasks : [])
           .filter((t) => !isAuxiliary(t) && t.executorId === myIdRef.current)
           .map(mapBackendTask);
-        for (const task of mine) if (task.status === 'running') queue.track(task.id);
+        for (const task of mine) {
+          if (task.status !== 'running') continue;
+          queue.track(task.id);
+          notifications.track(task.id, task);
+        }
         setTaskQueue(prev => [...prev, ...mine.filter(task => !prev.some(local => local.id === task.id))]);
       })
       .catch((e) => console.warn('get_queue failed:', e));
@@ -48,7 +53,10 @@ export default function useGeneration(creatorName, modelsByMode) {
     const unsubscribe = AS.onTaskEvent((event, data) => {
       if (isAuxiliary(data)) return;
       if (data?.executorId === myIdRef.current && data.taskId) {
-        if (event === 'miniApp.taskStarted') queue.track(data.taskId);
+        if (event === 'miniApp.taskStarted') {
+          queue.track(data.taskId);
+          notifications.track(data.taskId, data.meta);
+        }
         if (event === 'miniApp.taskFinished' || event === 'miniApp.taskFailed') queue.finishRemote(data.taskId);
       }
       if (event === 'miniApp.taskSnapshot') {
@@ -123,6 +131,7 @@ export default function useGeneration(creatorName, modelsByMode) {
     const myId = myIdRef.current;
     const running = (tasks || []).filter(bt => !isAuxiliary(bt) && bt.executorId === myId && bt.status === 'running');
     queue.snapshot(running.map(bt => bt.taskId));
+    for (const task of running) notifications.track(task.taskId, task.meta);
     setTaskQueue(prev => {
       const byId = new Map(running.map(bt => [bt.taskId, mapBackendTask(bt)]));
       for (const local of prev) {
@@ -146,6 +155,7 @@ export default function useGeneration(creatorName, modelsByMode) {
   }, []);
 
   const failTask = useCallback((id, error, unsaved, result) => {
+    notifications.finish(id, error);
     const remoteId = imgApiTaskId(result) || imgApiTaskId(error);
     updateTask(id, { status: 'failed', error, unsaved, ...(remoteId && { remoteId }) });
     setError(error);
@@ -170,6 +180,7 @@ export default function useGeneration(creatorName, modelsByMode) {
 
     const { error, items } = parseWorkflowResult(data.result);
     if (error) return failTask(data.taskId, error, undefined, data.result);
+    notifications.finish(data.taskId);
     await saveResults(data.taskId, {
       batchId: meta.batchId || data.taskId, submittedAt: meta.submittedAt,
       imageIndex: meta.imageIndex, imageCount: meta.imageCount,
@@ -198,6 +209,7 @@ export default function useGeneration(creatorName, modelsByMode) {
       ratio: formData.ratio || '1:1',
     };
 
+    notifications.track(taskId, meta);
     // 乐观插入（taskStarted 事件回来前先占位）
     const task = { id: taskId, status: 'queued', progress: '排队中', ...meta, formData, resolution: formData.resolution };
     setTaskQueue(prev => previous
@@ -223,6 +235,7 @@ export default function useGeneration(creatorName, modelsByMode) {
       // 白名单拦截等错误没有任务事件。成功结果仅由 taskFinished 落库。
       const { error } = parseWorkflowResult(result);
       if (error) failTask(taskId, error, undefined, result);
+      else notifications.finish(taskId);
     } catch (err) {
       console.error('Generation error:', err);
       const msg = err?.message || err?.toString() || '生成失败，请检查参数后重试';

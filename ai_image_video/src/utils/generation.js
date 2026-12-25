@@ -75,3 +75,42 @@ export async function queryImgApi(id) {
 export function isMissingTask(message) {
   return /(?:任务|记录)\s*(?:ID)?\s*(?:不存在|未找到|已删除)|未找到(?:该|对应)?任务|(?:task|job|record)(?: id)? (?:not found|does not exist)/i.test(message);
 }
+
+// 入队时登记，避免首批完成时遗漏仍在排队的图片。按任务 ID 去重 HTTP 与事件回执。
+export function createTaskNotifications() {
+  const pending = new Map();
+  const groups = new Map();
+
+  function send(title, message) {
+    const host = window.AgentSpaces;
+    if (host?.getUserSetting?.('notification', 'enabled', false)) {
+      host.sendNotifiction?.(title, message)?.catch(() => {});
+    }
+  }
+
+  return {
+    track(id, { group, modeLabel, mode } = {}) {
+      if (!id || pending.has(id)) return;
+      pending.set(id, { group, label: modeLabel || mode || '任务' });
+      if (!group) return;
+      const stats = groups.get(group) || { remaining: 0, success: 0, failed: 0 };
+      stats.remaining++;
+      groups.set(group, stats);
+    },
+    finish(id, error) {
+      const task = pending.get(id);
+      if (!task) return;
+      pending.delete(id);
+      if (!task.group) {
+        send(error ? '生成失败 ❌' : '生成完成 ✅', error ? String(error) : task.label + ' 已完成');
+        return;
+      }
+      const stats = groups.get(task.group);
+      if (error) stats.failed++;
+      else stats.success++;
+      if (--stats.remaining) return;
+      groups.delete(task.group);
+      send('分组任务已结束 · ' + task.group, '成功 ' + stats.success + ' 张，失败 ' + stats.failed + ' 张');
+    },
+  };
+}

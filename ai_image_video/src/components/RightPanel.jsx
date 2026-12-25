@@ -1,5 +1,5 @@
 import { useMemo, useCallback, useRef, useState, useEffect } from 'react';
-import { MODES, RATIO_OPTIONS, parseWorkflowResult } from '../utils/providers';
+import { MODES, RATIO_OPTIONS } from '../utils/providers';
 import useHistory from '../hooks/useHistory';
 import useUI from '../hooks/useUI';
 import GenerationPlaceholder, { useTileAnimation } from './GenerationPlaceholders';
@@ -423,28 +423,6 @@ export default function RightPanel({ modelsByMode, refreshModels, modelError, cr
     }));
     openFn(items, index);
   }, [gallery]);
-
-  // 任务完成/失败时发送桌面通知（仅自己发起的任务 + 通知开关开启时）
-  useEffect(() => {
-    const AS = window.AgentSpaces;
-    if (!AS?.onTaskEvent || !AS?.sendNotifiction || !AS?.getUserSetting) return;
-    const myId = AS.getExecutorId?.() || '';
-    const unsubscribe = AS.onTaskEvent((event, data) => {
-      if (event !== 'miniApp.taskFinished' && event !== 'miniApp.taskFailed') return;
-      if (!data || data.executorId !== myId) return;
-      if (!AS.getUserSetting('notification', 'enabled', false)) return;
-      const failure = event === 'miniApp.taskFinished' ? parseWorkflowResult(data.result).error : data.error || '生成失败';
-      const ok = !failure;
-      const meta = data.meta || {};
-      AS.sendNotifiction(
-        ok ? '生成完成 ✅' : '生成失败 ❌',
-        ok
-          ? `${meta.modeLabel || meta.mode || '任务'} 已完成`
-          : String(failure),
-      ).catch(() => {});
-    });
-    return () => { try { unsubscribe(); } catch {} };
-  }, []);
 
   if (!UI) return null;
 
