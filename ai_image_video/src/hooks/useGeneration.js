@@ -1,7 +1,8 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { buildWorkflowArgs, parseWorkflowResult } from '../utils/providers';
+import { createGenerationQueue, imgApiTaskId, queryImgApi, isMissingTask } from '../utils/generation';
 
-const isUpload = task => task?.meta?.kind === 'publicUpload';
+const isAuxiliary = task => ['publicUpload', 'imgapiQuery'].includes(task?.meta?.kind);
 const newId = () => crypto.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2);
 
 const MODE_LABELS = {
@@ -18,6 +19,8 @@ const MODE_LABELS = {
 export default function useGeneration(creatorName, modelsByMode) {
   const [taskQueue, setTaskQueue] = useState([]); // [{id, status, progress, provider, mode, modeLabel, prompt, executorId, error}]
   const [error, setError] = useState(null);
+  const [queue] = useState(() => createGenerationQueue());
+  const initialQueue = useRef(null);
   const lastSubmittedAt = useRef(0);
   const retrying = useRef(new Set());
   const myIdRef = useRef('');
@@ -31,18 +34,23 @@ export default function useGeneration(creatorName, modelsByMode) {
     myIdRef.current = AS.getExecutorId?.() || '';
 
     // 主动请求当前 running 任务，按 executorId 过滤出自己发起的
-    AS.invokeService('get_queue')
+    initialQueue.current = AS.invokeService('get_queue')
       .then((tasks) => {
         if (!active) return;
         const mine = (Array.isArray(tasks) ? tasks : [])
-          .filter((t) => !isUpload(t) && t.executorId === myIdRef.current)
+          .filter((t) => !isAuxiliary(t) && t.executorId === myIdRef.current)
           .map(mapBackendTask);
+        for (const task of mine) if (task.status === 'running') queue.track(task.id);
         setTaskQueue(prev => [...prev, ...mine.filter(task => !prev.some(local => local.id === task.id))]);
       })
       .catch((e) => console.warn('get_queue failed:', e));
 
     const unsubscribe = AS.onTaskEvent((event, data) => {
-      if (isUpload(data)) return;
+      if (isAuxiliary(data)) return;
+      if (data?.executorId === myIdRef.current && data.taskId) {
+        if (event === 'miniApp.taskStarted') queue.track(data.taskId);
+        if (event === 'miniApp.taskFinished' || event === 'miniApp.taskFailed') queue.finishRemote(data.taskId);
+      }
       if (event === 'miniApp.taskSnapshot') {
         applySnapshot(data?.tasks);
       } else if (event === 'miniApp.taskStarted') {
@@ -56,6 +64,8 @@ export default function useGeneration(creatorName, modelsByMode) {
 
     return () => {
       active = false;
+      initialQueue.current = null;
+      queue.cancelPending();
       unsubscribe();
     };
   }, []);
@@ -97,7 +107,7 @@ export default function useGeneration(creatorName, modelsByMode) {
         ? '正在生成...'
         : t.status === 'completed' ? '已完成' : (t.error || '失败'),
       creatorName: meta.creatorName,
-      model: meta.model,
+      model: meta.model, resolution: meta.resolution,
       count: meta.count || 1,
       ratio: meta.ratio || '1:1',
       provider: meta.provider || '',
@@ -111,12 +121,10 @@ export default function useGeneration(creatorName, modelsByMode) {
   /** snapshot 合并：仅保留自己发起的任务，保留本地失败项和原始参数 */
   const applySnapshot = useCallback((tasks) => {
     const myId = myIdRef.current;
+    const running = (tasks || []).filter(bt => !isAuxiliary(bt) && bt.executorId === myId && bt.status === 'running');
+    queue.snapshot(running.map(bt => bt.taskId));
     setTaskQueue(prev => {
-      const byId = new Map();
-      for (const bt of tasks || []) {
-        if (isUpload(bt) || bt.executorId !== myId || bt.status !== 'running') continue;
-        byId.set(bt.taskId, mapBackendTask(bt));
-      }
+      const byId = new Map(running.map(bt => [bt.taskId, mapBackendTask(bt)]));
       for (const local of prev) {
         const remote = byId.get(local.id);
         byId.set(local.id, remote ? { ...remote, ...local } : local);
@@ -137,8 +145,9 @@ export default function useGeneration(creatorName, modelsByMode) {
     });
   }, []);
 
-  const failTask = useCallback((id, error, unsaved) => {
-    updateTask(id, { status: 'failed', error, unsaved });
+  const failTask = useCallback((id, error, unsaved, result) => {
+    const remoteId = imgApiTaskId(result) || imgApiTaskId(error);
+    updateTask(id, { status: 'failed', error, unsaved, ...(remoteId && { remoteId }) });
     setError(error);
   }, [updateTask]);
 
@@ -160,7 +169,7 @@ export default function useGeneration(creatorName, modelsByMode) {
     const mode = meta.mode;
 
     const { error, items } = parseWorkflowResult(data.result);
-    if (error) return failTask(data.taskId, error);
+    if (error) return failTask(data.taskId, error, undefined, data.result);
     await saveResults(data.taskId, {
       batchId: meta.batchId || data.taskId, submittedAt: meta.submittedAt,
       imageIndex: meta.imageIndex, imageCount: meta.imageCount,
@@ -190,12 +199,15 @@ export default function useGeneration(creatorName, modelsByMode) {
     };
 
     // 乐观插入（taskStarted 事件回来前先占位）
-    const task = { id: taskId, status: 'running', progress: '正在提交...', ...meta, formData };
+    const task = { id: taskId, status: 'queued', progress: '排队中', ...meta, formData, resolution: formData.resolution };
     setTaskQueue(prev => previous
       ? prev.map(item => item.id === previous.id ? task : item)
       : [...prev, task]);
     setError(null);
 
+    await initialQueue.current;
+    if (!initialQueue.current || !(await queue.acquire(taskId))) return;
+    updateTask(taskId, { status: 'running', progress: '正在提交...' });
     try {
       const args = buildWorkflowArgs(modeId, formData, modelsByMode);
       if (modeId === 'image_to_image') {
@@ -210,11 +222,13 @@ export default function useGeneration(creatorName, modelsByMode) {
       );
       // 白名单拦截等错误没有任务事件。成功结果仅由 taskFinished 落库。
       const { error } = parseWorkflowResult(result);
-      if (error) failTask(taskId, error);
+      if (error) failTask(taskId, error, undefined, result);
     } catch (err) {
       console.error('Generation error:', err);
       const msg = err?.message || err?.toString() || '生成失败，请检查参数后重试';
       failTask(taskId, msg);
+    } finally {
+      queue.release(taskId);
     }
   }, [creatorName, failTask, modelsByMode, updateTask]);
 
@@ -236,13 +250,25 @@ export default function useGeneration(creatorName, modelsByMode) {
     ));
   }, [submitOne]);
 
-  const retryTask = useCallback(async (task) => {
+  const retryTask = useCallback(async (task, queryId) => {
+    if (queryId !== undefined && (!queryId?.trim() || task.provider !== 'imgapi' || task.unsaved)) return;
     if (task.status !== 'failed' || retrying.current.has(task.id)) return;
     retrying.current.add(task.id);
     try {
-      if (task.unsaved) {
+      if (queryId) {
         setError(null);
-        updateTask(task.id, { status: 'running', progress: '正在保存...' });
+        updateTask(task.id, { status: 'querying', progress: '正在查询原任务…', lastQueryId: queryId, missing: false });
+        try {
+          const items = await queryImgApi(queryId);
+          const { batchId, submittedAt, imageIndex, imageCount, mode, provider, prompt, title, creatorName, model, ratio, resolution } = task;
+          await saveResults(task.id, { batchId, submittedAt, imageIndex, imageCount, items, mode, provider, prompt, title, creatorName, model, ratio, resolution });
+        } catch (e) {
+          const message = e.message || '查询失败';
+          updateTask(task.id, { status: 'failed', error: message, missing: isMissingTask(message), queried: true });
+        }
+      } else if (task.unsaved) {
+        setError(null);
+        updateTask(task.id, { status: 'saving', progress: '正在保存...' });
         await saveResults(task.id, task.unsaved);
       } else if (task.formData) {
         await submitOne(task.provider, task.mode, task.formData, task.submissionId, task.imageIndex, task.imageCount, task);

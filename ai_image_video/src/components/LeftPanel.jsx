@@ -318,6 +318,8 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
 
   const runningTasks = taskQueue.filter(t => t.status === 'running');
   const runningCount = runningTasks.length;
+  const queuedCount = taskQueue.filter(t => t.status === 'queued').length;
+  const queueLabel = runningCount + ' 张进行中 · ' + queuedCount + ' 张排队';
   const maxImageFiles = 4;
   const canBatchGenerate = !submittingUpload && !filesUploading && !hasUploadError && provider && (
     mode === 'text_to_image' || imageFiles.length > 0
@@ -455,19 +457,19 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
           {submittingUpload || filesUploading ? '文件上传中...' : `✨ 生成${MODES.find((m) => m.id === mode)?.label || ''}`}
         </Button>
 
-        {runningCount > 0 && (
+        {runningCount + queuedCount > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" style={styles.queueButton} title={`${runningCount} 个任务进行中`}>
+              <button type="button" style={styles.queueButton} title={queueLabel}>
                 <Loader style={styles.queueLoader} />
-                <span style={styles.queueBadge}>{runningCount}</span>
+                <span style={styles.queueBadge}>{runningCount + queuedCount}</span>
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" style={{ width: '280px', maxHeight: '320px' }}>
               <DropdownMenuGroup>
                 <DropdownMenuLabel style={styles.queueLabel}>
                   <span>任务队列</span>
-                  <Badge variant="secondary" style={{ fontSize: '11px' }}>{runningCount} 个进行中</Badge>
+                  <Badge variant="secondary" style={{ fontSize: '11px' }}>{queueLabel}</Badge>
                 </DropdownMenuLabel>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 const VERTEX_SHADER = `
 attribute vec2 a_position;
@@ -183,14 +183,39 @@ function TileCanvas({ ratio }) {
 
 function FailedTile({ task, retryTask, dismissTask }) {
   const canRetry = task.unsaved || task.formData;
-  const label = task.unsaved ? '保存失败' : '生成失败';
+  const canQuery = task.provider === 'imgapi' && !task.unsaved;
+  const [manualId, setManualId] = useState(task.lastQueryId || '');
+  const [confirming, setConfirming] = useState(task.missing && !task.unsaved);
+  useEffect(() => {
+    if (task.missing && !task.unsaved) setConfirming(true);
+  }, [task.missing, task.unsaved]);
+  const queryId = task.remoteId || manualId.trim();
+  const label = task.unsaved ? '保存失败' : task.missing ? '任务不存在' : task.queried ? task.error : '生成失败';
   return (
     <div style={styles.failure} title={task.error}>
-      <button type="button" disabled={!canRetry} onClick={() => retryTask(task)} style={styles.retry}>
-        <span style={{ fontSize: 12, opacity: 0.75 }}>{label}</span>
-        <strong>{!canRetry ? '请重新提交' : task.unsaved ? '重试保存' : '点击重试'}</strong>
-        {canRetry && !task.unsaved && task.count > 1 && <span>整组 {task.count} 张</span>}
-      </button>
+      <span style={{ fontSize: 12, opacity: 0.85, overflowWrap: 'anywhere' }}>{label}</span>
+      {confirming && canRetry ? (
+        <>
+          <strong>是否重新生成？可能再次计费</strong>
+          <div>
+            <button type="button" style={styles.retry} onClick={() => setConfirming(false)}>取消</button>
+            <button type="button" style={styles.retry} onClick={() => retryTask(task)}>确认重新生成</button>
+          </div>
+        </>
+      ) : (
+        <>
+          {canQuery && !task.remoteId && <input aria-label="ImgAPI 任务 ID" placeholder="请填入原 ImgAPI 任务 ID"
+            value={manualId} onChange={e => setManualId(e.target.value)} style={{ width: '90%', padding: 4 }} />}
+          <div>
+            {canQuery && <button type="button" disabled={!queryId} style={styles.retry}
+              onClick={() => retryTask(task, queryId)}>重新查询</button>}
+            <button type="button" disabled={!canRetry} style={styles.retry}
+              onClick={() => canQuery ? setConfirming(true) : retryTask(task)}>
+              {!canRetry ? '请重新提交' : task.unsaved ? '重试保存' : canQuery ? '重新生成' : '点击重试'}
+            </button>
+          </div>
+        </>
+      )}
       <button type="button" aria-label="移除失败任务" onClick={() => dismissTask(task.id)} style={styles.close}>×</button>
     </div>
   );
@@ -199,12 +224,13 @@ function FailedTile({ task, retryTask, dismissTask }) {
 const styles = {
   failure: {
     position: 'absolute', inset: 0, background: 'rgba(220, 38, 38, 0.06)',
+    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'safe center',
+    overflowY: 'auto', textAlign: 'center', gap: 5, padding: '10px 18px', fontSize: 13,
     border: '1px solid rgba(220, 38, 38, 0.2)', borderRadius: 8,
   },
   retry: {
-    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-    width: '100%', height: '100%', gap: 4, cursor: 'pointer', fontSize: 13,
-    background: 'transparent', border: 0, color: 'inherit',
+    margin: 3, padding: '4px 8px', cursor: 'pointer', fontSize: 13,
+    border: '1px solid #8886', borderRadius: 6, color: 'inherit',
   },
   close: {
     position: 'absolute', top: 2, right: 2, width: 28, height: 28, fontSize: 18,
@@ -219,6 +245,9 @@ export function useTileAnimation(grid, running) {
 }
 
 export default function GenerationPlaceholder({ task, Skeleton, retryTask, dismissTask }) {
+  if (['queued', 'querying', 'saving'].includes(task.status)) {
+    return <div role="status" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: '#8881', fontSize: 13 }}>{task.progress}</div>;
+  }
   if (task.status === 'failed') {
     return <FailedTile task={task} retryTask={retryTask} dismissTask={dismissTask} />;
   }

@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "80c693a01c98a823e640fe3cbbe48182",
-  "updatedAt": "2026-12-25T08:39:23.929Z",
+  "md5": "b9dfb96afbadd6d7f44a95a892a97afa",
+  "updatedAt": "2026-12-25T08:48:39.968Z",
   "files": [
     {
       "path": "agents.json",
@@ -26,7 +26,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "624cf18e4bbe2024983f496fb261b00b"
+      "md5": "2bd159e8e72490f3ecb78943387a8cbd"
     },
     {
       "path": "icon.png",
@@ -34,11 +34,11 @@
     },
     {
       "path": "manifest.json",
-      "md5": "cefc91f7ca2bf4b046d1c725019af9b4"
+      "md5": "e7f066624507a2fa5d8c8a55a296d8db"
     },
     {
       "path": "README.md",
-      "md5": "a530606c32a2e3e7f445d8d9b5221395"
+      "md5": "04de18886751100f299cb125b0c98480"
     },
     {
       "path": "src/api.js",
@@ -58,11 +58,11 @@
     },
     {
       "path": "src/components/GenerationPlaceholders.jsx",
-      "md5": "571b55a687119d3c66e54f21c3c94385"
+      "md5": "22e3f9b2ea71cce7dfeb9ca82786a5e5"
     },
     {
       "path": "src/components/LeftPanel.jsx",
-      "md5": "bb3028d7094228bc68e8f04663b00ff1"
+      "md5": "c3739d586d06486ca9e7b9d8b3dade24"
     },
     {
       "path": "src/components/RightPanel.jsx",
@@ -74,7 +74,7 @@
     },
     {
       "path": "src/hooks/useGeneration.js",
-      "md5": "56d65d7bb5a8e132a10e7d44ef7607f3"
+      "md5": "8d6a3aef02e1746b348bb509ee26c890"
     },
     {
       "path": "src/hooks/useHistory.js",
@@ -107,6 +107,10 @@
     {
       "path": "src/utils/clipboard.js",
       "md5": "5045be8e0d049a9f2e89b08b77bd552a"
+    },
+    {
+      "path": "src/utils/generation.js",
+      "md5": "9a40e6c3ec827a68a477986cfd7a67d8"
     },
     {
       "path": "src/utils/providers.js",

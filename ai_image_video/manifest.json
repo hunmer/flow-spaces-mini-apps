@@ -8,7 +8,7 @@
     "创作"
   ],
   "pagedConfigs": ["generation-history.json", "billing-archive.json"],
-  "enabledPlugins": ["@flow-spaces/builtin"],
+  "enabledPlugins": ["@flow-spaces/builtin", "workflow.imgapi"],
   "enabledWorkflows": [
     "c6730a9e-4ca1-43c7-a46d-121c7b55df7d",
     "d88dcb7c-7f5f-47c8-962c-89217a2c0ad6",
