@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "264c538c2ea07c02ee63c4b2f47b169e",
-  "updatedAt": "2026-12-25T08:18:58.145Z",
+  "md5": "80c693a01c98a823e640fe3cbbe48182",
+  "updatedAt": "2026-12-25T08:39:23.929Z",
   "files": [
     {
       "path": "agents.json",
@@ -26,7 +26,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "ec7510e9a9102f5f0fb6c8197dee7fe2"
+      "md5": "624cf18e4bbe2024983f496fb261b00b"
     },
     {
       "path": "icon.png",
@@ -38,7 +38,7 @@
     },
     {
       "path": "README.md",
-      "md5": "6b6479270dfbaad1762962c913f27dc3"
+      "md5": "a530606c32a2e3e7f445d8d9b5221395"
     },
     {
       "path": "src/api.js",
@@ -106,7 +106,7 @@
     },
     {
       "path": "src/utils/clipboard.js",
-      "md5": "b86eede3ca2b8a048be808869e8e3b1e"
+      "md5": "5045be8e0d049a9f2e89b08b77bd552a"
     },
     {
       "path": "src/utils/providers.js",

@@ -42,6 +42,11 @@ export function configureEntry(entry, mode, available) {
   };
 }
 
+function assetModel(prompt) {
+  if (/(人物|角色)(三视图|设定图)/.test(prompt)) return 'imgapi+nano-banana-3';
+  if (/空镜场景|场景设定图/.test(prompt)) return 'imgapi+gpt-image-2.6';
+}
+
 export function parseImport(text, defaults) {
   const { mode: currentMode, model, ratio, modelsByMode } = defaults;
   const raw = text.trim();
@@ -79,7 +84,7 @@ export function parseImport(text, defaults) {
     const mode = entry.mode = names.length ? 'image_to_image' : matched.id;
     const visibleModels = modelsByMode?.[mode] ?? defaults.visibleModels;
     const models = getModelOptions(visibleModels);
-    const fallback = visibleModels.includes(model) ? model : visibleModels[0];
+    const fallback = [assetModel(entry.prompt), model].find(id => visibleModels.includes(id)) ?? visibleModels[0];
     const selected = row.provider && !row.model
       ? models.find(m => m.provider === row.provider && visibleModels.includes(m.value))
       : models.find(m => m.value === resolveModel(visibleModels, row.model ?? fallback));
