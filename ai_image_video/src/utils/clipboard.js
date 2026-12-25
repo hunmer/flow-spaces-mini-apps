@@ -1,4 +1,4 @@
-import { getModelOptions, resolveModel, ratiosFor, resolutionsFor, normalizeResolution } from './providers.js';
+import { MODES, getModelOptions, resolveModel, ratiosFor, resolutionsFor, normalizeResolution } from './providers.js';
 
 export async function readClipboardText() {
   const desktop = window.electronAPI;
@@ -27,7 +27,23 @@ export function looksLikeJson(text) {
   return /^\s*(?:\{|\[\s*(?:[{"\]]|$)|```json\s)/i.test(text);
 }
 
-export function parseImport(text, { mode, model, ratio, visibleModels }) {
+export function referenceNames(prompt) {
+  return [...new Set(Array.from(prompt.matchAll(/\{([^{}\r\n]*)\}/g), m => m[1].trim()))];
+}
+
+export function configureEntry(entry, mode, available) {
+  const model = available.includes(entry.model) ? entry.model : available[0] || '';
+  const provider = model.split('+')[0];
+  const pick = (options, value) => options.find(o => o.value === value)?.value || options[0].value;
+  return {
+    ...entry, mode, model, provider,
+    ratio: pick(ratiosFor(provider, mode), entry.ratio),
+    resolution: pick(resolutionsFor(model), entry.resolution),
+  };
+}
+
+export function parseImport(text, defaults) {
+  const { mode: currentMode, model, ratio, modelsByMode } = defaults;
   const raw = text.trim();
   if (!raw) throw new Error('请先粘贴提示词或 JSON');
   const fenced = raw.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
@@ -48,17 +64,25 @@ export function parseImport(text, { mode, model, ratio, visibleModels }) {
   }
   const rows = Array.isArray(data) ? data : data.items ?? data.prompts ?? [data];
   if (!Array.isArray(rows) || !rows.length) throw new Error('JSON 中没有可导入的提示词');
-  const models = getModelOptions(visibleModels);
   const entries = rows.map((row, index) => {
     const fail = message => { throw new Error('第 ' + (index + 1) + ' 条：' + message); };
     if (typeof row === 'string') row = { prompt: row };
     if (typeof row?.prompt !== 'string' || !row.prompt.trim()) fail('缺少非空的 prompt');
     const entry = { prompt: row.prompt.trim(), title: row.title ?? '' };
     if (typeof entry.title !== 'string') fail('title 必须是文本');
-    if (row.mode != null && row.mode !== mode) fail('请切换到对应的创作模式后导入');
+    const names = referenceNames(entry.prompt);
+    if (names.includes('')) fail('请在 {} 中填写参考图名称');
+    if (names.length > 4) fail('每条最多支持 4 张参考图');
+    const requestedMode = row.mode ?? currentMode;
+    const matched = MODES.find(m => m.id === requestedMode || m.label === requestedMode);
+    if (!matched) fail('mode 应为 text_to_image 或 image_to_image');
+    const mode = entry.mode = names.length ? 'image_to_image' : matched.id;
+    const visibleModels = modelsByMode?.[mode] ?? defaults.visibleModels;
+    const models = getModelOptions(visibleModels);
+    const fallback = visibleModels.includes(model) ? model : visibleModels[0];
     const selected = row.provider && !row.model
       ? models.find(m => m.provider === row.provider && visibleModels.includes(m.value))
-      : models.find(m => m.value === resolveModel(visibleModels, row.model ?? model));
+      : models.find(m => m.value === resolveModel(visibleModels, row.model ?? fallback));
     if (!selected || !visibleModels.includes(selected.value)) fail('模型不可用，请检查模型名称或在设置中开启');
     entry.model = selected.value;
     entry.provider = selected.provider;
@@ -82,7 +106,9 @@ export function parseImport(text, { mode, model, ratio, visibleModels }) {
       entry.resolution = normalizeResolution(row.resolution);
       if (!resolutionsFor(entry.model).some(o => o.value === entry.resolution)) fail('该模型不支持此分辨率');
     }
-    return entry;
+    return configureEntry({
+      ...entry, n: entry.n ?? defaults.n ?? 1, resolution: entry.resolution ?? defaults.resolution,
+    }, mode, visibleModels);
   });
   return { structured: true, entries };
 }

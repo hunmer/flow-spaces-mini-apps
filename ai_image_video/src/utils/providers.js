@@ -99,6 +99,7 @@ export function buildWorkflowArgs(mode, form, modes) {
   };
   if (mode === 'image_to_image') {
     input.images = (form.imageUrls || []).map((url, i) => form.imagePaths?.[i] || url);
+    if (!input.images.length || input.images.some(image => !image)) throw new Error('请补齐参考图');
   }
   return { workflow_id, input, max_wait_ms: 600000, fault_tolerance: 'stop' };
 }

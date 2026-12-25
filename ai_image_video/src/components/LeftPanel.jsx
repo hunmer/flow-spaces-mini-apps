@@ -47,11 +47,6 @@ async function resolveFileUrl(item) {
   return fileToDataUrl(file);
 }
 
-async function resolveFilePath(item) {
-  const file = await resolveFile(item);
-  return getLocalPath(file);
-}
-
 function applyUploadedFile(file, uploaded) {
   Object.assign(file, {
     uploadedPath: uploaded.path,
@@ -141,13 +136,16 @@ export default function LeftPanel({ preset, onReady, modelsByMode, visibleModels
   }, [preset, switchMode]);
 
   // 两个组件各自保留表单、上传和导入状态，只渲染当前模式。
+  const available = Object.fromEntries(MODES.map(({ id }) => [
+    id, visibleModels.filter(value => modelsByMode[id].includes(value)),
+  ]));
   return MODES.map(({ id }) => (
     <ModeForm key={id} {...props} mode={id} active={mode === id} forms={forms} switchMode={switchMode}
-      visibleModels={visibleModels.filter(value => modelsByMode[id].includes(value))} />
+      modelsByMode={available} visibleModels={available[id]} />
   ));
 }
 
-function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, error, visibleModels }) {
+function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, error, modelsByMode, visibleModels }) {
   const UI = useUI();
   const [initial] = useState(() => readInitialForm(visibleModels, mode));
   const [title, setTitle] = useState(initial.title);
@@ -191,6 +189,12 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
   useEffect(() => {
     forms.current[mode] = {
       applyFormPatch,
+      applyImport(entry) {
+        setTitle(entry.title || '');
+        applyFormPatch(entry);
+        if (entry.files) setImageFiles(entry.files);
+        setSubmitError('');
+      },
       submit: () => submitRef.current(),
       useAsSource(source) {
         applyFormPatch({
@@ -215,19 +219,25 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
     DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuGroup,
   } = UI;
 
-  /** 按当前表单参数提交若干条提示词（每条各一个生成任务；剪贴板批量导入复用） */
+  /** 导入任务可逐条覆盖当前表单的模式、参数和参考图。 */
   const submitPrompts = async (prompts) => {
-    if (!provider || !prompts.length) return;
+    if (submittingUpload || !prompts.length) return;
 
     setSubmittingUpload(true);
     setSubmitError('');
     try {
-      const imageUrls = await Promise.all(imageFiles.map(resolveFileUrl));
-      const imagePaths = await Promise.all(imageFiles.map(resolveFilePath));
-
+      // 全部参考图就绪后才提交第一条，避免上传失败导致部分任务重复提交。
+      const tasks = [];
       for (const entry of prompts) {
-        const { provider: targetProvider = provider, ...fields } = entry;
-        onGenerate(targetProvider, mode, {
+        const { provider: targetProvider = provider, mode: targetMode = mode, files = imageFiles, ...fields } = entry;
+        if (!targetProvider) throw new Error('请选择模型');
+        const images = targetMode === 'image_to_image' ? files : [];
+        const imageUrls = await Promise.all(images.map(resolveFileUrl));
+        const imagePaths = images.map(item => getLocalPath(item.file));
+        if (targetMode === 'image_to_image' && (!imageUrls.length || imageUrls.some(url => !url))) {
+          throw new Error('请补齐参考图');
+        }
+        tasks.push([targetProvider, targetMode, {
           negativePrompt: negativePrompt.trim(),
           imageUrls,
           imagePath: imagePaths[0] || '',
@@ -237,8 +247,10 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
           resolution: selectedResolution,
           n,
           ...fields,
-        });
+        }]);
       }
+      for (const task of tasks) onGenerate(...task);
+      setImportDraft(null);
     } catch (err) {
       const message = err?.message || String(err || '文件上传失败');
       setSubmitError(message);
@@ -250,16 +262,17 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
   const handleGenerate = () => submitPrompts([{ title, prompt: prompt.trim() }]);
 
   const applyImport = (entry) => {
-    setTitle(entry.title || '');
-    applyFormPatch(entry);
+    switchMode(entry.mode || mode);
+    forms.current[entry.mode || mode].applyImport(entry);
     setImportDraft(null);
     setSubmitError('');
   };
 
   const importText = (text) => {
+    setSubmitError('');
     try {
-      const parsed = parseImport(text, { mode, model, ratio, visibleModels });
-      if (parsed.entries.length === 1) applyImport(parsed.entries[0]);
+      const parsed = parseImport(text, { mode, model, ratio, resolution: selectedResolution, n, modelsByMode });
+      if (!parsed.structured && parsed.entries.length === 1) applyImport(parsed.entries[0]);
       else setImportDraft(parsed);
     } catch (error) {
       setImportDraft({ text, error: error.message });
@@ -494,14 +507,16 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
       {importDraft && (
         <ClipboardImportDialog
           draft={importDraft}
-          batchDisabled={!canBatchGenerate}
+          modelsByMode={modelsByMode}
+          initialFiles={imageFiles}
+          accept={IMAGE_ACCEPT}
+          busy={submittingUpload}
+          submitError={submitError}
+          batchDisabled={!importDraft.structured && !canBatchGenerate}
           onClose={() => setImportDraft(null)}
           onParse={importText}
           onApply={applyImport}
-          onBatch={(entries) => {
-            setImportDraft(null);
-            submitPrompts(entries);
-          }}
+          onBatch={submitPrompts}
         />
       )}
     </div>
