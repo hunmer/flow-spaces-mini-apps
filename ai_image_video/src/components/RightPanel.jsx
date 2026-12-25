@@ -144,7 +144,11 @@ async function downloadImages(ids, progress) {
     }
     if (files.length !== ids.length) throw new Error('部分图片已被移除，请重新选择');
     progress('打包中…');
-    await window.AgentSpaces.downloadZip(files, '生成图片.zip');
+    const now = new Date();
+    const pad = value => String(value).padStart(2, '0');
+    const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(pad).join('');
+    const time = [now.getHours(), now.getMinutes(), now.getSeconds()].map(pad).join('');
+    await window.AgentSpaces.downloadZip(files, '生成图片_' + date + '_' + time + '.zip');
   } finally {
     files.forEach(file => URL.revokeObjectURL(file.url));
   }
