@@ -93,6 +93,7 @@ function readInitialForm(visibleModels, mode) {
     : [];
   return {
     mode, model, images,
+    group: form.group || '',
     title: form.title || '',
     prompt: form.prompt || '',
     negativePrompt: form.negativePrompt || '',
@@ -148,6 +149,7 @@ export default function LeftPanel({ preset, onReady, modelsByMode, visibleModels
 function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, error, modelsByMode, visibleModels }) {
   const UI = useUI();
   const [initial] = useState(() => readInitialForm(visibleModels, mode));
+  const [group, setGroup] = useState(initial.group);
   const [title, setTitle] = useState(initial.title);
   const [prompt, setPrompt] = useState(initial.prompt);
   const [negativePrompt, setNegativePrompt] = useState(initial.negativePrompt);
@@ -190,6 +192,7 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
     forms.current[mode] = {
       applyFormPatch,
       applyImport(entry) {
+        setGroup(entry.group || '');
         setTitle(entry.title || '');
         applyFormPatch(entry);
         if (entry.files) setImageFiles(entry.files);
@@ -200,6 +203,7 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
         applyFormPatch({
           model: source.model, ratio: source.ratio, prompt: source.prompt,
         });
+        setGroup(source.group || '');
         setTitle(source.title || '');
         if (mode === 'image_to_image' && source.type === 'image') {
           setImageFiles(makeRemoteFile(source.url, '来源图片'));
@@ -238,6 +242,7 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
           throw new Error('请补齐参考图');
         }
         tasks.push([targetProvider, targetMode, {
+          group,
           negativePrompt: negativePrompt.trim(),
           imageUrls,
           imagePath: imagePaths[0] || '',
@@ -383,6 +388,12 @@ function ModeForm({ mode, active, forms, switchMode, onGenerate, taskQueue, erro
                 📋 剪贴板导入
               </button>
             </div>
+            {group && (
+              <div style={styles.promptLabelRow}>
+                <Badge variant="secondary">{group}</Badge>
+                <button type="button" style={styles.clipboardBtn} onClick={() => setGroup('')}>移除分组</button>
+              </div>
+            )}
             {title && (
               <div style={styles.promptLabelRow}>
                 <span style={styles.fieldLabel}>{title}</span>

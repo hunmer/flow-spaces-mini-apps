@@ -76,6 +76,7 @@ export default function App() {
                 type: data.source.type,
                 url: data.source.url,
                 title: data.source.title,
+                group: data.source.group,
                 prompt: data.source.prompt || '',
                 provider: data.source.provider,
                 model: data.source.model,

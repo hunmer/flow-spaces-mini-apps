@@ -11,6 +11,7 @@ const sheet = `人物三视图设定图，竖版 9:16，纯浅灰色背景，两
 
 export const characterSheetInstruction = `请根据我提供的剧本、图片、视频或人物描述，为指定人物生成人物三视图的绘图提示词。未指定时提取主要出镜人物，合并同一人的不同称呼。若尚无素材，请先向我索取。
 每人一个对象，即使只有一人也输出 JSON 数组。把 title 改为角色名，用中文替换 <角色描述>，写明年龄段、身份、体型、五官气质、发型、服装款式与颜色、鞋履及配饰。每条 prompt 都要完整保留其余模板，不能省略或引用其他条目。
+每条必填 group，使用用户指定的分组名，未指定时用作品名或根据素材概括简短项目名。同一项目的人物与场景使用完全相同的组名，不要增加外层分组对象。
 每条必填 mode。默认文生图 text_to_image。需要参考原图时用图生图 image_to_image，在 prompt 对应位置写 {林晚肖像} 等具体参考图名称，同一张图始终同名，每条最多 4 张。角色描述必须替换成具体文字，只有待上传的图片名保留花括号。
 保持 ratio、resolution、n 不变。仅输出合法 JSON，字符串内换行和引号须转义，不要代码围栏或解释。
-${JSON.stringify([{ title: '角色名', mode: 'text_to_image', prompt: sheet, ratio: '9:16', resolution: '1k', n: 1 }], null, 2)}`;
+${JSON.stringify([{ title: '角色名', group: '项目名', mode: 'text_to_image', prompt: sheet, ratio: '9:16', resolution: '1k', n: 1 }], null, 2)}`;

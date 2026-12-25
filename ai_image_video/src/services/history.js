@@ -1,6 +1,6 @@
 // 历史正文只在服务端读取，客户端收到变更标记后重新查询。
 const HISTORY_PATH = 'generation-history.json';
-const KEYS = ['creatorName', 'ratio', 'model', 'date'];
+const KEYS = ['creatorName', 'group', 'ratio', 'model', 'date'];
 
 function readHistory(ctx) {
   const rows = ctx.readConfig(HISTORY_PATH);
@@ -143,8 +143,8 @@ export default {
   },
 
   // 追加生成结果（按 url 去重）
-  // payload: { items: [{type, url}], mode, provider, prompt, title, creatorName, model, ratio, resolution, batchId, submittedAt }
-  add_results: ({ items, mode, provider, prompt, title, creatorName, model, ratio, resolution, batchId, submittedAt, imageIndex, imageCount }, ctx) => {
+  // payload: { items: [{type, url}], mode, provider, prompt, title, group, creatorName, model, ratio, resolution, batchId, submittedAt }
+  add_results: ({ items, mode, provider, prompt, title, group, creatorName, model, ratio, resolution, batchId, submittedAt, imageIndex, imageCount }, ctx) => {
     ctx.updateConfig(HISTORY_PATH, (prev) => {
       const list = Array.isArray(prev) ? prev : [];
       const existing = new Set(list.map((r) => r.url));
@@ -171,6 +171,7 @@ export default {
           ...(item.type !== 'video' && { resolution, costCents: price(model, resolution) }),
           prompt,
           ...(title && { title }),
+          group: typeof group === 'string' ? group.trim() : '',
           createdAt: new Date().toLocaleString('zh-CN'),
         }));
       return fresh.length ? [...fresh, ...list] : list;

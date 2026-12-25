@@ -75,6 +75,8 @@ export function parseImport(text, defaults) {
     if (typeof row?.prompt !== 'string' || !row.prompt.trim()) fail('缺少非空的 prompt');
     const entry = { prompt: row.prompt.trim(), title: row.title ?? '' };
     if (typeof entry.title !== 'string') fail('title 必须是文本');
+    if (row.group != null && typeof row.group !== 'string') fail('group 必须是文本');
+    entry.group = row.group?.trim() || '';
     const names = referenceNames(entry.prompt);
     if (names.includes('')) fail('请在 {} 中填写参考图名称');
     if (names.length > 4) fail('每条最多支持 4 张参考图');

@@ -74,6 +74,7 @@ export default function ClipboardImportDialog({ draft, modelsByMode, initialFile
                     <input type="checkbox" checked={!excluded.has(original)} onChange={() => toggleEntry(original)} />
                     <span style={styles.details}>
                       <strong>#{index + 1} {entry.title}</strong>
+                      {entry.group && <span style={styles.hint}>分组 · {entry.group}</span>}
                       <span style={styles.prompt}>{entry.prompt}</span>
                     </span>
                   </label>
@@ -108,7 +109,7 @@ export default function ClipboardImportDialog({ draft, modelsByMode, initialFile
           <>
             <p style={styles.hint}>请在下方粘贴文本或 JSON，支持多行、单个对象和数组。</p>
             <Textarea autoFocus aria-label="粘贴内容" rows={6} value={input}
-              placeholder={'{"mode":"text_to_image","title":"日落","prompt":"海边日落","ratio":"16:9"}'}
+              placeholder={'{"mode":"text_to_image","title":"日落","group":"海边","prompt":"海边日落","ratio":"16:9"}'}
               onChange={e => setInput(e.target.value)} />
             {error && <div role="alert" style={{ fontSize: 13 }}>{error}</div>}
           </>

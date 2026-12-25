@@ -53,6 +53,7 @@ export default {
         model: item.model,
         ratio: item.ratio,
         title: item.title,
+        group: item.group || '',
         prompt: item.prompt,
         createdAt: item.createdAt,
       })),
@@ -159,7 +160,7 @@ export default {
       if (!found) {
         return { ok: false, message: `未找到 id=${sourceId} 的历史结果` };
       }
-      resolved = { type: found.type, url: found.url, title: found.title, model: found.model, ratio: found.ratio, prompt: found.prompt || '', provider: found.provider };
+      resolved = { type: found.type, url: found.url, title: found.title, group: found.group, model: found.model, ratio: found.ratio, prompt: found.prompt || '', provider: found.provider };
     }
 
     if (!resolved) {

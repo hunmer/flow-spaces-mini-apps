@@ -98,7 +98,7 @@ export default function useGeneration(creatorName, modelsByMode) {
       id: t.taskId,
       batchId: meta.batchId || t.taskId,
       submittedAt: meta.submittedAt || t.startedAt,
-      title: meta.title,
+      title: meta.title, group: meta.group,
       imageIndex: meta.imageIndex, imageCount: meta.imageCount,
       submissionId: meta.submissionId,
       formData: saved?.taskId === (meta.submissionId || t.taskId) ? saved.formData : undefined,
@@ -173,7 +173,7 @@ export default function useGeneration(creatorName, modelsByMode) {
     await saveResults(data.taskId, {
       batchId: meta.batchId || data.taskId, submittedAt: meta.submittedAt,
       imageIndex: meta.imageIndex, imageCount: meta.imageCount,
-      items, mode, provider: meta.provider, prompt: meta.prompt, title: meta.title,
+      items, mode, provider: meta.provider, prompt: meta.prompt, title: meta.title, group: meta.group,
       creatorName: meta.creatorName, model: meta.model, ratio: meta.ratio, resolution: meta.resolution,
     });
   }, [failTask, saveResults]);
@@ -193,7 +193,7 @@ export default function useGeneration(creatorName, modelsByMode) {
     const meta = {
       batchId: previous?.batchId || taskId, submittedAt,
       mode: modeId, provider: providerId, modeLabel, prompt: formData.prompt || '', title: formData.title || '',
-      creatorName, model: formData.model,
+      group: formData.group || '', creatorName, model: formData.model,
       count: 1, submissionId, imageIndex, imageCount,
       ratio: formData.ratio || '1:1',
     };
@@ -260,8 +260,8 @@ export default function useGeneration(creatorName, modelsByMode) {
         updateTask(task.id, { status: 'querying', progress: '正在查询原任务…', lastQueryId: queryId, missing: false });
         try {
           const items = await queryImgApi(queryId);
-          const { batchId, submittedAt, imageIndex, imageCount, mode, provider, prompt, title, creatorName, model, ratio, resolution } = task;
-          await saveResults(task.id, { batchId, submittedAt, imageIndex, imageCount, items, mode, provider, prompt, title, creatorName, model, ratio, resolution });
+          const { batchId, submittedAt, imageIndex, imageCount, mode, provider, prompt, title, group, creatorName, model, ratio, resolution } = task;
+          await saveResults(task.id, { batchId, submittedAt, imageIndex, imageCount, items, mode, provider, prompt, title, group, creatorName, model, ratio, resolution });
         } catch (e) {
           const message = e.message || '查询失败';
           updateTask(task.id, { status: 'failed', error: message, missing: isMissingTask(message), queried: true });

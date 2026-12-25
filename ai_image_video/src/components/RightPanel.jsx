@@ -11,6 +11,7 @@ const COLUMN_GAP = 12;
 
 const FILTERS = [
   ['creatorName', '创作者'],
+  ['group', '分组'],
   ['ratio', '比例'],
   ['model', '模型'],
   ['date', '日期'],
@@ -29,7 +30,7 @@ function imageRatio(width, height) {
 }
 
 function filterLabel(key, value) {
-  if (!value) return '未记录';
+  if (!value) return key === 'group' ? '未分组' : '未记录';
   return value;
 }
 
@@ -201,7 +202,7 @@ function useSelection(filters, ratios) {
 /** 单个媒体卡片（懒加载：进入视口后才挂载真实资源，避免一次性请求全部图片/视频） */
 function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDelete, retryTask, dismissTask, selection, UI }) {
   const {
-    Card, CardContent, Skeleton,
+    Card, CardContent, Skeleton, Badge,
     DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
     DropdownMenuItem, DropdownMenuSeparator,
   } = UI;
@@ -296,6 +297,9 @@ function MediaCard({ item, index, onImageSize, onMediaClick, onUseAsSource, onDe
           </div>}
         </div>
         <div style={styles.metadata} title={item.createdAt}>
+          {item.group && <Badge variant="secondary" title={item.group} style={{ maxWidth: '100%', fontSize: 11 }}>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.group}</span>
+          </Badge>}
           <span style={styles.creator}>{item.creatorName || '未记录'}</span>
           <span>{[filterLabel('model', item.model), item.ratio, item.date].filter(Boolean).join(' · ')}</span>
         </div>
@@ -391,16 +395,17 @@ export default function RightPanel({ modelsByMode, refreshModels, modelError, cr
     const urls = new Set(gallery.map(item => item.url));
     const slots = taskQueue.flatMap(task => {
       if (filters.creatorName != null && (task.creatorName || '') !== filters.creatorName) return [];
+      if (filters.group != null && (task.group || '') !== filters.group) return [];
       const batchId = task.batchId || task.id;
       if (batches.has(batchId) || task.outputUrls?.some(url => urls.has(url))) return [];
       return Array.from({ length: task.count || 1 }, (_, index) => ({
         id: batchId + '-' + index, task, submittedAt: task.submittedAt,
-        title: task.title, prompt: task.prompt, creatorName: task.creatorName,
+        title: task.title, group: task.group, prompt: task.prompt, creatorName: task.creatorName,
         model: task.model, ratio: task.ratio,
       }));
     });
     return [...slots, ...gallery].sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
-  }, [taskQueue, gallery, filters.creatorName]);
+  }, [taskQueue, gallery, filters.creatorName, filters.group]);
   const hasContent = total > 0 || tiles.length > 0 || filtering || loading || !!error;
 
   const [settingsOpen, setSettingsOpen] = useState(false);
