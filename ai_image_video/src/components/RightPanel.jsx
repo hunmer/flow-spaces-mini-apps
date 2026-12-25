@@ -372,7 +372,7 @@ export default function RightPanel({ modelsByMode, refreshModels, modelError, cr
   const containerRef = useRef(null);
   const colCount = useColumnCount(containerRef);
   const { gallery, total, matched, options, filters, setFilters, ratios, rememberRatio,
-    scroll, end, more, loading, error, retry } = useHistory();
+    scroll, end, more, loading, error, retry } = useHistory(creatorName);
   const selection = useSelection(filters, ratios);
   const { selected, busy, confirming, setConfirming } = selection;
   const changeFilters = next => {
@@ -386,6 +386,7 @@ export default function RightPanel({ modelsByMode, refreshModels, modelError, cr
     const batches = new Set(gallery.map(item => item.batchId));
     const urls = new Set(gallery.map(item => item.url));
     const slots = taskQueue.flatMap(task => {
+      if (filters.creatorName != null && (task.creatorName || '') !== filters.creatorName) return [];
       const batchId = task.batchId || task.id;
       if (batches.has(batchId) || task.outputUrls?.some(url => urls.has(url))) return [];
       return Array.from({ length: task.count || 1 }, (_, index) => ({
@@ -395,7 +396,7 @@ export default function RightPanel({ modelsByMode, refreshModels, modelError, cr
       }));
     });
     return [...slots, ...gallery].sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
-  }, [taskQueue, gallery]);
+  }, [taskQueue, gallery, filters.creatorName]);
   const hasContent = total > 0 || tiles.length > 0 || filtering || loading || !!error;
 
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -520,7 +521,10 @@ export default function RightPanel({ modelsByMode, refreshModels, modelError, cr
 
       <SettingsDialog modelsByMode={modelsByMode} refreshModels={refreshModels} modelError={modelError}
         visibleModels={visibleModels} onModelsChange={onModelsChange}
-        creatorName={creatorName} onCreatorChange={onCreatorChange}
+        creatorName={creatorName} onCreatorChange={name => {
+          if (name !== creatorName) changeFilters({ ...filters, creatorName: name });
+          onCreatorChange(name);
+        }}
         open={!creatorName || settingsOpen} onOpenChange={setSettingsOpen} />
     </div>
   );

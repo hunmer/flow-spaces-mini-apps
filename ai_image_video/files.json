@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "b9dfb96afbadd6d7f44a95a892a97afa",
-  "updatedAt": "2026-12-25T08:48:39.968Z",
+  "md5": "b52173d0ec0e023dfb8af00bc80563a7",
+  "updatedAt": "2026-12-25T08:49:25.647Z",
   "files": [
     {
       "path": "agents.json",
@@ -26,7 +26,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "2bd159e8e72490f3ecb78943387a8cbd"
+      "md5": "a72a3193d2909f74633797c45f025da6"
     },
     {
       "path": "icon.png",
@@ -66,7 +66,7 @@
     },
     {
       "path": "src/components/RightPanel.jsx",
-      "md5": "90de3f82eff494aee2d5f43ac898e134"
+      "md5": "7a21893e25a47f1ffe40fb86e3913e5e"
     },
     {
       "path": "src/components/SettingsDialog.jsx",
@@ -78,7 +78,7 @@
     },
     {
       "path": "src/hooks/useHistory.js",
-      "md5": "1be88ca72c443e83c2bf748fada92d06"
+      "md5": "052ef3b40cfe7342116f8d8ca56249de"
     },
     {
       "path": "src/hooks/useUI.js",

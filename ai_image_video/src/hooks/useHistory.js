@@ -3,9 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 const EMPTY = { items: [], total: 0, matched: 0, options: {} };
 const PAGE_SIZE = 24;
 
-export default function useHistory() {
+export default function useHistory(creatorName) {
   const [page, setPage] = useState(EMPTY);
-  const [{ filters, ratios }, setQuery] = useState({ filters: {}, ratios: {} });
+  const [{ filters, ratios }, setQuery] = useState({ filters: creatorName ? { creatorName } : {}, ratios: {} });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [hints, setHints] = useState({});
@@ -67,8 +67,9 @@ export default function useHistory() {
   ), [page.items, hints]);
   const options = useMemo(() => ({
     ...page.options,
+    creatorName: [...new Set([...(creatorName ? [creatorName] : []), ...(page.options.creatorName || [])])],
     ratio: [...new Set([...(page.options.ratio || []), ...Object.values(hints)])].sort(),
-  }), [page.options, hints]);
+  }), [page.options, hints, creatorName]);
 
   return {
     gallery, total: page.total, matched: page.matched, options, filters, setFilters,
