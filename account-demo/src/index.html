@@ -1,0 +1,45 @@
+<article class="identity-check">
+  <style>
+    .identity-check {max-width:32rem;margin:5vh auto;padding:1.5rem;font:16px/1.5 system-ui}
+    .identity-check small {letter-spacing:.12em;color:#0d9488;font-weight:700}
+    .identity-check h1 {margin:.5rem 0 1rem;font-size:1.6rem;overflow-wrap:anywhere}
+    .identity-check li {display:flex;justify-content:space-between;border-top:1px solid #8885;padding:.8rem 0}
+    .identity-check ul {padding:0}
+    .identity-check button {border:0;border-radius:12px;background:#0f766e;color:white;padding:.75rem 1rem;cursor:pointer;font:inherit}
+    .identity-check p {font-size:.88rem;opacity:.75}
+  </style>
+  <small>FLOW SPACES / 账号权限测试</small>
+  <h1 aria-live="polite">读取身份中…</h1>
+  <ul></ul>
+  <button type="button">刷新身份</button>
+  <p>列表按当前身份推算能查看的分享等级。用无痕窗口打开 guest 分享，再登录或由 root 调权，刷新核对结果。</p>
+  <pre></pre>
+</article>
+<script>
+const roles = ['guest', 'user', 'admin', 'root'];
+const title = container.querySelector('h1');
+const rows = container.querySelector('ul');
+const output = container.querySelector('pre');
+const button = container.querySelector('button');
+async function refresh() {
+  button.disabled = true;
+  rows.replaceChildren();
+  output.textContent = '';
+  try {
+    const { username, role } = await AgentSpacesAPI.getCurrentUser();
+    title.textContent = (username || '匿名访客') + ' · ' + role;
+    output.textContent = JSON.stringify({ username, role }, null, 2);
+    roles.forEach((minimum, index) => {
+      const row = document.createElement('li');
+      const status = document.createElement('strong');
+      status.textContent = index <= roles.indexOf(role) ? '可查看' : '无权限';
+      row.append(minimum, status);
+      rows.append(row);
+    });
+  } catch {
+    title.textContent = '读取失败，请检查网络和宿主版本';
+  } finally { button.disabled = false; }
+}
+button.onclick = refresh;
+refresh();
+</script>

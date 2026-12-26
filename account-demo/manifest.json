@@ -1,0 +1,10 @@
+{
+  "id": "account-demo",
+  "name": "账号权限测试",
+  "type": "html",
+  "version": "1.0.0",
+  "description": "读取当前身份，核对匿名、登录及提权后的分享等级。",
+  "tags": ["账号", "权限", "演示"],
+  "mainFile": "index.html",
+  "createdAt": "2026-12-26T01:47:08.594Z"
+}
