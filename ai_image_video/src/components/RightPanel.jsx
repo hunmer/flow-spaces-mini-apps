@@ -375,7 +375,7 @@ function MasonryGrid({ items, colCount, onImageSize, onMediaClick, onUseAsSource
   );
 }
 
-export default function RightPanel({ modelsByMode, refreshModels, modelError, creatorName, onCreatorChange, taskQueue, retryTask, dismissTask, onClear, onDelete, onUseAsSource, visibleModels, onModelsChange }) {
+export default function RightPanel({ modelsByMode, refreshModels, modelError, creatorName, taskQueue, retryTask, dismissTask, onClear, onDelete, onUseAsSource, visibleModels, onModelsChange }) {
   const UI = useUI();
   const containerRef = useRef(null);
   const colCount = useColumnCount(containerRef);
@@ -508,11 +508,7 @@ export default function RightPanel({ modelsByMode, refreshModels, modelError, cr
 
       <SettingsDialog modelsByMode={modelsByMode} refreshModels={refreshModels} modelError={modelError}
         visibleModels={visibleModels} onModelsChange={onModelsChange}
-        creatorName={creatorName} onCreatorChange={name => {
-          if (name !== creatorName) changeFilters({ ...filters, creatorName: name });
-          onCreatorChange(name);
-        }}
-        open={!creatorName || settingsOpen} onOpenChange={setSettingsOpen} />
+        creatorName={creatorName} open={settingsOpen} onOpenChange={setSettingsOpen} />
     </div>
   );
 }

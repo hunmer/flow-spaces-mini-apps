@@ -195,7 +195,6 @@ export default function useGeneration(creatorName, modelsByMode) {
   }, [failTask]);
 
   const submitOne = useCallback(async (providerId, modeId, formData, submissionId, imageIndex, imageCount, previous, upload) => {
-    if (!creatorName) return setError('请先设置创作者名称');
     const taskId = 'task-' + newId();
     const modeLabel = MODE_LABELS[modeId] || modeId;
     // 同一毫秒内批量提交也保持稳定顺序，重试沿用原位置。
@@ -245,8 +244,20 @@ export default function useGeneration(creatorName, modelsByMode) {
     }
   }, [creatorName, failTask, modelsByMode, updateTask]);
 
-  // 两个工作流均没有数量入参，AI 图片节点每次只生成一张。
-  const generate = useCallback((provider, mode, formData) => {
+  // 提交前核对登录身份，避免其他标签页切换账号后沿用旧署名。
+  const checkCreator = useCallback(async () => {
+    try {
+      const user = await window.AgentSpacesAPI.getCurrentUser();
+      if (user?.id === creatorName && user.role !== 'guest') return true;
+      setError('登录账号已改变，请重新打开 AI 创作');
+    } catch {
+      setError('无法确认登录账号，请稍后重试');
+    }
+    return false;
+  }, [creatorName]);
+
+  const generate = useCallback(async (provider, mode, formData) => {
+    if (!await checkCreator()) return;
     const submissionId = newId();
     // 同一次提交只保存一次表单，刷新后每个分任务均可独立重试。
     const imageUrls = (formData.imageUrls || []).map(url => /^(blob|data):/i.test(url) ? '' : url);
@@ -261,13 +272,14 @@ export default function useGeneration(creatorName, modelsByMode) {
     return Promise.all(Array.from({ length: count }, (_, index) =>
       submitOne(provider, mode, formData, submissionId, index, count, null, upload)
     ));
-  }, [submitOne]);
+  }, [submitOne, checkCreator]);
 
   const retryTask = useCallback(async (task, queryId) => {
     if (queryId !== undefined && (!queryId?.trim() || task.provider !== 'imgapi' || task.unsaved)) return;
     if (task.status !== 'failed' || retrying.current.has(task.id)) return;
     retrying.current.add(task.id);
     try {
+      if (!await checkCreator()) return;
       if (queryId) {
         setError(null);
         updateTask(task.id, { status: 'querying', progress: '正在查询原任务…', lastQueryId: queryId, missing: false });
@@ -289,7 +301,7 @@ export default function useGeneration(creatorName, modelsByMode) {
     } finally {
       retrying.current.delete(task.id);
     }
-  }, [submitOne, saveResults, updateTask]);
+  }, [submitOne, saveResults, updateTask, checkCreator]);
 
   const dismissTask = useCallback((id) => {
     setTaskQueue(prev => prev.filter(task => task.id !== id));

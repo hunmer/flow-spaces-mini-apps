@@ -26,7 +26,7 @@ AI 绘图创作工具，支持两种模式：文生图、图生图。左侧为�
 - **提交时落盘**: 左侧提交时调用 `window.AgentSpacesUI.uploadFile(file)` POST `/api/upload`，并把返回值写到 `uploadedPath/uploadedUrl/uploadedHttpPath`。提交上传完成前生成按钮禁用；业务侧只使用 `uploadedPath` 或绝对路径，避免把浏览器 `File.path` 的相对文件名传给云存储插件
 - **参考图转存**：先调用批量上传文件（c6730a9e-4ca1-43c7-a46d-121c7b55df7d），将返回的 urls 按原序传入 edit_image 的 images，同时传 imageSource=public。批量生成共用一次上传，上传结果不写入历史。
 - **表单独立**：每种模式对应一个 ModeForm，切换时保留输入和上传状态。按模式保存上次提交，兼容旧 lastSubmission。
-- **结果展示**：首次进入需设置本机创作者名称。按提交时的创作者、比例、模型及结果日期组合筛选，旧记录缺失比例时按图片尺寸推断。占位、重试与结果共用瀑布流，按提交时间倒序，以批次和序号原位替换。
+- **结果展示**：新任务的 creatorName 使用登录 API 返回的账号 ID。按提交时的创作者、比例、模型及结果日期组合筛选，旧记录缺失比例时按图片尺寸推断。占位、重试与结果共用瀑布流，按提交时间倒序，以批次和序号原位替换。
 - **媒体懒加载**: `MediaCard` 通过 `IntersectionObserver`（`rootMargin: 300px`）控制真实 `src` 挂载——图片/视频进入视口预加载区前只渲染 `Skeleton` 骨架占位，避免大量历史结果一次性请求资源。`<img>` 同时保留原生 `loading="lazy"` 双保险
 - **MediaGallery 灯箱**: 点击卡片图片调用 `window.AgentSpacesUI.openMediaGallery(items, startIndex)` 打开全屏灯箱预览，支持缩放、视频播放、缩略图导航
 - **卡片三点菜单与二次创作联动**: MediaCard 移除悬浮下载/删除按钮，改为底部 `⋮` 三点 DropdownMenu。菜单项点击（图生图(仅图)/重新生成(仅现存模式)）通过 `onUseAsSource(item, mode)` 上抛到 App，App 写入 `preset`（带递增 seq）传给 LeftPanel；LeftPanel 在 useEffect 中应用：切目标模式、联动 provider/model（优先沿用生成该媒体的提供商）、回填 prompt、用 `makeRemoteFile(url)` 预填 FileUpload。预填的远程 URL 对象非 File 实例且无 uploadedPath，提交时 `resolveFileUrl` 直接返回公网 URL，之后统一批量转存。`useRef` 记录上次 seq 防重复应用

@@ -2,10 +2,8 @@ import { useEffect, useState } from 'react';
 import { DEFAULT_MODELS, MODES } from '../utils/providers';
 import useUI from '../hooks/useUI';
 
-export default function SettingsDialog({ modelsByMode, refreshModels, modelError, open, onOpenChange, visibleModels, onModelsChange, creatorName, onCreatorChange }) {
+export default function SettingsDialog({ modelsByMode, refreshModels, modelError, open, onOpenChange, visibleModels, onModelsChange, creatorName }) {
   const UI = useUI();
-  const firstVisit = !creatorName;
-  const [name, setName] = useState(creatorName);
   const [notify, setNotify] = useState(false);
   const [models, setModels] = useState(visibleModels);
   const [error, setError] = useState('');
@@ -14,21 +12,19 @@ export default function SettingsDialog({ modelsByMode, refreshModels, modelError
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!open || firstVisit) return;
+    if (!open) return;
     let active = true;
     setSearch('');
     setRefreshing(true);
     refreshModels().finally(() => { if (active) setRefreshing(false); });
     return () => { active = false; };
-  }, [open, firstVisit, refreshModels]);
+  }, [open, refreshModels]);
 
   useEffect(() => {
     if (!open) return;
     setError('');
-    setName(creatorName);
-    if (firstVisit) return;
     setNotify(!!window.AgentSpaces?.getUserSetting?.('notification', 'enabled', false));
-  }, [open, creatorName, firstVisit]);
+  }, [open]);
 
   useEffect(() => { setModels(visibleModels); }, [open, visibleModels]);
 
@@ -42,20 +38,15 @@ export default function SettingsDialog({ modelsByMode, refreshModels, modelError
   const options = [...new Set(Object.values(modelsByMode || {}).flat())];
   const defaults = DEFAULT_MODELS.filter(id => options.includes(id));
   const filtered = options.filter(id => id.toLowerCase().includes(search.trim().toLowerCase()));
-  const disabled = saving || !name.trim() || (!firstVisit && (refreshing || !models.length || !!modelError));
+  const disabled = saving || refreshing || !models.length || !!modelError;
   const handleSave = () => {
     if (disabled) return;
     setSaving(true);
     try {
       const host = window.AgentSpaces;
-      if (!firstVisit) {
-        host.setUserSetting('notification', 'enabled', notify);
-        host.setUserSetting('visibleModels', models);
-        onModelsChange(models);
-      }
-      host.setUserSetting('creatorName', name.trim());
-      if (host.getUserSetting('creatorName') !== name.trim()) throw new Error('无法保存创作者名称，请检查本地存储');
-      onCreatorChange(name.trim());
+      host.setUserSetting('notification', 'enabled', notify);
+      host.setUserSetting('visibleModels', models);
+      onModelsChange(models);
       onOpenChange(false);
     } catch (err) {
       setError(err?.message || '保存设置失败');
@@ -65,10 +56,10 @@ export default function SettingsDialog({ modelsByMode, refreshModels, modelError
   };
 
   return (
-    <Dialog open={open} onOpenChange={next => { if (!firstVisit && !saving) onOpenChange(next); }}>
-      <DialogContent showCloseButton={!firstVisit} style={styles.content}>
+    <Dialog open={open} onOpenChange={next => { if (!saving) onOpenChange(next); }}>
+      <DialogContent style={styles.content}>
         <DialogHeader>
-          <DialogTitle>{firstVisit ? '设置创作者名称' : '设置'}</DialogTitle>
+          <DialogTitle>设置</DialogTitle>
         </DialogHeader>
 
         <style>{`
@@ -92,65 +83,53 @@ export default function SettingsDialog({ modelsByMode, refreshModels, modelError
         `}</style>
         <div className="ai-image-settings-body">
           <div style={styles.section}>
-            <Label style={styles.label} htmlFor="creator-name">创作者名称</Label>
-            <Input id="creator-name" aria-label="创作者名称" autoFocus={firstVisit} maxLength={32}
-              value={name} placeholder="请输入创作者名称" onChange={e => setName(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  handleSave();
-                }
-              }} />
-            <p style={styles.hint}>名称保存在本机，将显示在新生成的图片卡片上。历史记录保持原署名。</p>
+            <span style={styles.label}>创作者账号 ID</span>
+            <bdi>{creatorName}</bdi>
           </div>
 
-          {!firstVisit && (
-            <>
-              <div style={styles.switchRow}>
-                <Label style={styles.label}>任务结束时发送桌面通知</Label>
-                <Switch aria-label="桌面通知" checked={notify} onCheckedChange={setNotify} />
-              </div>
+          <div style={styles.switchRow}>
+            <Label style={styles.label}>任务结束时发送桌面通知</Label>
+            <Switch aria-label="桌面通知" checked={notify} onCheckedChange={setNotify} />
+          </div>
 
-              <p style={styles.hint}>同组任务全部结束后只通知一次，汇总成功和失败张数。未分组任务逐张通知。</p>
+          <p style={styles.hint}>同组任务全部结束后只通知一次，汇总成功和失败张数。未分组任务逐张通知。</p>
 
-              <div className="ai-image-settings-models" style={styles.section}>
-                <div style={styles.switchRow}>
-                  <Label style={styles.label}>展示模型（已选 {models.length}，至少选择一个）</Label>
-                  <Button type="button" variant="ghost" size="sm"
-                    disabled={saving || refreshing || !!modelError || !defaults.length}
-                    onClick={() => { setSearch(''); setModels(defaults); }}>
-                    恢复默认
-                  </Button>
+          <div className="ai-image-settings-models" style={styles.section}>
+            <div style={styles.switchRow}>
+              <Label style={styles.label}>展示模型（已选 {models.length}，至少选择一个）</Label>
+              <Button type="button" variant="ghost" size="sm"
+                disabled={saving || refreshing || !!modelError || !defaults.length}
+                onClick={() => { setSearch(''); setModels(defaults); }}>
+                恢复默认
+              </Button>
+            </div>
+            {modelError && <div role="alert">{modelError} <Button variant="ghost" onClick={refreshModels}>重试</Button></div>}
+            <Input aria-label="搜索模型" placeholder="搜索插件或模型" value={search} onChange={e => setSearch(e.target.value)} />
+            <div className="ai-image-settings-options">
+              {refreshing ? <p>正在读取工作流模型…</p> : filtered.map(value => (
+                <div key={value} style={styles.modelRow}>
+                  <span>{value}
+                    <small style={styles.hint}> {MODES.filter(m => modelsByMode[m.id].includes(value)).map(m => m.label).join(' / ')}</small>
+                  </span>
+                  <Switch
+                    aria-label={value}
+                    checked={models.includes(value)}
+                    onCheckedChange={(checked) => setModels((prev) =>
+                      checked ? [...prev, value] : prev.filter((id) => id !== value)
+                    )}
+                  />
                 </div>
-                {modelError && <div role="alert">{modelError} <Button variant="ghost" onClick={refreshModels}>重试</Button></div>}
-                <Input aria-label="搜索模型" placeholder="搜索插件或模型" value={search} onChange={e => setSearch(e.target.value)} />
-                <div className="ai-image-settings-options">
-                  {refreshing ? <p>正在读取工作流模型…</p> : filtered.map(value => (
-                    <div key={value} style={styles.modelRow}>
-                      <span>{value}
-                        <small style={styles.hint}> {MODES.filter(m => modelsByMode[m.id].includes(value)).map(m => m.label).join(' / ')}</small>
-                      </span>
-                      <Switch
-                        aria-label={value}
-                        checked={models.includes(value)}
-                        onCheckedChange={(checked) => setModels((prev) =>
-                          checked ? [...prev, value] : prev.filter((id) => id !== value)
-                        )}
-                      />
-                    </div>
-                  ))}
-                  {!refreshing && !modelError && !filtered.length && <p>没有匹配的模型</p>}
-                </div>
-              </div>
-            </>
-          )}
+              ))}
+              {!refreshing && !modelError && !filtered.length && <p>没有匹配的模型</p>}
+            </div>
+          </div>
           {error && <div role="alert">{error}</div>}
         </div>
 
         <DialogFooter>
-          {!firstVisit && <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
+          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
             取消
-          </Button>}
+          </Button>
           <Button onClick={handleSave} disabled={disabled}>
             {saving ? '保存中...' : '保存'}
           </Button>

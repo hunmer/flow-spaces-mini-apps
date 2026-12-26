@@ -6,9 +6,33 @@ import useGeneration from './hooks/useGeneration';
 import useUI from './hooks/useUI';
 
 export default function App() {
+  const [account, setAccount] = useState(null);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const user = await window.AgentSpacesAPI.getCurrentUser();
+        if (!active) return;
+        if (!user?.id || user.role === 'guest') return setError('请先登录后使用 AI 创作');
+        if (!window.AgentSpaces?.invokeService) return setError('请在工作区打开 AI 创作，分享页不支持生成任务');
+        setAccount(user);
+      } catch {
+        if (active) setError('无法读取登录账号，请检查连接或更新宿主');
+      }
+    }
+    load();
+    return () => { active = false; };
+  }, [attempt]);
+  if (error) return <p role="alert">{error} <button onClick={() => { setError(''); setAttempt(n => n + 1); }}>重试</button></p>;
+  if (!account) return <p>正在读取登录账号…</p>;
+  return <Studio creatorName={account.id} />;
+}
+
+// 沿用历史数据中的 creatorName 字段，新任务始终写入账号 ID。
+function Studio({ creatorName }) {
   const UI = useUI();
-  const [creatorName, setCreatorName] = useState(() =>
-    String(window.AgentSpaces?.getUserSetting?.('creatorName') || '').trim());
 
   const [modelsByMode, setModelsByMode] = useState(null);
   const [visibleModels, setVisibleModels] = useState([]);
@@ -160,7 +184,6 @@ export default function App() {
                 refreshModels={refreshModels}
                 modelError={modelError}
                 creatorName={creatorName}
-                onCreatorChange={setCreatorName}
                 visibleModels={visibleModels}
                 onModelsChange={setVisibleModels}
                 retryTask={retryTask}

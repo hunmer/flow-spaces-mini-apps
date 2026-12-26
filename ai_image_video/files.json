@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "15985ce2790917442dbdc77b7feb5d46",
-  "updatedAt": "2026-12-25T09:48:59.216Z",
+  "md5": "73847ba265dbb43b43d25bda6c9842f0",
+  "updatedAt": "2026-12-26T02:21:37.328Z",
   "files": [
     {
       "path": "agents.json",
@@ -26,7 +26,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "d067bed06940e45e781f4d2cc0f3a538"
+      "md5": "138031978ebeda3ef7066775b9dbd85c"
     },
     {
       "path": "icon.png",
@@ -38,7 +38,7 @@
     },
     {
       "path": "README.md",
-      "md5": "1b900e76dcf639bfb2e2678e51adbf96"
+      "md5": "93ffd884095a59b9de3ae64b76a40e97"
     },
     {
       "path": "src/api.js",
@@ -46,7 +46,7 @@
     },
     {
       "path": "src/CLAUDE.md",
-      "md5": "e49153c5de8b8a992a31e1a7ce5a3bd1"
+      "md5": "0d2b4a7c4c2fa494b9861dc327004a6f"
     },
     {
       "path": "src/components/BillingStats.jsx",
@@ -66,15 +66,15 @@
     },
     {
       "path": "src/components/RightPanel.jsx",
-      "md5": "1871f6116ee493239b57d6cb6ef9244f"
+      "md5": "76f3cd8e76b821347792e3c533c6a163"
     },
     {
       "path": "src/components/SettingsDialog.jsx",
-      "md5": "77632d307099e88691d7fbca97cc2133"
+      "md5": "1bab3d65cdcea95d594967a2f58b94f2"
     },
     {
       "path": "src/hooks/useGeneration.js",
-      "md5": "26eafdff2671bfd153e413b4ec154198"
+      "md5": "a91604b60d2b6bb0590b74474a4d39d5"
     },
     {
       "path": "src/hooks/useHistory.js",
@@ -86,11 +86,11 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "fd0e6d477d5efdb2699db76364494047"
+      "md5": "279a18f1d143144d07861227ca3ef364"
     },
     {
       "path": "src/services/history.js",
-      "md5": "96716ae5e8f0115fedd8b9a4d0b7ea1e"
+      "md5": "e822da11fe664b0f73d75206349d2fc1"
     },
     {
       "path": "src/services/queue.js",

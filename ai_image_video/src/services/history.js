@@ -84,7 +84,7 @@ function removeResults(ctx, remove) {
 export default {
   get_billing_stats: ({ creatorName }, ctx) => {
     const name = creatorName?.trim();
-    if (!name) throw new Error('请先设置创作者名称');
+    if (!name) throw new Error('缺少创作者账号 ID');
     const now = new Date();
     const date = field({ createdAt: now.toLocaleString('zh-CN') }, 'date');
     const today = counters();
