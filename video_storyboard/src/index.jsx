@@ -1,6 +1,6 @@
 import { edit, historyFor } from './history.js';
 import { useState, useEffect, useRef, useReducer } from 'react';
-import { end, mergeGenerated, number, removeAssets, timecode, uid } from './model.js';
+import { end, mergeGenerated, number, removeAssets, timecode, uid, videoModels } from './model.js';
 import { download, downloadAsset, exportMovie, prepareImage, prepareVideo, preview, upload } from './media.js';
 import { source } from './sample.js';
 import { blank, projectStore } from './storage.js';
@@ -51,6 +51,8 @@ function Studio({ initial, layout, store, switchTo }) {
   const [time, setTime] = useState(initial.clips[0]?.start || 0);
   const [playing, setPlaying] = useState(false);
   const [queue, setQueue] = useState({ revision: -1, jobs: [] });
+  const defaultModels = { image: queue.defaultModels?.image || '',
+    video: videoModels.includes(queue.defaultModels?.video) ? queue.defaultModels.video : videoModels[0] };
   const [preparing, setPreparing] = useState([]);
   const records = queue.jobs.filter(job => job.boardId === project.boardId).map(job => {
     // 时间线排序后按片段 ID 更新显示编号，后台任务仍绑定原片段。
@@ -116,7 +118,7 @@ function Studio({ initial, layout, store, switchTo }) {
   function open(value) { pause(); setModal(value); }
   async function importProject(raw) {
     await persist(latest.current);
-    await switchTo(await store.create(raw));
+    await switchTo(await store.create(raw, defaultModels.video));
   }
   async function listProjects() {
     await persist(latest.current);
@@ -309,8 +311,8 @@ function Studio({ initial, layout, store, switchTo }) {
   async function dismiss(id) {
     receive(await window.AgentSpaces.invokeService('dismissVideoError', { id }));
   }
-  async function saveConcurrency(concurrency) {
-    receive(await window.AgentSpaces.invokeService('setQueueConcurrency', { concurrency }));
+  async function saveSettings(settings) {
+    receive(await window.AgentSpaces.invokeService('saveSettings', settings));
     setModal(null);
   }
   async function onDownload(asset, name) {
@@ -358,17 +360,17 @@ function Studio({ initial, layout, store, switchTo }) {
           }} /></div>
         </div>
       </div>
-      <Timeline {...{ project, update, time, seek, select, pause, replace, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
+      <Timeline defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, replace, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
       <Inspector {...{ project, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
-    {modal === 'settings' && <QueueSettings concurrency={queue.concurrency} save={saveConcurrency} close={() => setModal(null)} />}
+    {modal === 'settings' && <QueueSettings concurrency={queue.concurrency} defaultModels={defaultModels} save={saveSettings} close={() => setModal(null)} />}
     {modal === 'queue' && <QueueDialog {...{ records, control, retry, retryAll, reorder, dismiss }} close={() => setModal(null)} />}
-    {modal === 'batch' && <BatchDialog {...{ project, selection, jobs }} ready={queue.revision >= 0}
+    {modal === 'batch' && <BatchDialog defaultModel={defaultModels.image} {...{ project, selection, jobs }} ready={queue.revision >= 0}
       submit={submitBatch} close={() => setModal(null)} />}
     {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
-    {modal?.type === 'createImage' && <ImageDialog project={project} clip={modal.clip} submit={submitImage} close={() => setModal(null)}/>}
+    {modal?.type === 'createImage' && <ImageDialog defaultModel={defaultModels.image} project={project} clip={modal.clip} submit={submitImage} close={() => setModal(null)}/>}
     {modal === 'export' && <ExportDialog project={project} close={() => setModal(null)} />}
     {modal?.type === 'deleteAssets' && <Modal title={'删除 ' + modal.ids.length + ' 项素材？'} close={() => setModal(null)}>
       <div>将从当前项目移除所选素材，同时清除对应的片段画面、提示词引用和音乐轨配乐。片段和时长会保留。</div>

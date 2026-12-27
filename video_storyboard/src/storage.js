@@ -35,8 +35,8 @@ export function projectStore(api) {
     return migrated;
   }
 
-  async function create(raw) {
-    const project = { ...normalize(raw), boardId: uid() };
+  async function create(raw, defaultModel) {
+    const project = { ...normalize(raw, defaultModel), boardId: uid() };
     await save(project);
     return project;
   }

@@ -4,7 +4,7 @@ import { imageModels, imageSizes } from './images.js';
 import { batchOptions, batchPlan, imageDescription, prepareBatch } from './batch.js';
 import { Button, Modal, Thumb } from './ui.jsx';
 
-export default function BatchDialog({ project, selection, jobs, ready, submit, close }) {
+export default function BatchDialog({ project, selection, jobs, ready, submit, close, defaultModel }) {
   const { clips, assets } = project;
   const [batchId] = useState(uid);
   const { busy, available, missing } = batchOptions(project, jobs);
@@ -12,7 +12,7 @@ export default function BatchDialog({ project, selection, jobs, ready, submit, c
     missing.includes(c.id) && c.videoPrompt.mode === 'frames2video') ? 'video' : 'both');
   const [mode, setMode] = useState('text_to_image');
   const [models, setModels] = useState([]);
-  const [choice, setChoice] = useState('');
+  const [choice, setChoice] = useState(defaultModel);
   const [size, setSize] = useState('2k');
   const [error, setError] = useState('');
   const [pending, setPending] = useState('');

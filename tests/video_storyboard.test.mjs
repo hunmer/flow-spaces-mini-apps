@@ -182,6 +182,24 @@ function batchItem(clip) {
   };
 }
 
+test('默认模型保存在应用设置中，只为新建和未指定视频模型的片段填入默认值', () => {
+  const { ctx, read } = harness();
+  const defaultModels = { video: 'kling-v4-5', image: 'imgapi+seedream-5.5' };
+  service.saveSettings({ concurrency: null, defaultModels }, ctx);
+  assert.equal(read().concurrency, null);
+  assert.deepEqual(service.videoQueue(null, ctx).defaultModels, defaultModels);
+  service.setQueueConcurrency({ concurrency: { image: 2, video: 1 } }, ctx);
+  assert.deepEqual(read().defaultModels, defaultModels);
+  const project = normalize({ clips: [
+    { duration: 1, videoPrompt: { model: 'star-video2.5' } },
+    { duration: 2, prompt: '拉远' }, { duration: 3, 视频提示词: { prompt: '推镜' } },
+  ] }, defaultModels.video);
+  const next = insert(project, 1, defaultModels.video);
+  assert.deepEqual(next.map(c => c.videoPrompt.model), ['star-video2.5', 'kling-v4-5', 'kling-v4-5', 'kling-v4-5']);
+  assert.equal(generation(next[2], []).input.model, defaultModels.video);
+  assert.deepEqual(normalize(project), project);
+});
+
 test('设置独立的图片和视频并发数，跨项目共用，同段视频等待自己的参考图', async () => {
   const { ctx, calls, finish, read } = harness();
   const concurrency = { image: 2, video: 1 };

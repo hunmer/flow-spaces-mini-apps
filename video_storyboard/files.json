@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -13,28 +13,28 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "dff9e8afdf4e4f0cf2f6d19a7af31e94",
-  "updatedAt": "2026-12-27T17:41:10.378Z",
+  "md5": "a838327486f7c8c6721f56014ecc378a",
+  "updatedAt": "2026-12-27T17:48:10.249Z",
   "files": [
     {
       "path": "README.md",
-      "md5": "b2034bc6e940733509d3f17ccb5c062f"
+      "md5": "1e9ab249f072767d5222e805739800b6"
     },
     {
       "path": "dist/index.cjs",
-      "md5": "f4c77510671fed3b9bfd190234616dae"
+      "md5": "65ca7803c89a0919c6cf61ede146d892"
     },
     {
       "path": "manifest.json",
-      "md5": "3108d5cbf4d5344d0d36862e43692b89"
+      "md5": "8af51670951c2ad0a3fabd971539f5e8"
     },
     {
       "path": "src/BatchDialog.jsx",
-      "md5": "d7e799ebd4ba2db3c3d1701392da87ac"
+      "md5": "c8e7d3f6c8f8121ec91081065e0c929b"
     },
     {
       "path": "src/ImageDialog.jsx",
-      "md5": "6c21dcc9b16e947deffb3e076a5cc18a"
+      "md5": "b9d40b7b25fe73807a51be3635b0074c"
     },
     {
       "path": "src/Panels.jsx",
@@ -50,11 +50,11 @@
     },
     {
       "path": "src/QueueDialog.jsx",
-      "md5": "c8f877db95daeaef80b67573ad7c2c7b"
+      "md5": "9bbbd1a3d1f605facfeed9d49544ae20"
     },
     {
       "path": "src/Timeline.jsx",
-      "md5": "d50ddb538086a1165e5068648bf4ee64"
+      "md5": "aeebc5f59c8dd1832065b5667452cb5e"
     },
     {
       "path": "src/Workspace.jsx",
@@ -74,7 +74,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "4bc715c3b3447b3d74cac29e1908be11"
+      "md5": "8e91168755739409f3d285514ef83b9d"
     },
     {
       "path": "src/media.js",
@@ -82,7 +82,7 @@
     },
     {
       "path": "src/model.js",
-      "md5": "3094be909634e4e6935c74ce303ae3a0"
+      "md5": "d424405d01894207c4f4378e43a491a0"
     },
     {
       "path": "src/queueView.js",
@@ -94,15 +94,15 @@
     },
     {
       "path": "src/services/queue.js",
-      "md5": "1fa4d448628acbe457f732c22a0cca46"
+      "md5": "f337871b1784b735edf127857efdebfd"
     },
     {
       "path": "src/storage.js",
-      "md5": "2e429f7e8056a18d2c9f98e172db90da"
+      "md5": "c8c302d81973c65ed7fc36d60aa80bf5"
     },
     {
       "path": "src/styles.js",
-      "md5": "bf9d30fb5c6bc70abd3b276c01f9c404"
+      "md5": "4cc3535d66f6340eb4727b9dc8b063a1"
     },
     {
       "path": "src/ui.jsx",

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { boundary, end, insert, number, remove, reorderClips, timecode } from './model.js';
 import { ActionMenu, Button, Icon, Thumb } from './ui.jsx';
 import { progressOf, timelineJobs } from './queueView.js';
@@ -20,7 +20,67 @@ function shotStatus(job, asset) {
   return { status, icon, label, percent, title };
 }
 
-export default function Timeline({ project, update, selected, selection, batch, select, time, seek, music, pause, replace, records, preparing, onDownload }) {
+const clampZoom = value => Math.max(1, Math.min(64, value));
+
+function useTimelineZoom(timeline, viewport, setDrag) {
+  const [zoom, setZoom] = useState(1);
+  const anchor = useRef(null);
+  const pinch = useRef(null);
+
+  // 记录指针下的时间位置，在轨道宽度更新后补偿滚动距离。
+  useLayoutEffect(() => {
+    if (!anchor.current) return;
+    const view = viewport.current;
+    const rect = view.firstElementChild.getBoundingClientRect();
+    const { fraction, x } = anchor.current;
+    view.scrollLeft += rect.left + fraction * rect.width - x;
+    anchor.current = null;
+  }, [zoom]);
+
+  useEffect(() => {
+    const panel = timeline.current, view = viewport.current;
+    function scaleAt(factor, x, previousX = x) {
+      const rect = view.firstElementChild.getBoundingClientRect();
+      if (!rect.width) return;
+      anchor.current = { fraction: (previousX - rect.left) / rect.width, x };
+      setZoom(z => clampZoom(z * factor));
+    }
+    function wheel(e) {
+      if (!e.ctrlKey || !e.deltaY) return;
+      e.preventDefault();
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? view.clientWidth : 1;
+      scaleAt(Math.exp(-e.deltaY * unit * 0.003), e.clientX);
+    }
+    function touch(e) {
+      if (e.touches.length !== 2) {
+        if (!e.touches.length) pinch.current = null;
+        return;
+      }
+      e.preventDefault();
+      if (e.type === 'touchstart') setDrag(null);
+      const [a, b] = e.touches;
+      const distance = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
+      const x = (a.clientX + b.clientX) / 2;
+      const last = pinch.current;
+      if (e.type === 'touchmove' && last?.distance && distance) scaleAt(distance / last.distance, x, last.x);
+      pinch.current = { distance, x };
+    }
+    const events = ['touchstart', 'touchmove', 'touchend', 'touchcancel'];
+    panel.addEventListener('wheel', wheel, { passive: false });
+    for (const type of events) view.addEventListener(type, touch, { passive: false });
+    return () => {
+      panel.removeEventListener('wheel', wheel);
+      for (const type of events) view.removeEventListener(type, touch);
+    };
+  }, []);
+  function changeZoom(value) {
+    anchor.current = null;
+    setZoom(clampZoom(value));
+  }
+  return { zoom, changeZoom, pinch };
+}
+
+export default function Timeline({ project, defaultModel, update, selected, selection, batch, select, time, seek, music, pause, replace, records, preparing, onDownload }) {
   const { assets, clips, tracks } = project;
   const deleted = new Set(project.deletedAssetIds);
   const jobs = timelineJobs(records.filter(job => !deleted.has(job.video?.id)
@@ -32,9 +92,10 @@ export default function Timeline({ project, update, selected, selection, batch, 
   const assetType = 'application/x-storyboard-asset';
   const total = end(clips.at(-1));
   const [width, setWidth] = useState(500);
-  const [zoom, setZoom] = useState(1);
+  const timeline = useRef(null);
   const [drag, setDrag] = useState(null);
   const viewport = useRef(null);
+  const { zoom, changeZoom, pinch } = useTimelineZoom(timeline, viewport, setDrag);
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
     observer.observe(viewport.current);
@@ -45,7 +106,7 @@ export default function Timeline({ project, update, selected, selection, batch, 
   const interval = Math.max([0.5, 1, 2, 5, 10].find(n => n * scale > 47), Math.floor(total / 1000));
   const position = c => ({ left: c.start * scale, width: c.duration * scale });
   function add(index) {
-    const next = insert(project, index);
+    const next = insert(project, index, defaultModel);
     update({ clips: next });
     select(next[index]);
   }
@@ -58,7 +119,7 @@ export default function Timeline({ project, update, selected, selection, batch, 
     const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
     seek(Math.max(0, Math.min(x / scale, total)));
   }
-  return <div className="timeline" onPointerDownCapture={e => {
+  return <div ref={timeline} className="timeline" onPointerDownCapture={e => {
     if (!e.target.closest('.handle.ratio')) setRatio(null);
   }} onKeyDown={e => { if (e.key === 'Escape') setRatio(null); }}>
     <div className="bar">
@@ -66,9 +127,9 @@ export default function Timeline({ project, update, selected, selection, batch, 
       <small>{clips.length} 个片段</small>
       <Button icon="spark" className="batch-open" disabled={!clips.length} onClick={batch}>批量生成</Button>
       <div className="spacer" />
-      <Button title="缩小" icon="minus" disabled={zoom <= 1} onClick={() => setZoom(zoom / 2)} />
-      <button className="zoom" onClick={() => setZoom(1)} title="适应时间线">{zoom * 100}%</button>
-      <Button title="放大" icon="plus" disabled={zoom >= 64} onClick={() => setZoom(zoom * 2)} />
+      <Button title="缩小" icon="minus" disabled={zoom <= 1} onClick={() => changeZoom(zoom / 2)} />
+      <button className="zoom" onClick={() => changeZoom(1)} title="适应时间线 · Ctrl + 滚轮或双指缩放">{Math.round(zoom * 100)}%</button>
+      <Button title="放大" icon="plus" disabled={zoom >= 64} onClick={() => changeZoom(zoom * 2)} />
       <Button className="secondary" icon="plus" onClick={() => add(clips.length)}>片段</Button>
     </div>
     <div className="lanes">
@@ -86,10 +147,11 @@ export default function Timeline({ project, update, selected, selection, batch, 
           if (e.target === e.currentTarget || e.target.classList.contains('track')) select(null);
         }}>
           <div className="ruler" onPointerDown={e => {
+            if (!e.isPrimary || pinch.current) return;
             e.currentTarget.setPointerCapture(e.pointerId);
             select(null);
             scrub(e);
-          }} onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) scrub(e); }}>
+          }} onPointerMove={e => { if (!pinch.current && e.isPrimary && e.currentTarget.hasPointerCapture(e.pointerId)) scrub(e); }}>
             {Array.from({ length: Math.ceil(length / scale / interval) }, (_, i) =>
               <span key={i} style={{ left: i * interval * scale }}>{timecode(i * interval).slice(0, interval < 1 ? 7 : 5)}</span>)}
           </div>
@@ -160,12 +222,13 @@ export default function Timeline({ project, update, selected, selection, batch, 
                 title={paired ? '调整相邻片段时长比例，双击退出' : next ? '拖动调时，双击调整相邻片段比例' : '调整末段时长'}
                 onDoubleClick={() => { if (next) setRatio(paired ? null : c.id); }}
                 onPointerDown={e => {
+                  if (!e.isPrimary || pinch.current) return;
                   e.currentTarget.setPointerCapture(e.pointerId);
                   pause();
                   setDrag({ clips, scale, x: e.clientX, i, group: Symbol() });
                 }}
                 onPointerMove={e => {
-                  if (drag?.i !== i || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                  if (pinch.current || !e.isPrimary || drag?.i !== i || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
                   const delta = Math.round((e.clientX - drag.x) / drag.scale * 10) / 10;
                   update({ clips: boundary(drag.clips, i, adjusting, delta) }, drag.group);
                 }}
@@ -187,6 +250,6 @@ export default function Timeline({ project, update, selected, selection, batch, 
         </div>
       </div>
     </div>
-    <div className="hint">{ratio ? '比例调节 · 拖动描边手柄分配两段时长，双击退出' : '拖动片段排序 · ⌘ / Ctrl 多选 · Shift 连选 · 双击手柄调整比例'}</div>
+    <div className="hint">{ratio ? '比例调节 · 拖动描边手柄分配两段时长，双击退出' : 'Ctrl + 滚轮或双指缩放 · 拖动排序 · ⌘ / Ctrl 多选 · Shift 连选 · 双击手柄调整比例'}</div>
   </div>;
 }

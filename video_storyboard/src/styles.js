@@ -81,7 +81,7 @@ export default `
 .vs-app .timeline .bar {height:49px;flex:none;border-bottom:1px solid var(--line);padding:0 16px;gap:6px}
 .vs-app .zoom {font-size:11px;width:38px}
 .vs-app .lanes {flex:1;min-height:0;display:flex;padding:6px 9px 0 0}
-.vs-app .viewport {overflow:auto hidden;flex:1;padding:0 7px 6px}
+.vs-app .viewport {touch-action:pan-x;overflow:auto hidden;flex:1;padding:0 7px 6px}
 .vs-app .ruler {height:28px;position:relative;cursor:crosshair;touch-action:none;font:10px/1.3 monospace;color:#9497a1}
 .vs-app .viewport .ruler {background:repeating-linear-gradient(90deg,#4c4e55 0 1px,transparent 1px 10px) left bottom 4px / 100% 4px no-repeat;overflow:hidden}
 .vs-app .ruler span {position:absolute;top:2px}
@@ -199,7 +199,10 @@ export default `
 .vs-app .project-list button>span:last-child {text-align:right;color:var(--accent);font-size:12px}
 .vs-app .project-list :is(strong,small) {display:block;overflow:hidden;text-overflow:ellipsis}
 .vs-app .project-list small {margin-top:5px}
-.vs-app .queue-settings label {padding:12px 14px;background:var(--bg);border-radius:10px;gap:12px}
+.vs-app .model-defaults {display:grid;gap:10px}
+.vs-app .model-defaults label {display:grid;grid-template-columns:95px minmax(0,1fr)}
+.vs-app .model-defaults label select {margin:0}
+.vs-app .queue-settings .queue-limit {padding:12px 14px;background:var(--bg);border-radius:10px;gap:12px}
 .vs-app .queue-settings label svg {color:var(--accent)}
 .vs-app .queue-settings label small {display:block;margin-top:3px}
 .vs-app .queue-settings label input[type=number] {margin:0 0 0 auto;width:78px;background:var(--soft);text-align:center}

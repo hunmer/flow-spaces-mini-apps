@@ -126,12 +126,17 @@ function advance(ctx, state, recover = true) {
   }
 }
 
-function setQueueConcurrency({ concurrency }, ctx) {
+function saveSettings({ concurrency, defaultModels }, ctx) {
   const valid = value => Number.isSafeInteger(value) && value >= 1;
   if (concurrency !== null && (!valid(concurrency?.image) || !valid(concurrency?.video))) {
     throw Error('图片和视频并发数必须是正整数');
   }
   const state = read(ctx);
+  if (defaultModels) {
+    const { image, video } = defaultModels;
+    if (typeof image !== 'string' || typeof video !== 'string' || !video.trim()) throw Error('无效的默认模型');
+    state.defaultModels = { image, video };
+  }
   state.concurrency = concurrency && { image: concurrency.image, video: concurrency.video };
   write(ctx, state);
   advance(ctx, state);
@@ -316,7 +321,8 @@ function enqueue(job, ctx) {
 }
 
 export default {
-  setQueueConcurrency,
+  saveSettings,
+  setQueueConcurrency: saveSettings,
   enqueueBatch,
   reorderQueue,
   controlQueue,

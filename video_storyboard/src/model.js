@@ -32,7 +32,7 @@ export const aspects = ['16:9', '9:16', '1:1', '4:3', '3:4'];
 export const videoDurations = ['5', '6', '7', '8', '9', '10'];
 export const qualities = ['480', '720', '1080', '512', '768'];
 
-export function videoForm(value = {}) {
+export function videoForm(value = {}, defaultModel = videoModels[0]) {
   const form = typeof value === 'string' ? { prompt: value } : value;
   const option = (key, allowed, fallback = '') => {
     const v = String(form[key] || fallback);
@@ -41,13 +41,13 @@ export function videoForm(value = {}) {
   };
   return {
     prompt: String(form.prompt ?? form.text ?? ''), assetIds: form.assetIds ?? form.references ?? form.assets ?? [],
-    model: option('model', videoModels, 'star-video2.5'), enableSound: [true, 'on'].includes(form.enableSound) ? 'on' : 'off',
+    model: option('model', videoModels, defaultModel), enableSound: [true, 'on'].includes(form.enableSound) ? 'on' : 'off',
     aspect: option('aspect', aspects), quality: option('quality', qualities), duration: option('duration', videoDurations),
     ...(form.mode === 'frames2video' ? { mode: 'frames2video' } : {}),
   };
 }
 
-export function normalize(raw) {
+export function normalize(raw, defaultModel) {
   const size = resolution(raw.resolution ?? raw.分辨率 ?? '1920x1080');
   const assets = unique((raw.assets ?? raw.materials ?? raw.素材列表 ?? []).map((item, i) => {
     const a = typeof item === 'string' ? { url: item } : item;
@@ -87,7 +87,7 @@ export function normalize(raw) {
       if (a.type === 'audio') throw Error('片段 ' + number(i) + ' 不能将音频用作画面或视频参考素材');
       return a.id;
     }
-    const form = videoForm(c.videoPrompt ?? c.prompt ?? c.视频提示词);
+    const form = videoForm(c.videoPrompt ?? c.prompt ?? c.视频提示词, defaultModel);
     const refs = [...new Set([...form.assetIds, ...(c.assetIds ?? c.references ?? c.assets ?? c.materials ?? c.引用的素材列表 ?? [])].map(resolve))];
     const prompt = form.prompt
       .replace(/\{\{Mixed (\d+)\}\}/g, (_, n) => '@[' + resolve(refs[n - 1]) + ']')
@@ -169,10 +169,10 @@ export function reorderClips(clips, id, slot) {
   });
 }
 
-export function insert(project, index) {
+export function insert(project, index, defaultModel) {
   const clips = shift(project.clips, index, 5);
   clips.splice(index, 0, { id: uid(), start: project.clips[index]?.start ?? end(clips.at(-1)),
-    duration: 5, resolution: project.resolution, subtitle: '', videoPrompt: videoForm(), sourceId: '' });
+    duration: 5, resolution: project.resolution, subtitle: '', videoPrompt: videoForm({}, defaultModel), sourceId: '' });
   return clips;
 }
 export function remove(clips, index) {

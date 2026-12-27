@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button, Modal, Thumb } from './ui.jsx';
 import { imageModels, imageRatios, imageSizes } from './images.js';
 
-export default function ImageDialog({ project, clip, close, submit }) {
+export default function ImageDialog({ project, clip, close, submit, defaultModel }) {
   const [mode, setMode] = useState('text_to_image');
   const [models, setModels] = useState([]);
   const [error, setError] = useState('');
@@ -11,7 +11,7 @@ export default function ImageDialog({ project, clip, close, submit }) {
   const pictures = project.assets.filter(a => a.type === 'image');
   const [width, height] = (clip || project).resolution.split('x').map(Number);
   const [form, setForm] = useState(() => ({
-    prompt: '', negativePrompt: '', model: '', resolution: '2k',
+    prompt: '', negativePrompt: '', model: defaultModel, resolution: '2k',
     ratio: width === height ? '1:1' : width > height ? '16:9' : '9:16',
     assetIds: (clip?.videoPrompt.assetIds || []).filter(id => pictures.some(a => a.id === id)).slice(0, 4),
   }));

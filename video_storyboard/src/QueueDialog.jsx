@@ -1,36 +1,65 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { imageModels } from './images.js';
+import { videoModels } from './model.js';
 import { Button, Icon, Modal } from './ui.jsx';
 import { queueLabels, queueRows } from './queueView.js';
 
 const filters = { all: '全部', running: '生成中', queued: '排队中', paused: '已暂停', failed: '失败', completed: '已完成', cancelled: '已取消' };
 const queueType = 'application/x-storyboard-task';
 
-export function QueueSettings({ concurrency, save, close }) {
+export function QueueSettings({ concurrency, defaultModels, save, close }) {
+  const [models, setModels] = useState(defaultModels);
+  const [images, setImages] = useState(null);
+  const [parallel, setParallel] = useState(!!concurrency);
+  useEffect(() => {
+    let live = true;
+    Promise.all(['text_to_image', 'image_to_image'].map(mode => imageModels(mode).catch(() => [])))
+      .then(lists => { if (live) setImages([...new Set(lists.flat())]); });
+    return () => { live = false; };
+  }, []);
   const [limits, setLimits] = useState(concurrency || { image: 1, video: 1 });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const valid = Object.values(limits).every(n => Number.isSafeInteger(n) && n > 0);
   async function apply(value) {
     setPending(true);
-    try { await save(value); }
+    try { await save({ concurrency: value, defaultModels: models }); }
     catch (e) { setError(e.message); setPending(false); }
   }
   return <Modal title="设置" className="queue-settings" close={() => { if (!pending) close(); }}>
-    <div className="bar"><strong>生成队列并发数</strong><small>所有项目共用</small></div>
+    <div className="bar"><strong>默认模型</strong><small>所有项目共用</small></div>
+    <div className="model-defaults">
+      <label>默认图片模型
+        <select disabled={pending || !images?.length} value={models.image} onChange={e => setModels({ ...models, image: e.target.value })}>
+          <option value="">{images === null ? '正在加载…' : images.length ? '自动（按工作流）' : '未读取到图片模型'}</option>
+          {models.image && !images?.includes(models.image) && <option value={models.image}>{models.image}</option>}
+          {images?.map(m => <option key={m}>{m}</option>)}
+        </select>
+      </label>
+      <label>默认视频模型
+        <select disabled={pending} value={models.video} onChange={e => setModels({ ...models, video: e.target.value })}>
+          {videoModels.map(m => <option key={m}>{m}</option>)}
+        </select>
+      </label>
+    </div>
+    <small>图片模型不可用时自动选择可用模型。视频模型用于新片段及导入时未指定模型的片段。</small>
+    <div className="bar"><strong>生成队列并发数</strong>
+      <label><input type="checkbox" checked={parallel} disabled={pending} onChange={e => setParallel(e.target.checked)}/>图片和视频并行</label>
+    </div>
     {[['image', '图片生成', '文生图、图生图和分镜参考图'], ['video', '视频生成', '单个片段和批量生成的视频']].map(([key, title, note]) =>
-      <label key={key}>
+      <label className="queue-limit" key={key}>
         <Icon name={key} size={20}/>
         <span>{title}<small>{note}</small></span>
         <input type="number" aria-label={title + '并发数'} min="1" step="1" disabled={pending} value={limits[key]}
-          onChange={e => { setLimits({ ...limits, [key]: e.target.value === '' ? '' : Number(e.target.value) }); setError(''); }}/>
+          onChange={e => { setParallel(true); setLimits({ ...limits, [key]: e.target.value === '' ? '' : Number(e.target.value) }); setError(''); }}/>
       </label>)}
-    <small>{!concurrency && '当前按顺序逐个执行。'}保存后两个队列可同时运行，降低并发数不会中断进行中的任务。</small>
+    <small>{parallel ? '降低并发数不会中断进行中的任务。' : '当前逐个执行，修改并发数将开启并行。'}</small>
     {(!valid || error) && <div className="danger" role="alert">{error || '并发数必须是正整数'}</div>}
     <div className="bar">
-      {concurrency && <Button disabled={pending} onClick={() => apply(null)}>恢复串行执行</Button>}
+      {parallel && <Button disabled={pending} onClick={() => apply(null)}>恢复串行执行</Button>}
       <div className="spacer"/>
       <Button disabled={pending} onClick={close}>取消</Button>
-      <Button className="primary" disabled={pending || !valid} onClick={() => apply(limits)}>{pending ? '保存中…' : '保存'}</Button>
+      <Button className="primary" disabled={pending || !valid} onClick={() => apply(parallel ? limits : null)}>{pending ? '保存中…' : '保存'}</Button>
     </div>
   </Modal>;
 }
