@@ -3,6 +3,7 @@ import { metadata } from './media.js';
 import { source } from './sample.js';
 
 const paths = {
+  help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4.5 2.6Q12 12.4 12 14M12 17v.2',
   edit: 'M4 16 16 4l4 4L8 20l-5 1zM13 7l4 4',
   settings: 'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   undo: 'M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v3',

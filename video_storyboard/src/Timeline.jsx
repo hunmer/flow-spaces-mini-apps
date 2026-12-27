@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { boundary, end, insert, number, remove, reorderClips, timecode } from './model.js';
 import { ActionMenu, Button, Icon, Thumb } from './ui.jsx';
 import { progressOf, timelineJobs } from './queueView.js';
@@ -23,6 +23,27 @@ function shotStatus(job, asset) {
   const percent = status === 'running' && job.progress?.total ? progressOf([job]) + '%' : '';
   const title = [job && (image ? '参考图' : '视频'), label, percent, job?.error].filter(Boolean).join(' · ');
   return { status, icon, label, percent, title };
+}
+
+function TimelineHelp() {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  return <div className="timeline-help" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+    <Button icon="help" aria-label="时间线快捷键和操作说明" aria-describedby={id}
+      onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+      onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }} />
+    {open && <div id={id} role="tooltip">
+      <strong>时间线快捷键和操作</strong>
+      <b>缩放</b><span>Ctrl + 滚轮或双指缩放，点击顶部百分比复位</span>
+      <b>多选</b><span>⌘ / Ctrl + 点击多选，Shift + 点击连选</span>
+      <b>定位</b><span>点击时间尺跳转到对应位置</span>
+      <b>排序</b><span>拖动视频片段到插入线处</span>
+      <b>调时</b><span>选中片段后拖动手柄，单独调整时长</span>
+      <b>调比例</b><span>双击手柄后拖动，分配相邻两段时长。再次双击或按 Esc 退出</span>
+      <b>撤销</b><span>⌘ / Ctrl + Z</span>
+      <b>重做</b><span>⌘ / Ctrl + Shift + Z 或 Ctrl + Y</span>
+    </div>}
+  </div>;
 }
 
 const clampZoom = value => Math.max(1, Math.min(64, value));
@@ -107,6 +128,7 @@ export default function Timeline({ project, status, defaultModel, move, canUndo,
     observer.observe(viewport.current);
     return () => observer.disconnect();
   }, []);
+  const zoomLabel = Math.round(zoom * 100) + '%';
   const scale = drag?.scale ?? Math.max(width / (total || 15), 12) * zoom;
   const length = Math.max(width, total * scale);
   const interval = Math.max([0.5, 1, 2, 5, 10].find(n => n * scale > 47), Math.floor(total / 1000));
@@ -132,11 +154,10 @@ export default function Timeline({ project, status, defaultModel, move, canUndo,
       <strong><Icon name="timeline" />时间线</strong>
       <Button title="撤销时间线操作 (⌘/Ctrl+Z)" icon="undo" disabled={!canUndo} onClick={() => move('undo')} />
       <Button title="重做时间线操作 (⌘/Ctrl+Shift+Z)" icon="redo" disabled={!canRedo} onClick={() => move('redo')} />
-      <small>{clips.length} 个片段</small>
       <Button icon="spark" className="batch-open" disabled={!clips.length} onClick={batch}>批量生成</Button>
       <div className="spacer" />
       <Button title="缩小" icon="minus" disabled={zoom <= 1} onClick={() => changeZoom(zoom / 2)} />
-      <button className="zoom" onClick={() => changeZoom(1)} title="适应时间线 · Ctrl + 滚轮或双指缩放">{Math.round(zoom * 100)}%</button>
+      <button className="zoom" onClick={() => changeZoom(1)} title="适应时间线 · Ctrl + 滚轮或双指缩放">{zoomLabel}</button>
       <Button title="放大" icon="plus" disabled={zoom >= 64} onClick={() => changeZoom(zoom * 2)} />
       <Button className="secondary" icon="plus" onClick={() => add(clips.length)}>片段</Button>
     </div>
@@ -259,7 +280,12 @@ export default function Timeline({ project, status, defaultModel, move, canUndo,
       </div>
     </div>
     <div className="hint">
-      <span className="timeline-tips">{ratio ? '比例调节 · 拖动描边手柄分配两段时长，双击退出' : 'Ctrl + 滚轮或双指缩放 · 拖动排序 · ⌘ / Ctrl 多选 · Shift 连选 · 双击手柄调整比例'}</span>
+      <TimelineHelp />
+      <div className="timeline-stats">
+        <span>{clips.length} 个片段</span>
+        <span>总时长 {timecode(total)}</span>
+        <span>缩放 {zoomLabel}</span>
+      </div>
       {statusText && <span role="status" className="project-status" data-state={status}>
         <Icon name={statusIcon} size={13} />{statusText}
       </span>}

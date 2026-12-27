@@ -45,7 +45,10 @@ function imageResults(run, job) {
 }
 
 function read(ctx) {
-  return ctx.readConfig(file) || { revision: 0, jobs: [] };
+  const state = ctx.readConfig(file) || { revision: 0, jobs: [] };
+  // 老队列可能没有并发配置，显式的 null 表示用户选择了串行执行。
+  if (state.concurrency === undefined) state.concurrency = { image: 5, video: 5 };
+  return state;
 }
 function write(ctx, state) {
   state.revision++;
@@ -77,7 +80,7 @@ function fail(state, job, error) {
   }
 }
 
-// 所有项目共用上限。未设置时保留原有的单任务执行顺序。
+// 所有项目共用图片和视频各自的并发上限。
 function advance(ctx, state, recover = true) {
   const live = recover && new Set(ctx.listRunningTasks().map(t => t.taskId));
   const active = { image: 0, video: 0 };

@@ -81,10 +81,16 @@ function harness() {
   return { ctx, calls, controls, control, enqueue, finish, read: ctx.readConfig, restart: () => running.clear() };
 }
 
+function serialHarness() {
+  const queue = harness();
+  service.setQueueConcurrency({ concurrency: null }, queue.ctx);
+  return queue;
+}
+
 const url = 'https://example.org/out.mp4';
 const endStep = result => ({ nodeId: 'node_1782272191524_rvv1lk', output: { result } });
 test('页面退出后队列仍串行推进，重开恢复历史，重复提交不再次调用', async () => {
-  const { ctx, calls, enqueue, finish, read } = harness();
+  const { ctx, calls, enqueue, finish, read } = serialHarness();
   enqueue('a', 'shot0');
   enqueue('b', 'shot1');
   enqueue('b', 'shot1');
@@ -108,7 +114,7 @@ test('页面退出后队列仍串行推进，重开恢复历史，重复提交�
 });
 
 test('失败不会阻塞后续任务，服务器重启后不重发在途付费请求', async () => {
-  const { ctx, calls, enqueue, finish, restart, read } = harness();
+  const { ctx, calls, enqueue, finish, restart, read } = serialHarness();
   for (const id of ['a','b','c']) enqueue(id);
   await finish('a', { output: { error: '错误的提供商' } });
   assert.equal(read().jobs[0].error, '错误的提供商');
@@ -135,7 +141,7 @@ test('videoPrompt 表单与旧字符串项目可导入，参数和素材按片�
 });
 
 test('文生图和图生图串行执行，只采集结束节点图片，生成参考图不会替换片段画面', async () => {
-  const { ctx, calls, finish, read } = harness();
+  const { ctx, calls, finish, read } = serialHarness();
   const image = { boardId: 'board', refs: [], name: '海风', input: { prompt: '浪花' } };
   service.enqueueImage({ ...image, id: 'one', mode: 'text_to_image' }, ctx);
   service.enqueueImage({ ...image, id: 'two', mode: 'image_to_image', clip: 'shot0' }, ctx);
@@ -200,6 +206,24 @@ test('默认模型保存在应用设置中，只为新建和未指定视频模�
   assert.deepEqual(normalize(project), project);
 });
 
+test('新队列及未设置并发的旧队列默认图片、视频各并发 5 个，分别补位', async () => {
+  const { ctx, calls, enqueue, finish, read } = harness();
+  assert.deepEqual(service.videoQueue(null, ctx).concurrency, { image: 5, video: 5 });
+  ctx.writeConfig('generation-queue.json', { revision: 7, jobs: [] });
+  for (let i = 0; i < 6; i++) {
+    enqueue('v' + i);
+    service.enqueueImage({ id: 'i' + i, boardId: 'board', mode: 'text_to_image', input: { prompt: '图' } }, ctx);
+  }
+  assert.deepEqual(read().concurrency, { image: 5, video: 5 });
+  assert.equal(calls.length, 10);
+  assert.deepEqual(read().jobs.filter(j => j.status === 'queued').map(j => j.id), ['v5', 'i5']);
+  await finish('i0', endStep(['https://example.org/i0.png']));
+  assert.equal(calls.at(-1).id, 'i5');
+  await finish('v0', endStep(url));
+  assert.equal(calls.at(-1).id, 'v5');
+  assert.equal(calls.length, 12);
+});
+
 test('设置独立的图片和视频并发数，跨项目共用，同段视频等待自己的参考图', async () => {
   const { ctx, calls, finish, read } = harness();
   const concurrency = { image: 2, video: 1 };
@@ -219,7 +243,7 @@ test('设置独立的图片和视频并发数，跨项目共用，同段视频�
 });
 
 test('调整并发立即补位，降额和恢复串行不会中断执行或重复派发', async () => {
-  const { ctx, calls, controls, enqueue, finish, read, control } = harness();
+  const { ctx, calls, controls, enqueue, finish, read, control } = serialHarness();
   const set = video => service.setQueueConcurrency({ concurrency: { image: 1, video } }, ctx);
   for (const id of ['a','b','c','d','e']) enqueue(id);
   for (const invalid of [0, -1, 1.5, '2', undefined]) assert.throws(() => set(invalid), /正整数/);
@@ -248,7 +272,7 @@ test('调整并发立即补位，降额和恢复串行不会中断执行或重�
 });
 
 test('批量任务按时间线顺序执行，参考图回填本段并调整视频引用序号，重试不重复入队', async () => {
-  const { ctx, calls, finish, read } = harness();
+  const { ctx, calls, finish, read } = serialHarness();
   const first = batchItem('shot0'), second = batchItem('shot1');
   second.video.refs = [];
   second.video.input = { prompt: '推镜', images: [], videos: [], duration: '5', mode: 'text2video' };
@@ -329,7 +353,7 @@ test('批量生成仅处理选中的分镜，文生图使用独立提示词，�
 });
 
 test('批量暂停整条生成链，重开恢复，继续挂起的执行不重复发起，其他任务照常推进', async () => {
-  const { ctx, calls, controls, control, enqueue, finish, read } = harness();
+  const { ctx, calls, controls, control, enqueue, finish, read } = serialHarness();
   service.enqueueBatch({ boardId: 'board', batchId: 'b', items: ['a', 'b'].map(batchItem) }, ctx);
   enqueue('c');
   service.controlQueue({ boardId: 'other', action: 'cancel', ids: ['c'] }, ctx);
@@ -391,7 +415,7 @@ test('重试出图恢复后续视频，连续重试失败视频只复用一次�
 });
 
 test('服务重启后不自动重发挂起的工作流，取消和重试互不影响', async () => {
-  const { ctx, calls, control, restart, enqueue, read } = harness();
+  const { ctx, calls, control, restart, enqueue, read } = serialHarness();
   enqueue('a');
   enqueue('b');
   control('pause', 'a', 'b');
@@ -424,7 +448,7 @@ test('拖动时间线片段保留分界空档、时长和字幕，一次撤销�
 });
 
 test('置顶和拖拽只改变等待任务，整条生成链重开后仍按调整后的顺序执行', async () => {
-  const { ctx, calls, enqueue, finish, control } = harness();
+  const { ctx, calls, enqueue, finish, control } = serialHarness();
   enqueue('running');
   service.enqueueBatch({ boardId: 'board', batchId: 'b', items: ['a', 'b', 'c', 'd'].map(batchItem) }, ctx);
   const move = (id, targetId, after) => service.reorderQueue({ boardId: 'board', id, targetId, after }, ctx);
@@ -445,7 +469,7 @@ test('置顶和拖拽只改变等待任务，整条生成链重开后仍按调�
 });
 
 test('实时节点进度可恢复，全部重试只补失败的步骤，执行中的片段不受影响', async () => {
-  const { ctx, calls, finish, control, read } = harness();
+  const { ctx, calls, finish, control, read } = serialHarness();
   service.enqueueBatch({ boardId: 'board', batchId: 'b', items: ['a', 'b', 'c'].map(batchItem) }, ctx);
   const rows = () => queueRows(service.videoQueue(null, ctx).jobs);
   calls[0].progress({ done: 1, total: 2, label: '生图' });
@@ -555,7 +579,7 @@ test('首尾帧分镜保留模型、日文字幕、原声、精确秒数和两�
 });
 
 test('时间线按片段显示正在执行的步骤，旧结果和等待中的视频不会盖住出图状态', async () => {
-  const { ctx, calls, read, finish, control } = harness();
+  const { ctx, calls, read, finish, control } = serialHarness();
   const old = { clip: 'a', id: 'old', status: 'completed', kind: 'video' };
   const status = clip => timelineJobs([old, ...read().jobs]).get(clip);
   service.enqueueBatch({ boardId: 'board', batchId: 'b', items: ['a', 'b'].map(batchItem) }, ctx);

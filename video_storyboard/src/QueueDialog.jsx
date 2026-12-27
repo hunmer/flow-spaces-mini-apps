@@ -10,14 +10,14 @@ const queueType = 'application/x-storyboard-task';
 export function QueueSettings({ concurrency, defaultModels, save, close }) {
   const [models, setModels] = useState(defaultModels);
   const [images, setImages] = useState(null);
-  const [parallel, setParallel] = useState(!!concurrency);
+  const [parallel, setParallel] = useState(concurrency !== null);
   useEffect(() => {
     let live = true;
     Promise.all(['text_to_image', 'image_to_image'].map(mode => imageModels(mode).catch(() => [])))
       .then(lists => { if (live) setImages([...new Set(lists.flat())]); });
     return () => { live = false; };
   }, []);
-  const [limits, setLimits] = useState(concurrency || { image: 1, video: 1 });
+  const [limits, setLimits] = useState(concurrency || { image: 5, video: 5 });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const valid = Object.values(limits).every(n => Number.isSafeInteger(n) && n > 0);

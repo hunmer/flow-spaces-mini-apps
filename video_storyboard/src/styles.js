@@ -95,7 +95,14 @@ export default `
 .vs-app .timeline-panel {flex:none}
 .vs-app .timeline {display:flex;flex-direction:column;height:100%;background:#191a1e;user-select:none}
 .vs-app .timeline .hint {display:flex;align-items:center;gap:12px;flex:none;height:37px;padding:0 14px;white-space:nowrap}
-.vs-app .timeline-tips {flex:1;overflow:hidden;text-overflow:ellipsis}
+.vs-app .timeline-help {position:relative}
+.vs-app .timeline-help button {display:flex;padding:4px;cursor:help}
+.vs-app .timeline-help button:hover {color:var(--accent)}
+.vs-app .timeline-help [role=tooltip] {position:absolute;z-index:9;left:0;bottom:100%;display:grid;grid-template-columns:auto 1fr;gap:7px 14px;width:340px;padding:15px;border:1px solid #454850;border-radius:10px;background:#26282d;color:#d7d9e0;box-shadow:0 8px 28px #0008;white-space:normal;font-size:12px}
+.vs-app .timeline-help strong {grid-column:1/-1;margin-bottom:3px;color:white;font-size:13px}
+.vs-app .timeline-help b {color:var(--accent);font-weight:500}
+.vs-app .timeline-stats {display:flex;align-items:center;flex:1;font-variant-numeric:tabular-nums}
+.vs-app .timeline-stats span+span {border-left:1px solid #42444b;margin-left:12px;padding-left:12px}
 .vs-app .project-status {display:inline-flex;align-items:center;gap:4px;flex:none;padding:3px 8px;border-radius:99px;font-weight:500;color:#abdaff;background:#65b5ff1a}
 .vs-app .project-status[data-state=saved] {color:var(--accent);background:#c0f4771a}
 .vs-app .project-status[data-state=failed] {color:#ffaba0;background:#ff86751f}
@@ -282,13 +289,15 @@ export default `
   .vs-app .form {padding:14px}
 }
 @container workarea (max-width:620px) {
-  .vs-app .expand small,.vs-app .timeline .bar small {display:none}
+  .vs-app .expand small {display:none}
   .vs-app .tracknames {padding:0 6px 6px 10px}
   .vs-app .timeline .bar {padding:0 8px;gap:2px}
   .vs-app .timeline .bar strong svg {display:none}
   .vs-app .timeline .bar .secondary,.vs-app .timeline .batch-open {padding:6px;margin:0}
 }
 @container workarea (max-width:440px) {
+  .vs-app .timeline .hint {gap:5px;padding:0 6px}
+  .vs-app .timeline-stats span+span {margin-left:6px;padding-left:6px}
   .vs-app .timeline .bar strong {display:none}
 }
 `;
