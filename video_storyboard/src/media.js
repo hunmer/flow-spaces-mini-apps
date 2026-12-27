@@ -12,16 +12,17 @@ export function download(blob, name) {
 
 export function mediaFilename(asset, mime, name = asset.name) {
   const type = mime.split(';')[0].toLowerCase();
-  const suffix = /\.(png|jpe?g|webp|avif|gif|bmp|svg|mp4|m4v|mov|webm|mkv)(?:[?#]|$)/i;
-  const ext = { 'image/jpeg': 'jpg', 'image/svg+xml': 'svg', 'video/quicktime': 'mov', 'video/x-matroska': 'mkv' }[type]
-    || type.match(/^(?:video|image)\/([a-z0-9]+)$/)?.[1]
+  const suffix = /\.(png|jpe?g|webp|avif|gif|bmp|svg|mp4|m4v|mov|webm|mkv|mp3|wav|m4a|aac|ogg|opus|flac|weba)(?:[?#]|$)/i;
+  const ext = { 'image/jpeg': 'jpg', 'image/svg+xml': 'svg', 'video/quicktime': 'mov', 'video/x-matroska': 'mkv',
+    'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/x-wav': 'wav', 'audio/webm': 'weba' }[type]
+    || type.match(/^(?:video|image|audio)\/([a-z0-9]+)$/)?.[1]
     || asset.url.match(suffix)?.[1] || asset.name.match(suffix)?.[1]
-    || (asset.type === 'video' ? 'mp4' : 'png');
+    || (asset.type === 'video' ? 'mp4' : asset.type === 'audio' ? 'mp3' : 'png');
   const base = name.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(suffix, '').replace(/[. ]+$/, '');
   return (Array.from(base).slice(0, 80).join('') || '分镜素材') + '.' + ext;
 }
 
-export async function downloadAsset(asset, name) {
+async function fetchAsset(asset) {
   const url = source(asset.url);
   let response;
   try {
@@ -34,7 +35,31 @@ export async function downloadAsset(asset, name) {
   if (!response.ok) throw Error('HTTP ' + response.status);
   const blob = await response.blob();
   if (!blob.size || /^(text\/|application\/json)/i.test(blob.type)) throw Error('未获取到有效的媒体文件');
+  return blob;
+}
+
+export async function downloadAsset(asset, name) {
+  const blob = await fetchAsset(asset);
   download(blob, mediaFilename(asset, blob.type, name));
+}
+
+export async function downloadAssets(assets, progress) {
+  const files = [], names = new Set();
+  try {
+    for (const asset of assets) {
+      progress('下载中 ' + (files.length + 1) + '/' + assets.length);
+      const blob = await fetchAsset(asset).catch(e => { throw Error(asset.name + ' · ' + e.message); });
+      const base = mediaFilename(asset, blob.type);
+      let filename = base, n = 2;
+      while (names.has(filename.toLowerCase())) filename = base.replace(/\.[^.]+$/, '-' + n++ + '$&');
+      names.add(filename.toLowerCase());
+      files.push({ url: URL.createObjectURL(blob), filename });
+    }
+    progress('打包中…');
+    await window.AgentSpaces.downloadZip(files, '分镜素材.zip');
+  } finally {
+    files.forEach(f => URL.revokeObjectURL(f.url));
+  }
 }
 
 function load(url, type) {
@@ -77,7 +102,7 @@ export async function upload(file) {
   const url = saved.httpPath || saved.url;
   if (saved.path) uploadPaths.set(url, saved.path);
   return { id: uid(), name: file.name, url,
-    type: file.type.startsWith('video') ? 'video' : 'image' };
+    type: file.type.startsWith('audio') ? 'audio' : file.type.startsWith('video') ? 'video' : 'image' };
 }
 
 // 只将宿主上传接口返回的本地路径传给 LibTV，项目 JSON 不接受本机路径。

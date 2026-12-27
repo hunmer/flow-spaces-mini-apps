@@ -536,3 +536,59 @@ test('跨域下载失败会尝试宿主代理，拒绝将错误页当成素材�
   await assert.rejects(downloadAsset(video), /未获取到有效的媒体文件/);
   assert.deepEqual(calls, [video.url, '/proxy']);
 });
+
+test('批量删除清除跨片段引用和配乐，生成历史不会回填，支持整体撤销重做', async () => {
+  const { removeAssets } = await import('../video_storyboard/src/model.js');
+  const { edit, historyFor } = await import('../video_storyboard/src/history.js');
+  const project = { ...normalize({
+    assets: [{ id: 'a', url: 'sample:1', generated: true }, { id: 'ab', url: 'sample:2' },
+      { id: 'v', url: 'https://example.org/output.mp4', generated: true }],
+    music: { url: 'https://example.org/music.mp3' },
+    clips: [{ duration: 3, sourceId: 'v', prompt: '@[a]和@[ab]与@[a]', subtitle: '保留' },
+      { duration: 2, sourceId: 'ab', assetIds: ['a', 'v'], imagePrompt: '参考@[a]' }],
+  }), boardId: 'board' };
+  assert.equal(project.music.type, 'audio');
+  const patch = removeAssets(project, ['a', 'v', project.music.id]);
+  const state = edit(historyFor(project), { type: 'edit', patch });
+  const after = state.project;
+  assert.deepEqual(after.assets.map(a => a.id), ['ab']);
+  assert.equal(after.music, null);
+  assert.deepEqual(after.clips.map(c => [c.sourceId, c.duration, c.videoPrompt.assetIds]), [['', 3, ['ab']], ['ab', 2, []]]);
+  assert.equal(after.clips[0].subtitle, '保留');
+  assert.equal(after.clips[1].imagePrompt, '参考');
+  assert.equal(generation(after.clips[0], after.assets).input.prompt, '和{{Mixed 1}}与');
+  const reopened = { ...normalize(JSON.parse(JSON.stringify(after))), boardId: 'board' };
+  const job = { boardId: 'board', clip: after.clips[0].id, status: 'completed' };
+  assert.deepEqual(mergeGenerated(reopened, [{ ...job, images: [project.assets[0]] }, { ...job, video: project.assets[2] }]), after);
+  const undo = edit(state, { type: 'undo' });
+  assert.deepEqual(undo.project, project);
+  assert.deepEqual(edit(undo, { type: 'redo' }).project, after);
+});
+
+test('音乐轨复用音频素材，兼容旧版配乐数据，JSON 往返不重复', () => {
+  const music = { name: '背景音', url: 'https://example.org/theme.m4a?x=1' };
+  const legacy = normalize({ clips: [], music });
+  assert.deepEqual(normalize(legacy), legacy);
+  const current = normalize({ clips: [], music, assets: [{ ...music, id: 'm' }, { id: 's', 类型: '音频', url: 'https://example.org/stream' }] });
+  assert.deepEqual(current.assets.map(a => a.type), ['audio', 'audio']);
+  assert.equal(current.music.id, 'm');
+});
+
+test('批量下载按实际格式命名，重名自动编号，下载失败不发送残缺 ZIP', async t => {
+  const { downloadAssets } = await import('../video_storyboard/src/media.js');
+  const prev = globalThis.window;
+  const zips = [];
+  globalThis.window = { AgentSpaces: { downloadZip: async (files, name) => {
+    zips.push({ name, files });
+    for (const file of files) assert.equal((await fetch(file.url)).ok, true);
+  } } };
+  t.after(() => { if (prev === undefined) delete globalThis.window; else globalThis.window = prev; });
+  const img = { type: 'image', name: '图.png', url: 'data:image/png;base64,AA==' };
+  const audio = { type: 'audio', name: '音乐.mp3', url: 'data:audio/mpeg;base64,AA==' };
+  await downloadAssets([img, img, audio], () => {});
+  assert.equal(zips[0].name, '分镜素材.zip');
+  assert.deepEqual(zips[0].files.map(f => f.filename), ['图.png', '图-2.png', '音乐.mp3']);
+  await assert.rejects(fetch(zips[0].files[0].url));
+  await assert.rejects(downloadAssets([img, { ...audio, url: 'data:text/html,error' }], () => {}), /音乐.mp3/);
+  assert.equal(zips.length, 1);
+});

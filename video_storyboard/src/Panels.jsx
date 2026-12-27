@@ -1,20 +1,63 @@
 import { useState } from 'react';
 import { aspects, end, generation, number, qualities, references, resize, timecode, videoDurations, videoModels } from './model.js';
 import { progressOf, queueLabels } from './queueView.js';
+import { downloadAssets } from './media.js';
 import Prompt from './Prompt.jsx';
 import { ActionMenu, Button, Icon, Size, Thumb } from './ui.jsx';
 
-export function Library({ project, selected, jobs, failures, retry, dismiss, upload, useAsset, onInfo, select, createImage, onDownload }) {
+export function Library({ project, selected, jobs, failures, retry, dismiss, upload, useAsset, onInfo, select, createImage, onDownload, confirmDelete, error }) {
   const [filter, setFilter] = useState('全部');
   const { assets, clips } = project;
-  const shown = assets.filter(a => filter === '全部' || (filter === '生成历史' ? a.generated : jobs.some(j => j.refs.includes(a.id))));
+  const [type, setType] = useState('');
+  const [usage, setUsage] = useState('');
+  const [picked, setPicked] = useState(null);
+  const [progress, setProgress] = useState('');
+  const usedBy = new Map();
+  clips.forEach((clip, i) => {
+    for (const id of new Set([clip.sourceId, ...clip.videoPrompt.assetIds])) {
+      if (!usedBy.has(id)) usedBy.set(id, []);
+      usedBy.get(id).push(i);
+    }
+  });
+  const queuedIds = new Set(jobs.flatMap(j => j.refs));
+  const shown = assets.filter(a => {
+    const used = usedBy.has(a.id) || project.music?.id === a.id;
+    return (!type || type === a.type) && (!usage || used === (usage === 'used'))
+      && (filter === '全部' || (filter === '生成历史' ? a.generated : queuedIds.has(a.id)));
+  });
+  const chosen = picked ? shown.filter(a => picked.has(a.id)) : [];
+  const all = chosen.length > 0 && chosen.length === shown.length;
+  function toggle(id) {
+    const next = new Set(picked);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setPicked(next);
+  }
+  function changeFilter(set, value) {
+    set(value);
+    if (picked) setPicked(new Set());
+  }
+  async function archive() {
+    try { await downloadAssets(chosen, setProgress); }
+    catch (e) { error('批量下载失败 · ' + e.message); }
+    finally { setProgress(''); }
+  }
   return <aside className="library">
     <div className="bar"><strong><Icon name="grid" />素材库</strong><small>{assets.length}</small><div className="spacer"/>
       <Button icon="plus" className="secondary" onClick={upload}>上传</Button>
     </div>
-    <Button icon="spark" className="image-create" onClick={() => { setFilter('全部'); createImage(); }}>AI 生成图片</Button>
+    <Button icon="spark" className="image-create" onClick={() => { setFilter('全部'); setType(''); setUsage(''); setPicked(null); createImage(); }}>AI 生成图片</Button>
     <div className="filters">{['全部', '生成历史', '队列'].map(label => <button key={label} className={filter === label ? 'active' : ''}
-      onClick={() => setFilter(label)}>{label}{label === '队列' && ' ' + jobs.length}</button>)}</div>
+      onClick={() => changeFilter(setFilter, label)}>{label}{label === '队列' && ' ' + jobs.length}</button>)}</div>
+    <div className="asset-filters">
+      <select aria-label="素材类型" value={type} onChange={e => changeFilter(setType, e.target.value)}>
+        <option value="">全部类型</option><option value="image">图片</option><option value="video">视频</option><option value="audio">音频</option>
+      </select>
+      <select aria-label="引用状态" value={usage} onChange={e => changeFilter(setUsage, e.target.value)}>
+        <option value="">全部引用</option><option value="used">已引用</option><option value="unused">未引用</option>
+      </select>
+      <Button aria-pressed={!!picked} onClick={() => setPicked(picked ? null : new Set())}>{picked ? '取消' : '多选'}</Button>
+    </div>
     <div className="library-body" onScroll={e => e.currentTarget.querySelector('.shot-menu:popover-open')?.hidePopover()}>
       {filter !== '生成历史' && jobs.map(job => <div className="job" key={job.id}>
         <Icon name="clock"/>{job.name} · {job.status === 'queued' && jobs.some(j => j.id === job.dependsOn) ? '等待参考图' :
@@ -26,29 +69,41 @@ export function Library({ project, selected, jobs, failures, retry, dismiss, upl
         <Button title="关闭失败记录" icon="close" onClick={() => dismiss(job.id)}/>
       </div>)}
       <div className="asset-grid">{shown.map(a => {
-        const queued = jobs.some(j => j.refs.includes(a.id));
-        const used = clips.map((c, i) => c.videoPrompt.assetIds.includes(a.id) || a.id === c.sourceId ? i : -1).filter(i => i >= 0);
-        return <div key={a.id} className={'asset' + (selected?.sourceId === a.id ? ' used' : '')}>
-          <button className="cover" draggable onDragStart={e => {
+        const used = usedBy.get(a.id) || [];
+        const audio = a.type === 'audio';
+        const active = picked ? picked.has(a.id) : selected?.sourceId === a.id;
+        return <div key={a.id} className={'asset' + (active ? ' used' : '')}>
+          <button className="cover" draggable={!picked && !audio} onDragStart={e => {
             e.dataTransfer.effectAllowed = 'copy';
             e.dataTransfer.setData('application/x-storyboard-asset', a.id);
-          }} title={selected ? '用作选中片段的画面' : '查看素材'} onClick={() => useAsset(a)}>
+          }} title={picked ? '切换选择' : audio ? '试听音频' : selected ? '用作选中片段的画面' : '查看素材'}
+            onClick={() => picked ? toggle(a.id) : useAsset(a)}>
             <Thumb asset={a} onInfo={onInfo} />
-            <span><Icon name={a.type} size={13}/>{a.duration > 0 && a.duration + 's'}</span>
-            {queued && <em>队列中</em>}
+            <span><Icon name={audio ? 'music' : a.type} size={13}/>{a.duration > 0 && a.duration + 's'}</span>
+            {queuedIds.has(a.id) && <em>队列中</em>}
           </button>
+          {picked && <input type="checkbox" aria-label={'选择 ' + a.name} checked={active} onChange={() => toggle(a.id)}/>}
           <ActionMenu title={a.name + ' 素材菜单'}>
             <Button icon="download" onClick={() => onDownload(a)}>下载</Button>
           </ActionMenu>
           <b title={a.name}>{a.name}</b>
-          <small>{a.resolution?.replace('x',' × ') || '读取尺寸中'}</small>
-          <div className="refs">{used.length ? used.map(i => <button key={i} title={'定位片段 ' + number(i)}
+          <small>{audio ? '音频' : a.resolution?.replace('x',' × ') || '读取尺寸中'}</small>
+          <div className="refs">{project.music?.id === a.id ? '音乐轨' : used.length ? used.map(i => <button key={i} title={'定位片段 ' + number(i)}
             onClick={() => select(clips[i])}>#{number(i)}</button>) : '未引用'}</div>
         </div>;
       })}</div>
-      {!shown.length && (filter === '生成历史' || (!jobs.length && !failures.length)) && <p className="empty">{filter === '全部' ? '上传图片或视频作为分镜素材' : filter === '队列' ? '暂无生成任务' : '生成的图片和视频将保存在这里'}</p>}
+      {!shown.length && (filter === '生成历史' || (!jobs.length && !failures.length)) && <p className="empty">{type || usage ? '没有符合条件的素材' : filter === '全部' ? '上传图片、视频或音频' : filter === '队列' ? '暂无生成任务' : '生成的图片和视频将保存在这里'}</p>}
     </div>
-    <div className="hint">{selected ? '点击替换当前画面，或拖到其他片段' : '拖动素材到视频轨替换片段画面'}</div>
+    {picked ? <div className="asset-batch">
+      <div className="bar"><small aria-live="polite">已选 {chosen.length} / {shown.length}</small><div className="spacer"/>
+        <Button disabled={!shown.length} onClick={() => setPicked(new Set(all ? [] : shown.map(a => a.id)))}>{all ? '取消全选' : '全选'}</Button>
+      </div>
+      <div className="bar">
+        <Button className="primary" icon="download" disabled={!chosen.length || !!progress} onClick={archive}>{progress || '批量下载'}</Button>
+        <Button className="danger" disabled={!chosen.length || !!progress}
+          onClick={() => confirmDelete(chosen.map(a => a.id), () => setPicked(new Set()))}>删除</Button>
+      </div>
+    </div> : <div className="hint">{selected ? '点击替换当前画面，或拖到其他片段' : '拖动素材到视频轨替换片段画面'}</div>}
   </aside>;
 }
 
@@ -62,6 +117,7 @@ function Duration({ value, change }) {
 
 export function Inspector({ project, selected, tab, setTab, update, error, submit, busy, select, createImage }) {
   const { clips, assets } = project;
+  const visuals = assets.filter(a => a.type !== 'audio');
   const i = clips.indexOf(selected);
   const form = selected?.videoPrompt;
   const change = (patch, group) => update({ clips: clips.map(c => c.id === selected.id ? { ...c, ...patch } : c) },
@@ -85,7 +141,7 @@ export function Inspector({ project, selected, tab, setTab, update, error, submi
           <label>时长（秒）<Duration value={selected.duration} change={v => update({ clips: resize(clips, i, v) })} /></label>
           <label>分辨率<Size value={selected.resolution} onChange={resolution => change({ resolution })} error={error}/></label>
         </div>
-        <div><div className="field-title">视频提示词</div><Prompt clip={form} assets={assets} change={changeForm} /></div>
+        <div><div className="field-title">视频提示词</div><Prompt clip={form} assets={visuals} change={changeForm} /></div>
         <div><div className="bar"><span className="field-title">参考素材 <small>{refs.length}</small></span>
           <Button icon="spark" className="ai-link" onClick={() => createImage(selected)}>生成参考图</Button></div>
           <div className="ref-list">{refs.map((a, j) => <div key={a.id} title={a.name}>
@@ -113,7 +169,7 @@ export function Inspector({ project, selected, tab, setTab, update, error, submi
         </details>
         <label>字幕<textarea rows={3} placeholder="输入当前片段的字幕" value={selected.subtitle} onChange={e => change({ subtitle: e.target.value })}/></label>
         <label>片段画面<select value={selected.sourceId} onChange={e => change({ sourceId: e.target.value })}>
-          <option value="">暂无画面</option>{assets.map(a => <option value={a.id} key={a.id}>{a.name}</option>)}
+          <option value="">暂无画面</option>{visuals.map(a => <option value={a.id} key={a.id}>{a.name}</option>)}
         </select></label>
       </div>
       <div className="generate">

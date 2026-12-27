@@ -22,7 +22,9 @@ function shotStatus(job, asset) {
 
 export default function Timeline({ project, update, selected, selection, batch, select, time, seek, music, pause, replace, records, preparing, onDownload }) {
   const { assets, clips, tracks } = project;
-  const jobs = timelineJobs(records, preparing);
+  const deleted = new Set(project.deletedAssetIds);
+  const jobs = timelineJobs(records.filter(job => !deleted.has(job.video?.id)
+    && !job.images?.every(image => deleted.has(image.id))), preparing);
   const [ratio, setRatio] = useState(null);
   const [target, setTarget] = useState(null);
   const [slot, setSlot] = useState(null);
@@ -128,7 +130,7 @@ export default function Timeline({ project, update, selected, selection, batch, 
               onDrop={e => {
                 e.preventDefault();
                 setTarget(null);
-                const picked = assets.find(a => a.id === e.dataTransfer.getData(assetType));
+                const picked = assets.find(a => a.type !== 'audio' && a.id === e.dataTransfer.getData(assetType));
                 if (picked) { setRatio(null); replace(c, picked); select(c); }
               }}>
               <button className="shot-body" data-status={status} aria-busy={status === 'running'}

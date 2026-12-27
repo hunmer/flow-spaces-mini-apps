@@ -38,9 +38,17 @@ export default `
 .vs-app .library>.bar {padding:15px 16px 12px}
 .vs-app .image-create {margin:0 14px 12px;color:var(--accent);background:#c0f47712;border:1px solid #c0f47738;padding:8px}
 .vs-app .image-create:hover {background:#c0f47724}
-.vs-app .filters {display:flex;gap:4px;margin:0 14px 15px}
+.vs-app .filters {display:flex;gap:4px;margin:0 14px 8px}
 .vs-app .filters button {flex:1;color:var(--muted);font-size:12px}
 .vs-app button.active {background:#313338;color:#fff}
+.vs-app .asset-filters {display:grid;grid-template-columns:1fr 1fr auto;gap:5px;margin:0 12px 13px}
+.vs-app .library .asset-filters select {padding:6px 2px;font-size:12px;margin:0;cursor:pointer}
+.vs-app .asset-filters button {font-size:12px;background:var(--soft)}
+.vs-app .asset-filters [aria-pressed=true] {background:#c0f4771a;color:var(--accent)}
+.vs-app .asset input[type=checkbox] {position:absolute;left:6px;top:6px;width:17px;height:17px;cursor:pointer;accent-color:var(--accent);box-shadow:0 1px 5px #0007}
+.vs-app .asset-batch {border-top:1px solid var(--line);padding:4px 14px 12px}
+.vs-app .asset-batch .primary {flex:1;padding:8px 5px}
+.vs-app .asset-batch .danger {padding:8px 12px;background:#ff827817}
 .vs-app .library-body {flex:1;overflow:auto;padding:1px 14px}
 .vs-app .job {overflow-wrap:anywhere;color:var(--accent);font-size:12px;margin-bottom:12px}
 .vs-app .asset-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 10px}
@@ -94,7 +102,7 @@ export default `
 .vs-app .shot-insert {position:absolute;top:0;bottom:0;width:3px;z-index:4;background:var(--accent);box-shadow:0 0 6px #101311;pointer-events:none}
 .vs-app .shot-body {container:shot / size;cursor:grab;position:relative;height:100%;width:100%;background:#26303e;overflow:hidden;padding:0}
 .vs-app .shot.chosen .shot-body {outline:2px solid var(--accent);outline-offset:-2px}
-.vs-app .cover[draggable] {cursor:grab}
+.vs-app .cover[draggable=true] {cursor:grab}
 .vs-app .shot.dropping .shot-body {outline:3px dashed var(--accent);outline-offset:-4px;filter:brightness(1.35)}
 .vs-app .track[data-muted=true] {opacity:.4}
 .vs-app .tracknames>div {gap:4px}

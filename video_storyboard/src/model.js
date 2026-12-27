@@ -55,11 +55,23 @@ export function normalize(raw) {
     const id = String(a.id ?? i + 1);
     if (!id || /[\]\r\n]/.test(id)) throw Error('素材 ID 不能为空或含有 ] 和换行符');
     const video = /^(video|视频)/i.test(a.type ?? a.类型) || /\.(mp4|webm|mov|m4v)(\?|#|$)|^data:video/i.test(url);
-    return { id, url, type: video ? 'video' : 'image', name: String(a.name ?? a.名称 ?? '素材 ' + number(i)),
+    const audio = /^(audio|音频)/i.test(a.type ?? a.类型) || /\.(mp3|wav|m4a|aac|ogg|opus|flac)(\?|#|$)|^data:audio/i.test(url);
+    return { id, url, type: audio ? 'audio' : video ? 'video' : 'image', name: String(a.name ?? a.名称 ?? '素材 ' + number(i)),
       resolution: a.resolution || a.分辨率 ? resolution(a.resolution ?? a.分辨率) : '',
       ...(typeof a.imagePrompt === 'string' ? { imagePrompt: a.imagePrompt } : {}),
       duration: Number(a.duration ?? a.时长) || 0, generated: !!a.generated };
   }), '素材');
+  let music = null;
+  if (raw.music) {
+    const url = mediaUrl(raw.music.url);
+    music = assets.find(a => a.type === 'audio' && a.id === raw.music.id)
+      || assets.find(a => a.type === 'audio' && a.url === url);
+    if (!music) {
+      music = { id: uid(), type: 'audio', url, name: String(raw.music.name || '背景音乐'),
+        duration: 0, resolution: '', generated: false };
+      assets.push(music);
+    }
+  }
   const list = raw.clips ?? raw.segments ?? raw.片段列表;
   if (!Array.isArray(list)) throw Error('缺少片段列表 clips');
   let cursor = 0;
@@ -72,6 +84,7 @@ export function normalize(raw) {
       const key = String(ref?.id ?? ref);
       const a = assets.find(a => a.id === key) || assets.find(a => a.name === key);
       if (!a) throw Error('片段 ' + number(i) + ' 找不到素材 ' + key);
+      if (a.type === 'audio') throw Error('片段 ' + number(i) + ' 不能将音频用作画面或视频参考素材');
       return a.id;
     }
     const form = videoForm(c.videoPrompt ?? c.prompt ?? c.视频提示词);
@@ -96,7 +109,25 @@ export function normalize(raw) {
   });
   return { title: String(raw.title ?? raw.项目标题 ?? '未命名项目'), notes: String(raw.notes ?? raw.comment ?? raw.注释 ?? ''),
     tracks: { subtitles: raw.tracks?.subtitles !== false, video: raw.tracks?.video !== false, music: raw.tracks?.music !== false },
-    resolution: size, assets, clips, music: raw.music ? { name: String(raw.music.name || '背景音乐'), url: mediaUrl(raw.music.url) } : null };
+    resolution: size, assets, clips, music,
+    deletedAssetIds: Array.isArray(raw.deletedAssetIds) ? raw.deletedAssetIds.filter(id => typeof id === 'string') : [] };
+}
+
+export function removeAssets(project, ids) {
+  const removed = new Set(ids);
+  const keep = id => !removed.has(id);
+  const clean = text => text.replace(/@\[([^\]]+)\]/g, (token, id) => keep(id) ? token : '');
+  const clips = project.clips.map(clip => {
+    const form = clip.videoPrompt;
+    return { ...clip, sourceId: keep(clip.sourceId) ? clip.sourceId : '',
+      ...(clip.imagePrompt && { imagePrompt: clean(clip.imagePrompt) }),
+      videoPrompt: { ...form, assetIds: form.assetIds.filter(keep), prompt: clean(form.prompt) } };
+  });
+  // 保留后台任务历史，避免重新打开项目时再次合并已删除的生成结果。
+  const deleted = project.assets.filter(a => a.generated && removed.has(a.id));
+  return { clips, assets: project.assets.filter(a => keep(a.id)),
+    music: keep(project.music?.id) ? project.music : null,
+    deletedAssetIds: [...(project.deletedAssetIds || []), ...deleted.map(a => a.id)] };
 }
 
 // 在指定位置整体平移后续片段，保留导入时的空档。
@@ -180,7 +211,7 @@ export function generation(clip, assets) {
 
 // 队列保存生成历史。每个结果只合并一次，保留用户在生成期间手动替换的画面。
 export function mergeGenerated(project, jobs) {
-  const ids = new Set(project.assets.map(a => a.id));
+  const ids = new Set([...(project.deletedAssetIds || []), ...project.assets.map(a => a.id)]);
   const additions = [];
   let clips = project.clips;
   for (const job of jobs) {

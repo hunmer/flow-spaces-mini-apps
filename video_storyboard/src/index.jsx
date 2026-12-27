@@ -1,6 +1,6 @@
 import { edit, historyFor } from './history.js';
 import { useState, useEffect, useRef, useReducer } from 'react';
-import { end, mergeGenerated, number, timecode, uid } from './model.js';
+import { end, mergeGenerated, number, removeAssets, timecode, uid } from './model.js';
 import { download, downloadAsset, exportMovie, prepareImage, prepareVideo, preview, upload } from './media.js';
 import { source } from './sample.js';
 import { blank, projectStore } from './storage.js';
@@ -212,7 +212,7 @@ function Studio({ initial, layout, store, switchTo }) {
   }, [playing, project.music, tracks.music]);
 
   function addFiles(music) {
-    input.current.accept = music ? 'audio/*' : 'image/*,video/*';
+    input.current.accept = music ? 'audio/*' : 'image/*,video/*,audio/*';
     input.current.multiple = !music;
     input.current.click();
   }
@@ -224,15 +224,16 @@ function Studio({ initial, layout, store, switchTo }) {
     setUploading(true);
     try {
       const items = await Promise.all(files.map(upload));
-      if (music) update({ music: { name: items[0].name, url: items[0].url } });
-      else sync(p => ({ ...p, assets: [...items, ...p.assets] }));
+      if (music) items[0].type = 'audio';
+      sync(p => ({ ...p, assets: [...items, ...p.assets] }));
+      if (music) update({ music: items[0] });
     } catch (e) { error(e.message); }
     finally { setUploading(false); }
   }
   function onInfo(id, info) {
     sync(p => {
       const match = p.assets.find(a => a.id === id);
-      if (!match || !info.resolution || (info.resolution === match.resolution && info.duration === match.duration)) return p;
+      if (!match || (!info.resolution && match.type !== 'audio') || (info.resolution === match.resolution && info.duration === match.duration)) return p;
       return { ...p, assets: p.assets.map(a => a.id === id ? { ...a, ...info } : a) };
     });
   }
@@ -286,7 +287,7 @@ function Studio({ initial, layout, store, switchTo }) {
     if (job.input) return control('retry', [job.id]);
     const clip = clips.find(c => c.id === job.clip);
     if (!clip || job.kind === 'image') throw Error('旧任务缺少生成参数，请重新提交');
-    const images = records.find(j => j.id === job.dependsOn)?.images || [];
+    const images = (records.find(j => j.id === job.dependsOn)?.images || []).filter(image => assets.some(a => a.id === image.id));
     const refs = [...new Set([...clip.videoPrompt.assetIds, ...images.map(a => a.id)])];
     const input = await prepareVideo({ ...clip, videoPrompt: { ...clip.videoPrompt, assetIds: refs } }, assets);
     return control('retry', [job.id], { input, refs, sourceId: clip.sourceId });
@@ -332,9 +333,10 @@ function Studio({ initial, layout, store, switchTo }) {
       <Button className="primary" disabled={!clips.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
     <Workspace initial={layout} error={error}>
-      <Library {...{ project, selected, jobs, failures, dismiss, onInfo, select, createImage, onDownload }}
+      <Library {...{ project, selected, jobs, failures, dismiss, onInfo, select, createImage, onDownload, error }}
+        confirmDelete={(ids, done) => open({ type: 'deleteAssets', ids, done })}
         retry={job => retry(job).catch(e => error(e.message))} upload={() => addFiles(false)}
-        useAsset={a => selected ? replace(selected, a) : open(a)} />
+        useAsset={a => selected && a.type !== 'audio' ? replace(selected, a) : open(a)} />
       <div className="viewer">
         <div className="stage">
           <canvas ref={screen} width={w} height={h} style={{ aspectRatio: w + '/' + h }} />
@@ -363,8 +365,21 @@ function Studio({ initial, layout, store, switchTo }) {
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
     {modal?.type === 'createImage' && <ImageDialog project={project} clip={modal.clip} submit={submitImage} close={() => setModal(null)}/>}
     {modal === 'export' && <ExportDialog project={project} close={() => setModal(null)} />}
+    {modal?.type === 'deleteAssets' && <Modal title={'删除 ' + modal.ids.length + ' 项素材？'} close={() => setModal(null)}>
+      <div>将从当前项目移除所选素材，同时清除对应的片段画面、提示词引用和音乐轨配乐。片段和时长会保留。</div>
+      <div className="bar"><Button className="secondary" onClick={() => setModal(null)}>取消</Button>
+        <Button className="danger" onClick={() => {
+          update(removeAssets(project, modal.ids));
+          modal.done();
+          setModal(null);
+        }}>确认删除</Button>
+      </div>
+    </Modal>}
     {modal?.url && <Modal title={modal.name} close={() => setModal(null)}>
-      {modal.type === 'image' ? <img src={source(modal.url)} alt={modal.name}/> : <video src={modal.url} controls/>}
+      {modal.type === 'audio' ? <>
+        <audio src={modal.url} controls/>
+        <Button className="primary" onClick={() => { update({ music: modal }); setModal(null); }}>用作配乐</Button>
+      </> : modal.type === 'image' ? <img src={source(modal.url)} alt={modal.name}/> : <video src={modal.url} controls/>}
     </Modal>}
   </div>;
 }
