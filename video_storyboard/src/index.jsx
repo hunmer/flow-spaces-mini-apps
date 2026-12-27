@@ -7,7 +7,7 @@ import { blank, projectStore } from './storage.js';
 import ProjectHistory from './ProjectHistory.jsx';
 import { Button, Icon, Modal } from './ui.jsx';
 import { Inspector, Library } from './Panels.jsx';
-import { QueueDialog } from './QueueDialog.jsx';
+import { QueueDialog, QueueSettings } from './QueueDialog.jsx';
 import BatchDialog from './BatchDialog.jsx';
 import ImageDialog from './ImageDialog.jsx';
 import Timeline from './Timeline.jsx';
@@ -307,8 +307,11 @@ function Studio({ initial, layout, store, switchTo }) {
     return skipped;
   }
   async function dismiss(id) {
-    try { receive(await window.AgentSpaces.invokeService('dismissVideoError', { id })); }
-    catch (e) { error(e.message); }
+    receive(await window.AgentSpaces.invokeService('dismissVideoError', { id }));
+  }
+  async function saveConcurrency(concurrency) {
+    receive(await window.AgentSpaces.invokeService('setQueueConcurrency', { concurrency }));
+    setModal(null);
   }
   async function onDownload(asset, name) {
     try { await downloadAsset(asset, name); }
@@ -322,20 +325,21 @@ function Studio({ initial, layout, store, switchTo }) {
     <header>
       <div className="brand"><Icon name="board" size={21}/></div><strong>视频分镜</strong>
       <span className="title">{project.title}</span>
-      <small>{uploading ? '正在上传…' : saved}</small>
+      <small>{preparing.length ? '提交中，请勿关闭' : uploading ? '正在上传…' : saved}</small>
       <div className="spacer" />
       <Button title="撤销 (⌘/Ctrl+Z)" icon="undo" disabled={!past.length} onClick={() => move('undo')} />
       <Button title="重做 (⌘/Ctrl+Shift+Z)" icon="redo" disabled={!future.length} onClick={() => move('redo')} />
       <Button className="secondary" icon="board" disabled={uploading || !!preparing.length} onClick={() => open('history')}>历史项目</Button>
       <Button className="secondary" icon="clock" onClick={() => open('queue')}>队列管理</Button>
+      <Button className="secondary" icon="settings" disabled={queue.revision < 0} onClick={() => open('settings')}>设置</Button>
       <Button title="下载项目 JSON" icon="download" onClick={json} />
       <Button className="secondary" disabled={!!preparing.length || uploading} icon="import" onClick={() => open('import')}>导入 JSON</Button>
       <Button className="primary" disabled={!clips.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
     <Workspace initial={layout} error={error}>
-      <Library {...{ project, selected, jobs, failures, dismiss, onInfo, select, createImage, onDownload, error }}
+      <Library {...{ project, selected, jobs, onInfo, select, createImage, onDownload, error }}
         confirmDelete={(ids, done) => open({ type: 'deleteAssets', ids, done })}
-        retry={job => retry(job).catch(e => error(e.message))} upload={() => addFiles(false)}
+        upload={() => addFiles(false)}
         useAsset={a => selected && a.type !== 'audio' ? replace(selected, a) : open(a)} />
       <div className="viewer">
         <div className="stage">
@@ -358,7 +362,8 @@ function Studio({ initial, layout, store, switchTo }) {
       <Inspector {...{ project, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
-    {modal === 'queue' && <QueueDialog {...{ records, control, retry, retryAll, reorder }} close={() => setModal(null)} />}
+    {modal === 'settings' && <QueueSettings concurrency={queue.concurrency} save={saveConcurrency} close={() => setModal(null)} />}
+    {modal === 'queue' && <QueueDialog {...{ records, control, retry, retryAll, reorder, dismiss }} close={() => setModal(null)} />}
     {modal === 'batch' && <BatchDialog {...{ project, selection, jobs }} ready={queue.revision >= 0}
       submit={submitBatch} close={() => setModal(null)} />}
     {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}

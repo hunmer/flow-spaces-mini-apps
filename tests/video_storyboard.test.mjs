@@ -182,6 +182,53 @@ function batchItem(clip) {
   };
 }
 
+test('设置独立的图片和视频并发数，跨项目共用，同段视频等待自己的参考图', async () => {
+  const { ctx, calls, finish, read } = harness();
+  const concurrency = { image: 2, video: 1 };
+  service.setQueueConcurrency({ concurrency }, ctx);
+  service.enqueueBatch({ boardId: 'board', batchId: 'b', items: ['a','b','c'].map(batchItem) }, ctx);
+  service.enqueueImage({ boardId: 'other', id: 'img', mode: 'image_to_image', input: { prompt: '图' } }, ctx);
+  assert.deepEqual(calls.map(c => c.id), ['b-0-image','b-1-image']);
+  await finish('b-1-image', endStep(['https://example.org/1.png']));
+  assert.deepEqual(calls.slice(2).map(c => c.id), ['b-1-video','b-2-image']);
+  assert.equal(calls[2].input.images.at(-1), 'https://example.org/1.png');
+  await Promise.all(['b-0-image', 'b-2-image'].map(id => finish(id, endStep(['https://example.org/' + id + '.png']))));
+  assert.deepEqual(read().jobs.map(j => j.status), ['completed','queued','completed','running','completed','queued','running']);
+  assert.deepEqual(service.videoQueue(null, ctx).concurrency, concurrency);
+  await finish('b-1-video', endStep(url));
+  assert.equal(calls.at(-1).id, 'b-0-video');
+  assert.equal(calls.at(-1).input.images.at(-1), 'https://example.org/b-0-image.png');
+});
+
+test('调整并发立即补位，降额和恢复串行不会中断执行或重复派发', async () => {
+  const { ctx, calls, controls, enqueue, finish, read, control } = harness();
+  const set = video => service.setQueueConcurrency({ concurrency: { image: 1, video } }, ctx);
+  for (const id of ['a','b','c','d','e']) enqueue(id);
+  for (const invalid of [0, -1, 1.5, '2', undefined]) assert.throws(() => set(invalid), /正整数/);
+  assert.equal(calls.length, 1);
+  set(3);
+  set(3);
+  assert.deepEqual(calls.map(c => c.id), ['a','b','c']);
+  set(2);
+  assert.deepEqual(controls, []);
+  await finish('b', endStep(url));
+  assert.equal(calls.length, 3);
+  control('pause', 'a');
+  assert.equal(calls.length, 3);
+  calls[0].paused();
+  assert.equal(calls.at(-1).id, 'd');
+  control('resume', 'a');
+  assert.deepEqual(controls, [['a','pause']]);
+  await finish('c', endStep(url));
+  assert.deepEqual(controls.at(-1), ['a','resume']);
+  service.setQueueConcurrency({ concurrency: null }, ctx);
+  await finish('a', endStep(url));
+  assert.equal(calls.length, 4);
+  await finish('d', endStep(url));
+  assert.equal(calls.at(-1).id, 'e');
+  assert.equal(read().concurrency, null);
+});
+
 test('批量任务按时间线顺序执行，参考图回填本段并调整视频引用序号，重试不重复入队', async () => {
   const { ctx, calls, finish, read } = harness();
   const first = batchItem('shot0'), second = batchItem('shot1');

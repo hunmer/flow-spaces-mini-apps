@@ -19,7 +19,7 @@ export default `
 .vs-app small,.vs-app .hint {font-size:12px;color:var(--muted);font-weight:400}
 .vs-app svg {flex-shrink:0}
 .vs-app .spacer {flex:1}
-.vs-app :is(header,.bar,strong,.controls,.expand,.tracknames>div,.job) {display:flex;align-items:center;gap:9px}
+.vs-app :is(header,.bar,strong,.controls,.expand,.tracknames>div) {display:flex;align-items:center;gap:9px}
 .vs-app strong {font-size:14px;font-weight:600;white-space:nowrap}
 .vs-app header {height:60px;background:var(--panel);border-bottom:1px solid var(--line);padding:0 18px;gap:12px}
 .vs-app header strong {font-size:16px}
@@ -50,7 +50,6 @@ export default `
 .vs-app .asset-batch .primary {flex:1;padding:8px 5px}
 .vs-app .asset-batch .danger {padding:8px 12px;background:#ff827817}
 .vs-app .library-body {flex:1;overflow:auto;padding:1px 14px}
-.vs-app .job {overflow-wrap:anywhere;color:var(--accent);font-size:12px;margin-bottom:12px}
 .vs-app .asset-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 10px}
 .vs-app .asset {min-width:0;position:relative}
 .vs-app .asset .actions {right:5px;background:#101114c9}
@@ -200,6 +199,10 @@ export default `
 .vs-app .project-list button>span:last-child {text-align:right;color:var(--accent);font-size:12px}
 .vs-app .project-list :is(strong,small) {display:block;overflow:hidden;text-overflow:ellipsis}
 .vs-app .project-list small {margin-top:5px}
+.vs-app .queue-settings label {padding:12px 14px;background:var(--bg);border-radius:10px;gap:12px}
+.vs-app .queue-settings label svg {color:var(--accent)}
+.vs-app .queue-settings label small {display:block;margin-top:3px}
+.vs-app .queue-settings label input[type=number] {margin:0 0 0 auto;width:78px;background:var(--soft);text-align:center}
 .vs-app dialog.queue-manager {width:744px;gap:13px}
 .vs-app .queue-filters {display:flex;gap:4px;flex-wrap:wrap}
 .vs-app .queue-filters button {flex:1;color:var(--muted);font-size:12px}
@@ -248,6 +251,8 @@ export default `
 .vs-app .image-options b {position:absolute;bottom:3px;right:3px;background:var(--accent);color:#171819;padding:2px 6px;border-radius:4px}
 .vs-app .image-options img {width:100%;height:100%;object-fit:cover}
 @container (max-width:1080px) {
+  .vs-app header {gap:7px;padding:0 10px}
+  .vs-app header .secondary {padding:6px 8px}
   .vs-app .form {padding:14px}
 }
 @container workarea (max-width:540px) {

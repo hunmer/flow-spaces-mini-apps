@@ -4,6 +4,7 @@ import { source } from './sample.js';
 import { resolution } from './model.js';
 
 const paths = {
+  settings: 'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   undo: 'M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v3',
   redo: 'M15 4l6 6-6 6m6-6H10a6 6 0 0 0-6 6v3',
   eye: 'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',

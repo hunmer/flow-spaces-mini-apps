@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.9.1",
+  "version": "1.10.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -13,20 +13,20 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "6ce463593453c07f909cf76fcbfa13ee",
-  "updatedAt": "2026-12-27T17:34:32.073Z",
+  "md5": "dff9e8afdf4e4f0cf2f6d19a7af31e94",
+  "updatedAt": "2026-12-27T17:41:10.378Z",
   "files": [
     {
       "path": "README.md",
-      "md5": "375709239813194a63f1d759fb402a15"
+      "md5": "b2034bc6e940733509d3f17ccb5c062f"
     },
     {
       "path": "dist/index.cjs",
-      "md5": "9a1f4858b66459abb87ac63253c9ee2a"
+      "md5": "f4c77510671fed3b9bfd190234616dae"
     },
     {
       "path": "manifest.json",
-      "md5": "75cc41cb33ec6c6b17d341908fc02fb7"
+      "md5": "3108d5cbf4d5344d0d36862e43692b89"
     },
     {
       "path": "src/BatchDialog.jsx",
@@ -38,7 +38,7 @@
     },
     {
       "path": "src/Panels.jsx",
-      "md5": "2ef3f5e74b37a0059c222499c5fba2a4"
+      "md5": "570ebe2ba4033a1e49081bdc677ddae8"
     },
     {
       "path": "src/ProjectHistory.jsx",
@@ -50,7 +50,7 @@
     },
     {
       "path": "src/QueueDialog.jsx",
-      "md5": "241a72555f43a64ce4fe2c7a08787b53"
+      "md5": "c8f877db95daeaef80b67573ad7c2c7b"
     },
     {
       "path": "src/Timeline.jsx",
@@ -74,7 +74,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "04efd3c5bf7b64173f8c937162fafb8b"
+      "md5": "4bc715c3b3447b3d74cac29e1908be11"
     },
     {
       "path": "src/media.js",
@@ -94,7 +94,7 @@
     },
     {
       "path": "src/services/queue.js",
-      "md5": "e829e0f3b785884288fad631ffffbfd7"
+      "md5": "1fa4d448628acbe457f732c22a0cca46"
     },
     {
       "path": "src/storage.js",
@@ -102,11 +102,11 @@
     },
     {
       "path": "src/styles.js",
-      "md5": "74b3ecb6be8b8c9e3febe73b53eacbf5"
+      "md5": "bf9d30fb5c6bc70abd3b276c01f9c404"
     },
     {
       "path": "src/ui.jsx",
-      "md5": "99f7e587786719f46ad1da643f2df512"
+      "md5": "b5f814acf1782565f21b96e04e22a5a4"
     }
   ]
 }

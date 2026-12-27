@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { aspects, end, generation, number, qualities, references, resize, timecode, videoDurations, videoModels } from './model.js';
-import { progressOf, queueLabels } from './queueView.js';
 import { downloadAssets } from './media.js';
 import Prompt from './Prompt.jsx';
 import { ActionMenu, Button, Icon, Size, Thumb } from './ui.jsx';
 
-export function Library({ project, selected, jobs, failures, retry, dismiss, upload, useAsset, onInfo, select, createImage, onDownload, confirmDelete, error }) {
+export function Library({ project, selected, jobs, upload, useAsset, onInfo, select, createImage, onDownload, confirmDelete, error }) {
   const [filter, setFilter] = useState('全部');
   const { assets, clips } = project;
   const [type, setType] = useState('');
@@ -23,7 +22,7 @@ export function Library({ project, selected, jobs, failures, retry, dismiss, upl
   const shown = assets.filter(a => {
     const used = usedBy.has(a.id) || project.music?.id === a.id;
     return (!type || type === a.type) && (!usage || used === (usage === 'used'))
-      && (filter === '全部' || (filter === '生成历史' ? a.generated : queuedIds.has(a.id)));
+      && (filter === '全部' || a.generated);
   });
   const chosen = picked ? shown.filter(a => picked.has(a.id)) : [];
   const all = chosen.length > 0 && chosen.length === shown.length;
@@ -47,8 +46,8 @@ export function Library({ project, selected, jobs, failures, retry, dismiss, upl
       <Button icon="plus" className="secondary" onClick={upload}>上传</Button>
     </div>
     <Button icon="spark" className="image-create" onClick={() => { setFilter('全部'); setType(''); setUsage(''); setPicked(null); createImage(); }}>AI 生成图片</Button>
-    <div className="filters">{['全部', '生成历史', '队列'].map(label => <button key={label} className={filter === label ? 'active' : ''}
-      onClick={() => changeFilter(setFilter, label)}>{label}{label === '队列' && ' ' + jobs.length}</button>)}</div>
+    <div className="filters">{['全部', '生成历史'].map(label => <button key={label} className={filter === label ? 'active' : ''}
+      onClick={() => changeFilter(setFilter, label)}>{label}</button>)}</div>
     <div className="asset-filters">
       <select aria-label="素材类型" value={type} onChange={e => changeFilter(setType, e.target.value)}>
         <option value="">全部类型</option><option value="image">图片</option><option value="video">视频</option><option value="audio">音频</option>
@@ -59,15 +58,6 @@ export function Library({ project, selected, jobs, failures, retry, dismiss, upl
       <Button aria-pressed={!!picked} onClick={() => setPicked(picked ? null : new Set())}>{picked ? '取消' : '多选'}</Button>
     </div>
     <div className="library-body" onScroll={e => e.currentTarget.querySelector('.shot-menu:popover-open')?.hidePopover()}>
-      {filter !== '生成历史' && jobs.map(job => <div className="job" key={job.id}>
-        <Icon name="clock"/>{job.name} · {job.status === 'queued' && jobs.some(j => j.id === job.dependsOn) ? '等待参考图' :
-          queueLabels[job.status]}{job.progress && ' · ' + progressOf([job]) + '%'}
-      </div>)}
-      {filter !== '生成历史' && failures.map(job => <div className="job danger" key={job.id}>
-        <span>{job.name} 生成失败 · {job.error}</span>
-        {(job.input || job.kind !== 'image') && <Button className="batch-open" onClick={() => retry(job)}>重试</Button>}
-        <Button title="关闭失败记录" icon="close" onClick={() => dismiss(job.id)}/>
-      </div>)}
       <div className="asset-grid">{shown.map(a => {
         const used = usedBy.get(a.id) || [];
         const audio = a.type === 'audio';
@@ -92,7 +82,7 @@ export function Library({ project, selected, jobs, failures, retry, dismiss, upl
             onClick={() => select(clips[i])}>#{number(i)}</button>) : '未引用'}</div>
         </div>;
       })}</div>
-      {!shown.length && (filter === '生成历史' || (!jobs.length && !failures.length)) && <p className="empty">{type || usage ? '没有符合条件的素材' : filter === '全部' ? '上传图片、视频或音频' : filter === '队列' ? '暂无生成任务' : '生成的图片和视频将保存在这里'}</p>}
+      {!shown.length && <p className="empty">{type || usage ? '没有符合条件的素材' : filter === '全部' ? '上传图片、视频或音频' : '生成的图片和视频将保存在这里'}</p>}
     </div>
     {picked ? <div className="asset-batch">
       <div className="bar"><small aria-live="polite">已选 {chosen.length} / {shown.length}</small><div className="spacer"/>

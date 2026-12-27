@@ -5,7 +5,37 @@ import { queueLabels, queueRows } from './queueView.js';
 const filters = { all: '全部', running: '生成中', queued: '排队中', paused: '已暂停', failed: '失败', completed: '已完成', cancelled: '已取消' };
 const queueType = 'application/x-storyboard-task';
 
-export function QueueDialog({ records, control, retry, retryAll, reorder, close }) {
+export function QueueSettings({ concurrency, save, close }) {
+  const [limits, setLimits] = useState(concurrency || { image: 1, video: 1 });
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const valid = Object.values(limits).every(n => Number.isSafeInteger(n) && n > 0);
+  async function apply(value) {
+    setPending(true);
+    try { await save(value); }
+    catch (e) { setError(e.message); setPending(false); }
+  }
+  return <Modal title="设置" className="queue-settings" close={() => { if (!pending) close(); }}>
+    <div className="bar"><strong>生成队列并发数</strong><small>所有项目共用</small></div>
+    {[['image', '图片生成', '文生图、图生图和分镜参考图'], ['video', '视频生成', '单个片段和批量生成的视频']].map(([key, title, note]) =>
+      <label key={key}>
+        <Icon name={key} size={20}/>
+        <span>{title}<small>{note}</small></span>
+        <input type="number" aria-label={title + '并发数'} min="1" step="1" disabled={pending} value={limits[key]}
+          onChange={e => { setLimits({ ...limits, [key]: e.target.value === '' ? '' : Number(e.target.value) }); setError(''); }}/>
+      </label>)}
+    <small>{!concurrency && '当前按顺序逐个执行。'}保存后两个队列可同时运行，降低并发数不会中断进行中的任务。</small>
+    {(!valid || error) && <div className="danger" role="alert">{error || '并发数必须是正整数'}</div>}
+    <div className="bar">
+      {concurrency && <Button disabled={pending} onClick={() => apply(null)}>恢复串行执行</Button>}
+      <div className="spacer"/>
+      <Button disabled={pending} onClick={close}>取消</Button>
+      <Button className="primary" disabled={pending || !valid} onClick={() => apply(limits)}>{pending ? '保存中…' : '保存'}</Button>
+    </div>
+  </Modal>;
+}
+
+export function QueueDialog({ records, control, retry, retryAll, reorder, dismiss, close }) {
   const [picked, setPicked] = useState([]);
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
@@ -29,6 +59,7 @@ export function QueueDialog({ records, control, retry, retryAll, reorder, close 
         const skipped = await retryAll();
         if (skipped) setError(skipped + ' 项已有任务或缺少参数，请检查失败记录');
       } else if (action === 'retry') await retry(job);
+      else if (action === 'dismiss') await dismiss(job.id);
       else if (action === 'move') await reorder(job.id, job.targetId, job.after);
       else await control(action, selected.map(row => row.id));
       if (action === 'cancel') select([]);
@@ -105,9 +136,12 @@ export function QueueDialog({ records, control, retry, retryAll, reorder, close 
             {failed && job.dependsOn && <small>重试将复用已生成的参考图</small>}
           </div>
           {status === 'queued' && <Button className="secondary" disabled={!movable || row === first} onClick={() => apply('move', { id })}>置顶</Button>}
-          {failed && (job.input || job.kind !== 'image'
-            ? <Button className="batch-open" disabled={pending} onClick={() => apply('retry', job)}>重试</Button>
-            : <small>旧任务请重新提交</small>)}
+          {failed && <div>
+            {job.input || job.kind !== 'image'
+              ? <Button className="batch-open" disabled={pending} onClick={() => apply('retry', job)}>重试</Button>
+              : <small>旧任务请重新提交</small>}
+            <Button disabled={pending} title="关闭失败记录" onClick={() => apply('dismiss', job)}>移除</Button>
+          </div>}
         </div>;
       })}
     </div>

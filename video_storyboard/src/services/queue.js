@@ -77,45 +77,65 @@ function fail(state, job, error) {
   }
 }
 
-// 同一应用的所有窗口共用队列。已挂起的执行保留在宿主，继续时等到轮到它再唤醒。
-function advance(ctx, state) {
-  const live = new Set(ctx.listRunningTasks().map(t => t.taskId));
-  for (const job of state.jobs.filter(executing)) {
-    if (!live.has(job.id)) {
+// 所有项目共用上限。未设置时保留原有的单任务执行顺序。
+function advance(ctx, state, recover = true) {
+  const live = recover && new Set(ctx.listRunningTasks().map(t => t.taskId));
+  const active = { image: 0, video: 0 };
+  const kind = job => job.kind === 'image' ? 'image' : 'video';
+  const start = [];
+  let changed = false;
+  for (const job of state.jobs) {
+    if (live && executing(job) && !live.has(job.id)) {
       fail(state, job, '服务已重启，请核对工作流记录后再重试');
-      write(ctx, state);
+      changed = true;
+    } else if (job.status === 'running' || job.status === 'pausing') {
+      active[kind(job)]++;
     }
   }
-  if (state.jobs.some(j => ['running', 'pausing'].includes(j.status))) return;
   for (const job of state.jobs) {
     if (job.status !== 'queued') continue;
+    const type = kind(job);
+    if (!state.concurrency && active.image + active.video) break;
+    if (state.concurrency && active[type] >= state.concurrency[type]) continue;
     if (job.dependsOn && !job.attached) {
       const parent = state.jobs.find(j => j.id === job.dependsOn);
       if (parent && pending(parent)) continue;
       if (parent?.status !== 'completed' || !parent.images?.length) {
         job.status = 'skipped';
-        write(ctx, state);
+        changed = true;
         continue;
       }
       // 入参和引用一起保存，失败重试时直接复用，避免再次顺延 Mixed 序号。
       attachImages(job, parent.images);
       job.attached = true;
     }
+    changed = true;
     job.status = 'running';
     if (job.suspended) {
       delete job.suspended;
       if (!ctx.controlWorkflow?.(job.id, 'resume')) {
         fail(state, job, '无法继续原执行，请核对工作流记录后再重试');
-        write(ctx, state);
         continue;
       }
-      write(ctx, state);
-    } else {
-      write(ctx, state);
-      void run(ctx, job).catch(error => console.error('[video_storyboard] 保存任务结果失败', job.id, error));
-    }
-    break;
+    } else start.push(job);
+    active[type]++;
   }
+  if (changed) write(ctx, state);
+  for (const job of start) {
+    void run(ctx, job).catch(error => console.error('[video_storyboard] 保存任务结果失败', job.id, error));
+  }
+}
+
+function setQueueConcurrency({ concurrency }, ctx) {
+  const valid = value => Number.isSafeInteger(value) && value >= 1;
+  if (concurrency !== null && (!valid(concurrency?.image) || !valid(concurrency?.video))) {
+    throw Error('图片和视频并发数必须是正整数');
+  }
+  const state = read(ctx);
+  state.concurrency = concurrency && { image: concurrency.image, video: concurrency.video };
+  write(ctx, state);
+  advance(ctx, state);
+  return state;
 }
 
 function onPaused(ctx, id) {
@@ -125,7 +145,7 @@ function onPaused(ctx, id) {
   job.status = 'paused';
   job.suspended = true;
   write(ctx, state);
-  advance(ctx, state);
+  advance(ctx, state, false);
 }
 
 async function run(ctx, job) {
@@ -162,7 +182,8 @@ async function run(ctx, job) {
     Object.assign(current, outcome);
   }
   write(ctx, state);
-  advance(ctx, state);
+  // 同时完成的其他任务可能已从宿主移除，但回调尚未落盘。
+  advance(ctx, state, false);
 }
 
 // 只挪动排队中的任务。即使出图已成功，也要保持它和视频在同一行。
@@ -295,6 +316,7 @@ function enqueue(job, ctx) {
 }
 
 export default {
+  setQueueConcurrency,
   enqueueBatch,
   reorderQueue,
   controlQueue,
