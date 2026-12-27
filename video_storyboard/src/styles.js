@@ -22,7 +22,6 @@ export default `
 .vs-app :is(header,.bar,strong,.controls,.expand,.tracknames>div) {display:flex;align-items:center;gap:9px}
 .vs-app strong {font-size:14px;font-weight:600;white-space:nowrap}
 .vs-app header {height:60px;background:var(--panel);border-bottom:1px solid var(--line);padding:0 18px;gap:12px}
-.vs-app .project-tabs>small {white-space:nowrap}
 .vs-app .project-tabs {display:flex;align-items:center;min-width:0;flex:1;gap:5px}
 .vs-app .tab-strip {display:flex;overflow-x:auto;scrollbar-width:thin;min-width:0;gap:5px}
 .vs-app .project-tab {display:flex;align-items:center;flex:none;max-width:200px;padding:4px 5px 4px 8px;border:1px solid transparent;border-radius:8px;color:var(--muted);background:var(--bg)}
@@ -95,7 +94,11 @@ export default `
 .vs-app .expand {right:15px}
 .vs-app .timeline-panel {flex:none}
 .vs-app .timeline {display:flex;flex-direction:column;height:100%;background:#191a1e;user-select:none}
-.vs-app .timeline .hint {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+.vs-app .timeline .hint {display:flex;align-items:center;gap:12px;flex:none;height:37px;padding:0 14px;white-space:nowrap}
+.vs-app .timeline-tips {flex:1;overflow:hidden;text-overflow:ellipsis}
+.vs-app .project-status {display:inline-flex;align-items:center;gap:4px;flex:none;padding:3px 8px;border-radius:99px;font-weight:500;color:#abdaff;background:#65b5ff1a}
+.vs-app .project-status[data-state=saved] {color:var(--accent);background:#c0f4771a}
+.vs-app .project-status[data-state=failed] {color:#ffaba0;background:#ff86751f}
 .vs-app .timeline .bar {height:49px;flex:none;border-bottom:1px solid var(--line);padding:0 16px;gap:6px}
 .vs-app .zoom {font-size:11px;width:38px}
 .vs-app .lanes {flex:1;min-height:0;display:flex;padding:6px 9px 0 0}
@@ -274,7 +277,6 @@ export default `
 @container (max-width:1080px) {
   .vs-app header {gap:7px;padding:0 10px}
   .vs-app header>.secondary svg {display:none}
-  .vs-app .project-tabs>small {display:none}
   .vs-app .project-tab {max-width:min(200px, 31cqw)}
   .vs-app header .secondary {padding:6px 8px}
   .vs-app .form {padding:14px}

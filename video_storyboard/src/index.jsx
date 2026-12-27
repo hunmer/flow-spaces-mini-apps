@@ -77,7 +77,7 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
   const { project, past, future } = history;
   const root = useRef(null);
   const sync = apply => dispatch({ type: 'sync', apply });
-  const [saved, setSaved] = useState('');
+  const [saveStatus, setSaveStatus] = useState('');
   const [picked, setPicked] = useState(() => initial.clips.slice(0, 1).map(c => c.id));
   const [tab, setTab] = useState(initial.clips.length ? 1 : 0);
   const [time, setTime] = useState(initial.clips[0]?.start || 0);
@@ -228,12 +228,12 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
   useEffect(() => {
     if (project === latest.current) return;
     latest.current = project;
-    setSaved('保存中');
+    setSaveStatus('saving');
     let active = true;
     const timer = setTimeout(() => {
       persist(project)
-        .then(() => { if (active) setSaved('已保存'); })
-        .catch(e => { if (active) { setSaved('保存失败'); error(e.message); } });
+        .then(() => { if (active) setSaveStatus('saved'); })
+        .catch(e => { if (active) { setSaveStatus('failed'); error(e.message); } });
     }, 350);
     return () => { active = false; clearTimeout(timer); };
   }, [project]);
@@ -386,8 +386,7 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
     <input hidden ref={input} type="file" onChange={handleFiles} />
     {tracks.music && project.music && <audio ref={audio} src={project.music.url} preload="auto" />}
     <header>
-      <ProjectTabs {...{ project, tabs, navigate, open }} disabled={switching || uploading || !!preparing.length}
-        status={preparing.length ? '提交中，请勿关闭' : uploading ? '正在上传…' : saved} />
+      <ProjectTabs {...{ project, tabs, navigate, open }} disabled={switching || uploading || !!preparing.length} />
       <Button className="secondary" icon="clock" onClick={() => open('queue')}>队列管理</Button>
       <Button className="secondary" icon="settings" disabled={queue.revision < 0} onClick={() => open('settings')}>设置</Button>
       <Button className="primary" disabled={!clips.length} icon="export" onClick={() => open('export')}>导出</Button>
@@ -414,7 +413,8 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
           }} /></div>
         </div>
       </div>
-      <Timeline move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, replace, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
+      <Timeline status={preparing.length ? 'submitting' : uploading ? 'uploading' : saveStatus}
+        move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, replace, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
       <Inspector {...{ project, exports, sync, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}

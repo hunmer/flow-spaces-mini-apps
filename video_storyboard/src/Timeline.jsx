@@ -3,6 +3,11 @@ import { boundary, end, insert, number, remove, reorderClips, timecode } from '.
 import { ActionMenu, Button, Icon, Thumb } from './ui.jsx';
 import { progressOf, timelineJobs } from './queueView.js';
 
+const projectBadges = {
+  saved: ['check', '已保存'], saving: ['clock', '保存中'], failed: ['warning', '保存失败'],
+  uploading: ['export', '正在上传…'], submitting: ['clock', '提交中，请勿关闭'],
+};
+
 const badges = {
   idle: ['image', '待生成'], ready: ['video', '已就绪'], preparing: ['clock', '提交中'],
   queued: ['clock', '排队中'], running: [null, '生成中'], pausing: ['pause', '暂停中'],
@@ -80,8 +85,9 @@ function useTimelineZoom(timeline, viewport, setDrag) {
   return { zoom, changeZoom, pinch };
 }
 
-export default function Timeline({ project, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, select, time, seek, music, pause, replace, records, preparing, onDownload }) {
+export default function Timeline({ project, status, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, select, time, seek, music, pause, replace, records, preparing, onDownload }) {
   const { assets, clips, tracks } = project;
+  const [statusIcon, statusText] = projectBadges[status] || [];
   const deleted = new Set(project.deletedAssetIds);
   const jobs = timelineJobs(records.filter(job => !deleted.has(job.video?.id)
     && !job.images?.every(image => deleted.has(image.id))), preparing);
@@ -252,6 +258,11 @@ export default function Timeline({ project, defaultModel, move, canUndo, canRedo
         </div>
       </div>
     </div>
-    <div className="hint">{ratio ? '比例调节 · 拖动描边手柄分配两段时长，双击退出' : 'Ctrl + 滚轮或双指缩放 · 拖动排序 · ⌘ / Ctrl 多选 · Shift 连选 · 双击手柄调整比例'}</div>
+    <div className="hint">
+      <span className="timeline-tips">{ratio ? '比例调节 · 拖动描边手柄分配两段时长，双击退出' : 'Ctrl + 滚轮或双指缩放 · 拖动排序 · ⌘ / Ctrl 多选 · Shift 连选 · 双击手柄调整比例'}</span>
+      {statusText && <span role="status" className="project-status" data-state={status}>
+        <Icon name={statusIcon} size={13} />{statusText}
+      </span>}
+    </div>
   </div>;
 }

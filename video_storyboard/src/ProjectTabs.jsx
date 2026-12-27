@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActionMenu, Button, Modal, Size } from './ui.jsx';
 
-export function ProjectTabs({ project, tabs, disabled, navigate, open, status }) {
+export function ProjectTabs({ project, tabs, disabled, navigate, open }) {
   const current = useRef(null);
   useEffect(() => {
     current.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
@@ -27,7 +27,6 @@ export function ProjectTabs({ project, tabs, disabled, navigate, open, status })
       <Button icon="import" onClick={() => open('import')}>从 JSON 导入</Button>
       <Button icon="board" onClick={() => open('history')}>打开历史项目</Button>
     </ActionMenu>
-    <small>{status}</small>
   </div>;
 }
 
