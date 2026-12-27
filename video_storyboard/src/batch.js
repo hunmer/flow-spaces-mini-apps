@@ -1,6 +1,14 @@
 import { aspects, generation, number } from './model.js';
 import { prepareImage, prepareVideo } from './media.js';
 
+export function batchOptions({ clips, assets }, jobs) {
+  const busy = new Set(jobs.map(job => job.clip));
+  const videos = new Set(assets.filter(a => a.type === 'video').map(a => a.id));
+  const available = clips.filter(c => !busy.has(c.id));
+  return { busy, available: available.map(c => c.id),
+    missing: available.filter(c => !videos.has(c.sourceId)).map(c => c.id) };
+}
+
 export function imageDescription(clip, assets) {
   return clip.imagePrompt || clip.videoPrompt.prompt.replace(/@\[([^\]]+)\]/g,
     (_, id) => assets.find(a => a.id === id)?.name || id) || clip.subtitle;

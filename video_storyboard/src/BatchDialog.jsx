@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import { number, uid } from './model.js';
 import { imageModels, imageSizes } from './images.js';
-import { batchPlan, imageDescription, prepareBatch } from './batch.js';
+import { batchOptions, batchPlan, imageDescription, prepareBatch } from './batch.js';
 import { Button, Modal, Thumb } from './ui.jsx';
 
 export default function BatchDialog({ project, selection, jobs, ready, submit, close }) {
   const { clips, assets } = project;
   const [batchId] = useState(uid);
+  const { busy, available, missing } = batchOptions(project, jobs);
   const [action, setAction] = useState(() => clips.some(c =>
-    (!selection.length || selection.includes(c.id)) && c.videoPrompt.mode === 'frames2video') ? 'video' : 'both');
+    missing.includes(c.id) && c.videoPrompt.mode === 'frames2video') ? 'video' : 'both');
   const [mode, setMode] = useState('text_to_image');
   const [models, setModels] = useState([]);
   const [choice, setChoice] = useState('');
@@ -16,12 +17,11 @@ export default function BatchDialog({ project, selection, jobs, ready, submit, c
   const [error, setError] = useState('');
   const [pending, setPending] = useState('');
   const [prompts, setPrompts] = useState(() => Object.fromEntries(clips.map(c => [c.id, imageDescription(c, assets)])));
-  const busy = new Set(jobs.map(j => j.clip));
-  const available = clips.map(c => c.id).filter(id => !busy.has(id));
-  const [picked, setPicked] = useState(() => selection.length ? selection : available);
-  const selected = available.filter(id => picked.includes(id));
+  const [picked, setPicked] = useState(null);
   const image = action !== 'video';
   const video = action !== 'image';
+  const defaults = video ? missing : selection.length ? selection : available;
+  const selected = available.filter(id => (picked ?? defaults).includes(id));
   const model = models.includes(choice) ? choice : models[0];
   const sizes = imageSizes(model);
   const resolution = sizes.includes(size) ? size : sizes[0];
@@ -70,6 +70,8 @@ export default function BatchDialog({ project, selection, jobs, ready, submit, c
       <div className="bar">
         <strong>已选 {selected.length} / {clips.length} 段</strong>
         <div className="spacer"/>
+        {video && <button onClick={() => setPicked(null)}>仅选未生成</button>}
+        {!!selection.length && <button onClick={() => setPicked(selection)}>时间线所选</button>}
         <button onClick={() => setPicked(available)}>全选</button>
         <button onClick={() => setPicked([])}>清空</button>
       </div>

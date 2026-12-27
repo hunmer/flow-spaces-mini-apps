@@ -64,7 +64,7 @@ export default function Timeline({ project, update, selected, selection, batch, 
     <div className="bar">
       <strong><Icon name="timeline" />时间线</strong>
       <small>{clips.length} 个片段</small>
-      <Button icon="spark" className="batch-open" disabled={!clips.length} onClick={batch}>批量生成{selection.length > 1 && ' · ' + selection.length}</Button>
+      <Button icon="spark" className="batch-open" disabled={!clips.length} onClick={batch}>批量生成</Button>
       <div className="spacer" />
       <Button title="缩小" icon="minus" disabled={zoom <= 1} onClick={() => setZoom(zoom / 2)} />
       <button className="zoom" onClick={() => setZoom(1)} title="适应时间线">{zoom * 100}%</button>

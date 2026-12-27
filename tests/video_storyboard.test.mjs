@@ -229,6 +229,20 @@ test('批次校验失败不提交半批，出图失败只跳过同段视频', as
   assert.equal(read().jobs[3].status, 'completed');
 });
 
+test('批量视频默认选择空画面和图片，跳过已有视频及队列任务', async () => {
+  const { batchOptions } = await import('../video_storyboard/src/batch.js');
+  const project = normalize({
+    assets: [{ id: 'v', url: 'https://example.org/out.mp4' }, { id: 'img', url: 'sample:1' }],
+    clips: [{ id: 'done', duration: 5, sourceId: 'v' }, { id: 'empty', duration: 5 },
+      { id: 'still', duration: 5, sourceId: 'img', assetIds: ['v'] }, { id: 'busy', duration: 5 }],
+  });
+  const { available, missing } = batchOptions(project, [{ clip: 'busy', status: 'queued' }]);
+  assert.deepEqual(available, ['done', 'empty', 'still']);
+  assert.deepEqual(missing, ['empty', 'still']);
+  project.clips.forEach(c => { c.sourceId = 'v'; });
+  assert.deepEqual(batchOptions(project, []).missing, []);
+});
+
 test('批量生成仅处理选中的分镜，文生图使用独立提示词，视频保留表单参数', async () => {
   const { batchPlan, imageDescription, prepareBatch } = await import('../video_storyboard/src/batch.js');
   const project = normalize({ clips: [
