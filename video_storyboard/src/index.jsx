@@ -9,6 +9,7 @@ import { QueueDialog } from './QueueDialog.jsx';
 import BatchDialog from './BatchDialog.jsx';
 import ImageDialog from './ImageDialog.jsx';
 import Timeline from './Timeline.jsx';
+import Workspace, { layoutFile } from './Workspace.jsx';
 import styles from './styles.js';
 
 const config = 'storyboard.json';
@@ -19,18 +20,21 @@ export default function App() {
     let live = true;
     async function load() {
       try {
-        const saved = await window.AgentSpaces?.readConfigJson(config);
-        if (live) setInitial({ ...normalize(saved || sample), boardId: saved?.boardId || 'original' });
+        const [saved, layout] = await Promise.all([
+          window.AgentSpaces?.readConfigJson(config),
+          Promise.resolve(window.AgentSpaces?.readConfigJson(layoutFile)).catch(() => null),
+        ]);
+        if (live) setInitial({ project: { ...normalize(saved || sample), boardId: saved?.boardId || 'original' }, layout });
       } catch (e) { if (live) setFailure(e.message); }
     }
     load();
     return () => { live = false; };
   }, []);
   if (!initial) return <p>{failure ? '无法读取项目，请刷新后重试 · ' + failure : '正在载入分镜…'}</p>;
-  return <Studio initial={initial} />;
+  return <Studio initial={initial.project} layout={initial.layout} />;
 }
 
-function Studio({ initial }) {
+function Studio({ initial, layout }) {
   const [history, dispatch] = useReducer(edit, initial, historyFor);
   const { project, past, future } = history;
   const root = useRef(null);
@@ -301,32 +305,30 @@ function Studio({ initial }) {
       <Button className="secondary" disabled={!!jobs.length || uploading || queue.revision < 0} icon="import" onClick={() => open('import')}>导入 JSON</Button>
       <Button className="primary" disabled={!clips.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
-    <main>
+    <Workspace initial={layout} error={error}>
       <Library {...{ project, selected, jobs, failures, dismiss, onInfo, select, createImage }}
         retry={job => retry(job).catch(e => error(e.message))} upload={() => addFiles(false)}
         useAsset={a => selected ? replace(selected, a) : open(a)} />
-      <section className="middle">
-        <div className="viewer">
-          <div className="stage">
-            <canvas ref={screen} width={w} height={h} style={{ aspectRatio: w + '/' + h }} />
-            {tracks.video && !asset && <span>{current ? '点击左侧素材设置画面，或生成视频' : '暂无画面'}</span>}
-          </div>
-          <div className="controls">
-            <div className="counter">{timecode(time)}<small> / {timecode(total)}</small></div>
-            <Button title="上一片段" icon="back" onClick={() => seek(clips.findLast(c => c.start < time - .05)?.start || 0)} />
-            <Button className="play" title={playing ? '暂停' : '播放'} icon={playing ? 'pause' : 'play'} disabled={!total}
-              onClick={() => { if (time >= total) setTime(0); setPlaying(!playing); }} />
-            <Button title="下一片段" icon="next" onClick={() => seek(clips.find(c => c.start > time + .01)?.start ?? total)} />
-            <div className="expand"><small>{w} × {h}</small><Button title="全屏" icon="expand" onClick={e => {
-              if (document.fullscreenElement) document.exitFullscreen();
-              else e.currentTarget.closest('.viewer').requestFullscreen();
-            }} /></div>
-          </div>
+      <div className="viewer">
+        <div className="stage">
+          <canvas ref={screen} width={w} height={h} style={{ aspectRatio: w + '/' + h }} />
+          {tracks.video && !asset && <span>{current ? '点击左侧素材设置画面，或生成视频' : '暂无画面'}</span>}
         </div>
-        <Timeline {...{ project, update, time, seek, select, pause, replace, selection }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
-      </section>
+        <div className="controls">
+          <div className="counter">{timecode(time)}<small> / {timecode(total)}</small></div>
+          <Button title="上一片段" icon="back" onClick={() => seek(clips.findLast(c => c.start < time - .05)?.start || 0)} />
+          <Button className="play" title={playing ? '暂停' : '播放'} icon={playing ? 'pause' : 'play'} disabled={!total}
+            onClick={() => { if (time >= total) setTime(0); setPlaying(!playing); }} />
+          <Button title="下一片段" icon="next" onClick={() => seek(clips.find(c => c.start > time + .01)?.start ?? total)} />
+          <div className="expand"><small>{w} × {h}</small><Button title="全屏" icon="expand" onClick={e => {
+            if (document.fullscreenElement) document.exitFullscreen();
+            else e.currentTarget.closest('.viewer').requestFullscreen();
+          }} /></div>
+        </div>
+      </div>
+      <Timeline {...{ project, update, time, seek, select, pause, replace, selection }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
       <Inspector {...{ project, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
-    </main>
+    </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
     {modal === 'queue' && <QueueDialog {...{ records, control, retry, retryAll, reorder }} close={() => setModal(null)} />}
     {modal === 'batch' && <BatchDialog {...{ project, selection, jobs }} ready={queue.revision >= 0}

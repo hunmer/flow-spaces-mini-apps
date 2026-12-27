@@ -25,9 +25,16 @@ export default `
 .vs-app header strong {font-size:16px}
 .vs-app .brand {background:var(--accent);color:#1a2312;display:grid;place-items:center;border-radius:9px;width:32px;height:32px}
 .vs-app .title {border-left:1px solid #404249;padding-left:18px;margin-left:6px;max-width:36%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.vs-app main {display:grid;grid-template-columns:clamp(220px,21%,332px) minmax(400px,1fr) clamp(264px,23%,356px);height:calc(100% - 60px);min-height:550px}
+.vs-app main {display:grid;grid-template-rows:minmax(0,1fr);height:calc(100% - 60px);min-height:550px}
 .vs-app aside {background:var(--panel);display:flex;flex-direction:column;min-height:0;min-width:0}
-.vs-app .library {border-right:1px solid var(--line)}
+.vs-app .resizer {position:relative;display:grid;place-items:center;background:#16171a;cursor:col-resize;touch-action:none;user-select:none;z-index:4}
+.vs-app .resizer::before {content:'';position:absolute;inset:0 -2px}
+.vs-app .resizer::after {content:'';width:2px;height:34px;border-radius:2px;background:#50535b}
+.vs-app .resizer[aria-orientation=horizontal] {height:6px;flex:none;cursor:row-resize}
+.vs-app .resizer[aria-orientation=horizontal]::before {inset:-2px 0}
+.vs-app .resizer[aria-orientation=horizontal]::after {width:34px;height:2px}
+.vs-app .resizer:is(:hover,:focus-visible,:active) {background:#c0f47725}
+.vs-app .resizer:is(:hover,:focus-visible,:active)::after {background:var(--accent)}
 .vs-app .library>.bar {padding:15px 16px 12px}
 .vs-app .image-create {margin:0 14px 12px;color:var(--accent);background:#c0f47712;border:1px solid #c0f47738;padding:8px}
 .vs-app .image-create:hover {background:#c0f47724}
@@ -50,7 +57,7 @@ export default `
 .vs-app .used .refs button,.vs-app .refs button:hover {background:#b6ee701c;color:var(--accent)}
 .vs-app .hint {padding:10px 14px;font-size:11px}
 .vs-app .empty {color:var(--muted);padding:48px 12px;text-align:center}
-.vs-app .middle {min-width:0;min-height:0;display:flex;flex-direction:column}
+.vs-app .middle {container:workarea / inline-size;min-width:0;min-height:0;display:flex;flex-direction:column}
 .vs-app .viewer {display:flex;flex-direction:column;min-height:0;flex:1;background:#101114}
 .vs-app .stage {flex:1;min-height:0;display:grid;place-items:center;position:relative;margin:20px 22px 0}
 .vs-app .stage canvas {position:absolute;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
@@ -60,18 +67,21 @@ export default `
 .vs-app .counter,.vs-app .expand {position:absolute;font-size:12px;font-variant-numeric:tabular-nums}
 .vs-app .counter {left:20px}
 .vs-app .expand {right:15px}
-.vs-app .timeline {border-top:1px solid var(--line);background:#191a1e;user-select:none}
-.vs-app .timeline .bar {height:49px;border-bottom:1px solid var(--line);padding:0 16px;gap:6px}
+.vs-app .timeline-panel {flex:none}
+.vs-app .timeline {display:flex;flex-direction:column;height:100%;background:#191a1e;user-select:none}
+.vs-app .timeline .hint {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+.vs-app .timeline .bar {height:49px;flex:none;border-bottom:1px solid var(--line);padding:0 16px;gap:6px}
 .vs-app .zoom {font-size:11px;width:38px}
-.vs-app .lanes {display:flex;padding:6px 9px 0 0}
+.vs-app .lanes {flex:1;min-height:0;display:flex;padding:6px 9px 0 0}
 .vs-app .viewport {overflow:auto hidden;flex:1;padding:0 7px 6px}
 .vs-app .ruler {height:28px;position:relative;cursor:crosshair;touch-action:none;font:10px/1.3 monospace;color:#9497a1}
 .vs-app .viewport .ruler {background:repeating-linear-gradient(90deg,#4c4e55 0 1px,transparent 1px 10px) left bottom 4px / 100% 4px no-repeat;overflow:hidden}
 .vs-app .ruler span {position:absolute;top:2px}
-.vs-app .tracknames {font-size:12px;color:#cccfd6;padding:0 10px 0 16px}
+.vs-app .tracknames {font-size:12px;color:#cccfd6;padding:0 10px 6px 16px}
+.vs-app .tracknames,.vs-app .viewport>div {display:grid;height:100%;grid-template-rows:28px minmax(0,1fr) minmax(0,2.4fr) minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+.vs-app .tracknames {grid-template-columns:auto}
 .vs-app .track {position:relative}
-.vs-app .caption,.vs-app .audio {height:33px}
-.vs-app .film {height:65px;margin:7px 0}
+.vs-app .film {margin:7px 0}
 .vs-app .tracknames .caption svg {color:#c3a9fa}
 .vs-app .tracknames .film svg {color:#92c8ff}
 .vs-app .tracknames .audio svg {color:#79dbc2}
@@ -87,13 +97,14 @@ export default `
 .vs-app .shot.dropping .shot-body {outline:3px dashed var(--accent);outline-offset:-4px;filter:brightness(1.35)}
 .vs-app .track[data-muted=true] {opacity:.4}
 .vs-app .tracknames>div {gap:4px}
+.vs-app .tracknames button {padding:4px 6px}
 .vs-app .shot-body::before {content:'';position:absolute;inset:0;background:linear-gradient(#0007,transparent 55%,#0009)}
 .vs-app .shot-body b,.vs-app .shot-body span {position:absolute;left:9px;font-size:11px}
 .vs-app .shot-body b {top:5px}
 .vs-app .shot-body span {bottom:4px}
 .vs-app .actions {position:absolute;right:7px;top:5px;background:#0c101599;padding:2px;z-index:1}
 .vs-app .actions:hover {background:#121418}
-.vs-app .handle {position:absolute;right:-5px;top:22px;background:#52575f;padding:0;width:12px;height:25px;cursor:ew-resize;touch-action:none;z-index:2;border:1px solid #151515;border-radius:4px}
+.vs-app .handle {position:absolute;right:-5px;top:calc(50% - 12px);background:#52575f;padding:0;width:12px;height:25px;cursor:ew-resize;touch-action:none;z-index:2;border:1px solid #151515;border-radius:4px}
 .vs-app .handle::after {content:'';border-inline:1px solid currentColor;width:4px;height:12px}
 .vs-app .chosen .handle,.vs-app .handle:hover {color:#1c2510;background:var(--accent)}
 .vs-app .handle.ratio {outline:2px solid var(--accent);outline-offset:2px;color:#161b10;background:var(--accent);box-shadow:0 0 0 4px #111}
@@ -102,7 +113,6 @@ export default `
 .vs-app .shot-menu,.vs-app .picker {position:absolute;z-index:8;display:grid;padding:5px;border-radius:10px;background:#2b2d32;border:1px solid #454850;box-shadow:0 8px 28px #0008}
 .vs-app .shot-menu {position:fixed;width:116px}
 .vs-app .danger {color:#ffa298}
-.vs-app .inspector {border-left:1px solid var(--line)}
 .vs-app .tabs {display:flex;flex-shrink:0;border-bottom:1px solid var(--line);height:54px}
 .vs-app .tabs button {flex:1;color:var(--muted);border-radius:0}
 .vs-app .tabs button.active {background:none;box-shadow:inset 0 -2px var(--accent);color:var(--accent)}
@@ -191,8 +201,12 @@ export default `
 .vs-app .image-options b {position:absolute;bottom:3px;right:3px;background:var(--accent);color:#171819;padding:2px 6px;border-radius:4px}
 .vs-app .image-options img {width:100%;height:100%;object-fit:cover}
 @container (max-width:1080px) {
-  .vs-app .expand small,.vs-app .timeline .bar small {display:none}
   .vs-app .form {padding:14px}
-  .vs-app .tracknames {padding:0 6px 0 10px}
+}
+@container workarea (max-width:540px) {
+  .vs-app .expand small,.vs-app .timeline .bar small {display:none}
+  .vs-app .tracknames {padding:0 6px 6px 10px}
+  .vs-app .timeline .bar {padding:0 8px;gap:2px}
+  .vs-app .timeline .bar strong svg {display:none}
 }
 `;
