@@ -664,12 +664,16 @@ test('批量下载按实际格式命名，重名自动编号，下载失败不�
   t.after(() => { if (prev === undefined) delete globalThis.window; else globalThis.window = prev; });
   const img = { type: 'image', name: '图.png', url: 'data:image/png;base64,AA==' };
   const audio = { type: 'audio', name: '音乐.mp3', url: 'data:audio/mpeg;base64,AA==' };
-  await downloadAssets([img, img, audio], () => {});
-  assert.equal(zips[0].name, '分镜素材.zip');
+  await downloadAssets([img, img, audio], () => {}, '潮汐来信');
+  assert.equal(zips[0].name, '潮汐来信.zip');
   assert.deepEqual(zips[0].files.map(f => f.filename), ['图.png', '图-2.png', '音乐.mp3']);
   await assert.rejects(fetch(zips[0].files[0].url));
   await assert.rejects(downloadAssets([img, { ...audio, url: 'data:text/html,error' }], () => {}), /音乐.mp3/);
   assert.equal(zips.length, 1);
+  await downloadAssets([img], () => {}, ' CV07 / 夜景.ZIP ');
+  assert.equal(zips[1].name, 'CV07 _ 夜景.zip');
+  await downloadAssets([img], () => {}, '  ');
+  assert.equal(zips[2].name, '分镜素材.zip');
 });
 
 test('仅桌面环境且插件启用时优先 FFmpeg，检测失败可继续使用浏览器', async () => {

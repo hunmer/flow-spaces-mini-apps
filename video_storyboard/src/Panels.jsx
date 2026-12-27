@@ -37,7 +37,7 @@ export function Library({ project, selected, jobs, upload, useAsset, onInfo, sel
     if (picked) setPicked(new Set());
   }
   async function archive() {
-    try { await downloadAssets(chosen, setProgress); }
+    try { await downloadAssets(chosen, setProgress, project.title); }
     catch (e) { error('批量下载失败 · ' + e.message); }
     finally { setProgress(''); }
   }

@@ -11,6 +11,11 @@ export function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
 
+function filenameBase(name, suffix) {
+  const base = name.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(suffix, '').replace(/[. ]+$/, '');
+  return (Array.from(base).slice(0, 80).join('') || '分镜素材');
+}
+
 export function mediaFilename(asset, mime, name = asset.name) {
   const type = mime.split(';')[0].toLowerCase();
   const suffix = /\.(png|jpe?g|webp|avif|gif|bmp|svg|mp4|m4v|mov|webm|mkv|mp3|wav|m4a|aac|ogg|opus|flac|weba)(?:[?#]|$)/i;
@@ -19,8 +24,7 @@ export function mediaFilename(asset, mime, name = asset.name) {
     || type.match(/^(?:video|image|audio)\/([a-z0-9]+)$/)?.[1]
     || asset.url.match(suffix)?.[1] || asset.name.match(suffix)?.[1]
     || (asset.type === 'video' ? 'mp4' : asset.type === 'audio' ? 'mp3' : 'png');
-  const base = name.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(suffix, '').replace(/[. ]+$/, '');
-  return (Array.from(base).slice(0, 80).join('') || '分镜素材') + '.' + ext;
+  return filenameBase(name, suffix) + '.' + ext;
 }
 
 async function fetchAsset(asset) {
@@ -44,7 +48,7 @@ export async function downloadAsset(asset, name) {
   download(blob, mediaFilename(asset, blob.type, name));
 }
 
-export async function downloadAssets(assets, progress) {
+export async function downloadAssets(assets, progress, projectTitle = '') {
   const files = [], names = new Set();
   try {
     for (const asset of assets) {
@@ -57,7 +61,7 @@ export async function downloadAssets(assets, progress) {
       files.push({ url: URL.createObjectURL(blob), filename });
     }
     progress('打包中…');
-    await window.AgentSpaces.downloadZip(files, '分镜素材.zip');
+    await window.AgentSpaces.downloadZip(files, filenameBase(projectTitle, /\.zip$/i) + '.zip');
   } finally {
     files.forEach(f => URL.revokeObjectURL(f.url));
   }
