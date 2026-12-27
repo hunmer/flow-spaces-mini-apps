@@ -36,15 +36,16 @@ export function Button({ icon, title, children, ...props }) {
   return <button type="button" title={title} aria-label={title} {...props}>{icon && <Icon name={icon} />}{children}</button>;
 }
 // 使用浏览器顶层弹出菜单，避免被素材库和时间线的滚动区域裁切。
-export function ActionMenu({ title, children }) {
+export function ActionMenu({ title, children, icon = 'more', className = 'actions', disabled, width = 116 }) {
   const id = useId();
   const menu = useRef(null);
   return <>
-    <Button icon="more" className="actions" title={title} popoverTarget={id} onClick={e => {
+    <Button icon={icon} className={className} disabled={disabled} title={title} popoverTarget={id} onClick={e => {
       const rect = e.currentTarget.getBoundingClientRect();
       const above = rect.top > window.innerHeight / 2;
       Object.assign(menu.current.style, {
-        left: Math.max(6, Math.min(rect.right - 116, window.innerWidth - 122)) + 'px',
+        width: width + 'px',
+        left: Math.max(6, Math.min(rect.right - width, window.innerWidth - width - 6)) + 'px',
         top: above ? 'auto' : rect.bottom + 4 + 'px',
         bottom: above ? window.innerHeight - rect.top + 4 + 'px' : 'auto',
       });

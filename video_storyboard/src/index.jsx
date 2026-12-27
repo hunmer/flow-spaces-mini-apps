@@ -2,7 +2,7 @@ import { edit, historyFor } from './history.js';
 import { useState, useEffect, useRef, useReducer } from 'react';
 import { end, mergeGenerated, number, removeAssets, timecode, uid, videoModels } from './model.js';
 import { download, downloadAsset, exportMovie, prepareImage, prepareVideo, preview, upload } from './media.js';
-import { ExportHistory, useExports } from './Exports.jsx';
+import { useExports } from './Exports.jsx';
 import { source } from './sample.js';
 import { blank, projectStore } from './storage.js';
 import ProjectHistory from './ProjectHistory.jsx';
@@ -165,8 +165,10 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
     if (switching) return;
     setSwitching(true);
     try {
-      if (action === 'edit') {
-        open({ type: 'project-edit', project: id === project.boardId ? project : await store.read(id) });
+      if (action === 'edit' || action === 'json') {
+        const target = id === project.boardId ? project : await store.read(id);
+        if (action === 'edit') open({ type: 'project-edit', project: target });
+        else download(new Blob([JSON.stringify(target, null, 2)], { type: 'application/json' }), (target.title || '未命名项目') + '.json');
       } else if (action === 'close') {
         const rest = tabs.filter(t => t.id !== id);
         if (id === project.boardId) {
@@ -379,23 +381,15 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
     try { await downloadAsset(asset, name); }
     catch (e) { error('下载失败 · ' + asset.name + ' · ' + e.message); }
   }
-  const json = () => download(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), project.title + '.json');
   return <div ref={root} className="vs-app">
     <style>{styles}</style>
     <input hidden ref={input} type="file" onChange={handleFiles} />
     {tracks.music && project.music && <audio ref={audio} src={project.music.url} preload="auto" />}
     <header>
-      <ProjectTabs {...{ project, tabs, navigate }} disabled={switching || uploading || !!preparing.length}
-        edit={id => navigate(id, 'edit')} close={id => navigate(id, 'close')}/>
-      <small>{preparing.length ? '提交中，请勿关闭' : uploading ? '正在上传…' : saved}</small>
-      <Button className="secondary" icon="board" disabled={uploading || !!preparing.length} onClick={() => open('history')}>历史项目</Button>
+      <ProjectTabs {...{ project, tabs, navigate, open }} disabled={switching || uploading || !!preparing.length}
+        status={preparing.length ? '提交中，请勿关闭' : uploading ? '正在上传…' : saved} />
       <Button className="secondary" icon="clock" onClick={() => open('queue')}>队列管理</Button>
       <Button className="secondary" icon="settings" disabled={queue.revision < 0} onClick={() => open('settings')}>设置</Button>
-      <Button title="下载项目 JSON" icon="download" onClick={json} />
-      <Button className="secondary" disabled={!!preparing.length || uploading} icon="import" onClick={() => open('import')}>导入 JSON</Button>
-      {(exports.ready || exports.jobs.length > 0) && <Button className="secondary" icon="export" title="导出记录" onClick={() => {
-        open('exports'); exports.refresh();
-      }}>{exports.current ? '导出 ' + exports.current.progress + '%' : '导出记录'}</Button>}
       <Button className="primary" disabled={!clips.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
     <Workspace initial={layout} error={error}>
@@ -421,7 +415,7 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
         </div>
       </div>
       <Timeline move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, replace, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
-      <Inspector {...{ project, sync, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
+      <Inspector {...{ project, exports, sync, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
     {modal === 'settings' && <QueueSettings concurrency={queue.concurrency} defaultModels={defaultModels} save={saveSettings} close={() => setModal(null)} />}
@@ -432,9 +426,13 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
     {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
     {modal?.type === 'createImage' && <ImageDialog defaultModel={defaultModels.image} project={project} clip={modal.clip} submit={submitImage} close={() => setModal(null)}/>}
-    {modal === 'exports' && <ExportHistory exports={exports} close={() => setModal(null)} />}
-    {modal === 'export' && <ExportDialog project={project} exports={exports}
-      queued={jobs => { exports.receive(jobs); open('exports'); }} close={() => setModal(null)} />}
+    {modal === 'export' && <ExportDialog project={project} exports={exports} close={() => setModal(null)}
+      queued={jobs => {
+        exports.receive(jobs);
+        setModal(null);
+        setTab(0);
+        requestAnimationFrame(() => root.current?.querySelector('.export-history')?.scrollIntoView({ block: 'start' }));
+      }} />}
     {modal?.type === 'deleteAssets' && <Modal title={'删除 ' + modal.ids.length + ' 项素材？'} close={() => setModal(null)}>
       <div>将从当前项目移除所选素材，同时清除对应的片段画面、提示词引用和音乐轨配乐。片段和时长会保留。时间线撤销无法恢复已删除的素材。</div>
       <div className="bar"><Button className="secondary" onClick={() => setModal(null)}>取消</Button>

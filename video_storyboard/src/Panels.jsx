@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { aspects, end, generation, number, qualities, references, resize, timecode, videoDurations, videoModels } from './model.js';
 import { downloadAssets } from './media.js';
 import Prompt from './Prompt.jsx';
+import { ExportHistory } from './Exports.jsx';
 import { ActionMenu, Button, Icon, Size, Thumb } from './ui.jsx';
 
 export function Library({ project, selected, jobs, upload, useAsset, onInfo, select, createImage, onDownload, confirmDelete, error }) {
@@ -105,7 +106,7 @@ function Duration({ value, change }) {
     onBlur={() => { if (Number(draft) > 0 && Number.isFinite(+draft)) change(+draft); setDraft(null); }} />;
 }
 
-export function Inspector({ project, selected, tab, setTab, update, sync, error, submit, busy, select, createImage }) {
+export function Inspector({ project, exports, selected, tab, setTab, update, sync, error, submit, busy, select, createImage }) {
   const { clips, assets } = project;
   const visuals = assets.filter(a => a.type !== 'audio');
   const i = clips.indexOf(selected);
@@ -127,6 +128,7 @@ export function Inspector({ project, selected, tab, setTab, update, sync, error,
       <div className="bar"><small>总时长</small><b>{timecode(end(clips.at(-1)))}</b></div>
       <div className="bar"><small>片段</small><b>{clips.length}</b><small>素材</small><b>{assets.length}</b></div>
       <small>生成工作流 · video_generator</small>
+      <ExportHistory exports={exports} boardId={project.boardId} />
     </div> : !selected ? <div className="empty">在时间线上选择片段{clips.length > 0 && <button onClick={() => select(clips[0])}>选择第一个片段</button>}</div>
       : <><div className="form" key={selected.id}>
         <div className="bar"><strong>片段 {number(i)}</strong><small>{timecode(selected.start)} – {timecode(end(selected))}</small></div>

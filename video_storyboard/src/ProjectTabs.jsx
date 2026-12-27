@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Modal } from './ui.jsx';
+import { ActionMenu, Button, Modal } from './ui.jsx';
 import { resolution } from './model.js';
 
-export function ProjectTabs({ project, tabs, disabled, navigate, edit, close }) {
+export function ProjectTabs({ project, tabs, disabled, navigate, open, status }) {
   const current = useRef(null);
   useEffect(() => {
     current.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
@@ -15,12 +15,20 @@ export function ProjectTabs({ project, tabs, disabled, navigate, edit, close }) 
         return <div className="project-tab" key={tab.id} ref={active ? current : null} data-active={active}>
           <button role="tab" aria-selected={active} disabled={disabled} title={name}
             onClick={() => { if (!active) navigate(tab.id); }}>{name}</button>
-          <Button icon="edit" title={'编辑项目 · ' + name} disabled={disabled} onClick={() => edit(tab.id)} />
-          <Button icon="close" title={'关闭标签 · ' + name} disabled={disabled} onClick={() => close(tab.id)} />
+          <ActionMenu className="project-menu" title={'项目操作 · ' + name} disabled={disabled} width={144}>
+            <Button icon="edit" onClick={() => navigate(tab.id, 'edit')}>编辑</Button>
+            <Button icon="download" onClick={() => navigate(tab.id, 'json')}>导出 JSON</Button>
+          </ActionMenu>
+          <Button icon="close" title={'关闭标签 · ' + name} disabled={disabled} onClick={() => navigate(tab.id, 'close')} />
         </div>;
       })}
     </div>
-    <Button icon="plus" title="新建项目" disabled={disabled} onClick={() => navigate()} />
+    <ActionMenu icon="plus" className="project-menu" title="添加项目" disabled={disabled} width={144}>
+      <Button icon="plus" onClick={() => navigate()}>新建项目</Button>
+      <Button icon="import" onClick={() => open('import')}>从 JSON 导入</Button>
+      <Button icon="board" onClick={() => open('history')}>打开历史项目</Button>
+    </ActionMenu>
+    <small>{status}</small>
   </div>;
 }
 

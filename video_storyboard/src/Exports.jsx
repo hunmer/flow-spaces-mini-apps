@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { exportQueue, hasFFmpeg } from './ffmpeg.js';
 import { download, mediaFilename } from './media.js';
 import { timecode } from './model.js';
-import { Button, Modal } from './ui.jsx';
+import { Button } from './ui.jsx';
 
 const labels = { queued: '排队中', running: '编码中', cancelling: '取消中', completed: '已完成', failed: '失败', cancelled: '已取消' };
 const active = job => ['queued', 'running', 'cancelling'].includes(job.status);
@@ -40,10 +40,11 @@ export function useExports() {
     return () => { window.removeEventListener('focus', refresh); clearTimeout(timer); };
   }, [state]);
   async function cancel(id) { receive(await exportQueue('cancel', { id })); }
-  return { ...state, current, cancel, receive, refresh };
+  return { ...state, cancel, receive, refresh };
 }
 
-export function ExportHistory({ exports, close }) {
+export function ExportHistory({ exports, boardId }) {
+  const jobs = exports.jobs.filter(job => job.boardId === boardId);
   const [error, setError] = useState('');
   const [pending, setPending] = useState('');
   async function act(job) {
@@ -62,19 +63,20 @@ export function ExportHistory({ exports, close }) {
     } catch (e) { setError(e.message); }
     finally { setPending(''); }
   }
-  return <Modal title="导出记录" className="export-history" close={close}>
-    <small>所有项目 · FFmpeg 按提交顺序导出。入队后可以关闭应用，请保持服务端运行。</small>
+  return <section className="export-history" aria-label="导出历史">
+    <div className="bar"><strong>导出历史</strong>
+      {(exports.ready || exports.error) && <Button onClick={exports.refresh}>刷新</Button>}
+    </div>
     {(error || exports.error) && <div className="danger" role="alert">{error || exports.error}</div>}
-    <div className="queue-list">
-      {!exports.jobs.length && <div className="empty">暂无后台导出记录</div>}
-      {exports.jobs.map(job => <div key={job.id} className="export-row">
+    {!jobs.length && !exports.error && <small>{exports.ready === false ? '启用桌面版 FFmpeg 插件后可查看后台导出历史。' :
+      exports.ready ? '当前项目暂无后台导出记录' : '正在读取导出记录…'}</small>}
+    {jobs.map(job => <div key={job.id} className="export-row">
         <div className="bar"><b>{job.title || '未命名项目'}</b><span>{labels[job.status]}{active(job) && ' · ' + job.progress + '%'}</span></div>
         <small>{new Date(job.createdAt).toLocaleString('zh-CN')}　{job.width} × {job.height}　{timecode(job.duration)}</small>
         {active(job) && <progress max="100" value={job.progress} aria-label="编码进度"/>}
         {job.error && <small className="danger">{job.error}</small>}
         {(active(job) || job.file) && <Button className="secondary" disabled={!!pending || job.status === 'cancelling'}
           icon={job.file ? 'download' : 'close'} onClick={() => act(job)}>{job.file ? '下载' : '取消任务'}</Button>}
-      </div>)}
-    </div>
-  </Modal>;
+    </div>)}
+  </section>;
 }
