@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActionMenu, Button, Modal } from './ui.jsx';
-import { resolution } from './model.js';
+import { ActionMenu, Button, Modal, Size } from './ui.jsx';
 
 export function ProjectTabs({ project, tabs, disabled, navigate, open, status }) {
   const current = useRef(null);
@@ -41,14 +40,14 @@ export function ProjectEditor({ project, save, close }) {
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
-    try { await save({ title: title.trim(), notes, resolution: resolution(size) }); close(); }
+    try { await save({ title: title.trim(), notes, resolution: size }); close(); }
     catch (e) { setError(e.message); setBusy(false); }
   }
   return <Modal title="编辑项目" close={() => { if (!busy) close(); }}>
     <form className="project-edit" onSubmit={submit}>
       <label>项目标题<input autoFocus value={title} onChange={e => setTitle(e.target.value)} /></label>
       <label>注释<textarea rows={4} value={notes} onChange={e => setNotes(e.target.value)} /></label>
-      <label>导出分辨率<input value={size} onChange={e => setSize(e.target.value)} placeholder="1920x1080" /></label>
+      <label>导出分辨率<Size value={size} onChange={setSize} /></label>
       {error && <small role="alert" className="danger">{error}</small>}
       <div className="bar"><Button disabled={busy} onClick={close}>取消</Button>
         <button type="submit" className="primary" disabled={busy || !title.trim()}>保存</button></div>

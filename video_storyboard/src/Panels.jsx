@@ -124,7 +124,7 @@ export function Inspector({ project, exports, selected, tab, setTab, update, syn
     {tab === 0 ? <div className="form">
       <label>项目标题<input value={project.title} onChange={e => update({ title: e.target.value }, 'title')}/></label>
       <label>注释<textarea rows={4} value={project.notes} onChange={e => update({ notes: e.target.value }, 'notes')}/></label>
-      <label>导出分辨率<Size value={project.resolution} onChange={resolution => update({ resolution })} error={error}/></label>
+      <label>导出分辨率<Size value={project.resolution} onChange={resolution => update({ resolution })} /></label>
       <div className="bar"><small>总时长</small><b>{timecode(end(clips.at(-1)))}</b></div>
       <div className="bar"><small>片段</small><b>{clips.length}</b><small>素材</small><b>{assets.length}</b></div>
       <small>生成工作流 · video_generator</small>
@@ -134,7 +134,7 @@ export function Inspector({ project, exports, selected, tab, setTab, update, syn
         <div className="bar"><strong>片段 {number(i)}</strong><small>{timecode(selected.start)} – {timecode(end(selected))}</small></div>
         <div className="fields">
           <label>时长（秒）<Duration value={selected.duration} change={v => update({ clips: resize(clips, i, v) })} /></label>
-          <label>分辨率<Size value={selected.resolution} onChange={resolution => change({ resolution })} error={error}/></label>
+          <label>分辨率<Size value={selected.resolution} onChange={resolution => change({ resolution })} /></label>
         </div>
         <div><div className="field-title">视频提示词</div><Prompt clip={form} assets={visuals} change={changeForm} /></div>
         <div><div className="bar"><span className="field-title">参考素材 <small>{refs.length}</small></span>

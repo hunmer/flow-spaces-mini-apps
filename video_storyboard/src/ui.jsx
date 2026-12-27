@@ -1,7 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { metadata } from './media.js';
 import { source } from './sample.js';
-import { resolution } from './model.js';
 
 const paths = {
   edit: 'M4 16 16 4l4 4L8 20l-5 1zM13 7l4 4',
@@ -64,18 +63,22 @@ export function Thumb({ asset, onInfo }) {
     ? <video {...props} muted playsInline preload="metadata" onLoadedMetadata={info} />
     : <img {...props} alt={asset.name} onLoad={info} />;
 }
-export function Size({ value, onChange, error }) {
-  const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
-  return <input value={text} onChange={e => setText(e.target.value)} onKeyDown={e => {
-    if (e.key === 'Enter') e.currentTarget.blur();
-  }} onBlur={() => {
-    try {
-      const next = resolution(text);
-      setText(next);
-      if (value !== next) onChange(next);
-    } catch (e) { error(e.message); setText(value); }
-  }} />;
+const videoSizes = {
+  '16:9': ['854x480', '1280x720', '1920x1080', '2560x1440', '3840x2160'],
+  '9:16': ['480x854', '720x1280', '1080x1920', '1440x2560', '2160x3840'],
+  '1:1': ['480x480', '720x720', '1080x1080'],
+  '4:3': ['640x480', '960x720', '1440x1080'],
+  '3:4': ['480x640', '720x960', '1080x1440'],
+};
+
+export function Size({ value, onChange }) {
+  const preset = Object.values(videoSizes).some(sizes => sizes.includes(value));
+  return <select value={value} onChange={e => onChange(e.target.value)}>
+    {!preset && <option value={value}>{value.replace('x', ' × ')}</option>}
+    {Object.entries(videoSizes).map(([ratio, sizes]) => <optgroup key={ratio} label={ratio}>
+      {sizes.map(size => <option key={size} value={size}>{size.replace('x', ' × ')}</option>)}
+    </optgroup>)}
+  </select>;
 }
 export function Modal({ title, close, children, className }) {
   const dialog = useRef(null);
