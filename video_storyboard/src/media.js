@@ -1,4 +1,5 @@
 import { end, generation, uid } from './model.js';
+import { imageInput } from './images.js';
 import { source } from './sample.js';
 
 export function download(blob, name) {
@@ -73,6 +74,18 @@ async function workflowSource(asset) {
   const saved = await window.AgentSpaces.uploadFile(new File([blob], uid() + '.' + ext, { type: blob.type }));
   if (saved.path) uploadPaths.set(url, saved.path);
   return saved.path || saved.httpPath;
+}
+
+export async function prepareImage(form, assets) {
+  const input = imageInput(form);
+  if (form.mode === 'image_to_image') {
+    const refs = form.assetIds.map(id => assets.find(a => a.id === id && a.type === 'image'));
+    if (!refs.length || refs.length > 4 || refs.includes(undefined)) throw Error('请选择 1 至 4 张参考图片');
+    const paths = await Promise.all(refs.map(workflowSource));
+    input.images = await window.AgentSpaces.uploadFilesToPublic(paths);
+    input.imageSource = 'public';
+  }
+  return input;
 }
 
 export async function prepareVideo(clip, assets) {
@@ -156,10 +169,10 @@ export async function exportMovie(project, { subtitles, music }, progress, signa
   [canvas.width, canvas.height] = project.resolution.split('x').map(Number);
   const total = end(project.clips.at(-1));
   const clips = project.clips.map(c => ({ ...c, asset: project.assets.find(a => a.id === c.sourceId) }));
-  const missing = clips.findIndex(c => !c.asset);
+  const missing = project.tracks.video ? clips.findIndex(c => !c.asset) : -1;
   if (missing >= 0) throw Error('请先为片段 ' + (missing + 1) + ' 指定画面或生成视频');
   const soundtrack = music && project.music;
-  const sound = (soundtrack || clips.some(c => c.asset.type === 'video')) ? new AudioContext() : null;
+  const sound = (soundtrack || project.tracks.video && clips.some(c => c.asset.type === 'video')) ? new AudioContext() : null;
   const tracks = [];
   const players = [];
   try {
@@ -175,7 +188,7 @@ export async function exportMovie(project, { subtitles, music }, progress, signa
     }
     for (const c of clips) {
       signal.throwIfAborted();
-      c.media = await prepare(c.asset);
+      if (project.tracks.video) c.media = await prepare(c.asset);
     }
     const bg = soundtrack && await prepare({ ...soundtrack, type: 'audio' });
     signal.throwIfAborted();
@@ -205,8 +218,8 @@ export async function exportMovie(project, { subtitles, music }, progress, signa
           if (t >= total) return stop();
           const clip = clips.find(c => t >= c.start && t < end(c));
           if (clip !== active) {
-            active?.media.pause?.();
-            clip?.media.play?.().catch(stop);
+            active?.media?.pause?.();
+            clip?.media?.play?.().catch(stop);
             active = clip;
           }
           draw(canvas, clip?.media, subtitles && clip?.subtitle);

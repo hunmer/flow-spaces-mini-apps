@@ -4,32 +4,37 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，引用素材生成视频，在三轨时间线上调整镜头、字幕和配乐并导出成片。",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "tags": [
+    "图像生成",
     "视频生成",
     "分镜",
     "创作"
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "5584f478f4e729758c828edb41caaa7e",
-  "updatedAt": "2026-12-27T08:51:06.464Z",
+  "md5": "0ae20a6fbde9d0dca0e95915297de0dc",
+  "updatedAt": "2026-12-27T10:02:58.730Z",
   "files": [
     {
       "path": "README.md",
-      "md5": "d7618f47a0336fda650cf3e58d423cf5"
+      "md5": "49e19bf048876877fb2ec0138547eec9"
     },
     {
       "path": "dist/index.cjs",
-      "md5": "34720f0654145d695686899b3f5145c4"
+      "md5": "7e1015fe71ad60d2c4c6ba1d6d6d3014"
     },
     {
       "path": "manifest.json",
-      "md5": "f4df63f3fa2ff4188131b3a3bcd895c1"
+      "md5": "0577374395d891f03c717a99a5237ba8"
+    },
+    {
+      "path": "src/ImageDialog.jsx",
+      "md5": "6c21dcc9b16e947deffb3e076a5cc18a"
     },
     {
       "path": "src/Panels.jsx",
-      "md5": "6540d51cb532d59b981e31199849876e"
+      "md5": "ddb23ce043a02c642a4e1324c77155ca"
     },
     {
       "path": "src/Prompt.jsx",
@@ -37,35 +42,43 @@
     },
     {
       "path": "src/Timeline.jsx",
-      "md5": "62f0a5c988bd1207b5d45944af73ae99"
+      "md5": "c2a44ea70baddc55fd311af009cac9fd"
+    },
+    {
+      "path": "src/history.js",
+      "md5": "66ee3cdad5a0405b640f9724187c39cf"
+    },
+    {
+      "path": "src/images.js",
+      "md5": "12d895d9b8c874df9c3fdcc2539927e3"
     },
     {
       "path": "src/index.jsx",
-      "md5": "ece4de28f4343147567bc5288e142c42"
+      "md5": "9068c62758e67ac33877ec246f48f9fd"
     },
     {
       "path": "src/media.js",
-      "md5": "ae46452c4f7630721db8307a506a1420"
+      "md5": "48edc49bc8c1396037176a40f30a5fd1"
     },
     {
       "path": "src/model.js",
-      "md5": "c10451a0578648f6afc5b407630e4ed3"
+      "md5": "cf7045cae6e5929bcb0965a0f9bc4297"
     },
     {
       "path": "src/sample.js",
-      "md5": "e15ca853f5c57762bc93d634c4391157"
+      "md5": "0570d0b04c84f682782c31539a3702cc"
     },
     {
       "path": "src/services/queue.js",
-      "md5": "5e75f89efd944ad7001054fbaf37f1f9"
+      "md5": "7e9cec47b1100435c2b25c9c9b3cc575"
     },
     {
       "path": "src/styles.js",
-      "md5": "ba0822efa958176634a9d41942bd462e"
+      "md5": "cf110e5916567001d30b0c69d888cf9f"
     },
     {
       "path": "src/ui.jsx",
-      "md5": "884267a55ac0ad88791cabe34dd715d3"
+      "md5": "814c0ff26aff1f4124953fd31059fac4"
     }
   ]
 }

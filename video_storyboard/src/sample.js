@@ -10,7 +10,8 @@ export const sample = {
     ['长焦跟拍帆船，海面波光粼粼。', '跟随一艘归航的船，'],
     ['镜头缓缓拉远，灯塔亮起，海面渐渐平静。', '停在灯火初亮的岸边。'],
   ].map(([prompt, subtitle], i) => ({ id: 'shot' + i, start: i * 5, duration: 5,
-    prompt: '@[coast' + i + '] ' + prompt, subtitle, assetIds: ['coast' + i] })),
+    subtitle, videoPrompt: { prompt: '@[coast' + i + '] ' + prompt, assetIds: ['coast' + i],
+      model: 'star-video2.5', enableSound: 'off' } })),
 };
 
 function scene(i) {

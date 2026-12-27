@@ -27,6 +27,24 @@ function unique(items, label) {
   return items;
 }
 
+export const videoModels = ['star-video2.5', 'star-video2.5-draft', 'star-video2.5-flash', 'star-video2', 'star-video2-fast', 'star-video2-mini', 'kling-v4', 'kling-v4-flash', 'kling-v3-omni', 'kling-video-o3', 'magi-2', 'MiniMax-Hailuo-H3', 'MiniMax-Hailuo-H3-Max', 'minimax-h3-hs', 'wanx3.0', 'wanx3.0-prime', 'vidu-q4'];
+export const aspects = ['16:9', '9:16', '1:1', '4:3', '3:4'];
+export const qualities = ['480', '720', '1080', '512', '768'];
+
+export function videoForm(value = {}) {
+  const form = typeof value === 'string' ? { prompt: value } : value;
+  const option = (key, allowed, fallback = '') => {
+    const v = String(form[key] || fallback);
+    if (v && !allowed.includes(v)) throw Error('视频生成参数无效 · ' + key + ' ' + v);
+    return v;
+  };
+  return {
+    prompt: String(form.prompt ?? form.text ?? ''), assetIds: form.assetIds ?? form.references ?? form.assets ?? [],
+    model: option('model', videoModels, 'star-video2.5'), enableSound: [true, 'on'].includes(form.enableSound) ? 'on' : 'off',
+    aspect: option('aspect', aspects), quality: option('quality', qualities), duration: option('duration', ['5', '10']),
+  };
+}
+
 export function normalize(raw) {
   const size = resolution(raw.resolution ?? raw.分辨率 ?? '1920x1080');
   const assets = unique((raw.assets ?? raw.materials ?? raw.素材列表 ?? []).map((item, i) => {
@@ -53,8 +71,9 @@ export function normalize(raw) {
       if (!a) throw Error('片段 ' + number(i) + ' 找不到素材 ' + key);
       return a.id;
     }
-    const refs = [...new Set((c.assetIds ?? c.references ?? c.assets ?? c.materials ?? c.引用的素材列表 ?? []).map(resolve))];
-    const prompt = String(c.prompt ?? c.videoPrompt ?? c.视频提示词 ?? '')
+    const form = videoForm(c.videoPrompt ?? c.prompt ?? c.视频提示词);
+    const refs = [...new Set([...form.assetIds, ...(c.assetIds ?? c.references ?? c.assets ?? c.materials ?? c.引用的素材列表 ?? [])].map(resolve))];
+    const prompt = form.prompt
       .replace(/\{\{Mixed (\d+)\}\}/g, (_, n) => '@[' + resolve(refs[n - 1]) + ']')
       .replace(/@\[([^\]]+)\]/g, (_, id) => {
         // 保留编辑中尚未匹配到素材的手写标记，生成前再校验。
@@ -65,13 +84,14 @@ export function normalize(raw) {
       });
     const source = c.sourceId ?? c.画面素材;
     return { id: String(c.id || uid()), start, duration, resolution: resolution(c.resolution ?? c.分辨率 ?? size),
-      prompt, subtitle: String(c.subtitle ?? c.字幕 ?? ''), assetIds: refs,
+      videoPrompt: { ...form, prompt, assetIds: refs }, subtitle: String(c.subtitle ?? c.字幕 ?? ''),
       sourceId: source == null ? refs[0] || '' : source === '' ? '' : resolve(source) };
   }).sort((a, b) => a.start - b.start), '片段');
   clips.forEach((c, i) => {
     if (c.start < end(clips[i - 1])) throw Error('片段 ' + number(i) + ' 与前一片段重叠');
   });
   return { title: String(raw.title ?? raw.项目标题 ?? '未命名项目'), notes: String(raw.notes ?? raw.comment ?? raw.注释 ?? ''),
+    tracks: { subtitles: raw.tracks?.subtitles !== false, video: raw.tracks?.video !== false, music: raw.tracks?.music !== false },
     resolution: size, assets, clips, music: raw.music ? { name: String(raw.music.name || '背景音乐'), url: mediaUrl(raw.music.url) } : null };
 }
 
@@ -102,7 +122,7 @@ export function boundary(clips, index, selected, delta) {
 export function insert(project, index) {
   const clips = shift(project.clips, index, 5);
   clips.splice(index, 0, { id: uid(), start: project.clips[index]?.start ?? end(clips.at(-1)),
-    duration: 5, resolution: project.resolution, subtitle: '', prompt: '', assetIds: [], sourceId: '' });
+    duration: 5, resolution: project.resolution, subtitle: '', videoPrompt: videoForm(), sourceId: '' });
   return clips;
 }
 export function remove(clips, index) {
@@ -113,35 +133,49 @@ export function remove(clips, index) {
 
 // LibTV 用 --left 依次传图片、视频，Mixed 的序号从 1 开始。
 export function references(clip, assets) {
-  return clip.assetIds.map(id => assets.find(a => a.id === id))
+  return (clip.videoPrompt ?? clip).assetIds.map(id => assets.find(a => a.id === id))
     .sort((a, b) => Number(a.type === 'video') - Number(b.type === 'video'));
 }
 
 export function generation(clip, assets) {
   const refs = references(clip, assets);
-  const prompt = clip.prompt.replace(/@\[([^\]]+)\]/g, (_, id) => {
+  const form = clip.videoPrompt ?? videoForm(clip.prompt);
+  const prompt = form.prompt.replace(/@\[([^\]]+)\]/g, (_, id) => {
     const index = refs.findIndex(a => a.id === id);
     if (index < 0) throw Error('提示词中有无效引用');
     return '{{Mixed ' + (index + 1) + '}}';
   });
   const [w, h] = clip.resolution.split('x').map(Number);
-  const aspect = ['16:9', '9:16', '1:1', '4:3', '3:4'].find(s => {
+  const aspect = form.aspect || aspects.find(s => {
     const [x, y] = s.split(':');
     return Math.abs(w / h - x / y) < 0.01;
   });
   if (!aspect) throw Error('生成支持 16:9、9:16、1:1、4:3 和 3:4，请调整片段分辨率');
-  return { refs, input: { prompt, aspect, model: 'star-video2.5', plugin: 'libtv', enableSound: 'off',
-    mode: refs.length ? 'mixed2video' : 'text2video', duration: clip.duration <= 5 ? '5' : '10',
-    quality: String([480, 720, 1080].find(n => n >= Math.min(w, h)) || 1080) } };
+  return { refs, input: { prompt, aspect, model: form.model, plugin: 'libtv', enableSound: form.enableSound,
+    mode: refs.length ? 'mixed2video' : 'text2video', duration: form.duration || (clip.duration <= 5 ? '5' : '10'),
+    quality: form.quality || String([480, 720, 1080].find(n => n >= Math.min(w, h)) || 1080) } };
 }
 
 // 队列保存生成历史。每个结果只合并一次，保留用户在生成期间手动替换的画面。
-export function mergeVideos(project, jobs) {
+export function mergeGenerated(project, jobs) {
   const ids = new Set(project.assets.map(a => a.id));
   const additions = [];
   let clips = project.clips;
   for (const job of jobs) {
-    if (job.boardId !== project.boardId || job.status !== 'completed' || ids.has(job.video.id)) continue;
+    if (job.boardId !== project.boardId || job.status !== 'completed') continue;
+    if (job.images) {
+      const fresh = job.images.filter(a => !ids.has(a.id));
+      if (!fresh.length) continue;
+      additions.unshift(...fresh);
+      fresh.forEach(a => ids.add(a.id));
+      if (job.clip) clips = clips.map(c => {
+        if (c.id !== job.clip) return c;
+        const form = c.videoPrompt;
+        return { ...c, videoPrompt: { ...form, assetIds: [...new Set([...form.assetIds, ...fresh.map(a => a.id)])] } };
+      });
+      continue;
+    }
+    if (!job.video || ids.has(job.video.id)) continue;
     additions.unshift(job.video);
     ids.add(job.video.id);
     clips = clips.map(c => c.id === job.clip && c.sourceId === job.sourceId ? { ...c, sourceId: job.video.id } : c);

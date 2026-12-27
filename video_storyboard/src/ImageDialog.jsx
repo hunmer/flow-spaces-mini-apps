@@ -1,0 +1,89 @@
+import { useEffect, useState } from 'react';
+import { Button, Modal, Thumb } from './ui.jsx';
+import { imageModels, imageRatios, imageSizes } from './images.js';
+
+export default function ImageDialog({ project, clip, close, submit }) {
+  const [mode, setMode] = useState('text_to_image');
+  const [models, setModels] = useState([]);
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const pictures = project.assets.filter(a => a.type === 'image');
+  const [width, height] = (clip || project).resolution.split('x').map(Number);
+  const [form, setForm] = useState(() => ({
+    prompt: '', negativePrompt: '', model: '', resolution: '2k',
+    ratio: width === height ? '1:1' : width > height ? '16:9' : '9:16',
+    assetIds: (clip?.videoPrompt.assetIds || []).filter(id => pictures.some(a => a.id === id)).slice(0, 4),
+  }));
+  const change = patch => setForm(prev => ({ ...prev, ...patch }));
+  useEffect(() => {
+    let live = true;
+    setError('');
+    setModels([]);
+    imageModels(mode).then(values => { if (live) setModels(values); })
+      .catch(e => { if (live) setError(e.message); });
+    return () => { live = false; };
+  }, [mode, attempt]);
+  const model = models.includes(form.model) ? form.model : models[0] || '';
+  const sizes = imageSizes(model);
+  const ratios = imageRatios(mode, model);
+  const ratio = ratios.includes(form.ratio) ? form.ratio : ratios[0];
+  const resolution = sizes.includes(form.resolution) ? form.resolution : sizes[0];
+  const edit = mode === 'image_to_image';
+  function toggle(id) {
+    const ids = form.assetIds;
+    change({ assetIds: ids.includes(id) ? ids.filter(v => v !== id) : [...ids, id] });
+  }
+  async function generate() {
+    setPending(true);
+    setError('');
+    try {
+      await submit({ ...form, mode, model, ratio, resolution, assetIds: edit ? form.assetIds : [] }, clip);
+      close();
+    } catch (e) { setError(e.message); setPending(false); }
+  }
+  return <Modal title={clip ? '生成片段参考图' : 'AI 生成图片'} close={() => { if (!pending) close(); }}>
+    <div className="image-modes">
+      <button disabled={pending} className={!edit ? 'active' : ''} onClick={() => setMode('text_to_image')}>文生图</button>
+      <button disabled={pending} className={edit ? 'active' : ''} onClick={() => setMode('image_to_image')}>图生图</button>
+    </div>
+    <fieldset className="image-form" disabled={pending}>
+      <label>模型<select value={model} onChange={e => change({ model: e.target.value })}>
+        {!model && <option>{error ? '加载失败' : '正在读取工作流模型…'}</option>}
+        {models.map(v => <option key={v}>{v}</option>)}
+      </select></label>
+      {edit && <div>
+        <div className="field-title">参考图片 · {form.assetIds.length} / 4</div>
+        <div className="image-options">
+          {!pictures.length && <small>请先在素材库上传图片</small>}
+          {pictures.map(a => {
+            const index = form.assetIds.indexOf(a.id);
+            return <button key={a.id} title={a.name} aria-pressed={index >= 0}
+              disabled={index < 0 && form.assetIds.length >= 4} onClick={() => toggle(a.id)}>
+              <Thumb asset={a}/>{index >= 0 && <b>{index + 1}</b>}
+            </button>;
+          })}
+        </div>
+        <small>提交时，所选参考图片将转存到公网供模型读取。</small>
+      </div>}
+      <label>图片提示词<textarea rows={4} placeholder="描述主体、构图、风格和光线…" value={form.prompt}
+        onChange={e => change({ prompt: e.target.value })}/></label>
+      <label>反向提示词<input placeholder="选填，描述需要避免的内容" value={form.negativePrompt}
+        onChange={e => change({ negativePrompt: e.target.value })}/></label>
+      <div className="fields">
+        <label>比例<select value={ratio} onChange={e => change({ ratio: e.target.value })}>
+          {ratios.map(v => <option key={v}>{v}</option>)}
+        </select></label>
+        <label>分辨率<select value={resolution} onChange={e => change({ resolution: e.target.value })}>
+          {sizes.map(v => <option key={v}>{v}</option>)}
+        </select></label>
+      </div>
+    </fieldset>
+    {error && <div className="danger">{error} {!models.length && <button onClick={() => setAttempt(n => n + 1)}>重试</button>}</div>}
+    <small>{clip ? '生成后加入素材库和当前片段的参考素材，保留现有画面。' : '结果将保存到素材库的生成历史。'} 提交可能产生费用。</small>
+    <Button className="primary" icon="spark" onClick={generate}
+      disabled={pending || !model || !form.prompt.trim() || (edit && !form.assetIds.length)}>
+      {pending ? '提交中，请勿关闭…' : '生成图片'}
+    </Button>
+  </Modal>;
+}

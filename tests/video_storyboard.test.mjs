@@ -1,7 +1,7 @@
 import service from '../video_storyboard/src/services/queue.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalize, generation, mergeVideos, end, insert, remove, boundary } from '../video_storyboard/src/model.js';
+import { normalize, generation, mergeGenerated, end, insert, remove, boundary } from '../video_storyboard/src/model.js';
 import { sample } from '../video_storyboard/src/sample.js';
 
 test('项目支持中文字段、时间空档和 JSON 往返', () => {
@@ -93,12 +93,12 @@ test('页面退出后队列仍串行推进，重开恢复历史，重复提交�
   assert.equal(calls.length, 2);
   assert.ok(jobs.every(j => j.video.url === url && !j.input));
   const project = { ...normalize(sample), boardId: 'board' };
-  const merged = mergeVideos(project, jobs);
+  const merged = mergeGenerated(project, jobs);
   assert.equal(merged.assets.length, 6);
   assert.equal(merged.clips[0].sourceId, 'video-a');
   assert.equal(merged.clips[1].sourceId, 'coast1');
-  assert.equal(mergeVideos(merged, jobs), merged);
-  assert.equal(mergeVideos({ ...project, boardId: 'other' }, jobs).assets.length, 4);
+  assert.equal(mergeGenerated(merged, jobs), merged);
+  assert.equal(mergeGenerated({ ...project, boardId: 'other' }, jobs).assets.length, 4);
 });
 
 test('失败不会阻塞后续任务，服务器重启后不重发在途付费请求', async () => {
@@ -112,4 +112,56 @@ test('失败不会阻塞后续任务，服务器重启后不重发在途付费�
   await finish('c', endStep(JSON.stringify([url])));
   assert.equal(read().jobs[2].video.url, url);
   assert.equal(service.dismissVideoError({ id: 'b' }, ctx).jobs.length, 2);
+});
+
+test('videoPrompt 表单与旧字符串项目可导入，参数和素材按片段传入', () => {
+  const form = { prompt: '移动到 @[coast1]', references: ['coast0', 'coast1'],
+    model: 'star-video2.5-flash', aspect: '9:16', quality: '720', duration: 10, enableSound: 'on' };
+  const p = normalize({ assets: sample.assets, clips: [
+    { duration: 4, videoPrompt: form }, { duration: 2, prompt: '旧提示词', assetIds: ['coast2'] },
+  ] });
+  const { input } = generation(p.clips[0], p.assets);
+  assert.deepEqual(input, { model: form.model, aspect: '9:16', quality: '720', duration: '10',
+    enableSound: 'on', prompt: '移动到 {{Mixed 2}}', mode: 'mixed2video', plugin: 'libtv' });
+  assert.deepEqual(p.clips[1].videoPrompt.assetIds, ['coast2']);
+  assert.equal(p.clips[1].videoPrompt.prompt, '旧提示词');
+  assert.deepEqual(normalize(JSON.parse(JSON.stringify(p))), p);
+});
+
+test('文生图和图生图串行执行，只采集结束节点图片，生成参考图不会替换片段画面', async () => {
+  const { ctx, calls, finish, read } = harness();
+  const image = { boardId: 'board', refs: [], name: '海风', input: { prompt: '浪花' } };
+  service.enqueueImage({ ...image, id: 'one', mode: 'text_to_image' }, ctx);
+  service.enqueueImage({ ...image, id: 'two', mode: 'image_to_image', clip: 'shot0' }, ctx);
+  assert.equal(calls[0].workflow, 'd88dcb7c-7f5f-47c8-962c-89217a2c0ad6');
+  await finish('one', { nodeType: 'sub_workflow', output: { result: ['https://example.org/ignore.png'] } });
+  assert.equal(read().jobs[0].status, 'failed');
+  assert.equal(calls[1].workflow, '19f5f8a9-305d-43a6-9b05-584597213a8f');
+  await finish('two', { nodeType: 'end', output: { result: [{ url: 'https://example.org/ok.png' }] } });
+  const p = mergeGenerated({ ...normalize(sample), boardId: 'board' }, read().jobs);
+  assert.equal(p.assets.length, 5);
+  assert.equal(p.assets[0].type, 'image');
+  assert.equal(p.clips[0].sourceId, 'coast0');
+  assert.deepEqual(p.clips[0].videoPrompt.assetIds, ['coast0', p.assets[0].id]);
+  assert.equal(mergeGenerated(p, read().jobs), p);
+});
+
+test('连续拖动只记录一次，撤销和重做保留后台生成结果，后续编辑清掉重做栈', async () => {
+  const { edit, historyFor } = await import('../video_storyboard/src/history.js');
+  const initial = normalize(sample);
+  const group = Symbol();
+  let state = historyFor(initial);
+  for (const delta of [1, 1.5, 2]) {
+    state = edit(state, { type: 'edit', group, patch: { clips: boundary(initial.clips, 0, null, delta) } });
+  }
+  state = edit(state, { type: 'sync', apply: p => ({ ...p, assets: [...p.assets, { id: 'new' }] }) });
+  assert.equal(state.past.length, 1);
+  state = edit(state, { type: 'undo' });
+  assert.equal(state.project.clips[0].duration, 5);
+  assert.equal(state.project.assets.at(-1).id, 'new');
+  state = edit(state, { type: 'redo' });
+  assert.equal(state.project.clips[0].duration, 7);
+  state = edit(edit(state, { type: 'undo' }), { type: 'edit', patch: { tracks: { ...initial.tracks, video: false } } });
+  assert.equal(state.future.length, 0);
+  assert.equal(state.project.tracks.video, false);
 });

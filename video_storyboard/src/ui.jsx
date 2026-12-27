@@ -4,6 +4,10 @@ import { source } from './sample.js';
 import { resolution } from './model.js';
 
 const paths = {
+  undo: 'M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v3',
+  redo: 'M15 4l6 6-6 6m6-6H10a6 6 0 0 0-6 6v3',
+  eye: 'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  hidden: 'M3 3l18 18M2 12q3-5 5-5m4-2q6-1 11 7l-3 4M2 12q7 10 14 6',
   board: 'M3 10h18v10H3z M3 10 2 5l18-3 1 5z M6 5l4 4m2-5 4 4',
   plus: 'M12 4v16M4 12h16', minus: 'M4 12h16', close: 'M6 6l12 12M6 18 18 6',
   import: 'M5 3h10l4 4v5M5 3v18h14v-3M11 15h10m-6-4-4 4 4 4',

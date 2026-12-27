@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { boundary, end, insert, number, remove, timecode } from './model.js';
 import { Button, Icon, Thumb } from './ui.jsx';
 
-export default function Timeline({ project, update, selected, select, time, seek, music, pause }) {
-  const { assets, clips } = project;
+export default function Timeline({ project, update, selected, select, time, seek, music, pause, replace }) {
+  const { assets, clips, tracks } = project;
+  const [ratio, setRatio] = useState(null);
+  const [target, setTarget] = useState(null);
+  const assetType = 'application/x-storyboard-asset';
   const total = end(clips.at(-1));
   const [width, setWidth] = useState(500);
   const [zoom, setZoom] = useState(1);
@@ -45,7 +48,9 @@ export default function Timeline({ project, update, selected, select, time, seek
     const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
     seek(Math.max(0, Math.min(x / scale, total)));
   }
-  return <div className="timeline">
+  return <div className="timeline" onPointerDownCapture={e => {
+    if (!e.target.closest('.handle.ratio')) setRatio(null);
+  }} onKeyDown={e => { if (e.key === 'Escape') setRatio(null); }}>
     <div className="bar">
       <strong><Icon name="timeline" />时间线</strong>
       <small>{clips.length} 个片段</small>
@@ -58,9 +63,12 @@ export default function Timeline({ project, update, selected, select, time, seek
     <div className="lanes">
       <div className="tracknames">
         <div className="ruler" />
-        <div className="caption"><Icon name="text" />字幕</div>
-        <div className="film"><Icon name="video" />视频</div>
-        <div className="audio"><Icon name="music" />音乐</div>
+        {[['subtitles', 'caption', '字幕'], ['video', 'film', '视频'], ['music', 'audio', '音乐']].map(([key, cls, label]) =>
+          <div className={cls} key={key}>
+            <Button icon={tracks[key] ? 'eye' : 'hidden'} title={(tracks[key] ? '隐藏' : '显示') + label + '轨'}
+              aria-pressed={tracks[key]} onClick={() => update({ tracks: { ...tracks, [key]: !tracks[key] } })} />
+            {label}
+          </div>)}
       </div>
       <div className="viewport" ref={viewport} onScroll={() => setMenu(null)}>
         <div style={{ width: length, position: 'relative' }} onClick={e => {
@@ -74,13 +82,26 @@ export default function Timeline({ project, update, selected, select, time, seek
             {Array.from({ length: Math.ceil(length / scale / interval) }, (_, i) =>
               <span key={i} style={{ left: i * interval * scale }}>{timecode(i * interval).slice(0, interval < 1 ? 7 : 5)}</span>)}
           </div>
-          <div className="track caption">{clips.map(c => <button key={c.id} style={position(c)} onClick={() => select(c)}>
+          <div className="track caption" data-muted={!tracks.subtitles}>{clips.map(c => <button key={c.id} style={position(c)} onClick={() => select(c)}>
             {c.subtitle || '＋ 字幕'}</button>)}</div>
-          <div className="track film">{clips.map((c, i) => {
+          <div className="track film" data-muted={!tracks.video}>{clips.map((c, i) => {
             const asset = assets.find(a => a.id === c.sourceId);
             const next = clips[i + 1];
-            const single = selected === c.id || selected === next?.id || !next;
-            return <div className={'shot' + (selected === c.id ? ' chosen' : '')} key={c.id} style={position(c)}>
+            const paired = next && ratio === c.id;
+            const adjusting = paired ? null : next && selected === next.id ? next.id : c.id;
+            return <div className={'shot' + (selected === c.id ? ' chosen' : '') + (target === c.id ? ' dropping' : '')}
+              key={c.id} style={position(c)} onDragOver={e => {
+                if (!e.dataTransfer.types.includes(assetType)) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'copy';
+                setTarget(c.id);
+              }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setTarget(null); }}
+              onDrop={e => {
+                e.preventDefault();
+                setTarget(null);
+                const picked = assets.find(a => a.id === e.dataTransfer.getData(assetType));
+                if (picked) { setRatio(null); replace(c, picked); select(c); }
+              }}>
               <button className="shot-body" title={'片段 ' + number(i)} onClick={() => select(selected === c.id ? null : c)}>
                 {asset && <Thumb asset={asset} />}
                 <b>{number(i)}</b><span>{c.duration}s</span>
@@ -89,26 +110,28 @@ export default function Timeline({ project, update, selected, select, time, seek
                 const rect = e.currentTarget.getBoundingClientRect();
                 setMenu({ i, x: rect.right - 115, y: rect.top - 115 });
               }} />
-              <button className="handle" title={single ? '调整单个片段时长' : '调整相邻片段时长比例'}
+              <button className={'handle' + (paired ? ' ratio' : '')} aria-pressed={!!paired}
+                title={paired ? '调整相邻片段时长比例，双击退出' : next ? '拖动调时，双击调整相邻片段比例' : '调整末段时长'}
+                onDoubleClick={() => { if (next) setRatio(paired ? null : c.id); }}
                 onPointerDown={e => {
                   e.currentTarget.setPointerCapture(e.pointerId);
                   pause();
-                  setDrag({ clips, scale, x: e.clientX, i });
+                  setDrag({ clips, scale, x: e.clientX, i, group: Symbol() });
                 }}
                 onPointerMove={e => {
                   if (drag?.i !== i || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
                   const delta = Math.round((e.clientX - drag.x) / drag.scale * 10) / 10;
-                  update({ clips: boundary(drag.clips, i, selected, delta) });
+                  update({ clips: boundary(drag.clips, i, adjusting, delta) }, drag.group);
                 }}
                 onLostPointerCapture={() => setDrag(null)}
                 onKeyDown={e => {
                   if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
                   e.preventDefault();
-                  update({ clips: boundary(clips, i, selected, e.key === 'ArrowLeft' ? -.1 : .1) });
+                  update({ clips: boundary(clips, i, adjusting, e.key === 'ArrowLeft' ? -.1 : .1) });
                 }} />
             </div>;
           })}</div>
-          <div className="track audio">
+          <div className="track audio" data-muted={!tracks.music}>
             <button onClick={music}><Icon name={project.music ? 'music' : 'plus'} />{project.music?.name || '上传音乐'}</button>
             {project.music && <Button icon="close" title="移除音乐" onClick={() => update({ music: null })} />}
           </div>
@@ -116,7 +139,7 @@ export default function Timeline({ project, update, selected, select, time, seek
         </div>
       </div>
     </div>
-    <div className="hint">{selected ? '拖动边界调整选中片段 · 再次点击取消选择' : '拖动边界分配相邻片段时长 · 选中片段可单独调整'}</div>
+    <div className="hint">{ratio ? '比例调节 · 拖动描边手柄分配两段时长，双击退出' : '拖动手柄调整单段时长 · 双击手柄调整相邻片段比例'}</div>
     {menu && <div className="shot-menu" style={{ left: menu.x, top: menu.y }} onPointerDown={e => e.stopPropagation()}>
       <button onClick={() => add(menu.i)}>向前插入</button>
       <button onClick={() => add(menu.i + 1)}>向后插入</button>

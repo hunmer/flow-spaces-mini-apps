@@ -29,6 +29,8 @@ export default `
 .vs-app aside {background:var(--panel);display:flex;flex-direction:column;min-height:0;min-width:0}
 .vs-app .library {border-right:1px solid var(--line)}
 .vs-app .library>.bar {padding:15px 16px 12px}
+.vs-app .image-create {margin:0 14px 12px;color:var(--accent);background:#c0f47712;border:1px solid #c0f47738;padding:8px}
+.vs-app .image-create:hover {background:#c0f47724}
 .vs-app .filters {display:flex;gap:4px;margin:0 14px 15px}
 .vs-app .filters button {flex:1;color:var(--muted);font-size:12px}
 .vs-app button.active {background:#313338;color:#fff}
@@ -80,6 +82,10 @@ export default `
 .vs-app .shot {position:absolute;height:100%;padding-right:2px}
 .vs-app .shot-body {position:relative;height:100%;width:100%;background:#26303e;overflow:hidden;padding:0}
 .vs-app .shot.chosen .shot-body {outline:2px solid var(--accent);outline-offset:-2px}
+.vs-app .cover[draggable] {cursor:grab}
+.vs-app .shot.dropping .shot-body {outline:3px dashed var(--accent);outline-offset:-4px;filter:brightness(1.35)}
+.vs-app .track[data-muted=true] {opacity:.4}
+.vs-app .tracknames>div {gap:4px}
 .vs-app .shot-body::before {content:'';position:absolute;inset:0;background:linear-gradient(#0007,transparent 55%,#0009)}
 .vs-app .shot-body b,.vs-app .shot-body span {position:absolute;left:9px;font-size:11px}
 .vs-app .shot-body b {top:5px}
@@ -89,6 +95,7 @@ export default `
 .vs-app .handle {position:absolute;right:-5px;top:22px;background:#52575f;padding:0;width:12px;height:25px;cursor:ew-resize;touch-action:none;z-index:2;border:1px solid #151515;border-radius:4px}
 .vs-app .handle::after {content:'';border-inline:1px solid currentColor;width:4px;height:12px}
 .vs-app .chosen .handle,.vs-app .handle:hover {color:#1c2510;background:var(--accent)}
+.vs-app .handle.ratio {outline:2px solid var(--accent);outline-offset:2px;color:#161b10;background:var(--accent);box-shadow:0 0 0 4px #111}
 .vs-app .playhead {position:absolute;top:16px;bottom:-3px;width:1.5px;background:var(--accent);pointer-events:none;z-index:3}
 .vs-app .playhead::before {content:'';display:block;background:var(--accent);width:11px;height:12px;transform:translateX(-5px);clip-path:polygon(0 0,100% 0,100% 55%,50% 100%,0 55%)}
 .vs-app .shot-menu,.vs-app .picker {position:absolute;z-index:8;display:grid;padding:5px;border-radius:10px;background:#2b2d32;border:1px solid #454850;box-shadow:0 8px 28px #0008}
@@ -118,6 +125,10 @@ export default `
 .vs-app .ref-list>div {width:68px;height:54px;position:relative;overflow:hidden;border-radius:6px}
 .vs-app .ref-list span {position:absolute;bottom:0;left:0;padding:2px 5px;background:#0b1013a6;font-size:10px}
 .vs-app .ref-list button {position:absolute;top:1px;right:1px;border-radius:50%;background:#0007;padding:1px}
+.vs-app .ai-link {color:var(--accent);font-size:12px;padding:2px 0}
+.vs-app .video-settings {border-block:1px solid var(--line);font-size:12px;color:#c4c6ce}
+.vs-app .video-settings summary {cursor:pointer;padding:10px 0}
+.vs-app .video-settings .fields {grid-template-columns:1fr 1fr;margin:10px 0 14px}
 .vs-app .generate {padding:14px 18px 18px;border-top:1px solid var(--line);display:grid;gap:10px}
 .vs-app .generate .primary {padding:11px}
 .vs-app .notice {position:absolute;z-index:9;bottom:30px;left:50%;transform:translateX(-50%);padding:10px 12px 10px 18px;display:flex;align-items:center;border:1px solid #814745;background:#422928;border-radius:12px;overflow-wrap:anywhere}
@@ -129,6 +140,17 @@ export default `
 .vs-app dialog label {display:flex;align-items:center;gap:9px}
 .vs-app dialog :is(progress,input) {accent-color:var(--accent)}
 .vs-app dialog progress {width:100%}
+.vs-app .image-modes {display:flex;gap:4px;background:var(--bg);padding:4px;border-radius:10px}
+.vs-app .image-modes button {flex:1}
+.vs-app .image-modes .active {color:var(--accent)}
+.vs-app .image-form {display:grid;gap:14px;padding:0;margin:0;border:none;min-width:0}
+.vs-app .image-form label {display:block;font-size:12px;color:#c4c6ce;min-width:0}
+.vs-app .image-form textarea {font:inherit;line-height:1.6}
+.vs-app .image-options {margin:8px 0;display:flex;flex-wrap:wrap;gap:8px;max-height:132px;overflow:auto}
+.vs-app .image-options button {width:72px;height:54px;padding:0;overflow:hidden;position:relative}
+.vs-app .image-options [aria-pressed=true] {outline:2px solid var(--accent);outline-offset:-2px}
+.vs-app .image-options b {position:absolute;bottom:3px;right:3px;background:var(--accent);color:#171819;padding:2px 6px;border-radius:4px}
+.vs-app .image-options img {width:100%;height:100%;object-fit:cover}
 @container (max-width:1080px) {
   .vs-app .expand small,.vs-app .timeline .bar small {display:none}
   .vs-app .form {padding:14px}

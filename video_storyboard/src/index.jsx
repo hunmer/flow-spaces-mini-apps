@@ -1,9 +1,11 @@
-import { useState, useEffect, useRef } from 'react';
-import { end, mergeVideos, normalize, number, timecode, uid } from './model.js';
-import { download, exportMovie, prepareVideo, preview, upload } from './media.js';
+import { edit, historyFor } from './history.js';
+import { useState, useEffect, useRef, useReducer } from 'react';
+import { end, mergeGenerated, normalize, number, timecode, uid } from './model.js';
+import { download, exportMovie, prepareImage, prepareVideo, preview, upload } from './media.js';
 import { sample, source } from './sample.js';
 import { Button, Icon, Modal } from './ui.jsx';
 import { Inspector, Library } from './Panels.jsx';
+import ImageDialog from './ImageDialog.jsx';
 import Timeline from './Timeline.jsx';
 import styles from './styles.js';
 
@@ -27,7 +29,10 @@ export default function App() {
 }
 
 function Studio({ initial }) {
-  const [project, setProject] = useState(initial);
+  const [history, dispatch] = useReducer(edit, initial, historyFor);
+  const { project, past, future } = history;
+  const root = useRef(null);
+  const sync = apply => dispatch({ type: 'sync', apply });
   const [saved, setSaved] = useState('');
   const [selectedId, setSelected] = useState(initial.clips[0]?.id);
   const [tab, setTab] = useState(initial.clips.length ? 1 : 0);
@@ -42,16 +47,38 @@ function Studio({ initial }) {
   const [message, error] = useState('');
   const [modal, setModal] = useState(null);
   const [uploading, setUploading] = useState(false);
+  const lastProject = useRef(initial);
   const saveQueue = useRef(Promise.resolve());
   const input = useRef(null), audio = useRef(null), screen = useRef(null);
   const cache = useRef({ ticket: 0 });
-  const { assets, clips } = project;
+  const { assets, clips, tracks } = project;
   const total = end(clips.at(-1));
   const selected = clips.find(c => c.id === selectedId);
   const current = clips.find(c => time >= c.start && time < end(c)) || (time >= total ? clips.at(-1) : null);
-  const asset = assets.find(a => a.id === current?.sourceId);
+  const asset = tracks.video && assets.find(a => a.id === current?.sourceId);
   const [w, h] = project.resolution.split('x').map(Number);
-  const update = patch => setProject(prev => ({ ...prev, ...patch }));
+  const update = (patch, group) => dispatch({ type: 'edit', patch, group, time: Date.now() });
+  function replace(clip, item) {
+    if (clip.sourceId !== item.id) update({ clips: clips.map(c => c.id === clip.id ? { ...c, sourceId: item.id } : c) });
+  }
+  function move(type) {
+    pause();
+    dispatch({ type });
+  }
+  useEffect(() => {
+    function keydown(event) {
+      if (modal || event.isComposing || !(event.metaKey || event.ctrlKey) || event.altKey) return;
+      if (event.target !== document.body && !root.current?.contains(event.target)) return;
+      if (event.target.closest('input,textarea,[contenteditable=true]')) return;
+      const key = event.key.toLowerCase();
+      if (key !== 'z' && key !== 'y') return;
+      event.preventDefault();
+      event.stopPropagation();
+      move(key === 'y' || event.shiftKey ? 'redo' : 'undo');
+    }
+    window.addEventListener('keydown', keydown, true);
+    return () => window.removeEventListener('keydown', keydown, true);
+  }, [modal]);
   const pause = () => setPlaying(false);
   function seek(t) { pause(); setTime(t); }
   function select(clip) {
@@ -61,7 +88,7 @@ function Studio({ initial }) {
   function open(value) { pause(); setModal(value); }
   function importProject(raw) {
     const next = { ...normalize(raw), boardId: uid() };
-    setProject(next);
+    dispatch({ type: 'reset', project: next });
     select(next.clips[0]);
     if (!next.clips.length) { setTab(0); seek(0); }
     setModal(null);
@@ -89,7 +116,7 @@ function Studio({ initial }) {
     return () => clearInterval(timer);
   }, [jobs.length]);
   useEffect(() => {
-    setProject(p => mergeVideos(p, queue.jobs));
+    sync(p => mergeGenerated(p, queue.jobs));
   }, [queue]);
 
   function persist(snapshot) {
@@ -98,7 +125,8 @@ function Studio({ initial }) {
     return write;
   }
   useEffect(() => {
-    if (project === initial || !window.AgentSpaces) return;
+    if (project === lastProject.current || !window.AgentSpaces) return;
+    lastProject.current = project;
     setSaved('保存中');
     let active = true;
     const timer = setTimeout(() => {
@@ -127,9 +155,9 @@ function Studio({ initial }) {
       state.media?.pause?.();
       state.url = null;
     }
-    preview(screen.current, asset, time - (current?.start || 0), current?.subtitle, playing, state)
+    preview(screen.current, asset, time - (current?.start || 0), tracks.subtitles && current?.subtitle, playing, state)
       .catch(e => { pause(); error(e.message); });
-  }, [time, playing, asset, current, w, h]);
+  }, [time, playing, asset, current, w, h, tracks.subtitles]);
   useEffect(() => () => { cache.current.ticket++; cache.current.media?.pause?.(); }, []);
   useEffect(() => {
     const bg = audio.current;
@@ -139,7 +167,7 @@ function Studio({ initial }) {
       bg.play().catch(e => { pause(); error(e.message); });
     } else bg.pause();
     return () => bg.pause();
-  }, [playing, project.music]);
+  }, [playing, project.music, tracks.music]);
 
   function addFiles(music) {
     input.current.accept = music ? 'audio/*' : 'image/*,video/*';
@@ -155,28 +183,38 @@ function Studio({ initial }) {
     try {
       const items = await Promise.all(files.map(upload));
       if (music) update({ music: { name: items[0].name, url: items[0].url } });
-      else setProject(p => ({ ...p, assets: [...items, ...p.assets] }));
+      else sync(p => ({ ...p, assets: [...items, ...p.assets] }));
     } catch (e) { error(e.message); }
     finally { setUploading(false); }
   }
   function onInfo(id, info) {
-    setProject(p => {
+    sync(p => {
       const match = p.assets.find(a => a.id === id);
       if (!match || !info.resolution || (info.resolution === match.resolution && info.duration === match.duration)) return p;
       return { ...p, assets: p.assets.map(a => a.id === id ? { ...a, ...info } : a) };
     });
   }
+  function createImage(clip) { open({ type: 'createImage', clip }); }
+  function submitImage(form, clip) {
+    const job = { id: uid(), boardId: project.boardId, kind: 'image', mode: form.mode, clip: clip?.id,
+      name: 'AI · ' + form.prompt.trim().slice(0, 18), refs: form.assetIds, status: 'preparing' };
+    return enqueue(job, prepareImage(form, assets));
+  }
   async function submit(clip, i) {
     const job = { id: uid(), boardId: project.boardId, clip: clip.id, sourceId: clip.sourceId,
-      name: '片段 ' + number(i), refs: clip.assetIds, status: 'preparing' };
+      name: '片段 ' + number(i), refs: clip.videoPrompt.assetIds, status: 'preparing' };
+    try { await enqueue(job, prepareVideo(clip, assets)); }
+    catch (e) { error(job.name + ' · ' + e.message); }
+  }
+  async function enqueue(job, preparation) {
     setPreparing(prev => [...prev, job]);
     try {
       // 入队前写入当前分镜并上传本地素材。服务端确认后不再依赖页面。
-      const [input] = await Promise.all([prepareVideo(clip, assets), persist(project)]);
-      receive(await window.AgentSpaces.invokeService('enqueueVideo', { ...job, input }));
+      const [input] = await Promise.all([preparation, persist(project)]);
+      receive(await window.AgentSpaces.invokeService(job.kind === 'image' ? 'enqueueImage' : 'enqueueVideo', { ...job, input }));
     } catch (e) {
-      error(job.name + ' · ' + e.message);
       refreshQueue();
+      throw e;
     } finally {
       setPreparing(prev => prev.filter(j => j.id !== job.id));
     }
@@ -186,27 +224,29 @@ function Studio({ initial }) {
     catch (e) { error(e.message); }
   }
   const json = () => download(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), project.title + '.json');
-  return <div className="vs-app">
+  return <div ref={root} className="vs-app">
     <style>{styles}</style>
     <input hidden ref={input} type="file" onChange={handleFiles} />
-    {project.music && <audio ref={audio} src={project.music.url} preload="auto" />}
+    {tracks.music && project.music && <audio ref={audio} src={project.music.url} preload="auto" />}
     <header>
       <div className="brand"><Icon name="board" size={21}/></div><strong>视频分镜</strong>
       <span className="title">{project.title}</span>
       <small>{uploading ? '正在上传…' : saved}</small>
       <div className="spacer" />
+      <Button title="撤销 (⌘/Ctrl+Z)" icon="undo" disabled={!past.length} onClick={() => move('undo')} />
+      <Button title="重做 (⌘/Ctrl+Shift+Z)" icon="redo" disabled={!future.length} onClick={() => move('redo')} />
       <Button title="下载项目 JSON" icon="download" onClick={json} />
       <Button className="secondary" disabled={!!jobs.length || uploading || queue.revision < 0} icon="import" onClick={() => open('import')}>导入 JSON</Button>
       <Button className="primary" disabled={!clips.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
     <main>
-      <Library {...{ project, selected, jobs, failures, dismiss, onInfo, select }} upload={() => addFiles(false)}
-        useAsset={a => selected ? update({ clips: clips.map(c => c === selected ? { ...c, sourceId: a.id } : c) }) : open(a)} />
+      <Library {...{ project, selected, jobs, failures, dismiss, onInfo, select, createImage }} upload={() => addFiles(false)}
+        useAsset={a => selected ? replace(selected, a) : open(a)} />
       <section className="middle">
         <div className="viewer">
           <div className="stage">
             <canvas ref={screen} width={w} height={h} style={{ aspectRatio: w + '/' + h }} />
-            {!asset && <span>{current ? '点击左侧素材设置画面，或生成视频' : '暂无画面'}</span>}
+            {tracks.video && !asset && <span>{current ? '点击左侧素材设置画面，或生成视频' : '暂无画面'}</span>}
           </div>
           <div className="controls">
             <div className="counter">{timecode(time)}<small> / {timecode(total)}</small></div>
@@ -220,12 +260,13 @@ function Studio({ initial }) {
             }} /></div>
           </div>
         </div>
-        <Timeline {...{ project, update, time, seek, select, pause }} selected={selectedId} music={() => addFiles(true)} />
+        <Timeline {...{ project, update, time, seek, select, pause, replace }} selected={selectedId} music={() => addFiles(true)} />
       </section>
-      <Inspector {...{ project, selected, tab, setTab, update, error, submit, select }} busy={queue.revision < 0 || jobs.some(j => j.clip === selectedId)} />
+      <Inspector {...{ project, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </main>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
+    {modal?.type === 'createImage' && <ImageDialog project={project} clip={modal.clip} submit={submitImage} close={() => setModal(null)}/>}
     {modal === 'export' && <ExportDialog project={project} close={() => setModal(null)} />}
     {modal?.url && <Modal title={modal.name} close={() => setModal(null)}>
       {modal.type === 'image' ? <img src={source(modal.url)} alt={modal.name}/> : <video src={modal.url} controls/>}
@@ -256,8 +297,8 @@ function ImportDialog({ close, apply }) {
 }
 
 function ExportDialog({ project, close }) {
-  const [subtitles, burn] = useState(true);
-  const [music, mix] = useState(!!project.music);
+  const [subtitles, burn] = useState(project.tracks.subtitles);
+  const [music, mix] = useState(project.tracks.music && !!project.music);
   const [progress, setProgress] = useState(null);
   const [failure, setFailure] = useState('');
   const controller = useRef(null);
@@ -274,6 +315,7 @@ function ExportDialog({ project, close }) {
   return <Modal title="导出视频" close={close}>
     <strong>{project.title}</strong>
     <small>{project.resolution}　·　{timecode(end(project.clips.at(-1)))}　·　MP4 / WebM</small>
+    {!project.tracks.video && <small>视频轨已隐藏，导出画面为黑底。</small>}
     {progress === null ? <>
       <label><input type="checkbox" checked={subtitles} onChange={e => burn(e.target.checked)} />烧录字幕</label>
       <label><input type="checkbox" disabled={!project.music} checked={music} onChange={e => mix(e.target.checked)} />包含音乐{!project.music && '（未上传）'}</label>

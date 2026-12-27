@@ -253,15 +253,16 @@
     "type": "react",
     "icon": "🎬",
     "description": "导入 JSON 分镜，引用素材生成视频，在三轨时间线上调整镜头、字幕和配乐并导出成片。",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "tags": [
+      "图像生成",
       "视频生成",
       "分镜",
       "创作"
     ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "5584f478f4e729758c828edb41caaa7e",
-    "updatedAt": "2026-12-27T08:51:06.464Z"
+    "md5": "0ae20a6fbde9d0dca0e95915297de0dc",
+    "updatedAt": "2026-12-27T10:02:58.730Z"
   }
 ]
