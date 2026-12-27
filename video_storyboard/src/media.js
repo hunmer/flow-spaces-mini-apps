@@ -1,4 +1,5 @@
 import { end, generation, uid } from './model.js';
+import { renderFFmpeg } from './ffmpeg.js';
 import { imageInput } from './images.js';
 import { source } from './sample.js';
 
@@ -147,11 +148,14 @@ export async function prepareVideo(clip, assets) {
   return { ...input, images: paths('image'), videos: paths('video') };
 }
 
-function draw(canvas, media, subtitle) {
+function draw(canvas, media, subtitle, transparent = false) {
   const ctx = canvas.getContext('2d');
   const { width: w, height: h } = canvas;
-  ctx.fillStyle = '#07080a';
-  ctx.fillRect(0, 0, w, h);
+  if (transparent) ctx.clearRect(0, 0, w, h);
+  else {
+    ctx.fillStyle = '#07080a';
+    ctx.fillRect(0, 0, w, h);
+  }
   if (media) {
     const mw = media.videoWidth || media.naturalWidth, mh = media.videoHeight || media.naturalHeight;
     const scale = Math.min(w / mw, h / mh);
@@ -215,15 +219,33 @@ export async function preview(canvas, asset, offset, subtitle, playing, cache) {
   draw(canvas, media, subtitle);
 }
 
-export async function exportMovie(project, { subtitles, music }, progress, signal) {
-  if (!window.MediaRecorder) throw Error('当前浏览器不支持录制，请用 Chrome 打开');
+export async function exportMovie(project, { subtitles, music, ffmpeg }, progress, signal, status) {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = project.resolution.split('x').map(Number);
   const total = end(project.clips.at(-1));
-  const clips = project.clips.map(c => ({ ...c, asset: project.assets.find(a => a.id === c.sourceId) }));
+  const clips = project.clips.map(c => ({ ...c, subtitle: subtitles ? c.subtitle : '',
+    asset: project.tracks.video && project.assets.find(a => a.id === c.sourceId) }));
   const missing = project.tracks.video ? clips.findIndex(c => !c.asset) : -1;
   if (missing >= 0) throw Error('请先为片段 ' + (missing + 1) + ' 指定画面或生成视频');
   const soundtrack = music && project.music;
+  if (ffmpeg) {
+    async function frame(asset, subtitle, transparent) {
+      draw(canvas, asset ? await openMedia(asset) : null, subtitle, transparent);
+      return new Promise((resolve, reject) => canvas.toBlob(blob =>
+        blob ? resolve(blob) : reject(Error('无法生成画面')), 'image/png'));
+    }
+    try {
+      const blob = await renderFFmpeg(canvas, clips, soundtrack, frame, uploadPaths, status, signal);
+      signal.throwIfAborted();
+      download(blob, project.title + '.mp4');
+      return;
+    } catch (e) {
+      signal.throwIfAborted();
+      const detail = /not enabled/i.test(e.message) ? '请为此应用启用 FFmpeg 插件' : e.message;
+      status('', 'FFmpeg 导出失败，已切换到浏览器录制 · ' + detail);
+    }
+  }
+  if (!window.MediaRecorder) throw Error('当前浏览器不支持录制，请用 Chrome 打开');
   const sound = (soundtrack || project.tracks.video && clips.some(c => c.asset.type === 'video')) ? new AudioContext() : null;
   const tracks = [];
   const players = [];
@@ -274,7 +296,7 @@ export async function exportMovie(project, { subtitles, music }, progress, signa
             clip?.media?.play?.().catch(stop);
             active = clip;
           }
-          draw(canvas, clip?.media, subtitles && clip?.subtitle);
+          draw(canvas, clip?.media, clip?.subtitle);
           progress(Math.floor(t / total * 100));
           frame = requestAnimationFrame(tick);
         } catch (error) { stop(error); }

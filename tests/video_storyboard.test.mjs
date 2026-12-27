@@ -671,3 +671,58 @@ test('批量下载按实际格式命名，重名自动编号，下载失败不�
   await assert.rejects(downloadAssets([img, { ...audio, url: 'data:text/html,error' }], () => {}), /音乐.mp3/);
   assert.equal(zips.length, 1);
 });
+
+test('仅桌面环境且插件启用时优先 FFmpeg，检测失败可继续使用浏览器', async () => {
+  const { hasFFmpeg } = await import('../video_storyboard/src/ffmpeg.js');
+  const noop = () => {};
+  const api = { executePluginTool: noop, invokeService: noop, saveDataFile: noop,
+    deleteDataFile: noop, dataFileUrl: noop, getPluginInfo: async id => ({ enabled: id === 'workflow.ffmpeg' }) };
+  const desktop = { AgentSpaces: api, electronAPI: { isElectron: true } };
+  assert.equal(await hasFFmpeg({ AgentSpaces: api }), false);
+  assert.equal(await hasFFmpeg(desktop), true);
+  api.getPluginInfo = async () => ({ enabled: false });
+  assert.equal(await hasFFmpeg(desktop), false);
+  api.getPluginInfo = async () => { throw Error('offline'); };
+  assert.equal(await hasFFmpeg(desktop), false);
+});
+
+test('FFmpeg 按帧拼接并补齐空档，原声按片段对齐，混入选中的配乐', async () => {
+  const { movieCommand } = await import('../video_storyboard/src/ffmpeg.js');
+  const clips = [
+    { path: '/data/clip.mp4', start: .2, duration: .9, audio: true, overlay: '/data/subtitle 1.png' },
+    { path: '/data/frame.png', start: 1.3, duration: .5 },
+  ];
+  const { inputPath, args } = movieCommand(320, 180, clips, '/data/bgm.wav');
+  assert.equal(inputPath, clips[0].path);
+  assert.ok(args.includes('-i "/data/subtitle 1.png"'));
+  assert.match(args, /overlay=0:0/);
+  assert.match(args, /fps=30,tpad=stop_mode=clone:stop=-1,trim=end_frame=27/);
+  assert.match(args, /concat=n=4/);
+  assert.match(args, /adelay=200:all=1/);
+  assert.match(args, /amix=inputs=2:normalize=0,apad,atrim=duration=1.8/);
+  const silent = movieCommand(320, 180, [clips[1]]);
+  assert.match(silent.args, / -an /);
+  assert.doesNotMatch(silent.args, /amix|overlay/);
+  assert.throws(() => movieCommand(320, 180, [{ ...clips[1], path: '/a"b' }]), /无效的媒体路径/);
+});
+
+test('取消 FFmpeg 合成后清理中间文件与成片，不再读取下载', async t => {
+  const { renderFFmpeg } = await import('../video_storyboard/src/ffmpeg.js');
+  const prev = globalThis.window;
+  const controller = new AbortController();
+  const deleted = [];
+  globalThis.window = { AgentSpaces: {
+    invokeService: async () => '/tmp/demo/data',
+    saveDataFile: async () => {},
+    deleteDataFile: async name => deleted.push(name),
+    executePluginTool: async () => {
+      controller.abort();
+      return { success: true, data: { dir: 'video-output/out.mp4' } };
+    },
+  } };
+  t.after(() => { if (prev === undefined) delete globalThis.window; else globalThis.window = prev; });
+  await assert.rejects(renderFFmpeg({ width: 320, height: 180 }, [{ start: 0, duration: 1 }],
+    null, async () => new Blob(), new Map(), () => {}, controller.signal), { name: 'AbortError' });
+  assert.match(deleted[0], /^video-output\/tmp-.*\.png$/);
+  assert.equal(deleted[1], 'video-output/out.mp4');
+});

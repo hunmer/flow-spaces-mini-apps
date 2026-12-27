@@ -1,13 +1,13 @@
 {
   "id": "video_storyboard",
   "name": "视频分镜",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "type": "react",
   "mainFile": "index.jsx",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
   "tags": ["图像生成", "视频生成", "分镜", "创作"],
-  "enabledPlugins": ["@flow-spaces/builtin"],
+  "enabledPlugins": ["@flow-spaces/builtin", "workflow.ffmpeg"],
   "enabledWorkflows": [
     "5130958f-a78e-4c36-8f03-1f2f733b87d7",
     "d88dcb7c-7f5f-47c8-962c-89217a2c0ad6",

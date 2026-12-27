@@ -2,6 +2,7 @@ import { edit, historyFor } from './history.js';
 import { useState, useEffect, useRef, useReducer } from 'react';
 import { end, mergeGenerated, number, removeAssets, timecode, uid, videoModels } from './model.js';
 import { download, downloadAsset, exportMovie, prepareImage, prepareVideo, preview, upload } from './media.js';
+import { hasFFmpeg } from './ffmpeg.js';
 import { source } from './sample.js';
 import { blank, projectStore } from './storage.js';
 import ProjectHistory from './ProjectHistory.jsx';
@@ -421,27 +422,42 @@ function ExportDialog({ project, close }) {
   const [subtitles, burn] = useState(project.tracks.subtitles);
   const [music, mix] = useState(project.tracks.music && !!project.music);
   const [progress, setProgress] = useState(null);
+  const [ffmpeg, setFFmpeg] = useState(null);
+  const [stage, setStage] = useState('');
+  const [fallback, setFallback] = useState('');
   const [failure, setFailure] = useState('');
   const controller = useRef(null);
-  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    let live = true;
+    hasFFmpeg().then(enabled => { if (live) setFFmpeg(enabled); });
+    return () => { live = false; controller.current?.abort(); };
+  }, []);
   async function start() {
     controller.current = new AbortController();
     setProgress(0);
     setFailure('');
     try {
-      await exportMovie(project, { subtitles, music }, setProgress, controller.current.signal);
+      await exportMovie(project, { subtitles, music, ffmpeg }, setProgress, controller.current.signal, (step, warning) => {
+        setStage(step);
+        if (warning) { setFFmpeg(false); setFallback(warning); }
+      });
       close();
     } catch (e) { setFailure(e.message); setProgress(null); }
   }
   return <Modal title="导出视频" close={close}>
     <strong>{project.title}</strong>
-    <small>{project.resolution}　·　{timecode(end(project.clips.at(-1)))}　·　MP4 / WebM</small>
+    <small>{project.resolution}　·　{timecode(end(project.clips.at(-1)))}　·　{ffmpeg === null ? '检测导出方式…' : ffmpeg ? 'FFmpeg · MP4' : '浏览器录制 · MP4 / WebM'}</small>
+    {fallback && <small className="danger">{fallback}</small>}
     {!project.tracks.video && <small>视频轨已隐藏，导出画面为黑底。</small>}
     {progress === null ? <>
       <label><input type="checkbox" checked={subtitles} onChange={e => burn(e.target.checked)} />烧录字幕</label>
       <label><input type="checkbox" disabled={!project.music} checked={music} onChange={e => mix(e.target.checked)} />包含音乐{!project.music && '（未上传）'}</label>
       {failure && <p className="danger">{failure}</p>}
-      <Button className="primary" icon="export" onClick={start}>开始导出</Button>
-    </> : <><progress value={progress} max="100"/><small>正在实时合成 {progress}% · 请保持页面在前台</small><button onClick={close}>取消导出</button></>}
+      <Button className="primary" icon="export" disabled={ffmpeg === null} onClick={start}>开始导出</Button>
+    </> : <>
+      <progress value={ffmpeg ? undefined : progress} max="100"/>
+      <small>{ffmpeg ? stage || '准备导出…' : '正在实时合成 ' + progress + '% · 请保持页面在前台'}</small>
+      <button onClick={close}>取消导出</button>
+    </>}
   </Modal>;
 }
