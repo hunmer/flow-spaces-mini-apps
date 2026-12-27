@@ -31,6 +31,20 @@ export function queueRows(records) {
   return rows.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
 }
 
+// 提交中的任务尚未写入队列，导入的已生成视频则可能没有本地任务记录。
+export function protectedClipIds(project, activeJobs, records) {
+  const locked = new Set(activeJobs.map(job => job.clip).filter(Boolean));
+  const deleted = new Set(project.deletedAssetIds);
+  for (const job of records) {
+    if (job.clip && job.status === 'completed' && job.video && !deleted.has(job.video.id)) locked.add(job.clip);
+  }
+  const generated = new Set(project.assets.filter(a => a.generated && a.type === 'video').map(a => a.id));
+  for (const clip of project.clips) {
+    if (generated.has(clip.sourceId)) locked.add(clip.id);
+  }
+  return locked;
+}
+
 // 同一片段可以同时有出图、等待中的视频和历史结果。优先显示正在执行的步骤。
 export function timelineJobs(records, preparing = []) {
   const byClip = new Map();

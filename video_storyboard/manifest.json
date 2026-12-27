@@ -1,7 +1,7 @@
 {
   "id": "video_storyboard",
   "name": "视频分镜",
-  "version": "1.15.1",
+  "version": "1.15.2",
   "type": "react",
   "mainFile": "index.jsx",
   "icon": "🎬",

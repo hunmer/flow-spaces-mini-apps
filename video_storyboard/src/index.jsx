@@ -1,4 +1,5 @@
 import { edit, historyFor } from './history.js';
+import { protectedClipIds } from './queueView.js';
 import { useState, useEffect, useRef, useReducer } from 'react';
 import { end, mergeGenerated, number, removeAssets, timecode, uid, videoModels } from './model.js';
 import { download, downloadAsset, exportMovie, prepareImage, prepareVideo, preview, upload } from './media.js';
@@ -108,12 +109,14 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
   const selection = picked.filter(id => clips.some(c => c.id === id));
   const selectedId = selection.at(-1);
   const selected = clips.find(c => c.id === selectedId);
+  const lockedClips = protectedClipIds(project, jobs, records);
+  const canApply = !!selected && !lockedClips.has(selectedId);
   const current = clips.find(c => time >= c.start && time < end(c)) || (time >= total ? clips.at(-1) : null);
   const asset = tracks.video && assets.find(a => a.id === current?.sourceId);
   const [w, h] = project.resolution.split('x').map(Number);
   const update = (patch, group) => dispatch({ type: 'edit', patch, group, time: Date.now() });
   function replace(clip, item) {
-    if (clip.sourceId !== item.id) update({ clips: clips.map(c => c.id === clip.id ? { ...c, sourceId: item.id } : c) });
+    if (!lockedClips.has(clip.id) && clip.sourceId !== item.id) update({ clips: clips.map(c => c.id === clip.id ? { ...c, sourceId: item.id } : c) });
   }
   function move(type) {
     pause();
@@ -392,14 +395,14 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
       <Button className="primary" disabled={!clips.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
     <Workspace initial={layout} error={error}>
-      <Library {...{ project, selected, jobs, onInfo, select, createImage, onDownload, error }}
+      <Library {...{ project, selected, canApply, jobs, onInfo, select, createImage, onDownload, error }}
         confirmDelete={(ids, done) => open({ type: 'deleteAssets', ids, done })}
         upload={() => addFiles(false)}
-        useAsset={a => selected && a.type !== 'audio' ? replace(selected, a) : open(a)} />
+        useAsset={a => canApply && a.type !== 'audio' ? replace(selected, a) : open(a)} />
       <div className="viewer">
         <div className="stage">
           <canvas ref={screen} width={w} height={h} style={{ aspectRatio: w + '/' + h }} />
-          {tracks.video && !asset && <span>{current ? '点击左侧素材设置画面，或生成视频' : '暂无画面'}</span>}
+          {tracks.video && !asset && <span>{current && canApply ? '点击左侧素材设置画面，或生成视频' : '暂无画面'}</span>}
         </div>
         <div className="controls">
           <div className="counter">{timecode(time)}<small> / {timecode(total)}</small></div>
@@ -414,7 +417,7 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
         </div>
       </div>
       <Timeline status={preparing.length ? 'submitting' : uploading ? 'uploading' : saveStatus}
-        move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, replace, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
+        move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, replace, lockedClips, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
       <Inspector {...{ project, exports, sync, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}

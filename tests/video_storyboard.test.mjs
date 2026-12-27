@@ -1,7 +1,7 @@
 import service from '../video_storyboard/src/services/queue.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { queueRows, timelineJobs } from '../video_storyboard/src/queueView.js';
+import { protectedClipIds, queueRows, timelineJobs } from '../video_storyboard/src/queueView.js';
 import { normalize, generation, mergeGenerated, end, insert, remove, reorderClips, boundary } from '../video_storyboard/src/model.js';
 import { sample } from '../video_storyboard/src/sample.js';
 
@@ -576,6 +576,25 @@ test('首尾帧分镜保留模型、日文字幕、原声、精确秒数和两�
   }
   project.clips[0].videoPrompt.assetIds.pop();
   assert.throws(() => generation(project.clips[0], project.assets), /两张图片/);
+});
+
+test('素材替换保护按片段生效，保留生成中的任务和已生成视频，删除结果后可重新替换', () => {
+  const project = normalize({
+    assets: [{ id: 'gen', type: 'video', generated: true, url }, { id: 'manual', type: 'video', url }],
+    clips: ['gen', 'manual', 'busy', 'done', 'deleted', 'ref', 'failed'].map(id =>
+      ({ id, duration: 1, sourceId: ['gen','manual'].includes(id) ? id : '' })),
+    deletedAssetIds: ['removed'],
+  });
+  const records = [
+    { clip: 'done', status: 'completed', video: { id: 'video-a' } },
+    { clip: 'deleted', status: 'completed', video: { id: 'removed' } },
+    { clip: 'ref', status: 'completed', images: [{ id: 'img' }] },
+    { clip: 'failed', status: 'failed' },
+  ];
+  for (const status of ['preparing','queued','running','pausing','paused']) {
+    assert.deepEqual(protectedClipIds(project, [{ clip: 'busy', status }], records), new Set(['busy','done','gen']));
+  }
+  assert.deepEqual(protectedClipIds(project, [], records), new Set(['done','gen']));
 });
 
 test('时间线按片段显示正在执行的步骤，旧结果和等待中的视频不会盖住出图状态', async () => {

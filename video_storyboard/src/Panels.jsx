@@ -5,7 +5,7 @@ import Prompt from './Prompt.jsx';
 import { ExportHistory } from './Exports.jsx';
 import { ActionMenu, Button, Icon, Size, Thumb } from './ui.jsx';
 
-export function Library({ project, selected, jobs, upload, useAsset, onInfo, select, createImage, onDownload, confirmDelete, error }) {
+export function Library({ project, selected, canApply, jobs, upload, useAsset, onInfo, select, createImage, onDownload, confirmDelete, error }) {
   const [filter, setFilter] = useState('全部');
   const { assets, clips } = project;
   const [type, setType] = useState('');
@@ -67,7 +67,7 @@ export function Library({ project, selected, jobs, upload, useAsset, onInfo, sel
           <button className="cover" draggable={!picked && !audio} onDragStart={e => {
             e.dataTransfer.effectAllowed = 'copy';
             e.dataTransfer.setData('application/x-storyboard-asset', a.id);
-          }} title={picked ? '切换选择' : audio ? '试听音频' : selected ? '用作选中片段的画面' : '查看素材'}
+          }} title={picked ? '切换选择' : audio ? '试听音频' : canApply ? '用作选中片段的画面' : '查看素材'}
             onClick={() => picked ? toggle(a.id) : useAsset(a)}>
             <Thumb asset={a} onInfo={onInfo} />
             <span><Icon name={audio ? 'music' : a.type} size={13}/>{a.duration > 0 && a.duration + 's'}</span>
@@ -94,7 +94,8 @@ export function Library({ project, selected, jobs, upload, useAsset, onInfo, sel
         <Button className="danger" disabled={!chosen.length || !!progress}
           onClick={() => confirmDelete(chosen.map(a => a.id), () => setPicked(new Set()))}>删除</Button>
       </div>
-    </div> : <div className="hint">{selected ? '点击替换当前画面，或拖到其他片段' : '拖动素材到视频轨替换片段画面'}</div>}
+    </div> : <div className="hint">{canApply ? '点击替换当前画面，或拖到其他片段' :
+      selected ? '当前片段受保护，点击素材仅预览' : '拖动素材到未生成片段替换画面'}</div>}
   </aside>;
 }
 
