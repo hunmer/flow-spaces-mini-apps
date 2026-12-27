@@ -392,30 +392,62 @@ test('实时节点进度可恢复，全部重试只补失败的步骤，执行�
   assert.deepEqual(rows().map(r => [r.status, r.progress]), [['completed', 100], ['completed', 100], ['cancelled', 0]]);
 });
 
-test('空白启动，导入后优先恢复本地编辑，缓存损坏或写满时使用宿主副本', async t => {
-  const { storageKey, loadProject, cacheProject, blank } = await import('../video_storyboard/src/storage.js');
-  const saved = new Map();
-  const prev = globalThis.window;
-  globalThis.window = { localStorage: {
-    getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key),
-  } };
-  t.after(() => { if (prev === undefined) delete globalThis.window; else globalThis.window = prev; });
-  let backup = null;
-  const api = { dataFileUrl: () => '/api/mini-apps/a/data/file?token=temporary', readConfigJson: async () => backup };
-  const key = storageKey(api);
-  assert.ok(!key.includes('temporary'));
-  assert.equal((await loadProject(api, key)).clips.length, 0);
-  const project = { ...normalize(sample), boardId: 'test' };
-  assert.equal(cacheProject(key, project), true);
-  assert.deepEqual(await loadProject(api, key), project);
-  backup = { ...blank, title: '服务端副本' };
-  assert.equal((await loadProject(api, key + '-other')).title, backup.title);
-  saved.set(key, 'bad');
-  assert.equal((await loadProject(api, key)).title, backup.title);
-  saved.set(key, JSON.stringify(project));
-  window.localStorage.setItem = () => { throw Error('quota'); };
-  assert.equal(cacheProject(key, project), false);
-  assert.equal((await loadProject(api, key)).title, backup.title);
+async function storageFixture(t, old = null) {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { projectStore } = await import('../video_storyboard/src/storage.js');
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  return projectStore({
+    db(name) {
+      assert.equal(name, 'storyboards');
+      return {
+        exec: sql => db.exec(sql),
+        get: (sql, params = []) => db.prepare(sql).get(...params),
+        all: sql => db.prepare(sql).all(),
+        run: (sql, params) => db.prepare(sql).run(...params),
+      };
+    },
+    readConfigJson: async name => { assert.equal(name, 'storyboard.json'); return old; },
+  });
+}
+
+test('应用数据库按项目 ID 保存，同名重复导入互不覆盖，启动恢复上次打开的项目', async t => {
+  const store = await storageFixture(t);
+  const blank = await store.start();
+  assert.equal(blank.clips.length, 0);
+  assert.deepEqual(await store.list(), []);
+  const a = await store.create(sample);
+  const b = await store.create(a);
+  assert.notEqual(a.boardId, b.boardId);
+  assert.equal((await store.start()).boardId, b.boardId);
+  await store.save({ ...a, title: '第一版' });
+  const rows = await store.list();
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every(r => !r.body && r.duration === 20 && r.clipCount === 4 && r.assetCount === 4));
+  assert.equal((await store.start()).boardId, b.boardId);
+  assert.equal((await store.open(a.boardId)).title, '第一版');
+  assert.deepEqual(await store.open(b.boardId), b);
+  await assert.rejects(store.open('missing'), /未找到/);
+  await assert.rejects(store.create({ clips: [{ duration: 0 }] }), /时间无效/);
+  assert.deepEqual(await store.start(), b);
+});
+
+test('迁移旧配置只执行一次，保留队列 ID 与已生成素材，后续保存不覆盖别的分镜', async t => {
+  const old = { ...sample, boardId: 'cv07' };
+  const store = await storageFixture(t, old);
+  const first = await store.start();
+  assert.equal(first.boardId, 'cv07');
+  const job = { boardId: 'cv07', clip: 'shot0', status: 'completed', images: [
+    { id: 'image-1', url: 'https://example.org/image.png', name: '图', type: 'image', generated: true },
+  ] };
+  const second = await store.create(first);
+  assert.equal(mergeGenerated(second, [job]), second);
+  await store.save(mergeGenerated(first, [job]));
+  assert.equal((await store.start()).boardId, second.boardId);
+  const loaded = await store.open('cv07');
+  assert.equal(loaded.assets[0].id, 'image-1');
+  assert.equal((await store.start()).boardId, 'cv07');
+  assert.equal((await store.list()).length, 2);
 });
 
 test('首尾帧分镜保留模型、日文字幕、原声、精确秒数和两张图片的顺序', async () => {

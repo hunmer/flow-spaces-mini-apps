@@ -3,8 +3,8 @@
   "name": "视频分镜",
   "type": "react",
   "icon": "🎬",
-  "description": "导入 JSON 分镜，批量生成参考图和视频，查看进度、调整排队顺序、批量重试失败片段，在三轨时间线上拖动镜头排序并导出成片。",
-  "version": "1.7.0",
+  "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
+  "version": "1.8.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -13,20 +13,20 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "de683b301ccd8f6cdbda1b091482e092",
-  "updatedAt": "2026-12-27T16:48:54.013Z",
+  "md5": "e2c9216b3811cafdca34623f076f8893",
+  "updatedAt": "2026-12-27T17:04:08.897Z",
   "files": [
     {
       "path": "README.md",
-      "md5": "3d23930fe505fe7107fce2215faadad4"
+      "md5": "c2d86bed76c901664f075ca4369bfb5d"
     },
     {
       "path": "dist/index.cjs",
-      "md5": "93d9cb58a06b1486f5c883f8823091de"
+      "md5": "21a0920a2233878a06f9bfd268f1acd6"
     },
     {
       "path": "manifest.json",
-      "md5": "7f99a00325218fee39ab88565533144e"
+      "md5": "a9310a0c8a56a89b70ccebffc4100484"
     },
     {
       "path": "src/BatchDialog.jsx",
@@ -39,6 +39,10 @@
     {
       "path": "src/Panels.jsx",
       "md5": "37c67b2baeb05ff55b5b56f98e6fc611"
+    },
+    {
+      "path": "src/ProjectHistory.jsx",
+      "md5": "b8bcd60b0542c4272ea8ab74ce9b849f"
     },
     {
       "path": "src/Prompt.jsx",
@@ -70,7 +74,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "54e76ca7661d8b6034bdd4ee6e6859a5"
+      "md5": "f68b7c4ffe3a10bcb8433baa8302de96"
     },
     {
       "path": "src/media.js",
@@ -94,11 +98,11 @@
     },
     {
       "path": "src/storage.js",
-      "md5": "079e59b2b2ea4aac76d338baed4f9c8d"
+      "md5": "2e429f7e8056a18d2c9f98e172db90da"
     },
     {
       "path": "src/styles.js",
-      "md5": "e338242f440b6ed75f384c2274d5b258"
+      "md5": "26575c1cc768f764f18129c3f6a1a5c5"
     },
     {
       "path": "src/ui.jsx",

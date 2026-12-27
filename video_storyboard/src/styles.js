@@ -153,6 +153,14 @@ export default `
 .vs-app dialog progress {width:100%}
 .vs-app .batch-open {color:var(--accent);background:#c0f47714;font-size:12px;padding:6px 9px}
 .vs-app .timeline .batch-open {margin-left:5px}
+.vs-app dialog.project-history {width:640px}
+.vs-app .project-list {display:grid;overflow:auto;gap:8px;max-height:56vh}
+.vs-app .project-list button {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;padding:14px;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.vs-app .project-list button:hover {border-color:#70737d}
+.vs-app .project-list button[aria-current=true] {border-color:#c0f47754;background:#c0f47708}
+.vs-app .project-list button>span:last-child {text-align:right;color:var(--accent);font-size:12px}
+.vs-app .project-list :is(strong,small) {display:block;overflow:hidden;text-overflow:ellipsis}
+.vs-app .project-list small {margin-top:5px}
 .vs-app dialog.queue-manager {width:744px;gap:13px}
 .vs-app .queue-filters {display:flex;gap:4px;flex-wrap:wrap}
 .vs-app .queue-filters button {flex:1;color:var(--muted);font-size:12px}

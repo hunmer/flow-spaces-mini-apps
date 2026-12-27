@@ -1,35 +1,58 @@
-import { normalize } from './model.js';
+import { end, normalize, uid } from './model.js';
 
 export const blank = { title: '新项目', resolution: '1920x1080', assets: [], clips: [] };
-export const config = 'storyboard.json';
 
-// 只使用宿主的应用路径区分安装实例，地址中的临时访问参数不写入浏览器缓存。
-export function storageKey(api) {
-  const scope = api?.dataFileUrl?.(config)?.split('?')[0] || 'default';
-  return 'video_storyboard:' + scope + ':' + config;
-}
+// 宿主数据库 API 只访问当前 miniapp 的 data/db/storyboards.sqlite。
+// boardId 也是生成队列的关联键，切换或重新打开项目时不能重新分配。
+export function projectStore(api) {
+  const db = api.db('storyboards');
+  const decode = row => ({ ...normalize(JSON.parse(row.body)), boardId: row.id });
 
-function restore(raw) {
-  return { ...normalize(raw), boardId: raw.boardId || 'original' };
-}
-
-export async function loadProject(api, key) {
-  try {
-    const json = window.localStorage.getItem(key);
-    if (json) return restore(JSON.parse(json));
-  } catch {
-    // 损坏的缓存或禁用本地存储时，仍可打开宿主保存的项目。
+  async function save(project) {
+    const { boardId, title, clips, assets, resolution } = project;
+    if (!boardId) throw Error('缺少分镜项目 ID');
+    // opened 是打开顺序。后台保存不会抢走用户最近打开的项目。
+    await db.run(`INSERT INTO projects (id, title, resolution, clipCount, assetCount, duration, updatedAt, body, opened)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(opened), 0) + 1 FROM projects))
+      ON CONFLICT(id) DO UPDATE SET title=excluded.title, resolution=excluded.resolution,
+        clipCount=excluded.clipCount, assetCount=excluded.assetCount, duration=excluded.duration,
+        updatedAt=excluded.updatedAt, body=excluded.body`,
+      [boardId, title, resolution, clips.length, assets.length, end(clips.at(-1)), Date.now(), JSON.stringify(project)]);
   }
-  return restore(await api?.readConfigJson(config) || blank);
-}
 
-export function cacheProject(key, project) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(project));
-    return true;
-  } catch {
-    // 写入超额时避免旧缓存遮住宿主保存的新项目。
-    try { window.localStorage.removeItem(key); } catch {}
-    return false;
+  async function start() {
+    await db.exec(`CREATE TABLE IF NOT EXISTS projects (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, resolution TEXT NOT NULL, clipCount INTEGER NOT NULL,
+      assetCount INTEGER NOT NULL, duration REAL NOT NULL, updatedAt INTEGER NOT NULL,
+      body TEXT NOT NULL, opened INTEGER NOT NULL
+    )`);
+    const row = await db.get('SELECT id, body FROM projects ORDER BY opened DESC LIMIT 1');
+    if (row) return decode(row);
+    const old = await api.readConfigJson('storyboard.json');
+    if (!old) return { ...normalize(blank), boardId: uid() };
+    const migrated = { ...normalize(old), boardId: old.boardId || 'original' };
+    await save(migrated);
+    return migrated;
   }
+
+  async function create(raw) {
+    const project = { ...normalize(raw), boardId: uid() };
+    await save(project);
+    return project;
+  }
+
+  async function open(id) {
+    const row = await db.get('SELECT id, body FROM projects WHERE id = ?', [id]);
+    if (!row) throw Error('未找到该项目，请刷新历史列表');
+    const project = decode(row);
+    await db.run('UPDATE projects SET opened = (SELECT MAX(opened) + 1 FROM projects) WHERE id = ?', [id]);
+    return project;
+  }
+
+  // 列表不传输可能含有多张内嵌图片的分镜正文。
+  function list() {
+    return db.all(`SELECT id, title, resolution, clipCount, assetCount, duration, updatedAt
+      FROM projects ORDER BY updatedAt DESC, opened DESC`);
+  }
+  return { start, create, open, save, list };
 }

@@ -252,8 +252,8 @@
     "name": "视频分镜",
     "type": "react",
     "icon": "🎬",
-    "description": "导入 JSON 分镜，批量生成参考图和视频，查看进度、调整排队顺序、批量重试失败片段，在三轨时间线上拖动镜头排序并导出成片。",
-    "version": "1.7.0",
+    "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
+    "version": "1.8.0",
     "tags": [
       "图像生成",
       "视频生成",
@@ -262,7 +262,7 @@
     ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "de683b301ccd8f6cdbda1b091482e092",
-    "updatedAt": "2026-12-27T16:48:54.013Z"
+    "md5": "e2c9216b3811cafdca34623f076f8893",
+    "updatedAt": "2026-12-27T17:04:08.897Z"
   }
 ]

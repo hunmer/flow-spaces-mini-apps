@@ -1,9 +1,10 @@
 import { edit, historyFor } from './history.js';
 import { useState, useEffect, useRef, useReducer } from 'react';
-import { end, mergeGenerated, normalize, number, timecode, uid } from './model.js';
+import { end, mergeGenerated, number, timecode, uid } from './model.js';
 import { download, exportMovie, prepareImage, prepareVideo, preview, upload } from './media.js';
 import { source } from './sample.js';
-import { blank, cacheProject, loadProject, storageKey, config } from './storage.js';
+import { blank, projectStore } from './storage.js';
+import ProjectHistory from './ProjectHistory.jsx';
 import { Button, Icon, Modal } from './ui.jsx';
 import { Inspector, Library } from './Panels.jsx';
 import { QueueDialog } from './QueueDialog.jsx';
@@ -14,28 +15,32 @@ import Workspace, { layoutFile } from './Workspace.jsx';
 import styles from './styles.js';
 
 export default function App() {
-  const [key] = useState(() => storageKey(window.AgentSpaces));
   const [initial, setInitial] = useState(null);
   const [failure, setFailure] = useState('');
   useEffect(() => {
     let live = true;
     async function load() {
       try {
+        const store = projectStore(window.AgentSpaces);
         const [project, layout] = await Promise.all([
-          loadProject(window.AgentSpaces, key),
+          store.start(),
           Promise.resolve(window.AgentSpaces?.readConfigJson(layoutFile)).catch(() => null),
         ]);
-        if (live) setInitial({ project, layout });
+        if (live) setInitial({ project, layout, store });
       } catch (e) { if (live) setFailure(e.message); }
     }
     load();
     return () => { live = false; };
   }, []);
   if (!initial) return <p>{failure ? '无法读取项目，请刷新后重试 · ' + failure : '正在载入分镜…'}</p>;
-  return <Studio initial={initial.project} layout={initial.layout} cacheKey={key} />;
+  async function switchTo(project) {
+    const layout = await window.AgentSpaces.readConfigJson(layoutFile).catch(() => initial.layout);
+    setInitial({ ...initial, project, layout });
+  }
+  return <Studio key={initial.project.boardId} initial={initial.project} layout={initial.layout} store={initial.store} switchTo={switchTo} />;
 }
 
-function Studio({ initial, layout, cacheKey }) {
+function Studio({ initial, layout, store, switchTo }) {
   const [history, dispatch] = useReducer(edit, initial, historyFor);
   const { project, past, future } = history;
   const root = useRef(null);
@@ -59,7 +64,8 @@ function Studio({ initial, layout, cacheKey }) {
   const [message, error] = useState('');
   const [modal, setModal] = useState(null);
   const [uploading, setUploading] = useState(false);
-  const lastProject = useRef(initial);
+  const latest = useRef(initial);
+  const savedProject = useRef(initial);
   const saveQueue = useRef(Promise.resolve());
   const input = useRef(null), audio = useRef(null), screen = useRef(null);
   const cache = useRef({ ticket: 0 });
@@ -108,13 +114,17 @@ function Studio({ initial, layout, cacheKey }) {
     if (clip) { setTab(1); seek(clip.start); }
   }
   function open(value) { pause(); setModal(value); }
-  function importProject(raw) {
-    const next = { ...normalize(raw), boardId: uid() };
-    dispatch({ type: 'reset', project: next });
-    select(next.clips[0]);
-    if (!next.clips.length) { setTab(0); seek(0); }
-    setModal(null);
-    error('');
+  async function importProject(raw) {
+    await persist(latest.current);
+    await switchTo(await store.create(raw));
+  }
+  async function listProjects() {
+    await persist(latest.current);
+    return store.list();
+  }
+  async function chooseProject(id) {
+    await persist(latest.current);
+    await switchTo(id ? await store.open(id) : await store.create(blank));
   }
 
   function receive(snapshot) {
@@ -141,26 +151,33 @@ function Studio({ initial, layout, cacheKey }) {
     sync(p => mergeGenerated(p, queue.jobs));
   }, [queue]);
 
+  // 对同一个分镜串行写入，切换项目或入队前等待最新快照保存完成。
   function persist(snapshot) {
-    const write = saveQueue.current.then(() => window.AgentSpaces.writeConfigJson(config, snapshot));
+    const write = saveQueue.current.then(async () => {
+      if (snapshot === savedProject.current) return;
+      await store.save(snapshot);
+      savedProject.current = snapshot;
+    });
     saveQueue.current = write.catch(() => {});
     return write;
   }
   useEffect(() => {
-    if (project === lastProject.current) return;
-    lastProject.current = project;
-    const cached = cacheProject(cacheKey, project);
-    if (!cached) error('本地存储不可用或空间不足，将尝试保存到应用配置');
-    if (!window.AgentSpaces) return;
+    if (project === latest.current) return;
+    latest.current = project;
     setSaved('保存中');
     let active = true;
     const timer = setTimeout(() => {
       persist(project)
-        .then(() => { if (active) setSaved(cached ? '已保存' : '仅保存到应用配置'); })
-        .catch(e => { if (active) { setSaved(cached ? '仅保存在本机' : '保存失败'); error(e.message); } });
+        .then(() => { if (active) setSaved('已保存'); })
+        .catch(e => { if (active) { setSaved('保存失败'); error(e.message); } });
     }, 350);
     return () => { active = false; clearTimeout(timer); };
   }, [project]);
+  useEffect(() => {
+    const flush = () => persist(latest.current).catch(e => console.error('分镜保存失败', e));
+    window.addEventListener('pagehide', flush);
+    return () => { window.removeEventListener('pagehide', flush); flush(); };
+  }, []);
 
   useEffect(() => {
     if (time > total) seek(total);
@@ -304,9 +321,10 @@ function Studio({ initial, layout, cacheKey }) {
       <div className="spacer" />
       <Button title="撤销 (⌘/Ctrl+Z)" icon="undo" disabled={!past.length} onClick={() => move('undo')} />
       <Button title="重做 (⌘/Ctrl+Shift+Z)" icon="redo" disabled={!future.length} onClick={() => move('redo')} />
+      <Button className="secondary" icon="board" disabled={uploading || !!preparing.length} onClick={() => open('history')}>历史项目</Button>
       <Button className="secondary" icon="clock" onClick={() => open('queue')}>队列管理</Button>
       <Button title="下载项目 JSON" icon="download" onClick={json} />
-      <Button className="secondary" disabled={!!jobs.length || uploading || queue.revision < 0} icon="import" onClick={() => open('import')}>导入 JSON</Button>
+      <Button className="secondary" disabled={!!preparing.length || uploading} icon="import" onClick={() => open('import')}>导入 JSON</Button>
       <Button className="primary" disabled={!clips.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
     <Workspace initial={layout} error={error}>
@@ -337,6 +355,7 @@ function Studio({ initial, layout, cacheKey }) {
     {modal === 'queue' && <QueueDialog {...{ records, control, retry, retryAll, reorder }} close={() => setModal(null)} />}
     {modal === 'batch' && <BatchDialog {...{ project, selection, jobs }} ready={queue.revision >= 0}
       submit={submitBatch} close={() => setModal(null)} />}
+    {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
     {modal?.type === 'createImage' && <ImageDialog project={project} clip={modal.clip} submit={submitImage} close={() => setModal(null)}/>}
     {modal === 'export' && <ExportDialog project={project} close={() => setModal(null)} />}
@@ -350,7 +369,8 @@ function ImportDialog({ close, apply }) {
   const [text, setText] = useState('');
   const [file, setFile] = useState(null);
   const [failure, setFailure] = useState('');
-  return <Modal title="导入分镜 JSON" close={close}>
+  const [pending, setPending] = useState(false);
+  return <Modal title="导入分镜 JSON" close={() => { if (!pending) close(); }}>
     <div className="bar">
       <label className="file">选择文件<input hidden type="file" accept=".json,application/json" onChange={e => {
         if (e.target.files[0]) { setFile(e.target.files[0]); setFailure(''); }
@@ -360,12 +380,14 @@ function ImportDialog({ close, apply }) {
     </div>
     {file ? <div className="bar"><strong>{file.name}</strong><Button icon="close" title="移除文件" onClick={() => setFile(null)}/></div>
       : <textarea rows="12" placeholder="在这里粘贴 JSON…" value={text} onChange={e => setText(e.target.value)} />}
-    <small>导入会替换当前项目及素材历史，可先下载项目 JSON 备份。</small>
+    <small>导入会创建独立项目。当前分镜会保留在「历史项目」中。</small>
     {failure && <p className="danger">{failure}</p>}
-    <div className="bar"><div className="spacer"/><button onClick={close}>取消</button>
-      <button className="primary" disabled={!file && !text.trim()} onClick={async () => {
-        try { apply(JSON.parse((file ? await file.text() : text).trim())); } catch (e) { setFailure(e.message); }
-      }}>导入项目</button></div>
+    <div className="bar"><div className="spacer"/><button disabled={pending} onClick={close}>取消</button>
+      <button className="primary" disabled={pending || (!file && !text.trim())} onClick={async () => {
+        setPending(true);
+        try { await apply(JSON.parse((file ? await file.text() : text).trim())); }
+        catch (e) { setFailure(e.message); setPending(false); }
+      }}>{pending ? '保存中…' : '导入项目'}</button></div>
   </Modal>;
 }
 
