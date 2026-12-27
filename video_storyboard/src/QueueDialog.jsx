@@ -17,7 +17,7 @@ export function QueueSettings({ concurrency, defaultModels, save, close }) {
       .then(lists => { if (live) setImages([...new Set(lists.flat())]); });
     return () => { live = false; };
   }, []);
-  const [limits, setLimits] = useState(concurrency || { image: 5, video: 5 });
+  const [limits, setLimits] = useState(concurrency || { image: 5, video: 3 });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const valid = Object.values(limits).every(n => Number.isSafeInteger(n) && n > 0);

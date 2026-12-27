@@ -206,22 +206,22 @@ test('默认模型保存在应用设置中，只为新建和未指定视频模�
   assert.deepEqual(normalize(project), project);
 });
 
-test('新队列及未设置并发的旧队列默认图片、视频各并发 5 个，分别补位', async () => {
+test('新队列及未设置并发的旧队列默认图片并发 5 个、视频并发 3 个，分别补位', async () => {
   const { ctx, calls, enqueue, finish, read } = harness();
-  assert.deepEqual(service.videoQueue(null, ctx).concurrency, { image: 5, video: 5 });
+  assert.deepEqual(service.videoQueue(null, ctx).concurrency, { image: 5, video: 3 });
   ctx.writeConfig('generation-queue.json', { revision: 7, jobs: [] });
   for (let i = 0; i < 6; i++) {
     enqueue('v' + i);
     service.enqueueImage({ id: 'i' + i, boardId: 'board', mode: 'text_to_image', input: { prompt: '图' } }, ctx);
   }
-  assert.deepEqual(read().concurrency, { image: 5, video: 5 });
-  assert.equal(calls.length, 10);
-  assert.deepEqual(read().jobs.filter(j => j.status === 'queued').map(j => j.id), ['v5', 'i5']);
+  assert.deepEqual(read().concurrency, { image: 5, video: 3 });
+  assert.equal(calls.length, 8);
+  assert.deepEqual(read().jobs.filter(j => j.status === 'queued').map(j => j.id), ['v3', 'v4', 'v5', 'i5']);
   await finish('i0', endStep(['https://example.org/i0.png']));
   assert.equal(calls.at(-1).id, 'i5');
   await finish('v0', endStep(url));
-  assert.equal(calls.at(-1).id, 'v5');
-  assert.equal(calls.length, 12);
+  assert.equal(calls.at(-1).id, 'v3');
+  assert.equal(calls.length, 10);
 });
 
 test('设置独立的图片和视频并发数，跨项目共用，同段视频等待自己的参考图', async () => {

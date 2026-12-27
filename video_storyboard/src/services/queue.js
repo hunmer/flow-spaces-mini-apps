@@ -47,7 +47,7 @@ function imageResults(run, job) {
 function read(ctx) {
   const state = ctx.readConfig(file) || { revision: 0, jobs: [] };
   // 老队列可能没有并发配置，显式的 null 表示用户选择了串行执行。
-  if (state.concurrency === undefined) state.concurrency = { image: 5, video: 5 };
+  if (state.concurrency === undefined) state.concurrency = { image: 5, video: 3 };
   return state;
 }
 function write(ctx, state) {
