@@ -52,6 +52,17 @@ function write(ctx, state) {
   ctx.writeConfig(file, state);
 }
 
+// 新图排在原参考图之后、参考视频之前，仅后者的 Mixed 序号需要顺延。
+function attachImages(job, images) {
+  const input = job.input;
+  const count = input.images.length;
+  input.prompt = input.prompt.replace(/\{\{Mixed (\d+)\}\}/g, (token, n) =>
+    Number(n) > count ? '{{Mixed ' + (Number(n) + images.length) + '}}' : token);
+  input.images.push(...images.map(a => a.url));
+  input.mode = 'mixed2video';
+  job.refs.push(...images.map(a => a.id));
+}
+
 // 同一应用的所有窗口共用队列。领取和落盘之间没有 await，运行中的任务由宿主登记。
 function advance(ctx, state) {
   const active = state.jobs.find(j => j.status === 'running');
@@ -63,11 +74,24 @@ function advance(ctx, state) {
     delete active.input;
     write(ctx, state);
   }
-  const job = state.jobs.find(j => j.status === 'queued');
-  if (!job) return;
-  job.status = 'running';
-  write(ctx, state);
-  void run(ctx, job).catch(error => console.error('[video_storyboard] 保存任务结果失败', job.id, error));
+  for (const job of state.jobs) {
+    if (job.status !== 'queued') continue;
+    if (job.dependsOn) {
+      const parent = state.jobs.find(j => j.id === job.dependsOn);
+      if (parent?.status !== 'completed' || !parent.images?.length) {
+        job.status = 'skipped';
+        delete job.input;
+        if (parent) parent.error = (parent.error || '未生成参考图') + '，已跳过该片段的视频';
+        write(ctx, state);
+        continue;
+      }
+      attachImages(job, parent.images);
+    }
+    job.status = 'running';
+    write(ctx, state);
+    void run(ctx, job).catch(error => console.error('[video_storyboard] 保存任务结果失败', job.id, error));
+    break;
+  }
 }
 
 async function run(ctx, job) {
@@ -95,6 +119,38 @@ async function run(ctx, job) {
   advance(ctx, state);
 }
 
+// 整批校验后一次落盘。每个视频只能依赖同一片段在本批次内生成的参考图。
+function enqueueBatch({ batchId, boardId, items }, ctx) {
+  if (!ctx.runWorkflow) throw Error('请更新并重启 Flow Spaces 服务端以启用后台生成');
+  if (!batchId || !boardId || !Array.isArray(items) || !items.length) throw Error('请选择片段');
+  const state = read(ctx);
+  if (state.jobs.some(j => j.batchId === batchId && j.boardId === boardId)) return state;
+  const busy = new Set(state.jobs.filter(j => j.boardId === boardId && ['queued', 'running'].includes(j.status)).map(j => j.clip));
+  const jobs = [];
+  for (const [i, item] of items.entries()) {
+    const { clip, name, sourceId, image, video } = item;
+    if (!clip || (!image && !video)) throw Error('缺少片段生成参数');
+    if (busy.has(clip)) throw Error(name + ' 已在队列中，请取消勾选');
+    busy.add(clip);
+    const base = { batchId, boardId, clip, status: 'queued' };
+    const key = batchId + '-' + i;
+    if (image) {
+      if (!Object.hasOwn(imageWorkflows, image.mode) || !image.input?.prompt?.trim()) throw Error(name + ' 缺少生图参数');
+      jobs.push({ ...base, id: key + '-image', name: name + ' · 参考图', kind: 'image',
+        mode: image.mode, input: image.input, refs: image.refs || [] });
+    }
+    if (video) {
+      if (!video.input?.prompt?.trim() || !Array.isArray(video.input.images)) throw Error(name + ' 缺少视频参数');
+      jobs.push({ ...base, id: key + '-video', name: name + ' · 视频', kind: 'video', sourceId,
+        input: video.input, refs: video.refs || [], dependsOn: image ? key + '-image' : undefined });
+    }
+  }
+  state.jobs.push(...jobs);
+  write(ctx, state);
+  advance(ctx, state);
+  return state;
+}
+
 function enqueue(job, ctx) {
   if (!ctx.runWorkflow) throw Error('请更新并重启 Flow Spaces 服务端以启用后台生成');
   if (!job?.id || !job.boardId || !job.input?.prompt?.trim()) throw Error('缺少生成参数');
@@ -114,6 +170,7 @@ function enqueue(job, ctx) {
 }
 
 export default {
+  enqueueBatch,
   videoQueue(_, ctx) {
     const state = read(ctx);
     if (ctx.runWorkflow) advance(ctx, state);

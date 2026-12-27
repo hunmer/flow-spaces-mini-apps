@@ -252,8 +252,8 @@
     "name": "视频分镜",
     "type": "react",
     "icon": "🎬",
-    "description": "导入 JSON 分镜，引用素材生成视频，在三轨时间线上调整镜头、字幕和配乐并导出成片。",
-    "version": "1.2.0",
+    "description": "导入 JSON 分镜，批量生成参考图和视频，在三轨时间线上调整镜头、字幕和配乐并导出成片。",
+    "version": "1.3.0",
     "tags": [
       "图像生成",
       "视频生成",
@@ -262,7 +262,7 @@
     ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "0ae20a6fbde9d0dca0e95915297de0dc",
-    "updatedAt": "2026-12-27T10:02:58.730Z"
+    "md5": "1cb850ec8e0bd8a6f8093ce5834bddc9",
+    "updatedAt": "2026-12-27T10:18:28.340Z"
   }
 ]

@@ -140,6 +140,20 @@ export default `
 .vs-app dialog label {display:flex;align-items:center;gap:9px}
 .vs-app dialog :is(progress,input) {accent-color:var(--accent)}
 .vs-app dialog progress {width:100%}
+.vs-app .batch-open {color:var(--accent);background:#c0f47714;font-size:12px;padding:6px 9px}
+.vs-app .timeline .batch-open {margin-left:5px}
+.vs-app dialog.batch {width:640px;max-height:92vh;gap:12px}
+.vs-app .batch fieldset {display:flex;flex-direction:column;gap:12px;border:0;padding:0;margin:0;min-height:0;min-width:0}
+.vs-app .batch .batch-settings {display:grid;grid-template-columns:1fr 2.5fr .85fr;gap:12px}
+.vs-app .batch .batch-settings label {display:block;min-width:0;font-size:12px;color:#c4c6ce}
+.vs-app .batch-rows {overflow:auto;min-height:110px;max-height:40vh;display:grid;gap:8px;padding-right:3px}
+.vs-app .batch-row {display:grid;grid-template-columns:124px minmax(0,1fr);gap:12px;align-items:center;padding:10px 12px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.vs-app .batch-row[data-checked=true] {background:#c0f47708;border-color:#c0f47754}
+.vs-app .batch-row label {cursor:pointer;font-variant-numeric:tabular-nums}
+.vs-app .batch-row input {width:16px;height:16px;flex:none}
+.vs-app .batch-row :is(img,video) {width:72px;height:46px;object-fit:cover;border-radius:6px}
+.vs-app .batch-row p {margin:0 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vs-app .batch-row textarea {margin:0;padding:6px 9px;font:inherit;line-height:1.45;resize:vertical}
 .vs-app .image-modes {display:flex;gap:4px;background:var(--bg);padding:4px;border-radius:10px}
 .vs-app .image-modes button {flex:1}
 .vs-app .image-modes .active {color:var(--accent)}

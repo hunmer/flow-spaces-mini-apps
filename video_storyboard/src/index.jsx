@@ -5,6 +5,7 @@ import { download, exportMovie, prepareImage, prepareVideo, preview, upload } fr
 import { sample, source } from './sample.js';
 import { Button, Icon, Modal } from './ui.jsx';
 import { Inspector, Library } from './Panels.jsx';
+import BatchDialog from './BatchDialog.jsx';
 import ImageDialog from './ImageDialog.jsx';
 import Timeline from './Timeline.jsx';
 import styles from './styles.js';
@@ -34,7 +35,7 @@ function Studio({ initial }) {
   const root = useRef(null);
   const sync = apply => dispatch({ type: 'sync', apply });
   const [saved, setSaved] = useState('');
-  const [selectedId, setSelected] = useState(initial.clips[0]?.id);
+  const [picked, setPicked] = useState(() => initial.clips.slice(0, 1).map(c => c.id));
   const [tab, setTab] = useState(initial.clips.length ? 1 : 0);
   const [time, setTime] = useState(initial.clips[0]?.start || 0);
   const [playing, setPlaying] = useState(false);
@@ -53,6 +54,8 @@ function Studio({ initial }) {
   const cache = useRef({ ticket: 0 });
   const { assets, clips, tracks } = project;
   const total = end(clips.at(-1));
+  const selection = picked.filter(id => clips.some(c => c.id === id));
+  const selectedId = selection.at(-1);
   const selected = clips.find(c => c.id === selectedId);
   const current = clips.find(c => time >= c.start && time < end(c)) || (time >= total ? clips.at(-1) : null);
   const asset = tracks.video && assets.find(a => a.id === current?.sourceId);
@@ -81,8 +84,16 @@ function Studio({ initial }) {
   }, [modal]);
   const pause = () => setPlaying(false);
   function seek(t) { pause(); setTime(t); }
-  function select(clip) {
-    setSelected(clip?.id);
+  function select(clip, event) {
+    let ids = clip ? [clip.id] : [];
+    if (clip && event?.shiftKey && selected) {
+      const a = clips.indexOf(selected), b = clips.indexOf(clip);
+      ids = clips.slice(Math.min(a,b), Math.max(a,b) + 1).map(c => c.id);
+      if (b < a) ids.reverse();
+    } else if (clip && (event?.metaKey || event?.ctrlKey)) {
+      ids = selection.includes(clip.id) ? selection.filter(id => id !== clip.id) : [...selection, clip.id];
+    }
+    setPicked(ids);
     if (clip) { setTab(1); seek(clip.start); }
   }
   function open(value) { pause(); setModal(value); }
@@ -219,6 +230,16 @@ function Studio({ initial }) {
       setPreparing(prev => prev.filter(j => j.id !== job.id));
     }
   }
+  async function submitBatch(batchId, items) {
+    await persist(project);
+    try {
+      receive(await window.AgentSpaces.invokeService('enqueueBatch', { batchId, boardId: project.boardId, items }));
+      setPicked(items.map(item => item.clip));
+    } catch (e) {
+      refreshQueue();
+      throw e;
+    }
+  }
   async function dismiss(id) {
     try { receive(await window.AgentSpaces.invokeService('dismissVideoError', { id })); }
     catch (e) { error(e.message); }
@@ -260,11 +281,13 @@ function Studio({ initial }) {
             }} /></div>
           </div>
         </div>
-        <Timeline {...{ project, update, time, seek, select, pause, replace }} selected={selectedId} music={() => addFiles(true)} />
+        <Timeline {...{ project, update, time, seek, select, pause, replace, selection }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
       </section>
       <Inspector {...{ project, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </main>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
+    {modal === 'batch' && <BatchDialog {...{ project, selection, jobs }} ready={queue.revision >= 0}
+      submit={submitBatch} close={() => setModal(null)} />}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
     {modal?.type === 'createImage' && <ImageDialog project={project} clip={modal.clip} submit={submitImage} close={() => setModal(null)}/>}
     {modal === 'export' && <ExportDialog project={project} close={() => setModal(null)} />}

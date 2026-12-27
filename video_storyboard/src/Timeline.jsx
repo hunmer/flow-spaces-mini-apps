@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { boundary, end, insert, number, remove, timecode } from './model.js';
 import { Button, Icon, Thumb } from './ui.jsx';
 
-export default function Timeline({ project, update, selected, select, time, seek, music, pause, replace }) {
+export default function Timeline({ project, update, selected, selection, batch, select, time, seek, music, pause, replace }) {
   const { assets, clips, tracks } = project;
   const [ratio, setRatio] = useState(null);
   const [target, setTarget] = useState(null);
@@ -54,6 +54,7 @@ export default function Timeline({ project, update, selected, select, time, seek
     <div className="bar">
       <strong><Icon name="timeline" />时间线</strong>
       <small>{clips.length} 个片段</small>
+      <Button icon="spark" className="batch-open" disabled={!clips.length} onClick={batch}>批量生成{selection.length > 1 && ' · ' + selection.length}</Button>
       <div className="spacer" />
       <Button title="缩小" icon="minus" disabled={zoom <= 1} onClick={() => setZoom(zoom / 2)} />
       <button className="zoom" onClick={() => setZoom(1)} title="适应时间线">{zoom * 100}%</button>
@@ -82,14 +83,14 @@ export default function Timeline({ project, update, selected, select, time, seek
             {Array.from({ length: Math.ceil(length / scale / interval) }, (_, i) =>
               <span key={i} style={{ left: i * interval * scale }}>{timecode(i * interval).slice(0, interval < 1 ? 7 : 5)}</span>)}
           </div>
-          <div className="track caption" data-muted={!tracks.subtitles}>{clips.map(c => <button key={c.id} style={position(c)} onClick={() => select(c)}>
+          <div className="track caption" data-muted={!tracks.subtitles}>{clips.map(c => <button key={c.id} style={position(c)} onClick={e => select(c, e)}>
             {c.subtitle || '＋ 字幕'}</button>)}</div>
           <div className="track film" data-muted={!tracks.video}>{clips.map((c, i) => {
             const asset = assets.find(a => a.id === c.sourceId);
             const next = clips[i + 1];
             const paired = next && ratio === c.id;
             const adjusting = paired ? null : next && selected === next.id ? next.id : c.id;
-            return <div className={'shot' + (selected === c.id ? ' chosen' : '') + (target === c.id ? ' dropping' : '')}
+            return <div className={'shot' + (selection.includes(c.id) ? ' chosen' : '') + (target === c.id ? ' dropping' : '')}
               key={c.id} style={position(c)} onDragOver={e => {
                 if (!e.dataTransfer.types.includes(assetType)) return;
                 e.preventDefault();
@@ -102,7 +103,8 @@ export default function Timeline({ project, update, selected, select, time, seek
                 const picked = assets.find(a => a.id === e.dataTransfer.getData(assetType));
                 if (picked) { setRatio(null); replace(c, picked); select(c); }
               }}>
-              <button className="shot-body" title={'片段 ' + number(i)} onClick={() => select(selected === c.id ? null : c)}>
+              <button className="shot-body" title={'片段 ' + number(i)} aria-pressed={selection.includes(c.id)}
+                onClick={e => select(selected === c.id && selection.length === 1 && !e.shiftKey ? null : c, e)}>
                 {asset && <Thumb asset={asset} />}
                 <b>{number(i)}</b><span>{c.duration}s</span>
               </button>
@@ -139,7 +141,7 @@ export default function Timeline({ project, update, selected, select, time, seek
         </div>
       </div>
     </div>
-    <div className="hint">{ratio ? '比例调节 · 拖动描边手柄分配两段时长，双击退出' : '拖动手柄调整单段时长 · 双击手柄调整相邻片段比例'}</div>
+    <div className="hint">{ratio ? '比例调节 · 拖动描边手柄分配两段时长，双击退出' : '⌘ / Ctrl 多选 · Shift 连选 · 双击手柄调整比例'}</div>
     {menu && <div className="shot-menu" style={{ left: menu.x, top: menu.y }} onPointerDown={e => e.stopPropagation()}>
       <button onClick={() => add(menu.i)}>向前插入</button>
       <button onClick={() => add(menu.i + 1)}>向后插入</button>

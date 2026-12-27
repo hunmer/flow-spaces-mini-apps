@@ -53,14 +53,14 @@ export function Size({ value, onChange, error }) {
     } catch (e) { error(e.message); setText(value); }
   }} />;
 }
-export function Modal({ title, close, children }) {
+export function Modal({ title, close, children, className }) {
   const dialog = useRef(null);
   useEffect(() => {
     const node = dialog.current;
     node.showModal();
     return () => node.close();
   }, []);
-  return <dialog ref={dialog} onCancel={e => { e.preventDefault(); close(); }}>
+  return <dialog className={className} ref={dialog} onCancel={e => { e.preventDefault(); close(); }}>
     <div className="bar"><strong>{title}</strong><Button title="关闭" icon="close" onClick={close} /></div>
     {children}
   </dialog>;

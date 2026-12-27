@@ -165,3 +165,80 @@ test('连续拖动只记录一次，撤销和重做保留后台生成结果，�
   assert.equal(state.future.length, 0);
   assert.equal(state.project.tracks.video, false);
 });
+
+function batchItem(clip) {
+  return {
+    clip, sourceId: 'coast0', name: clip,
+    image: { mode: 'text_to_image', input: { prompt: '参考图 ' + clip } },
+    video: { refs: ['coast0', 'v'], input: {
+      prompt: '{{Mixed 1}} 跟随 {{Mixed 2}}', images: ['old.png'], videos: [url], duration: '5',
+    } },
+  };
+}
+
+test('批量任务按时间线顺序执行，参考图回填本段并调整视频引用序号，重试不重复入队', async () => {
+  const { ctx, calls, finish, read } = harness();
+  const first = batchItem('shot0'), second = batchItem('shot1');
+  second.video.refs = [];
+  second.video.input = { prompt: '推镜', images: [], videos: [], duration: '5', mode: 'text2video' };
+  const batch = { boardId: 'board', batchId: 'batch', items: [first, second] };
+  service.enqueueBatch(batch, ctx);
+  service.enqueueBatch(batch, ctx);
+  assert.equal(read().jobs.length, 4);
+  assert.equal(calls.length, 1);
+  const image = 'https://example.org/shot0.png';
+  await finish(calls[0].id, endStep([image]));
+  assert.deepEqual(calls[1].input.images, ['old.png', image]);
+  assert.equal(calls[1].input.prompt, '{{Mixed 1}} 跟随 {{Mixed 3}}');
+  assert.deepEqual(calls[1].input.videos, [url]);
+  await finish(calls[1].id, endStep(url));
+  const other = 'https://example.org/shot1.png';
+  await finish(calls[2].id, endStep([other]));
+  assert.equal(calls[3].input.mode, 'mixed2video');
+  assert.deepEqual(calls[3].input.images, [other]);
+  await finish(calls[3].id, endStep(url));
+  const { jobs } = read();
+  const project = mergeGenerated({ ...normalize(sample), boardId: 'board' }, jobs);
+  assert.deepEqual(project.clips[0].videoPrompt.assetIds, ['coast0',jobs[0].images[0].id]);
+  assert.deepEqual(project.clips[1].videoPrompt.assetIds, ['coast1',jobs[2].images[0].id]);
+  assert.equal(project.clips[0].sourceId, jobs[1].video.id);
+  assert.equal(project.clips[1].sourceId, 'coast1');
+  assert.equal(mergeGenerated(project, jobs), project);
+});
+
+test('批次校验失败不提交半批，出图失败只跳过同段视频', async () => {
+  const { ctx, calls, finish, read } = harness();
+  const batch = { boardId: 'board', batchId: 'batch', items: [batchItem('a'), batchItem('a')] };
+  assert.throws(() => service.enqueueBatch(batch, ctx), /已在队列中/);
+  assert.equal(calls.length, 0);
+  assert.equal(read(), undefined);
+  batch.items[1] = batchItem('b');
+  service.enqueueBatch(batch, ctx);
+  await finish(calls[0].id, { error: '出图失败' });
+  assert.deepEqual(read().jobs.map(j => j.status), ['failed','skipped','running','queued']);
+  assert.equal(calls[1].input.prompt, '参考图 b');
+  await finish(calls[1].id, endStep(['https://example.org/b.png']));
+  await finish(calls[2].id, endStep(url));
+  assert.equal(calls.length, 3);
+  assert.equal(read().jobs[3].status, 'completed');
+});
+
+test('批量生成仅处理选中的分镜，文生图使用独立提示词，视频保留表单参数', async () => {
+  const { batchPlan, imageDescription, prepareBatch } = await import('../video_storyboard/src/batch.js');
+  const project = normalize({ clips: [
+    { duration: 5, imagePrompt: '远山', prompt: '日落' }, { duration: 5 },
+    { duration: 4, resolution: '720x1280', videoPrompt: { prompt: '走近', quality: '720' } },
+  ] });
+  const [a, b, c] = project.clips;
+  const params = { action: 'both', mode: 'text_to_image', model: 'imgapi+gpt-image-2.6', resolution: '1k',
+    prompts: { [a.id]: imageDescription(a, []), [c.id]: '林间' } };
+  const rows = batchPlan(project, [c.id, a.id], params);
+  const items = await prepareBatch(rows, [], () => {});
+  assert.deepEqual(items.map(i => i.clip), [a.id, c.id]);
+  assert.deepEqual(items.map(i => i.image.input.prompt), ['远山','林间']);
+  assert.equal(items[1].image.input.aspect, '9:16');
+  assert.equal(items[1].video.input.prompt, '走近');
+  assert.equal(items[1].video.input.quality, '720');
+  assert.throws(() => batchPlan(project, [b.id], { action: 'video' }), /片段 02 缺少视频提示词/);
+  assert.throws(() => batchPlan(project, [a.id], { ...params, mode:'image_to_image' }), /1 至 4/);
+});

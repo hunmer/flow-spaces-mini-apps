@@ -1,0 +1,60 @@
+import { aspects, generation, number } from './model.js';
+import { prepareImage, prepareVideo } from './media.js';
+
+export function imageDescription(clip, assets) {
+  return clip.imagePrompt || clip.videoPrompt.prompt.replace(/@\[([^\]]+)\]/g,
+    (_, id) => assets.find(a => a.id === id)?.name || id) || clip.subtitle;
+}
+
+function aspectFor(clip) {
+  if (clip.videoPrompt.aspect) return clip.videoPrompt.aspect;
+  const [w, h] = clip.resolution.split('x').map(Number);
+  const distance = value => {
+    const [x, y] = value.split(':').map(Number);
+    return Math.abs(w / h - x / y);
+  };
+  return aspects.reduce((a, b) => distance(a) <= distance(b) ? a : b);
+}
+
+// 先校验全部片段，再准备上传，最后一次性提交到后台。
+export function batchPlan(project, selected, { action, mode, model, resolution, prompts }) {
+  const rows = [];
+  project.clips.forEach((clip, i) => {
+    if (!selected.includes(clip.id)) return;
+    const name = '片段 ' + number(i);
+    const row = { clip, name };
+    if (action !== 'video') {
+      const prompt = prompts[clip.id]?.trim();
+      if (!prompt) throw Error(name + ' 缺少参考图提示词');
+      const refs = mode === 'image_to_image' ? clip.videoPrompt.assetIds
+        .filter(id => project.assets.some(a => a.id === id && a.type === 'image')) : [];
+      if (mode === 'image_to_image' && (!refs.length || refs.length > 4)) {
+        throw Error(name + ' 图生图需 1 至 4 张参考图片，请调整素材或改用文生图');
+      }
+      row.form = { prompt, mode, model, resolution, ratio: aspectFor(clip), assetIds: refs };
+    }
+    if (action !== 'image') {
+      if (!clip.videoPrompt.prompt.trim()) throw Error(name + ' 缺少视频提示词');
+      try { generation(clip, project.assets); }
+      catch (e) { throw Error(name + ' · ' + e.message); }
+      row.video = true;
+    }
+    rows.push(row);
+  });
+  if (!rows.length) throw Error('请至少选择一个片段');
+  return rows;
+}
+
+export async function prepareBatch(rows, assets, progress) {
+  const items = [];
+  for (const { clip, name, form, video } of rows) {
+    progress(name);
+    const item = { clip: clip.id, sourceId: clip.sourceId, name };
+    try {
+      if (form) item.image = { mode: form.mode, refs: form.assetIds, input: await prepareImage(form, assets) };
+      if (video) item.video = { refs: clip.videoPrompt.assetIds, input: await prepareVideo(clip, assets) };
+    } catch (e) { throw Error(name + ' · ' + e.message); }
+    items.push(item);
+  }
+  return items;
+}

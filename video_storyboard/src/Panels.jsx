@@ -16,7 +16,8 @@ export function Library({ project, selected, jobs, failures, dismiss, upload, us
       onClick={() => setFilter(label)}>{label}{label === '队列' && ' ' + jobs.length}</button>)}</div>
     <div className="library-body">
       {filter !== '生成历史' && jobs.map(job => <div className="job" key={job.id}>
-        <Icon name="clock"/>{job.name} · {{ preparing: '提交中，请勿关闭', queued: '后台排队中', running: '后台生成中' }[job.status]}
+        <Icon name="clock"/>{job.name} · {job.status === 'queued' && job.dependsOn ? '等待参考图' :
+          { preparing: '提交中，请勿关闭', queued: '后台排队中', running: '后台生成中' }[job.status]}
       </div>)}
       {filter !== '生成历史' && failures.map(job => <div className="job danger" key={job.id}>
         <span>{job.name} 生成失败 · {job.error}</span>

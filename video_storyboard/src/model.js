@@ -84,6 +84,7 @@ export function normalize(raw) {
       });
     const source = c.sourceId ?? c.画面素材;
     return { id: String(c.id || uid()), start, duration, resolution: resolution(c.resolution ?? c.分辨率 ?? size),
+      ...(typeof c.imagePrompt === 'string' ? { imagePrompt: c.imagePrompt } : {}),
       videoPrompt: { ...form, prompt, assetIds: refs }, subtitle: String(c.subtitle ?? c.字幕 ?? ''),
       sourceId: source == null ? refs[0] || '' : source === '' ? '' : resolve(source) };
   }).sort((a, b) => a.start - b.start), '片段');
