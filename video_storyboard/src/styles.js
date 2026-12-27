@@ -22,9 +22,24 @@ export default `
 .vs-app :is(header,.bar,strong,.controls,.expand,.tracknames>div) {display:flex;align-items:center;gap:9px}
 .vs-app strong {font-size:14px;font-weight:600;white-space:nowrap}
 .vs-app header {height:60px;background:var(--panel);border-bottom:1px solid var(--line);padding:0 18px;gap:12px}
-.vs-app header strong {font-size:16px}
-.vs-app .brand {background:var(--accent);color:#1a2312;display:grid;place-items:center;border-radius:9px;width:32px;height:32px}
-.vs-app .title {border-left:1px solid #404249;padding-left:18px;margin-left:6px;max-width:36%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.vs-app header>small {white-space:nowrap}
+.vs-app .project-tabs {display:flex;align-items:center;min-width:0;flex:1;gap:5px}
+.vs-app .tab-strip {display:flex;overflow-x:auto;scrollbar-width:thin;min-width:0;gap:5px}
+.vs-app .project-tab {display:flex;align-items:center;flex:none;max-width:200px;padding:4px 5px 4px 8px;border:1px solid transparent;border-radius:8px;color:var(--muted);background:var(--bg)}
+.vs-app .project-tab[data-active=true] {color:var(--accent);border-color:#c0f4775c;background:#c0f47710}
+.vs-app .project-tab button {padding:5px 4px}
+.vs-app .project-tab button[role=tab] {display:block;min-width:0;max-width:135px;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.vs-app .project-tab svg {width:14px;height:14px}
+.vs-app .project-edit {display:grid;gap:14px}
+.vs-app dialog .project-edit label {display:block}
+.vs-app dialog .project-edit textarea {font:inherit}
+.vs-app dialog.export-history {width:580px}
+.vs-app .export-row {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center;background:var(--bg);padding:14px;border-radius:10px}
+.vs-app .export-row>* {grid-column:1;overflow-wrap:anywhere}
+.vs-app .export-row b {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.vs-app .export-row span {white-space:nowrap;color:var(--accent);font-size:12px}
+.vs-app .export-row button {grid-column:2;grid-row:1/3}
+.vs-app .export-row progress {height:6px}
 .vs-app main {display:grid;grid-template-rows:minmax(0,1fr);height:calc(100% - 60px);min-height:550px}
 .vs-app aside {background:var(--panel);display:flex;flex-direction:column;min-height:0;min-width:0}
 .vs-app .resizer {position:relative;display:grid;place-items:center;background:#16171a;cursor:col-resize;touch-action:none;user-select:none;z-index:4}
@@ -255,13 +270,20 @@ export default `
 .vs-app .image-options img {width:100%;height:100%;object-fit:cover}
 @container (max-width:1080px) {
   .vs-app header {gap:7px;padding:0 10px}
+  .vs-app header>.secondary svg {display:none}
+  .vs-app header>small {display:none}
+  .vs-app .project-tab {max-width:min(200px, 31cqw)}
   .vs-app header .secondary {padding:6px 8px}
   .vs-app .form {padding:14px}
 }
-@container workarea (max-width:540px) {
+@container workarea (max-width:620px) {
   .vs-app .expand small,.vs-app .timeline .bar small {display:none}
   .vs-app .tracknames {padding:0 6px 6px 10px}
   .vs-app .timeline .bar {padding:0 8px;gap:2px}
   .vs-app .timeline .bar strong svg {display:none}
+  .vs-app .timeline .bar .secondary,.vs-app .timeline .batch-open {padding:6px;margin:0}
+}
+@container workarea (max-width:440px) {
+  .vs-app .timeline .bar strong {display:none}
 }
 `;

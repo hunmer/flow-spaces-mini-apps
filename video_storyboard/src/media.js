@@ -1,5 +1,5 @@
 import { end, generation, uid } from './model.js';
-import { renderFFmpeg } from './ffmpeg.js';
+import { enqueueExport } from './ffmpeg.js';
 import { imageInput } from './images.js';
 import { source } from './sample.js';
 
@@ -234,16 +234,7 @@ export async function exportMovie(project, { subtitles, music, ffmpeg }, progres
       return new Promise((resolve, reject) => canvas.toBlob(blob =>
         blob ? resolve(blob) : reject(Error('无法生成画面')), 'image/png'));
     }
-    try {
-      const blob = await renderFFmpeg(canvas, clips, soundtrack, frame, uploadPaths, status, signal);
-      signal.throwIfAborted();
-      download(blob, project.title + '.mp4');
-      return;
-    } catch (e) {
-      signal.throwIfAborted();
-      const detail = /not enabled/i.test(e.message) ? '请为此应用启用 FFmpeg 插件' : e.message;
-      status('', 'FFmpeg 导出失败，已切换到浏览器录制 · ' + detail);
-    }
+    return enqueueExport(project, clips, soundtrack, frame, status, signal);
   }
   if (!window.MediaRecorder) throw Error('当前浏览器不支持录制，请用 Chrome 打开');
   const sound = (soundtrack || project.tracks.video && clips.some(c => c.asset.type === 'video')) ? new AudioContext() : null;

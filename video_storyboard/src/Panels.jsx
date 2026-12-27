@@ -105,14 +105,17 @@ function Duration({ value, change }) {
     onBlur={() => { if (Number(draft) > 0 && Number.isFinite(+draft)) change(+draft); setDraft(null); }} />;
 }
 
-export function Inspector({ project, selected, tab, setTab, update, error, submit, busy, select, createImage }) {
+export function Inspector({ project, selected, tab, setTab, update, sync, error, submit, busy, select, createImage }) {
   const { clips, assets } = project;
   const visuals = assets.filter(a => a.type !== 'audio');
   const i = clips.indexOf(selected);
   const form = selected?.videoPrompt;
-  const change = (patch, group) => update({ clips: clips.map(c => c.id === selected.id ? { ...c, ...patch } : c) },
-    group || ('subtitle' in patch ? 'subtitle-' + selected.id : undefined));
-  const changeForm = patch => change({ videoPrompt: { ...form, ...patch } }, 'prompt' in patch ? 'prompt-' + selected.id : undefined);
+  const change = patch => {
+    const apply = p => ({ ...p, clips: p.clips.map(c => c.id === selected.id ? { ...c, ...patch } : c) });
+    if ('videoPrompt' in patch || 'resolution' in patch) sync(apply);
+    else update({ clips: apply(project).clips }, 'subtitle' in patch ? 'subtitle-' + selected.id : undefined);
+  };
+  const changeForm = patch => change({ videoPrompt: { ...form, ...patch } });
   const refs = selected ? references(selected, assets) : [];
   return <aside className="inspector">
     <div className="tabs">{['项目信息','片段信息'].map((name, i) =>

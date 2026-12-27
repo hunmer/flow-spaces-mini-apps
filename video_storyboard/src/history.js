@@ -14,6 +14,10 @@ export function edit(state, action) {
     ...state, project: action.apply(project), past: past.map(action.apply), future: future.map(action.apply),
   };
   const { patch, group, time } = action;
+  // 项目资料始终与所有时间线快照同步，不消耗撤销步骤或清空重做记录。
+  if (!('clips' in patch || 'tracks' in patch || 'music' in patch)) {
+    return edit(state, { type: 'sync', apply: p => ({ ...p, ...patch }) });
+  }
   const merge = group && group === state.group && (typeof group === 'symbol' || time - state.time < 700);
   return {
     project: { ...project, ...patch }, group, time, future: [],

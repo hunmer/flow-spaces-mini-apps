@@ -2,11 +2,12 @@ import { edit, historyFor } from './history.js';
 import { useState, useEffect, useRef, useReducer } from 'react';
 import { end, mergeGenerated, number, removeAssets, timecode, uid, videoModels } from './model.js';
 import { download, downloadAsset, exportMovie, prepareImage, prepareVideo, preview, upload } from './media.js';
-import { hasFFmpeg } from './ffmpeg.js';
+import { ExportHistory, useExports } from './Exports.jsx';
 import { source } from './sample.js';
 import { blank, projectStore } from './storage.js';
 import ProjectHistory from './ProjectHistory.jsx';
-import { Button, Icon, Modal } from './ui.jsx';
+import { ProjectTabs, ProjectEditor } from './ProjectTabs.jsx';
+import { Button, Modal } from './ui.jsx';
 import { Inspector, Library } from './Panels.jsx';
 import { QueueDialog, QueueSettings } from './QueueDialog.jsx';
 import BatchDialog from './BatchDialog.jsx';
@@ -15,7 +16,12 @@ import Timeline from './Timeline.jsx';
 import Workspace, { layoutFile } from './Workspace.jsx';
 import styles from './styles.js';
 
+const tabsFile = 'project-tabs.json';
 export default function App() {
+  const histories = useRef(new Map());
+  const [tabs, setTabs] = useState([]);
+  const [switching, setSwitching] = useState(false);
+  const exports = useExports();
   const [initial, setInitial] = useState(null);
   const [failure, setFailure] = useState('');
   useEffect(() => {
@@ -23,26 +29,51 @@ export default function App() {
     async function load() {
       try {
         const store = projectStore(window.AgentSpaces);
-        const [project, layout] = await Promise.all([
+        const [project, layout, ids] = await Promise.all([
           store.start(),
           Promise.resolve(window.AgentSpaces?.readConfigJson(layoutFile)).catch(() => null),
+          Promise.resolve(window.AgentSpaces?.readConfigJson(tabsFile)).catch(() => null),
         ]);
-        if (live) setInitial({ project, layout, store });
+        const list = await store.list();
+        const opened = Array.isArray(ids) ? ids.map(id => list.find(row => row.id === id)).filter(Boolean) : [];
+        if (!opened.some(tab => tab.id === project.boardId)) opened.push({ id: project.boardId, title: project.title });
+        if (live) {
+          setTabs(opened);
+          setInitial({ project, layout, store });
+        }
       } catch (e) { if (live) setFailure(e.message); }
     }
     load();
     return () => { live = false; };
   }, []);
   if (!initial) return <p>{failure ? '无法读取项目，请刷新后重试 · ' + failure : '正在载入分镜…'}</p>;
-  async function switchTo(project) {
+  async function changeTabs(next) {
+    await window.AgentSpaces.writeConfigJson(tabsFile, next.map(tab => tab.id));
+    setTabs(next);
+  }
+  async function switchTo(project, history, closing) {
     const layout = await window.AgentSpaces.readConfigJson(layoutFile).catch(() => initial.layout);
+    const rows = await initial.store.list();
+    const ids = new Set(tabs.map(t => t.id));
+    ids.delete(closing);
+    ids.add(project.boardId);
+    const next = [...ids].map(id => rows.find(r => r.id === id)).filter(Boolean);
+    await changeTabs(next);
+    if (closing) histories.current.delete(closing);
+    else histories.current.set(history.project.boardId, history);
     setInitial({ ...initial, project, layout });
   }
-  return <Studio key={initial.project.boardId} initial={initial.project} layout={initial.layout} store={initial.store} switchTo={switchTo} />;
+  return <Studio {...{ exports, tabs, switching, setSwitching, changeTabs, switchTo }} histories={histories.current}
+    key={initial.project.boardId} initial={initial.project} layout={initial.layout} store={initial.store} />;
 }
 
-function Studio({ initial, layout, store, switchTo }) {
-  const [history, dispatch] = useReducer(edit, initial, historyFor);
+function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, histories, switching, setSwitching }) {
+  const [history, dispatch] = useReducer(edit, initial, p => {
+    const cached = histories.get(p.boardId);
+    if (!cached) return historyFor(p);
+    const { title, notes, resolution } = p;
+    return edit({ ...cached, project: p }, { type: 'edit', patch: { title, notes, resolution } });
+  });
   const { project, past, future } = history;
   const root = useRef(null);
   const sync = apply => dispatch({ type: 'sync', apply });
@@ -119,15 +150,43 @@ function Studio({ initial, layout, store, switchTo }) {
   function open(value) { pause(); setModal(value); }
   async function importProject(raw) {
     await persist(latest.current);
-    await switchTo(await store.create(raw, defaultModels.video));
+    await switchTo(await store.create(raw, defaultModels.video), history);
   }
   async function listProjects() {
     await persist(latest.current);
     return store.list();
   }
-  async function chooseProject(id) {
+  async function chooseProject(id, closing) {
+    pause();
     await persist(latest.current);
-    await switchTo(id ? await store.open(id) : await store.create(blank));
+    await switchTo(id ? await store.open(id) : await store.create(blank), history, closing);
+  }
+  async function navigate(id, action) {
+    if (switching) return;
+    setSwitching(true);
+    try {
+      if (action === 'edit') {
+        open({ type: 'project-edit', project: id === project.boardId ? project : await store.read(id) });
+      } else if (action === 'close') {
+        const rest = tabs.filter(t => t.id !== id);
+        if (id === project.boardId) {
+          const neighbor = rest[Math.min(rest.length - 1, tabs.findIndex(t => t.id === id))];
+          await chooseProject(neighbor?.id, id);
+        } else {
+          await changeTabs(rest);
+          histories.delete(id);
+        }
+      } else await chooseProject(id);
+    } catch (e) { error(e.message); }
+    finally { setSwitching(false); }
+  }
+  async function editInfo(patch) {
+    const target = modal.project;
+    if (target.boardId === project.boardId) update(patch);
+    else {
+      await store.save({ ...target, ...patch });
+      await changeTabs(tabs.map(t => t.id === target.boardId ? { ...t, title: patch.title } : t));
+    }
   }
 
   function receive(snapshot) {
@@ -326,17 +385,17 @@ function Studio({ initial, layout, store, switchTo }) {
     <input hidden ref={input} type="file" onChange={handleFiles} />
     {tracks.music && project.music && <audio ref={audio} src={project.music.url} preload="auto" />}
     <header>
-      <div className="brand"><Icon name="board" size={21}/></div><strong>视频分镜</strong>
-      <span className="title">{project.title}</span>
+      <ProjectTabs {...{ project, tabs, navigate }} disabled={switching || uploading || !!preparing.length}
+        edit={id => navigate(id, 'edit')} close={id => navigate(id, 'close')}/>
       <small>{preparing.length ? '提交中，请勿关闭' : uploading ? '正在上传…' : saved}</small>
-      <div className="spacer" />
-      <Button title="撤销 (⌘/Ctrl+Z)" icon="undo" disabled={!past.length} onClick={() => move('undo')} />
-      <Button title="重做 (⌘/Ctrl+Shift+Z)" icon="redo" disabled={!future.length} onClick={() => move('redo')} />
       <Button className="secondary" icon="board" disabled={uploading || !!preparing.length} onClick={() => open('history')}>历史项目</Button>
       <Button className="secondary" icon="clock" onClick={() => open('queue')}>队列管理</Button>
       <Button className="secondary" icon="settings" disabled={queue.revision < 0} onClick={() => open('settings')}>设置</Button>
       <Button title="下载项目 JSON" icon="download" onClick={json} />
       <Button className="secondary" disabled={!!preparing.length || uploading} icon="import" onClick={() => open('import')}>导入 JSON</Button>
+      {(exports.ready || exports.jobs.length > 0) && <Button className="secondary" icon="export" title="导出记录" onClick={() => {
+        open('exports'); exports.refresh();
+      }}>{exports.current ? '导出 ' + exports.current.progress + '%' : '导出记录'}</Button>}
       <Button className="primary" disabled={!clips.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
     <Workspace initial={layout} error={error}>
@@ -361,23 +420,26 @@ function Studio({ initial, layout, store, switchTo }) {
           }} /></div>
         </div>
       </div>
-      <Timeline defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, replace, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
-      <Inspector {...{ project, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
+      <Timeline move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, replace, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
+      <Inspector {...{ project, sync, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
     {modal === 'settings' && <QueueSettings concurrency={queue.concurrency} defaultModels={defaultModels} save={saveSettings} close={() => setModal(null)} />}
     {modal === 'queue' && <QueueDialog {...{ records, control, retry, retryAll, reorder, dismiss }} close={() => setModal(null)} />}
     {modal === 'batch' && <BatchDialog defaultModel={defaultModels.image} {...{ project, selection, jobs }} ready={queue.revision >= 0}
       submit={submitBatch} close={() => setModal(null)} />}
+    {modal?.type === 'project-edit' && <ProjectEditor project={modal.project} save={editInfo} close={() => setModal(null)} />}
     {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
     {modal?.type === 'createImage' && <ImageDialog defaultModel={defaultModels.image} project={project} clip={modal.clip} submit={submitImage} close={() => setModal(null)}/>}
-    {modal === 'export' && <ExportDialog project={project} close={() => setModal(null)} />}
+    {modal === 'exports' && <ExportHistory exports={exports} close={() => setModal(null)} />}
+    {modal === 'export' && <ExportDialog project={project} exports={exports}
+      queued={jobs => { exports.receive(jobs); open('exports'); }} close={() => setModal(null)} />}
     {modal?.type === 'deleteAssets' && <Modal title={'删除 ' + modal.ids.length + ' 项素材？'} close={() => setModal(null)}>
-      <div>将从当前项目移除所选素材，同时清除对应的片段画面、提示词引用和音乐轨配乐。片段和时长会保留。</div>
+      <div>将从当前项目移除所选素材，同时清除对应的片段画面、提示词引用和音乐轨配乐。片段和时长会保留。时间线撤销无法恢复已删除的素材。</div>
       <div className="bar"><Button className="secondary" onClick={() => setModal(null)}>取消</Button>
         <Button className="danger" onClick={() => {
-          update(removeAssets(project, modal.ids));
+          sync(p => ({ ...p, ...removeAssets(p, modal.ids) }));
           modal.done();
           setModal(null);
         }}>确认删除</Button>
@@ -418,46 +480,44 @@ function ImportDialog({ close, apply }) {
   </Modal>;
 }
 
-function ExportDialog({ project, close }) {
+function ExportDialog({ project, exports, queued, close }) {
   const [subtitles, burn] = useState(project.tracks.subtitles);
   const [music, mix] = useState(project.tracks.music && !!project.music);
   const [progress, setProgress] = useState(null);
-  const [ffmpeg, setFFmpeg] = useState(null);
+  const [browser, setBrowser] = useState(false);
+  const ffmpeg = !browser && exports.ready;
   const [stage, setStage] = useState('');
-  const [fallback, setFallback] = useState('');
   const [failure, setFailure] = useState('');
   const controller = useRef(null);
-  useEffect(() => {
-    let live = true;
-    hasFFmpeg().then(enabled => { if (live) setFFmpeg(enabled); });
-    return () => { live = false; controller.current?.abort(); };
-  }, []);
+  const submitting = progress !== null && stage === '正在加入导出队列';
+  useEffect(() => () => controller.current?.abort(), []);
   async function start() {
     controller.current = new AbortController();
     setProgress(0);
     setFailure('');
+    setStage('');
     try {
-      await exportMovie(project, { subtitles, music, ffmpeg }, setProgress, controller.current.signal, (step, warning) => {
-        setStage(step);
-        if (warning) { setFFmpeg(false); setFallback(warning); }
-      });
-      close();
+      const jobs = await exportMovie(project, { subtitles, music, ffmpeg }, setProgress, controller.current.signal, setStage);
+      if (jobs) queued(jobs);
+      else close();
     } catch (e) { setFailure(e.message); setProgress(null); }
   }
-  return <Modal title="导出视频" close={close}>
+  return <Modal title="导出视频" close={() => { if (!submitting) close(); }}>
     <strong>{project.title}</strong>
-    <small>{project.resolution}　·　{timecode(end(project.clips.at(-1)))}　·　{ffmpeg === null ? '检测导出方式…' : ffmpeg ? 'FFmpeg · MP4' : '浏览器录制 · MP4 / WebM'}</small>
-    {fallback && <small className="danger">{fallback}</small>}
+    <small>{project.resolution}　·　{timecode(end(project.clips.at(-1)))}　·　{ffmpeg === null ? '检测导出方式…' : ffmpeg ? 'FFmpeg 后台导出 · MP4' : '浏览器录制 · MP4 / WebM'}</small>
+    {exports.error && <small className="danger">后台导出不可用 · {exports.error}</small>}
     {!project.tracks.video && <small>视频轨已隐藏，导出画面为黑底。</small>}
     {progress === null ? <>
+      {exports.ready && <label><input type="checkbox" checked={browser} onChange={e => setBrowser(e.target.checked)}/>使用浏览器实时录制</label>}
       <label><input type="checkbox" checked={subtitles} onChange={e => burn(e.target.checked)} />烧录字幕</label>
       <label><input type="checkbox" disabled={!project.music} checked={music} onChange={e => mix(e.target.checked)} />包含音乐{!project.music && '（未上传）'}</label>
       {failure && <p className="danger">{failure}</p>}
-      <Button className="primary" icon="export" disabled={ffmpeg === null} onClick={start}>开始导出</Button>
+      <Button className="primary" icon="export" disabled={ffmpeg === null} onClick={start}>{ffmpeg ? '加入导出队列' : '开始导出'}</Button>
     </> : <>
       <progress value={ffmpeg ? undefined : progress} max="100"/>
       <small>{ffmpeg ? stage || '准备导出…' : '正在实时合成 ' + progress + '% · 请保持页面在前台'}</small>
-      <button onClick={close}>取消导出</button>
+      {ffmpeg && <small>请等待入队完成后再关闭应用。</small>}
+      <button disabled={submitting} onClick={close}>取消导出</button>
     </>}
   </Modal>;
 }

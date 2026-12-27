@@ -41,10 +41,14 @@ export function projectStore(api) {
     return project;
   }
 
-  async function open(id) {
+  async function read(id) {
     const row = await db.get('SELECT id, body FROM projects WHERE id = ?', [id]);
     if (!row) throw Error('未找到该项目，请刷新历史列表');
-    const project = decode(row);
+    return decode(row);
+  }
+
+  async function open(id) {
+    const project = await read(id);
     await db.run('UPDATE projects SET opened = (SELECT MAX(opened) + 1 FROM projects) WHERE id = ?', [id]);
     return project;
   }
@@ -54,5 +58,5 @@ export function projectStore(api) {
     return db.all(`SELECT id, title, resolution, clipCount, assetCount, duration, updatedAt
       FROM projects ORDER BY updatedAt DESC, opened DESC`);
   }
-  return { start, create, open, save, list };
+  return { start, create, read, open, save, list };
 }

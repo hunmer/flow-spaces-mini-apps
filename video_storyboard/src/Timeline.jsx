@@ -80,7 +80,7 @@ function useTimelineZoom(timeline, viewport, setDrag) {
   return { zoom, changeZoom, pinch };
 }
 
-export default function Timeline({ project, defaultModel, update, selected, selection, batch, select, time, seek, music, pause, replace, records, preparing, onDownload }) {
+export default function Timeline({ project, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, select, time, seek, music, pause, replace, records, preparing, onDownload }) {
   const { assets, clips, tracks } = project;
   const deleted = new Set(project.deletedAssetIds);
   const jobs = timelineJobs(records.filter(job => !deleted.has(job.video?.id)
@@ -124,6 +124,8 @@ export default function Timeline({ project, defaultModel, update, selected, sele
   }} onKeyDown={e => { if (e.key === 'Escape') setRatio(null); }}>
     <div className="bar">
       <strong><Icon name="timeline" />时间线</strong>
+      <Button title="撤销时间线操作 (⌘/Ctrl+Z)" icon="undo" disabled={!canUndo} onClick={() => move('undo')} />
+      <Button title="重做时间线操作 (⌘/Ctrl+Shift+Z)" icon="redo" disabled={!canRedo} onClick={() => move('redo')} />
       <small>{clips.length} 个片段</small>
       <Button icon="spark" className="batch-open" disabled={!clips.length} onClick={batch}>批量生成</Button>
       <div className="spacer" />

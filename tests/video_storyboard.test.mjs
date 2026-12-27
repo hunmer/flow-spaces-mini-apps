@@ -616,7 +616,7 @@ test('跨域下载失败会尝试宿主代理，拒绝将错误页当成素材�
   assert.deepEqual(calls, [video.url, '/proxy']);
 });
 
-test('批量删除清除跨片段引用和配乐，生成历史不会回填，支持整体撤销重做', async () => {
+test('批量删除清除跨片段引用和配乐，撤销时间线和生成历史均不会回填', async () => {
   const { removeAssets } = await import('../video_storyboard/src/model.js');
   const { edit, historyFor } = await import('../video_storyboard/src/history.js');
   const project = { ...normalize({
@@ -627,8 +627,8 @@ test('批量删除清除跨片段引用和配乐，生成历史不会回填，�
       { duration: 2, sourceId: 'ab', assetIds: ['a', 'v'], imagePrompt: '参考@[a]' }],
   }), boardId: 'board' };
   assert.equal(project.music.type, 'audio');
-  const patch = removeAssets(project, ['a', 'v', project.music.id]);
-  const state = edit(historyFor(project), { type: 'edit', patch });
+  const changed = edit(historyFor(project), { type: 'edit', patch: { tracks: { ...project.tracks, video: false } } });
+  const state = edit(changed, { type: 'sync', apply: p => ({ ...p, ...removeAssets(p, ['a', 'v', project.music.id]) }) });
   const after = state.project;
   assert.deepEqual(after.assets.map(a => a.id), ['ab']);
   assert.equal(after.music, null);
@@ -640,7 +640,7 @@ test('批量删除清除跨片段引用和配乐，生成历史不会回填，�
   const job = { boardId: 'board', clip: after.clips[0].id, status: 'completed' };
   assert.deepEqual(mergeGenerated(reopened, [{ ...job, images: [project.assets[0]] }, { ...job, video: project.assets[2] }]), after);
   const undo = edit(state, { type: 'undo' });
-  assert.deepEqual(undo.project, project);
+  assert.deepEqual(undo.project, { ...after, tracks: project.tracks });
   assert.deepEqual(edit(undo, { type: 'redo' }).project, after);
 });
 
@@ -686,43 +686,44 @@ test('仅桌面环境且插件启用时优先 FFmpeg，检测失败可继续使�
   assert.equal(await hasFFmpeg(desktop), false);
 });
 
-test('FFmpeg 按帧拼接并补齐空档，原声按片段对齐，混入选中的配乐', async () => {
-  const { movieCommand } = await import('../video_storyboard/src/ffmpeg.js');
-  const clips = [
-    { path: '/data/clip.mp4', start: .2, duration: .9, audio: true, overlay: '/data/subtitle 1.png' },
-    { path: '/data/frame.png', start: 1.3, duration: .5 },
-  ];
-  const { inputPath, args } = movieCommand(320, 180, clips, '/data/bgm.wav');
-  assert.equal(inputPath, clips[0].path);
-  assert.ok(args.includes('-i "/data/subtitle 1.png"'));
-  assert.match(args, /overlay=0:0/);
-  assert.match(args, /fps=30,tpad=stop_mode=clone:stop=-1,trim=end_frame=27/);
-  assert.match(args, /concat=n=4/);
-  assert.match(args, /adelay=200:all=1/);
-  assert.match(args, /amix=inputs=2:normalize=0,apad,atrim=duration=1.8/);
-  const silent = movieCommand(320, 180, [clips[1]]);
-  assert.match(silent.args, / -an /);
-  assert.doesNotMatch(silent.args, /amix|overlay/);
-  assert.throws(() => movieCommand(320, 180, [{ ...clips[1], path: '/a"b' }]), /无效的媒体路径/);
+test('项目表单不进入时间线撤销历史，编辑项目后仍可重做时间线', async () => {
+  const { edit, historyFor } = await import('../video_storyboard/src/history.js');
+  const original = normalize(sample);
+  const clips = insert(original, 0);
+  let state = edit(historyFor(original), { type: 'edit', patch: { clips } });
+  state = edit(state, { type: 'edit', patch: { title: '新标题', resolution: '720x1280' } });
+  assert.equal(state.past.length, 1);
+  state = edit(state, { type: 'undo' });
+  assert.equal(state.project.title, '新标题');
+  assert.equal(state.project.clips.length, original.clips.length);
+  state = edit(state, { type: 'edit', patch: { notes: '注释' } });
+  state = edit(state, { type: 'redo' });
+  assert.equal(state.project.notes, '注释');
+  assert.equal(state.project.resolution, '720x1280');
+  assert.equal(state.project.clips, clips);
 });
 
-test('取消 FFmpeg 合成后清理中间文件与成片，不再读取下载', async t => {
-  const { renderFFmpeg } = await import('../video_storyboard/src/ffmpeg.js');
+test('入队交接暂存文件，关闭页面不删除后台输入，准备阶段取消会清理', async t => {
+  const { enqueueExport } = await import('../video_storyboard/src/ffmpeg.js');
   const prev = globalThis.window;
+  const deleted = [], saved = [], tasks = [];
   const controller = new AbortController();
-  const deleted = [];
   globalThis.window = { AgentSpaces: {
-    invokeService: async () => '/tmp/demo/data',
-    saveDataFile: async () => {},
+    saveDataFile: async name => { saved.push(name); if (saved.length === 2) controller.abort(); },
     deleteDataFile: async name => deleted.push(name),
-    executePluginTool: async () => {
-      controller.abort();
-      return { success: true, data: { dir: 'video-output/out.mp4' } };
+    executePluginTool: async (plugin, tool, args) => {
+      assert.equal(tool, 'ffmpeg_export_queue');
+      tasks.push(args);
+      return { success: true, jobs: [{ id: args.id, status: 'queued' }] };
     },
   } };
   t.after(() => { if (prev === undefined) delete globalThis.window; else globalThis.window = prev; });
-  await assert.rejects(renderFFmpeg({ width: 320, height: 180 }, [{ start: 0, duration: 1 }],
-    null, async () => new Blob(), new Map(), () => {}, controller.signal), { name: 'AbortError' });
-  assert.match(deleted[0], /^video-output\/tmp-.*\.png$/);
-  assert.equal(deleted[1], 'video-output/out.mp4');
+  const submit = () => enqueueExport({ title: '测试', boardId: 'a', resolution: '320x180' },
+    [{ start: 0, duration: 1 }], null, async () => new Blob(), () => {}, controller.signal);
+  assert.equal((await submit())[0].id, tasks[0].id);
+  assert.equal('video-output/' + tasks[0].clips[0].path, saved[0]);
+  assert.deepEqual(deleted, []);
+  await assert.rejects(submit(), { name: 'AbortError' });
+  assert.deepEqual(deleted, [saved[1]]);
+  assert.equal(tasks.length, 1);
 });
