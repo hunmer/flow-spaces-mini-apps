@@ -1,0 +1,12 @@
+{
+  "id": "video_storyboard",
+  "name": "视频分镜",
+  "version": "1.0.0",
+  "type": "react",
+  "mainFile": "index.jsx",
+  "icon": "🎬",
+  "description": "导入 JSON 分镜，引用素材生成视频，在三轨时间线上调整镜头、字幕和配乐并导出成片。",
+  "tags": ["视频生成", "分镜", "创作"],
+  "enabledPlugins": ["@flow-spaces/builtin"],
+  "enabledWorkflows": ["5130958f-a78e-4c36-8f03-1f2f733b87d7"]
+}

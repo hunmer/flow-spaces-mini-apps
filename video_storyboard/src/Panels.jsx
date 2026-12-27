@@ -1,0 +1,91 @@
+import { useState } from 'react';
+import { end, generation, number, references, resize, timecode } from './model.js';
+import Prompt from './Prompt.jsx';
+import { Button, Icon, Size, Thumb } from './ui.jsx';
+
+export function Library({ project, selected, jobs, upload, useAsset, onInfo, select }) {
+  const [filter, setFilter] = useState('全部');
+  const { assets, clips } = project;
+  const shown = assets.filter(a => filter === '全部' || (filter === '生成历史' ? a.generated : jobs.some(j => j.refs.includes(a.id))));
+  return <aside className="library">
+    <div className="bar"><strong><Icon name="grid" />素材库</strong><small>{assets.length}</small><div className="spacer"/>
+      <Button icon="plus" className="secondary" onClick={upload}>上传</Button>
+    </div>
+    <div className="filters">{['全部', '生成历史', '队列'].map(label => <button key={label} className={filter === label ? 'active' : ''}
+      onClick={() => setFilter(label)}>{label}{label === '队列' && ' ' + jobs.length}</button>)}</div>
+    <div className="library-body">
+      {filter !== '生成历史' && jobs.map((job, i) => <div className="job" key={job.id}><Icon name="clock"/>{job.name} · {i ? '排队中' : '生成中'}</div>)}
+      <div className="asset-grid">{shown.map(a => {
+        const queued = jobs.some(j => j.refs.includes(a.id));
+        const used = clips.map((c, i) => c.assetIds.includes(a.id) || a.id === c.sourceId ? i : -1).filter(i => i >= 0);
+        return <div key={a.id} className={'asset' + (selected?.sourceId === a.id ? ' used' : '')}>
+          <button className="cover" title={selected ? '用作选中片段的画面' : '查看素材'} onClick={() => useAsset(a)}>
+            <Thumb asset={a} onInfo={onInfo} />
+            <span><Icon name={a.type} size={13}/>{a.duration > 0 && a.duration + 's'}</span>
+            {queued && <em>队列中</em>}
+          </button>
+          <b title={a.name}>{a.name}</b>
+          <small>{a.resolution?.replace('x',' × ') || '读取尺寸中'}</small>
+          <div className="refs">{used.length ? used.map(i => <button key={i} title={'定位片段 ' + number(i)}
+            onClick={() => select(clips[i])}>#{number(i)}</button>) : '未引用'}</div>
+        </div>;
+      })}</div>
+      {!shown.length && !jobs.length && <p className="empty">{filter === '全部' ? '上传图片或视频作为分镜素材' : filter === '队列' ? '暂无生成任务' : '生成的视频将保存在这里'}</p>}
+    </div>
+    <div className="hint">{selected ? '点击素材替换当前画面 · @ 添加参考' : '选中片段后点击素材替换画面'}</div>
+  </aside>;
+}
+
+function Duration({ value, change }) {
+  const [draft, setDraft] = useState(null);
+  return <input type="number" min=".1" step=".1" value={draft ?? value}
+    onChange={e => setDraft(e.target.value)}
+    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+    onBlur={() => { if (Number(draft) > 0 && Number.isFinite(+draft)) change(+draft); setDraft(null); }} />;
+}
+
+export function Inspector({ project, selected, tab, setTab, update, error, submit, busy, select }) {
+  const { clips, assets } = project;
+  const i = clips.indexOf(selected);
+  const change = patch => update({ clips: clips.map(c => c.id === selected.id ? { ...c, ...patch } : c) });
+  const refs = selected ? references(selected, assets) : [];
+  return <aside className="inspector">
+    <div className="tabs">{['项目信息','片段信息'].map((name, i) =>
+      <button className={tab === i ? 'active' : ''} key={name} onClick={() => setTab(i)}>{name}</button>)}</div>
+    {tab === 0 ? <div className="form">
+      <label>项目标题<input value={project.title} onChange={e => update({ title: e.target.value })}/></label>
+      <label>注释<textarea rows={4} value={project.notes} onChange={e => update({ notes: e.target.value })}/></label>
+      <label>导出分辨率<Size value={project.resolution} onChange={resolution => update({ resolution })} error={error}/></label>
+      <div className="bar"><small>总时长</small><b>{timecode(end(clips.at(-1)))}</b></div>
+      <div className="bar"><small>片段</small><b>{clips.length}</b><small>素材</small><b>{assets.length}</b></div>
+      <small>生成工作流 · video_generator</small>
+    </div> : !selected ? <div className="empty">在时间线上选择片段{clips.length > 0 && <button onClick={() => select(clips[0])}>选择第一个片段</button>}</div>
+      : <><div className="form" key={selected.id}>
+        <div className="bar"><strong>片段 {number(i)}</strong><small>{timecode(selected.start)} – {timecode(end(selected))}</small></div>
+        <div className="fields">
+          <label>时长（秒）<Duration value={selected.duration} change={v => update({ clips: resize(clips, i, v) })} /></label>
+          <label>分辨率<Size value={selected.resolution} onChange={resolution => change({ resolution })} error={error}/></label>
+        </div>
+        <div><div className="field-title">视频提示词</div><Prompt clip={selected} assets={assets} change={change} /></div>
+        <div><div className="field-title">参考素材 <small>{refs.length}</small></div>
+          <div className="ref-list">{refs.map((a, j) => <div key={a.id} title={a.name}>
+            <Thumb asset={a} /><span>Mixed {j + 1}</span>
+            <Button icon="close" title="移除引用" onClick={() => change({
+              assetIds: selected.assetIds.filter(id => id !== a.id),
+              prompt: selected.prompt.replaceAll('@[' + a.id + ']', ''),
+            })} />
+          </div>)}{!refs.length && <small>在提示词中输入 @ 选择素材</small>}</div>
+        </div>
+        <label>字幕<textarea rows={3} placeholder="输入当前片段的字幕" value={selected.subtitle} onChange={e => change({ subtitle: e.target.value })}/></label>
+        <label>片段画面<select value={selected.sourceId} onChange={e => change({ sourceId: e.target.value })}>
+          <option value="">暂无画面</option>{assets.map(a => <option value={a.id} key={a.id}>{a.name}</option>)}
+        </select></label>
+      </div>
+      <div className="generate">
+        <small>LibTV · Seedance 2.5　/　{selected.duration <= 5 ? 5 : 10} 秒</small>
+        <Button className="primary" icon="spark" disabled={!selected.prompt.trim() || busy} onClick={() => {
+          try { generation(selected, assets); submit(selected, i); } catch (e) { error(e.message); }
+        }}>{busy ? '生成队列中' : '生成视频'}</Button>
+      </div></>}
+  </aside>;
+}

@@ -1,0 +1,230 @@
+import { end, generation, resultUrl, workflowId, uid } from './model.js';
+import { source } from './sample.js';
+
+export function download(blob, name) {
+  const a = document.createElement('a');
+  a.download = name;
+  a.href = URL.createObjectURL(blob);
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+
+function load(url, type) {
+  return new Promise((resolve, reject) => {
+    const media = type === 'image' ? new Image() : document.createElement(type);
+    media.crossOrigin = 'anonymous';
+    const timeout = setTimeout(() => reject(Error('加载媒体超时')), 45000);
+    media[type === 'image' ? 'onload' : 'onloadeddata'] = () => {
+      clearTimeout(timeout);
+      resolve(media);
+    };
+    media.onerror = () => {
+      clearTimeout(timeout);
+      reject(Error('无法解码媒体或没有跨域权限'));
+    };
+    media.src = url;
+  });
+}
+
+async function openMedia(asset) {
+  const url = source(asset.url);
+  try {
+    return await load(url, asset.type);
+  } catch (err) {
+    const proxy = /^https?:/.test(url) && window.AgentSpaces?.proxyImageUrl?.(url);
+    if (proxy && proxy !== url) return load(proxy, asset.type);
+    throw Error(asset.name + ' · ' + err.message);
+  }
+}
+
+export function metadata(media) {
+  const width = media.videoWidth || media.naturalWidth;
+  return { duration: Number.isFinite(media.duration) ? +media.duration.toFixed(2) : 0,
+    resolution: width ? width + 'x' + (media.videoHeight || media.naturalHeight) : '' };
+}
+
+const uploadPaths = new Map();
+export async function upload(file) {
+  const saved = await window.AgentSpaces.uploadFile(file);
+  const url = saved.httpPath || saved.url;
+  if (saved.path) uploadPaths.set(url, saved.path);
+  return { id: uid(), name: file.name, url,
+    type: file.type.startsWith('video') ? 'video' : 'image' };
+}
+
+// 只将宿主上传接口返回的本地路径传给 LibTV，项目 JSON 不接受本机路径。
+async function workflowSource(asset) {
+  const url = source(asset.url);
+  if (uploadPaths.has(url)) return uploadPaths.get(url);
+  if (/^https?:/.test(url) && !new URL(url).pathname.startsWith('/static/uploads/')) return url;
+  let blob;
+  if (asset.url.startsWith('sample:')) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1920;
+    canvas.height = 1080;
+    canvas.getContext('2d').drawImage(await openMedia(asset), 0, 0);
+    blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
+  } else {
+    const response = await fetch(url);
+    if (!response.ok) throw Error('读取参考素材失败');
+    blob = await response.blob();
+  }
+  const ext = blob.type.split('/')[1]?.split(';')[0] || 'bin';
+  const saved = await window.AgentSpaces.uploadFile(new File([blob], uid() + '.' + ext, { type: blob.type }));
+  if (saved.path) uploadPaths.set(url, saved.path);
+  return saved.path || saved.httpPath;
+}
+
+export async function generate(clip, assets) {
+  const { input, refs } = generation(clip, assets);
+  const urls = await Promise.all(refs.map(workflowSource));
+  const paths = type => urls.filter((_, i) => refs[i].type === type);
+  const run = await window.AgentSpaces.callPluginTool('@flow-spaces/builtin', 'execute_workflow_sync', {
+    workflow_id: workflowId, max_wait_ms: 3600000,
+    input: { ...input, images: paths('image'), videos: paths('video') },
+  });
+  return { id: uid(), url: resultUrl(run), type: 'video', generated: true, duration: +input.duration };
+}
+
+function draw(canvas, media, subtitle) {
+  const ctx = canvas.getContext('2d');
+  const { width: w, height: h } = canvas;
+  ctx.fillStyle = '#07080a';
+  ctx.fillRect(0, 0, w, h);
+  if (media) {
+    const mw = media.videoWidth || media.naturalWidth, mh = media.videoHeight || media.naturalHeight;
+    const scale = Math.min(w / mw, h / mh);
+    ctx.drawImage(media, (w - mw * scale) / 2, (h - mh * scale) / 2, mw * scale, mh * scale);
+  }
+  if (!subtitle) return;
+  const size = Math.min(h * .043, w * .052);
+  ctx.font = '600 ' + size + 'px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'white';
+  ctx.strokeStyle = '#0009';
+  ctx.lineWidth = size * .1;
+  ctx.lineJoin = 'round';
+  const lines = [''];
+  for (const ch of subtitle) {
+    if (ch === '\n' || ctx.measureText(lines.at(-1) + ch).width > w * .87) lines.push('');
+    if (ch !== '\n') lines[lines.length - 1] += ch;
+  }
+  lines.reverse().forEach((line, i) => {
+    const y = h * .91 - i * size * 1.35;
+    ctx.strokeText(line, w / 2, y);
+    ctx.fillText(line, w / 2, y);
+  });
+}
+
+// 预览和导出共享绘制、补帧及字幕换行规则。
+export async function preview(canvas, asset, offset, subtitle, playing, cache) {
+  if (!asset) return draw(canvas, null, subtitle);
+  if (cache.url !== asset.url) {
+    cache.media?.pause?.();
+    draw(canvas, null, '');
+    cache.url = asset.url;
+    cache.ready = openMedia(asset);
+  }
+  const ticket = ++cache.ticket;
+  let media;
+  try {
+    media = await cache.ready;
+  } catch (error) {
+    if (ticket !== cache.ticket) return;
+    cache.url = null;
+    throw error;
+  }
+  if (ticket !== cache.ticket || cache.url !== asset.url) return;
+  cache.media = media;
+  if (asset.type === 'video') {
+    const target = Math.min(offset, Math.max(0, media.duration - .03));
+    if (Math.abs(target - media.currentTime) > (playing ? .2 : .015)) media.currentTime = target;
+    if (playing && offset < media.duration && media.paused) {
+      await media.play();
+      if (ticket !== cache.ticket) return;
+    }
+    if (!playing || offset >= media.duration) media.pause();
+    if (media.seeking) {
+      media.onseeked = () => {
+        if (ticket === cache.ticket) draw(canvas, media, subtitle);
+      };
+      return;
+    }
+  }
+  draw(canvas, media, subtitle);
+}
+
+export async function exportMovie(project, { subtitles, music }, progress, signal) {
+  if (!window.MediaRecorder) throw Error('当前浏览器不支持录制，请用 Chrome 打开');
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = project.resolution.split('x').map(Number);
+  const total = end(project.clips.at(-1));
+  const clips = project.clips.map(c => ({ ...c, asset: project.assets.find(a => a.id === c.sourceId) }));
+  const missing = clips.findIndex(c => !c.asset);
+  if (missing >= 0) throw Error('请先为片段 ' + (missing + 1) + ' 指定画面或生成视频');
+  const soundtrack = music && project.music;
+  const sound = (soundtrack || clips.some(c => c.asset.type === 'video')) ? new AudioContext() : null;
+  const tracks = [];
+  const players = [];
+  try {
+    await sound?.resume();
+    const mixer = sound?.createMediaStreamDestination();
+    async function prepare(asset) {
+      const media = await openMedia(asset);
+      if (media.play) {
+        players.push(media);
+        sound.createMediaElementSource(media).connect(mixer);
+      }
+      return media;
+    }
+    for (const c of clips) {
+      signal.throwIfAborted();
+      c.media = await prepare(c.asset);
+    }
+    const bg = soundtrack && await prepare({ ...soundtrack, type: 'audio' });
+    signal.throwIfAborted();
+    tracks.push(...canvas.captureStream(30).getVideoTracks(), ...(mixer?.stream.getAudioTracks() || []));
+    const mimeType = ['video/mp4;codecs=avc1.42001f,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm']
+      .find(type => MediaRecorder.isTypeSupported(type));
+    if (!mimeType) throw Error('浏览器不支持 MP4 或 WebM 编码');
+    const recorder = new MediaRecorder(new MediaStream(tracks), { mimeType, videoBitsPerSecond: 8000000 });
+    const chunks = [];
+    recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    await new Promise((resolve, reject) => {
+      let active, frame;
+      const stop = error => {
+        cancelAnimationFrame(frame);
+        if (error) reject(error);
+        if (recorder.state !== 'inactive') recorder.stop();
+      };
+      signal.addEventListener('abort', () => stop(signal.reason), { once: true });
+      recorder.onerror = e => stop(e.error);
+      recorder.onstop = resolve;
+      recorder.start(1000);
+      if (bg) bg.play().catch(stop);
+      const start = performance.now();
+      function tick() {
+        try {
+          const t = (performance.now() - start) / 1000;
+          if (t >= total) return stop();
+          const clip = clips.find(c => t >= c.start && t < end(c));
+          if (clip !== active) {
+            active?.media.pause?.();
+            clip?.media.play?.().catch(stop);
+            active = clip;
+          }
+          draw(canvas, clip?.media, subtitles && clip?.subtitle);
+          progress(Math.floor(t / total * 100));
+          frame = requestAnimationFrame(tick);
+        } catch (error) { stop(error); }
+      }
+      tick();
+    });
+    if (!chunks.length) throw Error('没有录制到视频');
+    download(new Blob(chunks, { type: mimeType }), project.title + (mimeType.includes('mp4') ? '.mp4' : '.webm'));
+  } finally {
+    players.forEach(m => m.pause());
+    tracks.forEach(t => t.stop());
+    await sound?.close();
+  }
+}

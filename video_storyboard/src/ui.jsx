@@ -1,0 +1,63 @@
+import { useEffect, useRef, useState } from 'react';
+import { metadata } from './media.js';
+import { source } from './sample.js';
+import { resolution } from './model.js';
+
+const paths = {
+  board: 'M3 10h18v10H3z M3 10 2 5l18-3 1 5z M6 5l4 4m2-5 4 4',
+  plus: 'M12 4v16M4 12h16', minus: 'M4 12h16', close: 'M6 6l12 12M6 18 18 6',
+  import: 'M5 3h10l4 4v5M5 3v18h14v-3M11 15h10m-6-4-4 4 4 4',
+  download: 'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5',
+  export: 'M4 15v5h16v-5M12 15V3M7 8l5-5 5 5',
+  play: 'M7 4v16l13-8Z', pause: 'M7 4h3v16H7zM15 4h3v16h-3z',
+  back: 'M5 5v14M19 5 8 12l11 7Z', next: 'M19 5v14M5 5l11 7-11 7Z',
+  expand: 'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
+  music: 'M9 17V6l11-3v12M9 17a3 3 0 1 1-3-3h3m11 1a3 3 0 1 1-3-3h3',
+  video: 'M3 5h13v14H3zM16 10l6-3v10l-6-3',
+  image: 'M3 4h18v16H3zM4 17l5-5 4 4 3-3 5 5M16 9a1 1 0 1 0 0 .01',
+  text: 'M5 8V5h14v3m-7-3v14m-4 0h8',
+  grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  timeline: 'M3 6h7v5H3zM14 6h7v5h-7zM3 15h18v3H3zM12 3v18',
+  more: 'M5 12h.2m6.7 0h.2m6.7 0h.2',
+  spark: 'M10 4Q10 14 2 14Q10 14 10 22Q10 14 18 14Q10 14 10 4ZM18 2v7m-3.5-3.5h7',
+  check: 'M4 12l5 5L20 6', clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
+};
+export function Icon({ name, size = 16 }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill={['play','pause'].includes(name) ? 'currentColor' : 'none'}
+    stroke="currentColor" strokeWidth={name === 'more' ? 3.5 : 1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
+}
+export function Button({ icon, title, children, ...props }) {
+  return <button type="button" title={title} aria-label={title} {...props}>{icon && <Icon name={icon} />}{children}</button>;
+}
+export function Thumb({ asset, onInfo }) {
+  const info = e => onInfo?.(asset.id, metadata(e.currentTarget));
+  const props = { draggable: false, src: source(asset.url) };
+  return asset.type === 'video'
+    ? <video {...props} muted playsInline preload="metadata" onLoadedMetadata={info} />
+    : <img {...props} alt={asset.name} onLoad={info} />;
+}
+export function Size({ value, onChange, error }) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  return <input value={text} onChange={e => setText(e.target.value)} onKeyDown={e => {
+    if (e.key === 'Enter') e.currentTarget.blur();
+  }} onBlur={() => {
+    try {
+      const next = resolution(text);
+      setText(next);
+      if (value !== next) onChange(next);
+    } catch (e) { error(e.message); setText(value); }
+  }} />;
+}
+export function Modal({ title, close, children }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    const node = dialog.current;
+    node.showModal();
+    return () => node.close();
+  }, []);
+  return <dialog ref={dialog} onCancel={e => { e.preventDefault(); close(); }}>
+    <div className="bar"><strong>{title}</strong><Button title="关闭" icon="close" onClick={close} /></div>
+    {children}
+  </dialog>;
+}
