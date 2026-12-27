@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { aspects, end, generation, number, qualities, references, resize, timecode, videoModels } from './model.js';
+import { aspects, end, generation, number, qualities, references, resize, timecode, videoDurations, videoModels } from './model.js';
 import { progressOf, queueLabels } from './queueView.js';
 import Prompt from './Prompt.jsx';
 import { Button, Icon, Size, Thumb } from './ui.jsx';
@@ -98,7 +98,10 @@ export function Inspector({ project, selected, tab, setTab, update, error, submi
           <label>LibTV 模型<select value={form.model} onChange={e => changeForm({ model: e.target.value })}>
             {videoModels.map(v => <option key={v}>{v}</option>)}
           </select></label>
-          <div className="fields">{[['aspect','比例',aspects], ['quality','清晰度',qualities], ['duration','生成秒数',['5','10']],
+          <label>参考模式<select value={form.mode || ''} onChange={e => changeForm({ mode: e.target.value })}>
+            <option value="">自动</option><option value="frames2video">首尾帧（按引用顺序）</option>
+          </select></label>
+          <div className="fields">{[['aspect','比例',aspects], ['quality','清晰度',qualities], ['duration','生成秒数',videoDurations],
             ['enableSound','生成原声',['off','on']]].map(([key,label,choices]) =>
             <label key={key}>{label}<select value={form[key]} onChange={e => changeForm({ [key]: e.target.value })}>
               {key !== 'enableSound' && <option value="">自动</option>}

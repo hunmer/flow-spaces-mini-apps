@@ -34,6 +34,7 @@ export function batchPlan(project, selected, { action, mode, model, resolution, 
       row.form = { prompt, mode, model, resolution, ratio: aspectFor(clip), assetIds: refs };
     }
     if (action !== 'image') {
+      if (row.form && clip.videoPrompt.mode === 'frames2video') throw Error(name + ' 已使用首尾帧，请选择「仅生成视频」');
       if (!clip.videoPrompt.prompt.trim()) throw Error(name + ' 缺少视频提示词');
       try { generation(clip, project.assets); }
       catch (e) { throw Error(name + ' · ' + e.message); }

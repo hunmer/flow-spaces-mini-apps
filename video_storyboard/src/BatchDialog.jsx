@@ -7,7 +7,8 @@ import { Button, Modal, Thumb } from './ui.jsx';
 export default function BatchDialog({ project, selection, jobs, ready, submit, close }) {
   const { clips, assets } = project;
   const [batchId] = useState(uid);
-  const [action, setAction] = useState('both');
+  const [action, setAction] = useState(() => clips.some(c =>
+    (!selection.length || selection.includes(c.id)) && c.videoPrompt.mode === 'frames2video') ? 'video' : 'both');
   const [mode, setMode] = useState('text_to_image');
   const [models, setModels] = useState([]);
   const [choice, setChoice] = useState('');

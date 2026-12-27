@@ -391,3 +391,54 @@ test('实时节点进度可恢复，全部重试只补失败的步骤，执行�
   assert.deepEqual(calls[4].input.images, ['old.png', 'https://example.org/0.png']);
   assert.deepEqual(rows().map(r => [r.status, r.progress]), [['completed', 100], ['completed', 100], ['cancelled', 0]]);
 });
+
+test('空白启动，导入后优先恢复本地编辑，缓存损坏或写满时使用宿主副本', async t => {
+  const { storageKey, loadProject, cacheProject, blank } = await import('../video_storyboard/src/storage.js');
+  const saved = new Map();
+  const prev = globalThis.window;
+  globalThis.window = { localStorage: {
+    getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key),
+  } };
+  t.after(() => { if (prev === undefined) delete globalThis.window; else globalThis.window = prev; });
+  let backup = null;
+  const api = { dataFileUrl: () => '/api/mini-apps/a/data/file?token=temporary', readConfigJson: async () => backup };
+  const key = storageKey(api);
+  assert.ok(!key.includes('temporary'));
+  assert.equal((await loadProject(api, key)).clips.length, 0);
+  const project = { ...normalize(sample), boardId: 'test' };
+  assert.equal(cacheProject(key, project), true);
+  assert.deepEqual(await loadProject(api, key), project);
+  backup = { ...blank, title: '服务端副本' };
+  assert.equal((await loadProject(api, key + '-other')).title, backup.title);
+  saved.set(key, 'bad');
+  assert.equal((await loadProject(api, key)).title, backup.title);
+  saved.set(key, JSON.stringify(project));
+  window.localStorage.setItem = () => { throw Error('quota'); };
+  assert.equal(cacheProject(key, project), false);
+  assert.equal((await loadProject(api, key)).title, backup.title);
+});
+
+test('首尾帧分镜保留模型、日文字幕、原声、精确秒数和两张图片的顺序', async () => {
+  const { batchPlan } = await import('../video_storyboard/src/batch.js');
+  const project = normalize({ resolution: '854x480',
+    assets: ['end','start'].map(id => ({ id, url: 'data:image/webp;base64,AA==', imagePrompt: id })),
+    clips: [6,7,6,8,7,9,7].map((duration, i) => ({
+      id: 'C0' + (i+1), duration, subtitle: i ? '' : '……兄さん。',
+      videoPrompt: { model: 'kling-v4-5', mode: 'frames2video', prompt: '硬切', duration,
+        aspect: '16:9', quality: '480', enableSound: 'on', assetIds: ['start','end'] },
+    })),
+  });
+  assert.equal(end(project.clips.at(-1)), 50);
+  assert.deepEqual(normalize(JSON.parse(JSON.stringify(project))), project);
+  const rows = batchPlan(project, project.clips.map(c => c.id), { action: 'video' });
+  for (const { clip } of rows) {
+    const { input, refs } = generation(clip, project.assets);
+    assert.equal(input.mode, 'frames2video');
+    assert.equal(input.model, 'kling-v4-5');
+    assert.equal(input.duration, String(clip.duration));
+    assert.equal(input.enableSound, 'on');
+    assert.deepEqual(refs.map(r => r.id), ['start','end']);
+  }
+  project.clips[0].videoPrompt.assetIds.pop();
+  assert.throws(() => generation(project.clips[0], project.assets), /两张图片/);
+});

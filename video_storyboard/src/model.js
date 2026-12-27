@@ -27,8 +27,9 @@ function unique(items, label) {
   return items;
 }
 
-export const videoModels = ['star-video2.5', 'star-video2.5-draft', 'star-video2.5-flash', 'star-video2', 'star-video2-fast', 'star-video2-mini', 'kling-v4', 'kling-v4-flash', 'kling-v3-omni', 'kling-video-o3', 'magi-2', 'MiniMax-Hailuo-H3', 'MiniMax-Hailuo-H3-Max', 'minimax-h3-hs', 'wanx3.0', 'wanx3.0-prime', 'vidu-q4'];
+export const videoModels = ['star-video2.5', 'star-video2.5-draft', 'star-video2.5-flash', 'star-video2', 'star-video2-fast', 'star-video2-mini', 'kling-v4-5', 'kling-v4', 'kling-v4-flash', 'kling-v3-omni', 'kling-video-o3', 'magi-2', 'MiniMax-Hailuo-H3', 'MiniMax-Hailuo-H3-Max', 'minimax-h3-hs', 'wanx3.0', 'wanx3.0-prime', 'vidu-q4'];
 export const aspects = ['16:9', '9:16', '1:1', '4:3', '3:4'];
+export const videoDurations = ['5', '6', '7', '8', '9', '10'];
 export const qualities = ['480', '720', '1080', '512', '768'];
 
 export function videoForm(value = {}) {
@@ -41,7 +42,8 @@ export function videoForm(value = {}) {
   return {
     prompt: String(form.prompt ?? form.text ?? ''), assetIds: form.assetIds ?? form.references ?? form.assets ?? [],
     model: option('model', videoModels, 'star-video2.5'), enableSound: [true, 'on'].includes(form.enableSound) ? 'on' : 'off',
-    aspect: option('aspect', aspects), quality: option('quality', qualities), duration: option('duration', ['5', '10']),
+    aspect: option('aspect', aspects), quality: option('quality', qualities), duration: option('duration', videoDurations),
+    ...(form.mode === 'frames2video' ? { mode: 'frames2video' } : {}),
   };
 }
 
@@ -55,6 +57,7 @@ export function normalize(raw) {
     const video = /^(video|视频)/i.test(a.type ?? a.类型) || /\.(mp4|webm|mov|m4v)(\?|#|$)|^data:video/i.test(url);
     return { id, url, type: video ? 'video' : 'image', name: String(a.name ?? a.名称 ?? '素材 ' + number(i)),
       resolution: a.resolution || a.分辨率 ? resolution(a.resolution ?? a.分辨率) : '',
+      ...(typeof a.imagePrompt === 'string' ? { imagePrompt: a.imagePrompt } : {}),
       duration: Number(a.duration ?? a.时长) || 0, generated: !!a.generated };
   }), '素材');
   const list = raw.clips ?? raw.segments ?? raw.片段列表;
@@ -156,6 +159,9 @@ export function references(clip, assets) {
 export function generation(clip, assets) {
   const refs = references(clip, assets);
   const form = clip.videoPrompt ?? videoForm(clip.prompt);
+  if (form.mode === 'frames2video' && (refs.length !== 2 || refs.some(a => a.type !== 'image'))) {
+    throw Error('首尾帧模式需要按顺序选择两张图片');
+  }
   const prompt = form.prompt.replace(/@\[([^\]]+)\]/g, (_, id) => {
     const index = refs.findIndex(a => a.id === id);
     if (index < 0) throw Error('提示词中有无效引用');
@@ -168,7 +174,7 @@ export function generation(clip, assets) {
   });
   if (!aspect) throw Error('生成支持 16:9、9:16、1:1、4:3 和 3:4，请调整片段分辨率');
   return { refs, input: { prompt, aspect, model: form.model, plugin: 'libtv', enableSound: form.enableSound,
-    mode: refs.length ? 'mixed2video' : 'text2video', duration: form.duration || (clip.duration <= 5 ? '5' : '10'),
+    mode: form.mode || (refs.length ? 'mixed2video' : 'text2video'), duration: form.duration || (clip.duration <= 5 ? '5' : '10'),
     quality: form.quality || String([480, 720, 1080].find(n => n >= Math.min(w, h)) || 1080) } };
 }
 

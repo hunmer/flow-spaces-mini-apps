@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，批量生成参考图和视频，查看进度、调整排队顺序、批量重试失败片段，在三轨时间线上拖动镜头排序并导出成片。",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -13,24 +13,24 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "d1769e67458715ad1caf2dd8bbb0c5df",
-  "updatedAt": "2026-12-27T10:42:15.279Z",
+  "md5": "de683b301ccd8f6cdbda1b091482e092",
+  "updatedAt": "2026-12-27T16:48:54.013Z",
   "files": [
     {
       "path": "README.md",
-      "md5": "2d8c71592163e473942df6820b61b74e"
+      "md5": "3d23930fe505fe7107fce2215faadad4"
     },
     {
       "path": "dist/index.cjs",
-      "md5": "2cdc360ab6fe8a121426b6d21d946e05"
+      "md5": "93d9cb58a06b1486f5c883f8823091de"
     },
     {
       "path": "manifest.json",
-      "md5": "691314828c9630af7a71bad940152e3d"
+      "md5": "7f99a00325218fee39ab88565533144e"
     },
     {
       "path": "src/BatchDialog.jsx",
-      "md5": "bf7bf7c68eb7d77d99dd37d9fe1effd2"
+      "md5": "a6e8b555d34ccff2a639dce276ccbdcf"
     },
     {
       "path": "src/ImageDialog.jsx",
@@ -38,7 +38,7 @@
     },
     {
       "path": "src/Panels.jsx",
-      "md5": "8bdf05fa508622325f63983a57a132b6"
+      "md5": "37c67b2baeb05ff55b5b56f98e6fc611"
     },
     {
       "path": "src/Prompt.jsx",
@@ -58,7 +58,7 @@
     },
     {
       "path": "src/batch.js",
-      "md5": "5e9d846054f8a3b9ba15eb27e6076a60"
+      "md5": "68c8a96f42b70782d1ebca41d63333cd"
     },
     {
       "path": "src/history.js",
@@ -70,7 +70,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "9d1429597cb46b91425888698e10ac60"
+      "md5": "54e76ca7661d8b6034bdd4ee6e6859a5"
     },
     {
       "path": "src/media.js",
@@ -78,7 +78,7 @@
     },
     {
       "path": "src/model.js",
-      "md5": "ccb65aaaafdf17543daa4de1f824d098"
+      "md5": "709f252adb73311f1da82c80e10aecd5"
     },
     {
       "path": "src/queueView.js",
@@ -91,6 +91,10 @@
     {
       "path": "src/services/queue.js",
       "md5": "e829e0f3b785884288fad631ffffbfd7"
+    },
+    {
+      "path": "src/storage.js",
+      "md5": "079e59b2b2ea4aac76d338baed4f9c8d"
     },
     {
       "path": "src/styles.js",
