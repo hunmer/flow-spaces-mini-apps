@@ -348,7 +348,7 @@ function Studio({ initial, layout, store, switchTo }) {
           }} /></div>
         </div>
       </div>
-      <Timeline {...{ project, update, time, seek, select, pause, replace, selection }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
+      <Timeline {...{ project, update, time, seek, select, pause, replace, selection, records, preparing }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
       <Inspector {...{ project, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}

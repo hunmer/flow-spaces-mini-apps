@@ -91,7 +91,7 @@ export default `
 .vs-app .track.audio button:first-child {flex:1;min-width:0;overflow:hidden}
 .vs-app .shot {position:absolute;height:100%;padding-right:2px}
 .vs-app .shot-insert {position:absolute;top:0;bottom:0;width:3px;z-index:4;background:var(--accent);box-shadow:0 0 6px #101311;pointer-events:none}
-.vs-app .shot-body {cursor:grab;position:relative;height:100%;width:100%;background:#26303e;overflow:hidden;padding:0}
+.vs-app .shot-body {container:shot / size;cursor:grab;position:relative;height:100%;width:100%;background:#26303e;overflow:hidden;padding:0}
 .vs-app .shot.chosen .shot-body {outline:2px solid var(--accent);outline-offset:-2px}
 .vs-app .cover[draggable] {cursor:grab}
 .vs-app .shot.dropping .shot-body {outline:3px dashed var(--accent);outline-offset:-4px;filter:brightness(1.35)}
@@ -99,9 +99,39 @@ export default `
 .vs-app .tracknames>div {gap:4px}
 .vs-app .tracknames button {padding:4px 6px}
 .vs-app .shot-body::before {content:'';position:absolute;inset:0;background:linear-gradient(#0007,transparent 55%,#0009)}
-.vs-app .shot-body b,.vs-app .shot-body span {position:absolute;left:9px;font-size:11px}
+.vs-app .shot-body b,.vs-app .shot-duration {position:absolute;left:9px;font-size:11px}
 .vs-app .shot-body b {top:5px}
-.vs-app .shot-body span {bottom:4px}
+.vs-app .shot-duration {bottom:5px}
+.vs-app .shot-status {position:absolute;bottom:4px;right:8px;display:flex;align-items:center;gap:3px;font-size:10px;padding:2px 5px;line-height:14px;background:#101114da;color:#d7d9e0;border-radius:5px;pointer-events:none}
+.vs-app [data-status=completed] .shot-status {color:var(--accent)}
+.vs-app [data-status=queued] .shot-status {color:#abdaff}
+.vs-app :is([data-status=paused],[data-status=pausing]) .shot-status {color:#ffda91}
+.vs-app [data-status=failed] .shot-status {color:#ffaba0}
+.vs-app .shot-body[aria-busy=true]::before {background:#080a0ec2}
+.vs-app .shot-body[aria-busy=true] .shot-status {inset:0;justify-content:center;color:var(--accent);font-size:11px;gap:5px;background:none;padding:0}
+.vs-app .shot-loader {width:16px;height:16px;border-radius:50%;border:2px solid #c0f47745;border-top-color:currentColor;border-right-color:currentColor;animation:vs-shot-spin .8s linear infinite}
+@keyframes vs-shot-spin {to {transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce) {.vs-app .shot-loader {animation:none}}
+@container shot (max-width:102px) {
+  .vs-app .shot-percent {display:none}
+}
+@container shot (min-width:72px) and (max-width:95px) {
+  .vs-app .shot-status svg {display:none}
+  .vs-app .shot-duration {left:5px}
+  .vs-app .shot-status {padding-inline:4px;right:6px}
+}
+@container shot (max-width:71px) {
+  .vs-app .shot-label {display:none}
+}
+@container shot (max-height:56px) {
+  .vs-app .shot-body[aria-busy=true] :is(.shot-label,.shot-percent) {display:none}
+}
+@container shot (max-width:58px) {
+  .vs-app .shot-duration {display:none}
+  .vs-app .shot-status {right:50%;transform:translateX(50%)}
+  .vs-app .shot-body[aria-busy=true] .shot-status {transform:none}
+  .vs-app .shot-body b {left:4px}
+}
 .vs-app .actions {position:absolute;right:7px;top:5px;background:#0c101599;padding:2px;z-index:1}
 .vs-app .actions:hover {background:#121418}
 .vs-app .handle {position:absolute;right:-5px;top:calc(50% - 12px);background:#52575f;padding:0;width:12px;height:25px;cursor:ew-resize;touch-action:none;z-index:2;border:1px solid #151515;border-radius:4px}

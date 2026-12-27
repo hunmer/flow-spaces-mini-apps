@@ -1,9 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
 import { boundary, end, insert, number, remove, reorderClips, timecode } from './model.js';
 import { Button, Icon, Thumb } from './ui.jsx';
+import { progressOf, timelineJobs } from './queueView.js';
 
-export default function Timeline({ project, update, selected, selection, batch, select, time, seek, music, pause, replace }) {
+const badges = {
+  idle: ['image', '待生成'], ready: ['video', '已就绪'], preparing: ['clock', '提交中'],
+  queued: ['clock', '排队中'], running: [null, '生成中'], pausing: ['pause', '暂停中'],
+  paused: ['pause', '已暂停'], failed: ['warning', '失败'], cancelled: ['close', '已取消'],
+  completed: ['check', '已完成'],
+};
+
+function shotStatus(job, asset) {
+  const status = job?.status || (asset?.type === 'video' ? 'ready' : 'idle');
+  const image = job?.kind === 'image';
+  const [icon, text] = badges[status];
+  const label = image && status === 'running' ? '出图中' : image && status === 'completed' ? '已出图' : text;
+  const percent = status === 'running' && job.progress?.total ? progressOf([job]) + '%' : '';
+  const title = [job && (image ? '参考图' : '视频'), label, percent, job?.error].filter(Boolean).join(' · ');
+  return { status, icon, label, percent, title };
+}
+
+export default function Timeline({ project, update, selected, selection, batch, select, time, seek, music, pause, replace, records, preparing }) {
   const { assets, clips, tracks } = project;
+  const jobs = timelineJobs(records, preparing);
   const [ratio, setRatio] = useState(null);
   const [target, setTarget] = useState(null);
   const [slot, setSlot] = useState(null);
@@ -108,6 +127,7 @@ export default function Timeline({ project, update, selected, selection, batch, 
               select(next.find(c => c.id === id));
             }}>{clips.map((c, i) => {
             const asset = assets.find(a => a.id === c.sourceId);
+            const { status, icon, label, percent, title } = shotStatus(jobs.get(c.id), asset);
             const next = clips[i + 1];
             const paired = next && ratio === c.id;
             const adjusting = paired ? null : next && selected === next.id ? next.id : c.id;
@@ -124,15 +144,21 @@ export default function Timeline({ project, update, selected, selection, batch, 
                 const picked = assets.find(a => a.id === e.dataTransfer.getData(assetType));
                 if (picked) { setRatio(null); replace(c, picked); select(c); }
               }}>
-              <button className="shot-body" draggable onDragStart={e => {
+              <button className="shot-body" data-status={status} aria-busy={status === 'running'}
+                aria-label={'片段 ' + number(i) + '，' + c.duration + ' 秒，' + title} draggable onDragStart={e => {
                 pause();
                 setMenu(null);
                 e.dataTransfer.effectAllowed = 'move';
                 e.dataTransfer.setData(clipType, c.id);
-              }} onDragEnd={() => setSlot(null)} title={'片段 ' + number(i)} aria-pressed={selection.includes(c.id)}
+              }} onDragEnd={() => setSlot(null)} title={'片段 ' + number(i) + ' · ' + title} aria-pressed={selection.includes(c.id)}
                 onClick={e => select(selected === c.id && selection.length === 1 && !e.shiftKey ? null : c, e)}>
                 {asset && <Thumb asset={asset} />}
-                <b>{number(i)}</b><span>{c.duration}s</span>
+                <b>{number(i)}</b><span className="shot-duration">{c.duration}s</span>
+                <span className="shot-status" aria-hidden="true">
+                  {icon ? <Icon name={icon} size={12}/> : <i className="shot-loader" />}
+                  <span className="shot-label">{label}</span>
+                  {percent && <span className="shot-percent">{percent}</span>}
+                </span>
               </button>
               <Button icon="more" className="actions" title={'片段 ' + number(i) + ' 菜单'} onClick={e => {
                 const rect = e.currentTarget.getBoundingClientRect();

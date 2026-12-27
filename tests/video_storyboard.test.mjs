@@ -1,7 +1,7 @@
 import service from '../video_storyboard/src/services/queue.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { queueRows } from '../video_storyboard/src/queueView.js';
+import { queueRows, timelineJobs } from '../video_storyboard/src/queueView.js';
 import { normalize, generation, mergeGenerated, end, insert, remove, reorderClips, boundary } from '../video_storyboard/src/model.js';
 import { sample } from '../video_storyboard/src/sample.js';
 
@@ -473,4 +473,38 @@ test('首尾帧分镜保留模型、日文字幕、原声、精确秒数和两�
   }
   project.clips[0].videoPrompt.assetIds.pop();
   assert.throws(() => generation(project.clips[0], project.assets), /两张图片/);
+});
+
+test('时间线按片段显示正在执行的步骤，旧结果和等待中的视频不会盖住出图状态', async () => {
+  const { ctx, calls, read, finish, control } = harness();
+  const old = { clip: 'a', id: 'old', status: 'completed', kind: 'video' };
+  const status = clip => timelineJobs([old, ...read().jobs]).get(clip);
+  service.enqueueBatch({ boardId: 'board', batchId: 'b', items: ['a', 'b'].map(batchItem) }, ctx);
+  assert.equal(status('a').kind, 'image');
+  assert.equal(status('a').status, 'running');
+  assert.equal(status('b').status, 'queued');
+  await finish(calls[0].id, { error: '出图失败' });
+  assert.equal(status('a').status, 'failed');
+  control('cancel', 'b-1-image');
+  assert.equal(status('b').status, 'cancelled');
+  control('retry', 'b-0-image');
+  await finish('b-0-image', endStep(['https://example.org/a.png']));
+  assert.equal(status('a').kind, 'video');
+  assert.equal(status('a').status, 'running');
+  control('pause', 'b-0-video');
+  assert.equal(status('a').status, 'pausing');
+  calls.at(-1).paused();
+  assert.equal(status('a').status, 'paused');
+  control('resume', 'b-0-video');
+  await finish('b-0-video', endStep(url));
+  assert.equal(status('a').status, 'completed');
+  assert.equal(status('a').id, 'b-0-video');
+});
+
+test('时间线只显示关联片段的任务，入队后不再显示提交中', () => {
+  const pending = { clip: 'a', id: 'job', status: 'preparing' };
+  const image = { kind: 'image', status: 'running' };
+  assert.equal(timelineJobs([image], [pending]).size, 1);
+  assert.equal(timelineJobs([], [pending]).get('a').status, 'preparing');
+  assert.equal(timelineJobs([{ ...pending, status: 'completed' }], [pending]).get('a').status, 'completed');
 });

@@ -30,3 +30,19 @@ export function queueRows(records) {
   const order = ['running', 'queued', 'paused', 'failed', 'completed', 'cancelled'];
   return rows.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
 }
+
+// 同一片段可以同时有出图、等待中的视频和历史结果。优先显示正在执行的步骤。
+export function timelineJobs(records, preparing = []) {
+  const byClip = new Map();
+  const priority = { running: 4, pausing: 4, preparing: 3, queued: 2, paused: 1 };
+  function consider(job) {
+    if (!job.clip || job.status === 'skipped') return;
+    const prev = byClip.get(job.clip);
+    if ((priority[prev?.status] || 0) <= (priority[job.status] || 0)) byClip.set(job.clip, job);
+  }
+  records.forEach(consider);
+  for (const job of preparing) {
+    if (!records.some(row => row.id === job.id)) consider(job);
+  }
+  return byClip;
+}

@@ -24,7 +24,7 @@ const paths = {
   timeline: 'M3 6h7v5H3zM14 6h7v5h-7zM3 15h18v3H3zM12 3v18',
   more: 'M5 12h.2m6.7 0h.2m6.7 0h.2',
   spark: 'M10 4Q10 14 2 14Q10 14 10 22Q10 14 18 14Q10 14 10 4ZM18 2v7m-3.5-3.5h7',
-  check: 'M4 12l5 5L20 6', clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
+  warning: 'M12 3 2 21h20ZM12 9v5m0 3v.3', check: 'M4 12l5 5L20 6', clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
 };
 export function Icon({ name, size = 16 }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill={['play','pause'].includes(name) ? 'currentColor' : 'none'}
