@@ -33,7 +33,7 @@ export default `
 .vs-app .filters button {flex:1;color:var(--muted);font-size:12px}
 .vs-app button.active {background:#313338;color:#fff}
 .vs-app .library-body {flex:1;overflow:auto;padding:1px 14px}
-.vs-app .job {color:var(--accent);font-size:12px;margin-bottom:12px}
+.vs-app .job {overflow-wrap:anywhere;color:var(--accent);font-size:12px;margin-bottom:12px}
 .vs-app .asset-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 10px}
 .vs-app .asset {min-width:0}
 .vs-app .asset .cover {position:relative;padding:0;width:100%;aspect-ratio:1.46;overflow:hidden;display:block;background:#101114;border-radius:8px;margin-bottom:7px}

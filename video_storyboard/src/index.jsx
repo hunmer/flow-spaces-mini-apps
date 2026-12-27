@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { end, normalize, number, timecode, uid } from './model.js';
-import { download, exportMovie, generate, preview, upload } from './media.js';
+import { end, mergeVideos, normalize, number, timecode, uid } from './model.js';
+import { download, exportMovie, prepareVideo, preview, upload } from './media.js';
 import { sample, source } from './sample.js';
 import { Button, Icon, Modal } from './ui.jsx';
 import { Inspector, Library } from './Panels.jsx';
@@ -16,7 +16,7 @@ export default function App() {
     async function load() {
       try {
         const saved = await window.AgentSpaces?.readConfigJson(config);
-        if (live) setInitial(normalize(saved || sample));
+        if (live) setInitial({ ...normalize(saved || sample), boardId: saved?.boardId || 'original' });
       } catch (e) { if (live) setFailure(e.message); }
     }
     load();
@@ -33,11 +33,16 @@ function Studio({ initial }) {
   const [tab, setTab] = useState(initial.clips.length ? 1 : 0);
   const [time, setTime] = useState(initial.clips[0]?.start || 0);
   const [playing, setPlaying] = useState(false);
-  const [jobs, setJobs] = useState([]);
+  const [queue, setQueue] = useState({ revision: -1, jobs: [] });
+  const [preparing, setPreparing] = useState([]);
+  const records = queue.jobs.filter(job => job.boardId === project.boardId);
+  const failures = records.filter(job => job.status === 'failed');
+  const jobs = [...records.filter(job => ['running', 'queued'].includes(job.status)),
+    ...preparing.filter(job => !records.some(j => j.id === job.id))];
   const [message, error] = useState('');
   const [modal, setModal] = useState(null);
   const [uploading, setUploading] = useState(false);
-  const saveQueue = useRef(Promise.resolve()), tasks = useRef(Promise.resolve());
+  const saveQueue = useRef(Promise.resolve());
   const input = useRef(null), audio = useRef(null), screen = useRef(null);
   const cache = useRef({ ticket: 0 });
   const { assets, clips } = project;
@@ -55,7 +60,7 @@ function Studio({ initial }) {
   }
   function open(value) { pause(); setModal(value); }
   function importProject(raw) {
-    const next = normalize(raw);
+    const next = { ...normalize(raw), boardId: uid() };
     setProject(next);
     select(next.clips[0]);
     if (!next.clips.length) { setTab(0); seek(0); }
@@ -63,12 +68,41 @@ function Studio({ initial }) {
     error('');
   }
 
+  function receive(snapshot) {
+    if (snapshot) setQueue(prev => snapshot.revision > prev.revision ? snapshot : prev);
+  }
+  async function refreshQueue() {
+    try { receive(await window.AgentSpaces.invokeService('videoQueue')); }
+    catch (e) { error('读取后台队列失败 · ' + e.message); }
+  }
+  useEffect(() => {
+    const off = window.AgentSpaces?.onConfigChanged?.((path, snapshot) => {
+      if (path === 'generation-queue.json') receive(snapshot);
+    });
+    refreshQueue();
+    window.addEventListener('focus', refreshQueue);
+    return () => { off?.(); window.removeEventListener('focus', refreshQueue); };
+  }, []);
+  useEffect(() => {
+    if (!jobs.length) return;
+    const timer = setInterval(refreshQueue, 5000);
+    return () => clearInterval(timer);
+  }, [jobs.length]);
+  useEffect(() => {
+    setProject(p => mergeVideos(p, queue.jobs));
+  }, [queue]);
+
+  function persist(snapshot) {
+    const write = saveQueue.current.then(() => window.AgentSpaces.writeConfigJson(config, snapshot));
+    saveQueue.current = write.catch(() => {});
+    return write;
+  }
   useEffect(() => {
     if (project === initial || !window.AgentSpaces) return;
     setSaved('保存中');
     let active = true;
     const timer = setTimeout(() => {
-      saveQueue.current = saveQueue.current.then(() => window.AgentSpaces.writeConfigJson(config, project))
+      persist(project)
         .then(() => { if (active) setSaved('已保存'); })
         .catch(e => { if (active) { setSaved('保存失败'); error(e.message); } });
     }, 350);
@@ -132,18 +166,24 @@ function Studio({ initial }) {
       return { ...p, assets: p.assets.map(a => a.id === id ? { ...a, ...info } : a) };
     });
   }
-  function submit(clip, i) {
-    const job = { id: uid(), clip: clip.id, name: '片段 ' + number(i), refs: clip.assetIds };
-    setJobs(prev => [...prev, job]);
-    tasks.current = tasks.current.then(async () => {
-      try {
-        const video = await generate(clip, assets);
-        video.name = job.name + ' · ' + new Date().toTimeString().slice(0, 8);
-        setProject(p => ({ ...p, assets: [video, ...p.assets],
-          clips: p.clips.map(c => c.id === clip.id && c.sourceId === clip.sourceId ? { ...c, sourceId: video.id } : c) }));
-      } catch (e) { error(job.name + ' · ' + e.message); }
-      finally { setJobs(prev => prev.filter(j => j.id !== job.id)); }
-    });
+  async function submit(clip, i) {
+    const job = { id: uid(), boardId: project.boardId, clip: clip.id, sourceId: clip.sourceId,
+      name: '片段 ' + number(i), refs: clip.assetIds, status: 'preparing' };
+    setPreparing(prev => [...prev, job]);
+    try {
+      // 入队前写入当前分镜并上传本地素材。服务端确认后不再依赖页面。
+      const [input] = await Promise.all([prepareVideo(clip, assets), persist(project)]);
+      receive(await window.AgentSpaces.invokeService('enqueueVideo', { ...job, input }));
+    } catch (e) {
+      error(job.name + ' · ' + e.message);
+      refreshQueue();
+    } finally {
+      setPreparing(prev => prev.filter(j => j.id !== job.id));
+    }
+  }
+  async function dismiss(id) {
+    try { receive(await window.AgentSpaces.invokeService('dismissVideoError', { id })); }
+    catch (e) { error(e.message); }
   }
   const json = () => download(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), project.title + '.json');
   return <div className="vs-app">
@@ -156,11 +196,11 @@ function Studio({ initial }) {
       <small>{uploading ? '正在上传…' : saved}</small>
       <div className="spacer" />
       <Button title="下载项目 JSON" icon="download" onClick={json} />
-      <Button className="secondary" disabled={!!jobs.length || uploading} icon="import" onClick={() => open('import')}>导入 JSON</Button>
+      <Button className="secondary" disabled={!!jobs.length || uploading || queue.revision < 0} icon="import" onClick={() => open('import')}>导入 JSON</Button>
       <Button className="primary" disabled={!clips.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
     <main>
-      <Library {...{ project, selected, jobs, onInfo, select }} upload={() => addFiles(false)}
+      <Library {...{ project, selected, jobs, failures, dismiss, onInfo, select }} upload={() => addFiles(false)}
         useAsset={a => selected ? update({ clips: clips.map(c => c === selected ? { ...c, sourceId: a.id } : c) }) : open(a)} />
       <section className="middle">
         <div className="viewer">
@@ -182,7 +222,7 @@ function Studio({ initial }) {
         </div>
         <Timeline {...{ project, update, time, seek, select, pause }} selected={selectedId} music={() => addFiles(true)} />
       </section>
-      <Inspector {...{ project, selected, tab, setTab, update, error, submit, select }} busy={jobs.some(j => j.clip === selectedId)} />
+      <Inspector {...{ project, selected, tab, setTab, update, error, submit, select }} busy={queue.revision < 0 || jobs.some(j => j.clip === selectedId)} />
     </main>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}

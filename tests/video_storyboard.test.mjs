@@ -1,6 +1,7 @@
+import service from '../video_storyboard/src/services/queue.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalize, generation, resultUrl, end, insert, remove, boundary } from '../video_storyboard/src/model.js';
+import { normalize, generation, mergeVideos, end, insert, remove, boundary } from '../video_storyboard/src/model.js';
 import { sample } from '../video_storyboard/src/sample.js';
 
 test('项目支持中文字段、时间空档和 JSON 往返', () => {
@@ -50,11 +51,65 @@ test('Mixed 序号跟随 LibTV 的实际素材顺序，重复引用保持相同�
   assert.equal(input.mode, 'mixed2video');
 });
 
-test('提取工作流结束节点视频或 LibTV 的 urls，透传工作流错误', () => {
-  const url = 'https://example.org/out.mp4';
-  for (const result of [url, [url], JSON.stringify([url])]) {
-    assert.equal(resultUrl({ steps: [{ nodeId: 'node_1782272191524_rvv1lk', output: { result } }] }), url);
+function harness() {
+  let state;
+  const running = new Map();
+  const calls = [];
+  const ctx = {
+    readConfig: () => structuredClone(state),
+    writeConfig: (_, next) => { state = structuredClone(next); },
+    listRunningTasks: () => [...running.keys()].map(taskId => ({ taskId })),
+    runWorkflow: (id, workflow, input) => {
+      calls.push({ id, workflow, input });
+      return new Promise(resolve => running.set(id, resolve)).finally(() => running.delete(id));
+    },
+  };
+  const enqueue = (id, clip = id) => service.enqueueVideo({
+    id, boardId: 'board', clip, sourceId: 'coast0', name: '片段 01', refs: [],
+    input: { duration: '5', prompt: 'test' },
+  }, ctx);
+  async function finish(id, step) {
+    running.get(id)({ steps: [step] });
+    await new Promise(resolve => setImmediate(resolve));
   }
-  assert.equal(resultUrl({ steps: [{ nodeId: 'node_1794936170449_a961b1', output: { urls: [url] } }] }), url);
-  assert.throws(() => resultUrl({ steps: [{ output: { error: '错误的提供商' } }] }), /错误的提供商/);
+  return { ctx, calls, enqueue, finish, read: ctx.readConfig, restart: () => running.clear() };
+}
+
+const url = 'https://example.org/out.mp4';
+const endStep = result => ({ nodeId: 'node_1782272191524_rvv1lk', output: { result } });
+test('页面退出后队列仍串行推进，重开恢复历史，重复提交不再次调用', async () => {
+  const { ctx, calls, enqueue, finish, read } = harness();
+  enqueue('a', 'shot0');
+  enqueue('b', 'shot1');
+  enqueue('b', 'shot1');
+  assert.throws(() => enqueue('c', 'shot1'), /已在生成队列/);
+  assert.deepEqual(service.videoQueue(null, ctx).jobs.map(j => j.status), ['running','queued']);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].workflow, '5130958f-a78e-4c36-8f03-1f2f733b87d7');
+  await finish('a', endStep([url]));
+  assert.deepEqual(read().jobs.map(j => j.status), ['completed','running']);
+  await finish('b', { nodeId: 'node_1794936170449_a961b1', output: { urls: [url] } });
+  const { jobs } = service.videoQueue(null, ctx);
+  assert.equal(calls.length, 2);
+  assert.ok(jobs.every(j => j.video.url === url && !j.input));
+  const project = { ...normalize(sample), boardId: 'board' };
+  const merged = mergeVideos(project, jobs);
+  assert.equal(merged.assets.length, 6);
+  assert.equal(merged.clips[0].sourceId, 'video-a');
+  assert.equal(merged.clips[1].sourceId, 'coast1');
+  assert.equal(mergeVideos(merged, jobs), merged);
+  assert.equal(mergeVideos({ ...project, boardId: 'other' }, jobs).assets.length, 4);
+});
+
+test('失败不会阻塞后续任务，服务器重启后不重发在途付费请求', async () => {
+  const { ctx, calls, enqueue, finish, restart, read } = harness();
+  for (const id of ['a','b','c']) enqueue(id);
+  await finish('a', { output: { error: '错误的提供商' } });
+  assert.equal(read().jobs[0].error, '错误的提供商');
+  restart();
+  assert.deepEqual(service.videoQueue(null, ctx).jobs.map(j => j.status), ['failed','failed','running']);
+  assert.deepEqual(calls.map(c => c.id), ['a','b','c']);
+  await finish('c', endStep(JSON.stringify([url])));
+  assert.equal(read().jobs[2].video.url, url);
+  assert.equal(service.dismissVideoError({ id: 'b' }, ctx).jobs.length, 2);
 });

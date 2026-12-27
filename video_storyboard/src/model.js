@@ -1,4 +1,3 @@
-export const workflowId = '5130958f-a78e-4c36-8f03-1f2f733b87d7';
 export const uid = () => crypto.randomUUID?.() ?? Date.now() + '-' + Math.random().toString(36).slice(2);
 export const round = n => Math.round(n * 1000) / 1000;
 export const end = clip => clip ? round(clip.start + clip.duration) : 0;
@@ -136,17 +135,16 @@ export function generation(clip, assets) {
     quality: String([480, 720, 1080].find(n => n >= Math.min(w, h)) || 1080) } };
 }
 
-export function resultUrl(response) {
-  const run = response?.data ?? response?.result ?? response;
-  const steps = run?.steps || [];
-  const last = steps.find(s => s.nodeId === 'node_1782272191524_rvv1lk' && s.status !== 'skipped');
-  const result = last?.output?.result ?? steps.find(s => s.nodeId === 'node_1794936170449_a961b1')?.output?.urls;
-  let video = result?.video ?? result;
-  if (typeof video === 'string' && video.trim().startsWith('[')) {
-    try { video = JSON.parse(video); } catch { video = null; }
+// 队列保存生成历史。每个结果只合并一次，保留用户在生成期间手动替换的画面。
+export function mergeVideos(project, jobs) {
+  const ids = new Set(project.assets.map(a => a.id));
+  const additions = [];
+  let clips = project.clips;
+  for (const job of jobs) {
+    if (job.boardId !== project.boardId || job.status !== 'completed' || ids.has(job.video.id)) continue;
+    additions.unshift(job.video);
+    ids.add(job.video.id);
+    clips = clips.map(c => c.id === job.clip && c.sourceId === job.sourceId ? { ...c, sourceId: job.video.id } : c);
   }
-  const url = Array.isArray(video) ? video[0] : video;
-  if (typeof url === 'string' && url) return mediaUrl(url);
-  const error = response?.error || run?.error || steps.find(s => s.error)?.error || steps.find(s => s.output?.error)?.output.error;
-  throw Error(error?.message || error || (run?.timedOut ? '工作流等待超时' : '工作流未返回视频，请检查 LibTV 配置或执行记录'));
+  return additions.length ? { ...project, clips, assets: [...additions, ...project.assets] } : project;
 }

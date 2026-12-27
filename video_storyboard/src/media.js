@@ -1,4 +1,4 @@
-import { end, generation, resultUrl, workflowId, uid } from './model.js';
+import { end, generation, uid } from './model.js';
 import { source } from './sample.js';
 
 export function download(blob, name) {
@@ -75,15 +75,11 @@ async function workflowSource(asset) {
   return saved.path || saved.httpPath;
 }
 
-export async function generate(clip, assets) {
+export async function prepareVideo(clip, assets) {
   const { input, refs } = generation(clip, assets);
   const urls = await Promise.all(refs.map(workflowSource));
   const paths = type => urls.filter((_, i) => refs[i].type === type);
-  const run = await window.AgentSpaces.callPluginTool('@flow-spaces/builtin', 'execute_workflow_sync', {
-    workflow_id: workflowId, max_wait_ms: 3600000,
-    input: { ...input, images: paths('image'), videos: paths('video') },
-  });
-  return { id: uid(), url: resultUrl(run), type: 'video', generated: true, duration: +input.duration };
+  return { ...input, images: paths('image'), videos: paths('video') };
 }
 
 function draw(canvas, media, subtitle) {

@@ -3,7 +3,7 @@ import { end, generation, number, references, resize, timecode } from './model.j
 import Prompt from './Prompt.jsx';
 import { Button, Icon, Size, Thumb } from './ui.jsx';
 
-export function Library({ project, selected, jobs, upload, useAsset, onInfo, select }) {
+export function Library({ project, selected, jobs, failures, dismiss, upload, useAsset, onInfo, select }) {
   const [filter, setFilter] = useState('全部');
   const { assets, clips } = project;
   const shown = assets.filter(a => filter === '全部' || (filter === '生成历史' ? a.generated : jobs.some(j => j.refs.includes(a.id))));
@@ -14,7 +14,13 @@ export function Library({ project, selected, jobs, upload, useAsset, onInfo, sel
     <div className="filters">{['全部', '生成历史', '队列'].map(label => <button key={label} className={filter === label ? 'active' : ''}
       onClick={() => setFilter(label)}>{label}{label === '队列' && ' ' + jobs.length}</button>)}</div>
     <div className="library-body">
-      {filter !== '生成历史' && jobs.map((job, i) => <div className="job" key={job.id}><Icon name="clock"/>{job.name} · {i ? '排队中' : '生成中'}</div>)}
+      {filter !== '生成历史' && jobs.map(job => <div className="job" key={job.id}>
+        <Icon name="clock"/>{job.name} · {{ preparing: '提交中，请勿关闭', queued: '后台排队中', running: '后台生成中' }[job.status]}
+      </div>)}
+      {filter !== '生成历史' && failures.map(job => <div className="job danger" key={job.id}>
+        <span>{job.name} 生成失败 · {job.error}</span>
+        <Button title="关闭失败记录" icon="close" onClick={() => dismiss(job.id)}/>
+      </div>)}
       <div className="asset-grid">{shown.map(a => {
         const queued = jobs.some(j => j.refs.includes(a.id));
         const used = clips.map((c, i) => c.assetIds.includes(a.id) || a.id === c.sourceId ? i : -1).filter(i => i >= 0);
@@ -30,7 +36,7 @@ export function Library({ project, selected, jobs, upload, useAsset, onInfo, sel
             onClick={() => select(clips[i])}>#{number(i)}</button>) : '未引用'}</div>
         </div>;
       })}</div>
-      {!shown.length && !jobs.length && <p className="empty">{filter === '全部' ? '上传图片或视频作为分镜素材' : filter === '队列' ? '暂无生成任务' : '生成的视频将保存在这里'}</p>}
+      {!shown.length && (filter === '生成历史' || (!jobs.length && !failures.length)) && <p className="empty">{filter === '全部' ? '上传图片或视频作为分镜素材' : filter === '队列' ? '暂无生成任务' : '生成的视频将保存在这里'}</p>}
     </div>
     <div className="hint">{selected ? '点击素材替换当前画面 · @ 添加参考' : '选中片段后点击素材替换画面'}</div>
   </aside>;

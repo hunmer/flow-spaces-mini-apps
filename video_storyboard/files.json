@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，引用素材生成视频，在三轨时间线上调整镜头、字幕和配乐并导出成片。",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "tags": [
     "视频生成",
     "分镜",
@@ -12,24 +12,24 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "b936286ff13636c30d33737dc209843e",
-  "updatedAt": "2026-12-27T08:43:45.555Z",
+  "md5": "5584f478f4e729758c828edb41caaa7e",
+  "updatedAt": "2026-12-27T08:51:06.464Z",
   "files": [
     {
       "path": "README.md",
-      "md5": "10874f497e1a8566fa4abdb1f39dcc36"
+      "md5": "d7618f47a0336fda650cf3e58d423cf5"
     },
     {
       "path": "dist/index.cjs",
-      "md5": "e50e8254bf485a8e90dbd83141505a86"
+      "md5": "34720f0654145d695686899b3f5145c4"
     },
     {
       "path": "manifest.json",
-      "md5": "f2431e8f7658e6647125b5e97bbbe73c"
+      "md5": "f4df63f3fa2ff4188131b3a3bcd895c1"
     },
     {
       "path": "src/Panels.jsx",
-      "md5": "52718a59573ab4a8a208b027f99043bb"
+      "md5": "6540d51cb532d59b981e31199849876e"
     },
     {
       "path": "src/Prompt.jsx",
@@ -41,23 +41,27 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "a56b12af02631264d8e9ce6dad09021d"
+      "md5": "ece4de28f4343147567bc5288e142c42"
     },
     {
       "path": "src/media.js",
-      "md5": "16014d39b5e06e2ffc5053a4a31abe09"
+      "md5": "ae46452c4f7630721db8307a506a1420"
     },
     {
       "path": "src/model.js",
-      "md5": "b3acabaf69f03263ea198b4b901bc90e"
+      "md5": "c10451a0578648f6afc5b407630e4ed3"
     },
     {
       "path": "src/sample.js",
       "md5": "e15ca853f5c57762bc93d634c4391157"
     },
     {
+      "path": "src/services/queue.js",
+      "md5": "5e75f89efd944ad7001054fbaf37f1f9"
+    },
+    {
       "path": "src/styles.js",
-      "md5": "ffa77992cc3fc4d097e5b82445510551"
+      "md5": "ba0822efa958176634a9d41942bd462e"
     },
     {
       "path": "src/ui.jsx",
