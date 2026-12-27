@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { aspects, end, generation, number, qualities, references, resize, timecode, videoModels } from './model.js';
+import { queueLabels } from './QueueDialog.jsx';
 import Prompt from './Prompt.jsx';
 import { Button, Icon, Size, Thumb } from './ui.jsx';
 
-export function Library({ project, selected, jobs, failures, dismiss, upload, useAsset, onInfo, select, createImage }) {
+export function Library({ project, selected, jobs, failures, retry, dismiss, upload, useAsset, onInfo, select, createImage }) {
   const [filter, setFilter] = useState('全部');
   const { assets, clips } = project;
   const shown = assets.filter(a => filter === '全部' || (filter === '生成历史' ? a.generated : jobs.some(j => j.refs.includes(a.id))));
@@ -16,11 +17,12 @@ export function Library({ project, selected, jobs, failures, dismiss, upload, us
       onClick={() => setFilter(label)}>{label}{label === '队列' && ' ' + jobs.length}</button>)}</div>
     <div className="library-body">
       {filter !== '生成历史' && jobs.map(job => <div className="job" key={job.id}>
-        <Icon name="clock"/>{job.name} · {job.status === 'queued' && job.dependsOn ? '等待参考图' :
-          { preparing: '提交中，请勿关闭', queued: '后台排队中', running: '后台生成中' }[job.status]}
+        <Icon name="clock"/>{job.name} · {job.status === 'queued' && jobs.some(j => j.id === job.dependsOn) ? '等待参考图' :
+          queueLabels[job.status]}
       </div>)}
       {filter !== '生成历史' && failures.map(job => <div className="job danger" key={job.id}>
         <span>{job.name} 生成失败 · {job.error}</span>
+        {(job.input || job.kind !== 'image') && <Button className="batch-open" onClick={() => retry(job)}>重试</Button>}
         <Button title="关闭失败记录" icon="close" onClick={() => dismiss(job.id)}/>
       </div>)}
       <div className="asset-grid">{shown.map(a => {

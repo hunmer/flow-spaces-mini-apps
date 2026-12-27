@@ -54,13 +54,17 @@ test('Mixed 序号跟随 LibTV 的实际素材顺序，重复引用保持相同�
 function harness() {
   let state;
   const running = new Map();
-  const calls = [];
+  const calls = [], controls = [];
   const ctx = {
     readConfig: () => structuredClone(state),
     writeConfig: (_, next) => { state = structuredClone(next); },
     listRunningTasks: () => [...running.keys()].map(taskId => ({ taskId })),
-    runWorkflow: (id, workflow, input) => {
-      calls.push({ id, workflow, input });
+    controlWorkflow(id, action) {
+      controls.push([id, action]);
+      return running.has(id);
+    },
+    runWorkflow: (id, workflow, input, paused) => {
+      calls.push({ id, workflow, input, paused });
       return new Promise(resolve => running.set(id, resolve)).finally(() => running.delete(id));
     },
   };
@@ -72,7 +76,8 @@ function harness() {
     running.get(id)({ steps: [step] });
     await new Promise(resolve => setImmediate(resolve));
   }
-  return { ctx, calls, enqueue, finish, read: ctx.readConfig, restart: () => running.clear() };
+  const control = (action, ...ids) => service.controlQueue({ action, ids, boardId: 'board' }, ctx);
+  return { ctx, calls, controls, control, enqueue, finish, read: ctx.readConfig, restart: () => running.clear() };
 }
 
 const url = 'https://example.org/out.mp4';
@@ -241,4 +246,80 @@ test('批量生成仅处理选中的分镜，文生图使用独立提示词，�
   assert.equal(items[1].video.input.quality, '720');
   assert.throws(() => batchPlan(project, [b.id], { action: 'video' }), /片段 02 缺少视频提示词/);
   assert.throws(() => batchPlan(project, [a.id], { ...params, mode:'image_to_image' }), /1 至 4/);
+});
+
+test('批量暂停整条生成链，重开恢复，继续挂起的执行不重复发起，其他任务照常推进', async () => {
+  const { ctx, calls, controls, control, enqueue, finish, read } = harness();
+  service.enqueueBatch({ boardId: 'board', batchId: 'b', items: ['a', 'b'].map(batchItem) }, ctx);
+  enqueue('c');
+  service.controlQueue({ boardId: 'other', action: 'cancel', ids: ['c'] }, ctx);
+  control('pause', 'b-0-image', 'b-1-video');
+  assert.deepEqual(read().jobs.map(j => j.status), ['pausing', 'paused', 'paused', 'paused', 'queued']);
+  assert.throws(() => enqueue('d', 'b'), /已在生成队列/);
+  calls[0].paused();
+  assert.deepEqual(service.videoQueue(null, ctx).jobs.map(j => j.status),
+    ['paused', 'paused', 'paused', 'paused', 'running']);
+  control('resume', 'b-0-video', 'b-1-image');
+  assert.deepEqual(controls, [['b-0-image', 'pause']]);
+  await finish('c', endStep(url));
+  assert.deepEqual(controls[1], ['b-0-image', 'resume']);
+  assert.equal(calls.length, 2);
+  await finish('b-0-image', endStep(['https://example.org/a.png']));
+  assert.equal(calls[2].id, 'b-0-video');
+  control('cancel', 'b-0-image', 'b-1-image');
+  assert.deepEqual(controls[2], ['b-0-video', 'cancel']);
+  await finish('b-0-video', endStep(url));
+  assert.deepEqual(read().jobs.map(j => j.status), ['completed', 'cancelled', 'cancelled', 'cancelled', 'completed']);
+  assert.ok(read().jobs.every(j => !j.input));
+  assert.equal(calls.length, 3);
+});
+
+test('暂停生效前参考图已返回时只保留图，继续后直接运行视频', async () => {
+  const { ctx, calls, control, finish, read } = harness();
+  service.enqueueBatch({ boardId: 'board', batchId: 'b', items: [batchItem('a')] }, ctx);
+  control('pause', 'b-0-image');
+  await finish('b-0-image', endStep(['https://example.org/a.png']));
+  assert.deepEqual(read().jobs.map(j => j.status), ['completed', 'paused']);
+  control('resume', 'b-0-image');
+  assert.deepEqual(calls.map(c => c.id), ['b-0-image', 'b-0-video']);
+  await finish('b-0-video', endStep(url));
+});
+
+test('重试出图恢复后续视频，连续重试失败视频只复用一次成功的参考图和原始编号', async () => {
+  const { ctx, calls, control, finish, read } = harness();
+  service.enqueueBatch({ boardId: 'board', batchId: 'b', items: [batchItem('shot0')] }, ctx);
+  await finish('b-0-image', { error: '失败' });
+  control('retry', 'b-0-image');
+  control('retry', 'b-0-image');
+  assert.equal(calls.length, 2);
+  const png = 'https://example.org/a.png';
+  await finish('b-0-image', endStep([png]));
+  for (let i = 0; i < 2; i++) {
+    await finish('b-0-video', { error: '视频失败' });
+    control('retry', 'b-0-video');
+    control('retry', 'b-0-video');
+    assert.equal(calls.length, 4 + i);
+    assert.deepEqual(calls.at(-1).input.images, ['old.png', png]);
+    assert.equal(calls.at(-1).input.prompt, '{{Mixed 1}} 跟随 {{Mixed 3}}');
+    assert.equal(read().jobs[1].refs.length, 3);
+  }
+  await finish('b-0-video', endStep(url));
+  assert.equal(calls.filter(c => c.id.endsWith('image')).length, 2);
+  const project = mergeGenerated({ ...normalize(sample), boardId: 'board' }, read().jobs);
+  assert.equal(project.clips[0].videoPrompt.assetIds.length, 2);
+  assert.equal(project.clips[0].sourceId, 'video-b-0-video');
+});
+
+test('服务重启后不自动重发挂起的工作流，取消和重试互不影响', async () => {
+  const { ctx, calls, control, restart, enqueue, read } = harness();
+  enqueue('a');
+  enqueue('b');
+  control('pause', 'a', 'b');
+  calls[0].paused();
+  restart();
+  assert.deepEqual(service.videoQueue(null, ctx).jobs.map(j => j.status), ['failed', 'paused']);
+  control('cancel', 'b');
+  control('retry', 'a', 'b');
+  assert.deepEqual(read().jobs.map(j => j.status), ['running', 'cancelled']);
+  assert.deepEqual(calls.map(c => c.id), ['a', 'a']);
 });

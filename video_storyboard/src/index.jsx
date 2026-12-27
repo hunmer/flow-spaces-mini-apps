@@ -5,6 +5,7 @@ import { download, exportMovie, prepareImage, prepareVideo, preview, upload } fr
 import { sample, source } from './sample.js';
 import { Button, Icon, Modal } from './ui.jsx';
 import { Inspector, Library } from './Panels.jsx';
+import { QueueDialog } from './QueueDialog.jsx';
 import BatchDialog from './BatchDialog.jsx';
 import ImageDialog from './ImageDialog.jsx';
 import Timeline from './Timeline.jsx';
@@ -43,7 +44,7 @@ function Studio({ initial }) {
   const [preparing, setPreparing] = useState([]);
   const records = queue.jobs.filter(job => job.boardId === project.boardId);
   const failures = records.filter(job => job.status === 'failed');
-  const jobs = [...records.filter(job => ['running', 'queued'].includes(job.status)),
+  const jobs = [...records.filter(job => ['running', 'queued', 'paused', 'pausing'].includes(job.status)),
     ...preparing.filter(job => !records.some(j => j.id === job.id))];
   const [message, error] = useState('');
   const [modal, setModal] = useState(null);
@@ -240,6 +241,19 @@ function Studio({ initial }) {
       throw e;
     }
   }
+  async function control(action, ids, replacement) {
+    receive(await window.AgentSpaces.invokeService('controlQueue', { boardId: project.boardId, action, ids, replacement }));
+  }
+  async function retry(job) {
+    // 旧版没有保存失败请求，视频可由当前片段表单和已回填的参考图恢复。
+    if (job.input) return control('retry', [job.id]);
+    const clip = clips.find(c => c.id === job.clip);
+    if (!clip || job.kind === 'image') throw Error('旧任务缺少生成参数，请重新提交');
+    const images = records.find(j => j.id === job.dependsOn)?.images || [];
+    const refs = [...new Set([...clip.videoPrompt.assetIds, ...images.map(a => a.id)])];
+    const input = await prepareVideo({ ...clip, videoPrompt: { ...clip.videoPrompt, assetIds: refs } }, assets);
+    return control('retry', [job.id], { input, refs, sourceId: clip.sourceId });
+  }
   async function dismiss(id) {
     try { receive(await window.AgentSpaces.invokeService('dismissVideoError', { id })); }
     catch (e) { error(e.message); }
@@ -256,12 +270,14 @@ function Studio({ initial }) {
       <div className="spacer" />
       <Button title="撤销 (⌘/Ctrl+Z)" icon="undo" disabled={!past.length} onClick={() => move('undo')} />
       <Button title="重做 (⌘/Ctrl+Shift+Z)" icon="redo" disabled={!future.length} onClick={() => move('redo')} />
+      <Button className="secondary" icon="clock" onClick={() => open('queue')}>队列管理</Button>
       <Button title="下载项目 JSON" icon="download" onClick={json} />
       <Button className="secondary" disabled={!!jobs.length || uploading || queue.revision < 0} icon="import" onClick={() => open('import')}>导入 JSON</Button>
       <Button className="primary" disabled={!clips.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
     <main>
-      <Library {...{ project, selected, jobs, failures, dismiss, onInfo, select, createImage }} upload={() => addFiles(false)}
+      <Library {...{ project, selected, jobs, failures, dismiss, onInfo, select, createImage }}
+        retry={job => retry(job).catch(e => error(e.message))} upload={() => addFiles(false)}
         useAsset={a => selected ? replace(selected, a) : open(a)} />
       <section className="middle">
         <div className="viewer">
@@ -286,6 +302,7 @@ function Studio({ initial }) {
       <Inspector {...{ project, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </main>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
+    {modal === 'queue' && <QueueDialog {...{ records, control, retry }} close={() => setModal(null)} />}
     {modal === 'batch' && <BatchDialog {...{ project, selection, jobs }} ready={queue.revision >= 0}
       submit={submitBatch} close={() => setModal(null)} />}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}

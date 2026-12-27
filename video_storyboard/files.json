@@ -3,8 +3,8 @@
   "name": "视频分镜",
   "type": "react",
   "icon": "🎬",
-  "description": "导入 JSON 分镜，批量生成参考图和视频，在三轨时间线上调整镜头、字幕和配乐并导出成片。",
-  "version": "1.3.0",
+  "description": "导入 JSON 分镜，批量生成参考图和视频，管理后台队列并重试失败片段，在三轨时间线上调整镜头、字幕和配乐并导出成片。",
+  "version": "1.4.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -13,20 +13,20 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "1cb850ec8e0bd8a6f8093ce5834bddc9",
-  "updatedAt": "2026-12-27T10:18:28.340Z",
+  "md5": "c83c0272f1048f4c46a6e9e2403afd6b",
+  "updatedAt": "2026-12-27T10:26:52.507Z",
   "files": [
     {
       "path": "README.md",
-      "md5": "ac968a215607bd32389bfd3834394679"
+      "md5": "67497b759ba201261ff846ea50e5fd26"
     },
     {
       "path": "dist/index.cjs",
-      "md5": "6f9ad8c6f8c821ba1e1fc70334a22ad7"
+      "md5": "415329ff381ba2573aaf9ab479b0bfb0"
     },
     {
       "path": "manifest.json",
-      "md5": "e89870d070ea262f6c362412566a6934"
+      "md5": "73f2963646c424e5af8107ebeb59c190"
     },
     {
       "path": "src/BatchDialog.jsx",
@@ -38,11 +38,15 @@
     },
     {
       "path": "src/Panels.jsx",
-      "md5": "bd785fc8f62cc33d36fd00100f24da31"
+      "md5": "4e5c36221dcca3c1c32d6a944e456ef2"
     },
     {
       "path": "src/Prompt.jsx",
       "md5": "6e7a6d7c63d3914860c1cac815ce8112"
+    },
+    {
+      "path": "src/QueueDialog.jsx",
+      "md5": "97ef57901bcdbea03f25ee8042086bd1"
     },
     {
       "path": "src/Timeline.jsx",
@@ -62,7 +66,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "e8f8415de6450c413fd9d6cb5836d3b3"
+      "md5": "88cedc5af79b0a7e3a5c57cab5c64652"
     },
     {
       "path": "src/media.js",
@@ -78,11 +82,11 @@
     },
     {
       "path": "src/services/queue.js",
-      "md5": "79e9e480b8db50762fabdca476098afb"
+      "md5": "b3efa6bab64a7f134474ef7f5d091992"
     },
     {
       "path": "src/styles.js",
-      "md5": "1bc880965e7901715aa3626d6247c75a"
+      "md5": "d62ee2ef7d81439253ace05079f99703"
     },
     {
       "path": "src/ui.jsx",

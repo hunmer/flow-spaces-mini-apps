@@ -142,6 +142,17 @@ export default `
 .vs-app dialog progress {width:100%}
 .vs-app .batch-open {color:var(--accent);background:#c0f47714;font-size:12px;padding:6px 9px}
 .vs-app .timeline .batch-open {margin-left:5px}
+.vs-app dialog.queue-manager {width:650px}
+.vs-app .queue-tools {display:flex;align-items:center;gap:8px}
+.vs-app .queue-list {overflow:auto;min-height:80px;max-height:55vh;display:flex;flex-direction:column;gap:8px}
+.vs-app .queue-row {display:grid;grid-template-columns:145px 1fr auto;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);background:var(--bg);border-radius:10px;overflow-wrap:anywhere}
+.vs-app .queue-row[data-checked=true] {border-color:#c0f47754;background:#c0f47708}
+.vs-app .queue-row label {cursor:pointer}
+.vs-app .queue-row input {width:16px;height:16px;flex:none}
+.vs-app .queue-steps {color:var(--muted);font-size:12px;line-height:1.8}
+.vs-app .queue-steps :is([data-status=running],[data-status=completed]) {color:var(--accent)}
+.vs-app .queue-steps :is([data-status=pausing],[data-status=paused]) {color:#efd18e}
+.vs-app .queue-steps [data-status=failed] {color:#ffa298}
 .vs-app dialog.batch {width:640px;max-height:92vh;gap:12px}
 .vs-app .batch fieldset {display:flex;flex-direction:column;gap:12px;border:0;padding:0;margin:0;min-height:0;min-width:0}
 .vs-app .batch .batch-settings {display:grid;grid-template-columns:1fr 2.5fr .85fr;gap:12px}

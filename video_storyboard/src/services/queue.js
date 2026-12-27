@@ -63,45 +63,80 @@ function attachImages(job, images) {
   job.refs.push(...images.map(a => a.id));
 }
 
-// 同一应用的所有窗口共用队列。领取和落盘之间没有 await，运行中的任务由宿主登记。
-function advance(ctx, state) {
-  const active = state.jobs.find(j => j.status === 'running');
-  if (active) {
-    if (ctx.listRunningTasks().some(t => t.taskId === active.id)) return;
-    // 服务器重启后不自动重提已经发出的付费请求。
-    active.status = 'failed';
-    active.error = '服务已重启，请核对工作流记录后再生成';
-    delete active.input;
-    write(ctx, state);
+const pending = job => ['running', 'queued', 'pausing', 'paused'].includes(job.status);
+const executing = job => job.suspended || ['running', 'pausing'].includes(job.status);
+
+function fail(state, job, error) {
+  job.status = 'failed';
+  job.error = error;
+  delete job.suspended;
+  const child = state.jobs.find(j => j.dependsOn === job.id && pending(j));
+  if (child) {
+    child.status = 'skipped';
+    job.error += '，已跳过该片段的视频';
   }
+}
+
+// 同一应用的所有窗口共用队列。已挂起的执行保留在宿主，继续时等到轮到它再唤醒。
+function advance(ctx, state) {
+  const live = new Set(ctx.listRunningTasks().map(t => t.taskId));
+  for (const job of state.jobs.filter(executing)) {
+    if (!live.has(job.id)) {
+      fail(state, job, '服务已重启，请核对工作流记录后再重试');
+      write(ctx, state);
+    }
+  }
+  if (state.jobs.some(j => ['running', 'pausing'].includes(j.status))) return;
   for (const job of state.jobs) {
     if (job.status !== 'queued') continue;
-    if (job.dependsOn) {
+    if (job.dependsOn && !job.attached) {
       const parent = state.jobs.find(j => j.id === job.dependsOn);
+      if (parent && pending(parent)) continue;
       if (parent?.status !== 'completed' || !parent.images?.length) {
         job.status = 'skipped';
-        delete job.input;
-        if (parent) parent.error = (parent.error || '未生成参考图') + '，已跳过该片段的视频';
         write(ctx, state);
         continue;
       }
+      // 入参和引用一起保存，失败重试时直接复用，避免再次顺延 Mixed 序号。
       attachImages(job, parent.images);
+      job.attached = true;
     }
     job.status = 'running';
-    write(ctx, state);
-    void run(ctx, job).catch(error => console.error('[video_storyboard] 保存任务结果失败', job.id, error));
+    if (job.suspended) {
+      delete job.suspended;
+      if (!ctx.controlWorkflow?.(job.id, 'resume')) {
+        fail(state, job, '无法继续原执行，请核对工作流记录后再重试');
+        write(ctx, state);
+        continue;
+      }
+      write(ctx, state);
+    } else {
+      write(ctx, state);
+      void run(ctx, job).catch(error => console.error('[video_storyboard] 保存任务结果失败', job.id, error));
+    }
     break;
   }
 }
 
+function onPaused(ctx, id) {
+  const state = read(ctx);
+  const job = state.jobs.find(j => j.id === id);
+  if (job?.status !== 'pausing') return;
+  job.status = 'paused';
+  job.suspended = true;
+  write(ctx, state);
+  advance(ctx, state);
+}
+
 async function run(ctx, job) {
+  const paused = () => onPaused(ctx, job.id);
   let outcome;
   try {
     if (job.kind === 'image') {
-      const result = await ctx.runWorkflow(job.id, imageWorkflows[job.mode], job.input);
+      const result = await ctx.runWorkflow(job.id, imageWorkflows[job.mode], job.input, paused);
       outcome = { status: 'completed', images: imageResults(result, job) };
     } else {
-      const url = resultUrl(await ctx.runWorkflow(job.id, workflowId, job.input));
+      const url = resultUrl(await ctx.runWorkflow(job.id, workflowId, job.input, paused));
       const video = { id: 'video-' + job.id, name: job.name + ' · ' + new Date().toTimeString().slice(0, 8),
         url, generated: true, type: 'video', duration: +job.input.duration, resolution: '' };
       outcome = { status: 'completed', video };
@@ -112,11 +147,64 @@ async function run(ctx, job) {
   // 等待期间可能又入队了其他片段，不能写回早先的整个快照。
   const state = read(ctx);
   const current = state.jobs.find(j => j.id === job.id);
-  if (!current || current.status !== 'running') return;
-  delete current.input;
-  Object.assign(current, outcome);
+  if (!current || !['running', 'pausing'].includes(current.status)) return;
+  if (outcome.status === 'failed') fail(state, current, outcome.error);
+  else {
+    delete current.input;
+    Object.assign(current, outcome);
+  }
   write(ctx, state);
   advance(ctx, state);
+}
+
+// 按生成链处理，选中出图或视频都能控制同批次的关联步骤，不影响独立任务。
+function controlQueue({ boardId, ids, action, replacement }, ctx) {
+  if (!boardId || !Array.isArray(ids) || !ids.length || !['pause', 'resume', 'cancel', 'retry'].includes(action)) {
+    throw Error('无效的队列操作');
+  }
+  const state = read(ctx);
+  const jobs = state.jobs.filter(j => j.boardId === boardId);
+  const selected = jobs.filter(j => ids.includes(j.id));
+  const chains = new Set(selected.map(j => j.dependsOn || j.id));
+  if (action === 'retry') {
+    for (const job of selected.filter(j => j.status === 'failed')) {
+      const child = jobs.find(j => j.dependsOn === job.id && j.status === 'skipped');
+      if (!job.input && job.kind !== 'image' && ids.length === 1 && replacement?.input?.prompt?.trim()) {
+        job.input = replacement.input;
+        job.refs = replacement.refs;
+        job.sourceId = replacement.sourceId;
+        job.attached = true;
+      }
+      if (!job.input || (child && !child.input)) throw Error('旧任务缺少生成参数，请从片段重新提交');
+      if (job.clip && jobs.some(j => j.clip === job.clip && pending(j))) throw Error(job.name + ' 已在队列中');
+      delete job.error;
+      job.status = 'queued';
+      if (child) child.status = 'queued';
+    }
+  } else {
+    const targets = jobs.filter(j => pending(j) && chains.has(j.dependsOn || j.id));
+    for (const job of targets) {
+      if (action === 'pause' && job.status === 'running') {
+        if (!ctx.controlWorkflow?.(job.id, 'pause')) throw Error('请更新并重启服务端以暂停执行中的任务');
+        job.status = 'pausing';
+      } else if (action === 'pause' && job.status === 'queued') {
+        job.status = 'paused';
+      } else if (action === 'resume' && job.status === 'pausing') {
+        ctx.controlWorkflow(job.id, 'resume');
+        job.status = 'running';
+      } else if (action === 'resume' && job.status === 'paused') {
+        job.status = 'queued';
+      } else if (action === 'cancel') {
+        if (executing(job)) ctx.controlWorkflow?.(job.id, 'cancel');
+        job.status = 'cancelled';
+        delete job.suspended;
+        delete job.input;
+      }
+    }
+  }
+  write(ctx, state);
+  advance(ctx, state);
+  return state;
 }
 
 // 整批校验后一次落盘。每个视频只能依赖同一片段在本批次内生成的参考图。
@@ -125,7 +213,7 @@ function enqueueBatch({ batchId, boardId, items }, ctx) {
   if (!batchId || !boardId || !Array.isArray(items) || !items.length) throw Error('请选择片段');
   const state = read(ctx);
   if (state.jobs.some(j => j.batchId === batchId && j.boardId === boardId)) return state;
-  const busy = new Set(state.jobs.filter(j => j.boardId === boardId && ['queued', 'running'].includes(j.status)).map(j => j.clip));
+  const busy = new Set(state.jobs.filter(j => j.boardId === boardId && pending(j)).map(j => j.clip));
   const jobs = [];
   for (const [i, item] of items.entries()) {
     const { clip, name, sourceId, image, video } = item;
@@ -159,7 +247,7 @@ function enqueue(job, ctx) {
   if (!image && !job.clip) throw Error('请选择片段');
   const state = read(ctx);
   if (state.jobs.some(j => j.id === job.id)) return state;
-  if (!image && state.jobs.some(j => j.kind !== 'image' && j.boardId === job.boardId && j.clip === job.clip && ['running','queued'].includes(j.status))) {
+  if (!image && state.jobs.some(j => j.kind !== 'image' && j.boardId === job.boardId && j.clip === job.clip && pending(j))) {
     throw Error('该片段已在生成队列中');
   }
   if (!image) state.jobs = state.jobs.filter(j => !(j.kind !== 'image' && j.status === 'failed' && j.clip === job.clip && j.boardId === job.boardId));
@@ -171,6 +259,7 @@ function enqueue(job, ctx) {
 
 export default {
   enqueueBatch,
+  controlQueue,
   videoQueue(_, ctx) {
     const state = read(ctx);
     if (ctx.runWorkflow) advance(ctx, state);
@@ -180,7 +269,8 @@ export default {
   enqueueImage: (job, ctx) => enqueue({ ...job, kind: 'image' }, ctx),
   dismissVideoError({ id }, ctx) {
     const state = read(ctx);
-    state.jobs = state.jobs.filter(j => j.status !== 'failed' || j.id !== id);
+    state.jobs = state.jobs.filter(j => !(j.status === 'failed' && j.id === id)
+      && !(j.status === 'skipped' && j.dependsOn === id));
     write(ctx, state);
     return state;
   },
