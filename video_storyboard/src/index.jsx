@@ -42,7 +42,12 @@ function Studio({ initial }) {
   const [playing, setPlaying] = useState(false);
   const [queue, setQueue] = useState({ revision: -1, jobs: [] });
   const [preparing, setPreparing] = useState([]);
-  const records = queue.jobs.filter(job => job.boardId === project.boardId);
+  const records = queue.jobs.filter(job => job.boardId === project.boardId).map(job => {
+    // 时间线排序后按片段 ID 更新显示编号，后台任务仍绑定原片段。
+    if (!job.clip || !job.name.startsWith('片段 ')) return job;
+    const index = project.clips.findIndex(c => c.id === job.clip);
+    return index < 0 ? job : { ...job, name: job.name.replace(/^片段 \d+/, '片段 ' + number(index)) };
+  });
   const failures = records.filter(job => job.status === 'failed');
   const jobs = [...records.filter(job => ['running', 'queued', 'paused', 'pausing'].includes(job.status)),
     ...preparing.filter(job => !records.some(j => j.id === job.id))];
@@ -242,7 +247,14 @@ function Studio({ initial }) {
     }
   }
   async function control(action, ids, replacement) {
-    receive(await window.AgentSpaces.invokeService('controlQueue', { boardId: project.boardId, action, ids, replacement }));
+    const state = await window.AgentSpaces.invokeService('controlQueue', { boardId: project.boardId, action, ids, replacement });
+    receive(state);
+    return state;
+  }
+  async function reorder(id, targetId, after) {
+    try {
+      receive(await window.AgentSpaces.invokeService('reorderQueue', { boardId: project.boardId, id, targetId, after }));
+    } catch (e) { refreshQueue(); throw e; }
   }
   async function retry(job) {
     // 旧版没有保存失败请求，视频可由当前片段表单和已回填的参考图恢复。
@@ -253,6 +265,20 @@ function Studio({ initial }) {
     const refs = [...new Set([...clip.videoPrompt.assetIds, ...images.map(a => a.id)])];
     const input = await prepareVideo({ ...clip, videoPrompt: { ...clip.videoPrompt, assetIds: refs } }, assets);
     return control('retry', [job.id], { input, refs, sourceId: clip.sourceId });
+  }
+  async function retryAll() {
+    const failed = failures.filter(j => j.clip);
+    const ids = failed.filter(j => j.input).map(j => j.id);
+    let skipped = 0;
+    if (ids.length) {
+      const state = await control('retry', ids);
+      skipped = state.jobs.filter(j => ids.includes(j.id) && j.status === 'failed').length;
+    }
+    for (const job of failed.filter(j => !j.input)) {
+      try { await retry(job); }
+      catch { skipped++; }
+    }
+    return skipped;
   }
   async function dismiss(id) {
     try { receive(await window.AgentSpaces.invokeService('dismissVideoError', { id })); }
@@ -302,7 +328,7 @@ function Studio({ initial }) {
       <Inspector {...{ project, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </main>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
-    {modal === 'queue' && <QueueDialog {...{ records, control, retry }} close={() => setModal(null)} />}
+    {modal === 'queue' && <QueueDialog {...{ records, control, retry, retryAll, reorder }} close={() => setModal(null)} />}
     {modal === 'batch' && <BatchDialog {...{ project, selection, jobs }} ready={queue.revision >= 0}
       submit={submitBatch} close={() => setModal(null)} />}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}

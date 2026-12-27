@@ -3,8 +3,8 @@
   "name": "视频分镜",
   "type": "react",
   "icon": "🎬",
-  "description": "导入 JSON 分镜，批量生成参考图和视频，管理后台队列并重试失败片段，在三轨时间线上调整镜头、字幕和配乐并导出成片。",
-  "version": "1.4.0",
+  "description": "导入 JSON 分镜，批量生成参考图和视频，查看进度、调整排队顺序、批量重试失败片段，在三轨时间线上拖动镜头排序并导出成片。",
+  "version": "1.5.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -13,20 +13,20 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "c83c0272f1048f4c46a6e9e2403afd6b",
-  "updatedAt": "2026-12-27T10:26:52.507Z",
+  "md5": "c650ec316331e745c3ffdbab862ae780",
+  "updatedAt": "2026-12-27T10:39:00.841Z",
   "files": [
     {
       "path": "README.md",
-      "md5": "67497b759ba201261ff846ea50e5fd26"
+      "md5": "cb3e23dfe0533c8da320687859eb8f11"
     },
     {
       "path": "dist/index.cjs",
-      "md5": "415329ff381ba2573aaf9ab479b0bfb0"
+      "md5": "ca47ad35fd39a9151231b079addcac97"
     },
     {
       "path": "manifest.json",
-      "md5": "73f2963646c424e5af8107ebeb59c190"
+      "md5": "809cd65735cbbb518d4c059f2895ca7b"
     },
     {
       "path": "src/BatchDialog.jsx",
@@ -38,7 +38,7 @@
     },
     {
       "path": "src/Panels.jsx",
-      "md5": "4e5c36221dcca3c1c32d6a944e456ef2"
+      "md5": "8bdf05fa508622325f63983a57a132b6"
     },
     {
       "path": "src/Prompt.jsx",
@@ -46,11 +46,11 @@
     },
     {
       "path": "src/QueueDialog.jsx",
-      "md5": "97ef57901bcdbea03f25ee8042086bd1"
+      "md5": "241a72555f43a64ce4fe2c7a08787b53"
     },
     {
       "path": "src/Timeline.jsx",
-      "md5": "2d1e5884d8fc190cac7a1c113bc0ff5e"
+      "md5": "113af7e3ab9c7310ca3ca87bf5e3e9ba"
     },
     {
       "path": "src/batch.js",
@@ -66,7 +66,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "88cedc5af79b0a7e3a5c57cab5c64652"
+      "md5": "42da5f1f1bb813d7ec0589fae35aa13e"
     },
     {
       "path": "src/media.js",
@@ -74,7 +74,11 @@
     },
     {
       "path": "src/model.js",
-      "md5": "5b44e6860c5526962e3a1b6e4631bef5"
+      "md5": "ccb65aaaafdf17543daa4de1f824d098"
+    },
+    {
+      "path": "src/queueView.js",
+      "md5": "c4d6120e444f77019b3ab18308e83b73"
     },
     {
       "path": "src/sample.js",
@@ -82,11 +86,11 @@
     },
     {
       "path": "src/services/queue.js",
-      "md5": "b3efa6bab64a7f134474ef7f5d091992"
+      "md5": "e829e0f3b785884288fad631ffffbfd7"
     },
     {
       "path": "src/styles.js",
-      "md5": "d62ee2ef7d81439253ace05079f99703"
+      "md5": "58441f8f409a8fd3d8df592c70a53122"
     },
     {
       "path": "src/ui.jsx",

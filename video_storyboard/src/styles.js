@@ -80,7 +80,8 @@ export default `
 .vs-app .track.audio {display:flex;background:#1f302f;border:1px dashed #38564e;color:#9cdac9;border-radius:6px;overflow:hidden;font-size:12px}
 .vs-app .track.audio button:first-child {flex:1;min-width:0;overflow:hidden}
 .vs-app .shot {position:absolute;height:100%;padding-right:2px}
-.vs-app .shot-body {position:relative;height:100%;width:100%;background:#26303e;overflow:hidden;padding:0}
+.vs-app .shot-insert {position:absolute;top:0;bottom:0;width:3px;z-index:4;background:var(--accent);box-shadow:0 0 6px #101311;pointer-events:none}
+.vs-app .shot-body {cursor:grab;position:relative;height:100%;width:100%;background:#26303e;overflow:hidden;padding:0}
 .vs-app .shot.chosen .shot-body {outline:2px solid var(--accent);outline-offset:-2px}
 .vs-app .cover[draggable] {cursor:grab}
 .vs-app .shot.dropping .shot-body {outline:3px dashed var(--accent);outline-offset:-4px;filter:brightness(1.35)}
@@ -142,10 +143,23 @@ export default `
 .vs-app dialog progress {width:100%}
 .vs-app .batch-open {color:var(--accent);background:#c0f47714;font-size:12px;padding:6px 9px}
 .vs-app .timeline .batch-open {margin-left:5px}
-.vs-app dialog.queue-manager {width:650px}
-.vs-app .queue-tools {display:flex;align-items:center;gap:8px}
+.vs-app dialog.queue-manager {width:744px;gap:13px}
+.vs-app .queue-filters {display:flex;gap:4px;flex-wrap:wrap}
+.vs-app .queue-filters button {flex:1;color:var(--muted);font-size:12px}
+.vs-app .queue-filters [aria-pressed=true] {color:var(--accent);background:#c0f47714}
+.vs-app .queue-progress {display:flex;align-items:center;gap:10px}
+.vs-app .queue-progress progress {height:6px;min-width:0;appearance:none;border:0;border-radius:6px;overflow:hidden;background:#36383e}
+.vs-app .queue-progress progress::-webkit-progress-bar {background:#36383e}
+.vs-app .queue-progress progress::-webkit-progress-value {background:var(--accent)}
+.vs-app .queue-progress small {min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
+.vs-app .queue-row[draggable=true],.vs-app .queue-row[draggable=true] label {cursor:grab;user-select:none}
+.vs-app .queue-row[data-drop=before] {box-shadow:inset 0 3px var(--accent)}
+.vs-app .queue-row[data-drop=after] {box-shadow:inset 0 -3px var(--accent)}
+.vs-app .queue-grip {font-size:17px;color:var(--muted)}
+.vs-app .queue-row button {justify-self:end}
+.vs-app .queue-tools {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .vs-app .queue-list {overflow:auto;min-height:80px;max-height:55vh;display:flex;flex-direction:column;gap:8px}
-.vs-app .queue-row {display:grid;grid-template-columns:145px 1fr auto;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);background:var(--bg);border-radius:10px;overflow-wrap:anywhere}
+.vs-app .queue-row {display:grid;grid-template-columns:145px minmax(0,1fr) 65px;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);background:var(--bg);border-radius:10px;overflow-wrap:anywhere}
 .vs-app .queue-row[data-checked=true] {border-color:#c0f47754;background:#c0f47708}
 .vs-app .queue-row label {cursor:pointer}
 .vs-app .queue-row input {width:16px;height:16px;flex:none}

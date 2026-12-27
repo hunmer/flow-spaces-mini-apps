@@ -120,6 +120,21 @@ export function boundary(clips, index, selected, delta) {
   });
 }
 
+// 拖到第 slot 个分界点。空档保留在原来的分界点，素材、字幕和时长跟随片段。
+export function reorderClips(clips, id, slot) {
+  const from = clips.findIndex(c => c.id === id);
+  if (from < 0 || !Number.isInteger(slot) || slot < 0 || slot > clips.length || from === slot || from + 1 === slot) return clips;
+  const result = clips.slice();
+  const [moved] = result.splice(from, 1);
+  result.splice(slot > from ? slot - 1 : slot, 0, moved);
+  let cursor = 0;
+  return result.map((clip, i) => {
+    const start = round(cursor + clips[i].start - end(clips[i - 1]));
+    cursor = round(start + clip.duration);
+    return start === clip.start ? clip : { ...clip, start };
+  });
+}
+
 export function insert(project, index) {
   const clips = shift(project.clips, index, 5);
   clips.splice(index, 0, { id: uid(), start: project.clips[index]?.start ?? end(clips.at(-1)),

@@ -1,7 +1,8 @@
 import service from '../video_storyboard/src/services/queue.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalize, generation, mergeGenerated, end, insert, remove, boundary } from '../video_storyboard/src/model.js';
+import { queueRows } from '../video_storyboard/src/queueView.js';
+import { normalize, generation, mergeGenerated, end, insert, remove, reorderClips, boundary } from '../video_storyboard/src/model.js';
 import { sample } from '../video_storyboard/src/sample.js';
 
 test('项目支持中文字段、时间空档和 JSON 往返', () => {
@@ -63,8 +64,8 @@ function harness() {
       controls.push([id, action]);
       return running.has(id);
     },
-    runWorkflow: (id, workflow, input, paused) => {
-      calls.push({ id, workflow, input, paused });
+    runWorkflow: (id, workflow, input, paused, progress) => {
+      calls.push({ id, workflow, input, paused, progress });
       return new Promise(resolve => running.set(id, resolve)).finally(() => running.delete(id));
     },
   };
@@ -322,4 +323,71 @@ test('服务重启后不自动重发挂起的工作流，取消和重试互不�
   control('retry', 'a', 'b');
   assert.deepEqual(read().jobs.map(j => j.status), ['running', 'cancelled']);
   assert.deepEqual(calls.map(c => c.id), ['a', 'a']);
+});
+
+test('拖动时间线片段保留分界空档、时长和字幕，一次撤销或重做整个排序', async () => {
+  const { historyFor, edit } = await import('../video_storyboard/src/history.js');
+  const clips = [
+    { id: 'a', start: 1, duration: 3.5, subtitle: '甲', sourceId: 'img' },
+    { id: 'b', start: 5, duration: 1.1 },
+    { id: 'c', start: 8, duration: 2.4 },
+  ];
+  const next = reorderClips(clips, 'a', 3);
+  assert.deepEqual(next.map(c => [c.id, c.start]), [['b', 1], ['c', 2.6], ['a', 6.9]]);
+  assert.deepEqual(next[2], { ...clips[0], start: 6.9 });
+  assert.equal(end(next.at(-1)), end(clips.at(-1)));
+  assert.deepEqual(reorderClips(next, 'a', 0), clips);
+  assert.equal(reorderClips(clips, 'b', 2), clips);
+  const state = edit(historyFor({ clips }), { type: 'edit', patch: { clips: next } });
+  const undone = edit(state, { type: 'undo' });
+  assert.equal(undone.project.clips, clips);
+  assert.equal(edit(undone, { type: 'redo' }).project.clips, next);
+});
+
+test('置顶和拖拽只改变等待任务，整条生成链重开后仍按调整后的顺序执行', async () => {
+  const { ctx, calls, enqueue, finish, control } = harness();
+  enqueue('running');
+  service.enqueueBatch({ boardId: 'board', batchId: 'b', items: ['a', 'b', 'c', 'd'].map(batchItem) }, ctx);
+  const move = (id, targetId, after) => service.reorderQueue({ boardId: 'board', id, targetId, after }, ctx);
+  control('pause', 'b-1-image');
+  assert.throws(() => move('running'), /排队状态/);
+  assert.throws(() => move('b-1-image'), /排队状态/);
+  assert.throws(() => move('b-0-image', 'running'), /排队状态/);
+  assert.throws(() => service.reorderQueue({ boardId: 'else', id: 'b-2-image' }, ctx), /排队状态/);
+  move('b-3-image');
+  move('b-0-image', 'b-2-image', true);
+  const restored = service.videoQueue(null, ctx).jobs;
+  assert.deepEqual(queueRows(restored).map(r => r.id), ['running','b-3-image','b-2-image','b-0-image','b-1-image']);
+  await finish('running', endStep(url));
+  assert.throws(() => move('b-3-image'), /排队状态/);
+  await finish('b-3-image', endStep(['https://example.org/3.png']));
+  await finish('b-3-video', endStep(url));
+  assert.deepEqual(calls.map(c => c.id), ['running','b-3-image','b-3-video','b-2-image']);
+});
+
+test('实时节点进度可恢复，全部重试只补失败的步骤，执行中的片段不受影响', async () => {
+  const { ctx, calls, finish, control, read } = harness();
+  service.enqueueBatch({ boardId: 'board', batchId: 'b', items: ['a', 'b', 'c'].map(batchItem) }, ctx);
+  const rows = () => queueRows(service.videoQueue(null, ctx).jobs);
+  calls[0].progress({ done: 1, total: 2, label: '生图' });
+  assert.equal(rows()[0].progress, 25);
+  await finish('b-0-image', endStep(['https://example.org/0.png']));
+  calls[1].progress({ done: 1, total: 2, label: '生视频' });
+  assert.equal(rows()[0].progress, 75);
+  await finish('b-0-video', { error: '视频失败' });
+  await finish('b-1-image', { error: '图片失败' });
+  const failed = rows().filter(r => r.status === 'failed').map(r => r.job.id);
+  assert.deepEqual(failed, ['b-0-video', 'b-1-image']);
+  control('retry', ...failed);
+  control('retry', ...failed);
+  assert.deepEqual(rows().map(r => [r.status, r.progress]), [['running', 0], ['queued', 50], ['queued', 0]]);
+  control('cancel', 'b-2-image');
+  calls[3].progress({ done: 2, total: 2 });
+  assert.equal(read().jobs.at(-2).progress, undefined);
+  await finish('b-0-video', endStep(url));
+  await finish('b-1-image', endStep(['https://example.org/1.png']));
+  await finish('b-1-video', endStep(url));
+  assert.deepEqual(calls.slice(4).map(c => c.id), ['b-0-video', 'b-1-image', 'b-1-video']);
+  assert.deepEqual(calls[4].input.images, ['old.png', 'https://example.org/0.png']);
+  assert.deepEqual(rows().map(r => [r.status, r.progress]), [['completed', 100], ['completed', 100], ['cancelled', 0]]);
 });

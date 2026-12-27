@@ -1,45 +1,47 @@
 import { useState } from 'react';
 import { Button, Icon, Modal } from './ui.jsx';
+import { queueLabels, queueRows } from './queueView.js';
 
-export const queueLabels = {
-  preparing: '提交中，请勿关闭', queued: '后台排队中', running: '后台生成中',
-  pausing: '暂停中', paused: '已暂停', failed: '生成失败', completed: '已完成', skipped: '已跳过',
-};
+const filters = { all: '全部', running: '生成中', queued: '排队中', paused: '已暂停', failed: '失败', completed: '已完成', cancelled: '已取消' };
+const queueType = 'application/x-storyboard-task';
 
-export function QueueDialog({ records, control, retry, close }) {
+export function QueueDialog({ records, control, retry, retryAll, reorder, close }) {
   const [picked, setPicked] = useState([]);
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const groups = new Map();
-  for (const job of records) {
-    const id = job.dependsOn || job.id;
-    if (!groups.has(id)) groups.set(id, []);
-    groups.get(id).push(job);
-  }
-  const rows = [];
-  for (const [id, steps] of groups) {
-    const job = steps.find(j => !['completed', 'cancelled', 'skipped'].includes(j.status));
-    if (!job) continue;
-    const name = job.batchId ? job.name.replace(/ · (参考图|视频)$/, '') : job.name;
-    rows.push({ id, name, job, steps });
-  }
-  const active = rows.filter(row => row.job.status !== 'failed');
+  const [filter, setFilter] = useState('all');
+  const [drop, setDrop] = useState(null);
+  const rows = queueRows(records);
+  const visible = rows.filter(row => filter === 'all' || row.status === filter);
+  const selectable = row => ['queued', 'running', 'paused'].includes(row.status);
+  const active = visible.filter(selectable);
   const selected = active.filter(row => picked.includes(row.id));
-  const paused = row => ['paused', 'pausing'].includes(row.job.status);
-  const count = selected.filter(paused).length;
+  const first = rows.find(row => row.status === 'queued');
+  const failedClips = rows.filter(row => row.status === 'failed' && row.job.clip);
+  const count = selected.filter(row => row.status === 'paused').length;
   function select(ids) { setPicked(ids); setConfirming(false); }
   async function apply(action, job) {
     setPending(true);
     setError('');
     try {
-      if (job) await retry(job);
+      if (action === 'retryAll') {
+        const skipped = await retryAll();
+        if (skipped) setError(skipped + ' 项已有任务或缺少参数，请检查失败记录');
+      } else if (action === 'retry') await retry(job);
+      else if (action === 'move') await reorder(job.id, job.targetId, job.after);
       else await control(action, selected.map(row => row.id));
       if (action === 'cancel') select([]);
     } catch (e) { setError(e.message); }
     finally { setPending(false); setConfirming(false); }
   }
   return <Modal title="后台队列" className="queue-manager" close={close}>
+    <div className="queue-filters">
+      {Object.entries(filters).map(([key, label]) => <Button key={key} aria-pressed={filter === key}
+        disabled={pending} onClick={() => { setFilter(key); select([]); setError(''); }}>
+        {label} {key === 'all' ? rows.length : rows.filter(r => r.status === key).length}
+      </Button>)}
+    </div>
     <div className="queue-tools">
       <Button disabled={pending || !active.length} onClick={() => select(active.map(row => row.id))}>全选</Button>
       <Button disabled={pending || !selected.length} onClick={() => select([])}>清空</Button>
@@ -52,27 +54,57 @@ export function QueueDialog({ records, control, retry, close }) {
         <Button className="secondary" icon="pause" disabled={pending || count === selected.length} onClick={() => apply('pause')}>暂停</Button>
         <Button className="secondary" icon="play" disabled={pending || !count} onClick={() => apply('resume')}>继续</Button>
         <Button className="secondary danger" disabled={pending || !selected.length} onClick={() => setConfirming(true)}>取消任务</Button>
+        <Button className="batch-open" disabled={pending || !failedClips.length} onClick={() => apply('retryAll')}>重试全部失败片段 · {failedClips.length}</Button>
       </>}
     </div>
     <div className="queue-list">
-      {!rows.length && <div className="empty">暂无待处理任务</div>}
-      {rows.map(({ id, job, name, steps }) => {
-        const failed = job.status === 'failed';
-        const checked = !failed && picked.includes(id);
-        return <div className="queue-row" data-checked={checked} key={id}>
+      {!visible.length && <div className="empty">{filter === 'all' ? '暂无生成任务' : '当前状态下没有任务'}</div>}
+      {visible.map(row => {
+        const { id, job, name, steps, status, progress } = row;
+        const failed = status === 'failed';
+        const checked = selectable(row) && picked.includes(id);
+        const movable = !pending && status === 'queued';
+        return <div className="queue-row" data-checked={checked} data-status={status} key={id}
+          draggable={movable} data-drop={drop?.targetId === id ? (drop.after ? 'after' : 'before') : undefined}
+          onDragStart={e => {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData(queueType, id);
+          }}
+          onDragOver={e => {
+            if (!movable || !e.dataTransfer.types.includes(queueType)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            const rect = e.currentTarget.getBoundingClientRect();
+            setDrop({ targetId: id, after: e.clientY >= rect.top + rect.height / 2 });
+          }}
+          onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setDrop(null); }}
+          onDragEnd={() => setDrop(null)}
+          onDrop={e => {
+            if (!movable || drop?.targetId !== id) return;
+            e.preventDefault();
+            const source = e.dataTransfer.getData(queueType);
+            if (source && source !== id) apply('move', { id: source, ...drop });
+            setDrop(null);
+          }}>
           <label>
-            {failed ? <Icon name={job.kind === 'image' ? 'image' : 'video'}/> :
-              <input type="checkbox" aria-label={'选择' + name} disabled={pending} checked={checked}
-                onChange={() => select(checked ? picked.filter(key => key !== id) : [...picked, id])}/>}
+            {movable && <span className="queue-grip" title="拖动调整排队顺序">⠿</span>}
+            {selectable(row) ? <input type="checkbox" aria-label={'选择' + name} disabled={pending} checked={checked}
+              onChange={() => select(checked ? picked.filter(key => key !== id) : [...picked, id])}/> :
+              <Icon name={job.kind === 'image' ? 'image' : 'video'}/>}
             <span>{name}</span>
           </label>
           <div className="queue-steps">
             {steps.map((step, i) => <span key={step.id} data-status={step.status}>
               {i > 0 && ' → '}{step.kind !== 'image' ? '视频' : step.clip ? '参考图' : '图片'} · {queueLabels[step.status]}
             </span>)}
+            <div className="queue-progress">
+              <progress aria-label={name + '生成进度'} max="100" value={progress}/><small>{progress}%</small>
+            </div>
+            {job.progress && selectable(row) && <small>节点 {job.progress.done} / {job.progress.total}　{job.progress.label}</small>}
             {failed && <div className="danger">{job.error}</div>}
             {failed && job.dependsOn && <small>重试将复用已生成的参考图</small>}
           </div>
+          {status === 'queued' && <Button className="secondary" disabled={!movable || row === first} onClick={() => apply('move', { id })}>置顶</Button>}
           {failed && (job.input || job.kind !== 'image'
             ? <Button className="batch-open" disabled={pending} onClick={() => apply('retry', job)}>重试</Button>
             : <small>旧任务请重新提交</small>)}
@@ -80,6 +112,6 @@ export function QueueDialog({ records, control, retry, close }) {
       })}
     </div>
     {error && <div role="alert" className="danger">{error}</div>}
-    <small>暂停在当前节点结束后生效。取消会终止所选任务的后续步骤，已提交的请求仍可能计费。</small>
+    <small>拖动排队中的任务可调整顺序。进度按已处理的工作流节点计算。暂停在当前节点结束后生效，已提交的请求仍可能计费。</small>
   </Modal>;
 }

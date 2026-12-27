@@ -1,11 +1,11 @@
 {
   "id": "video_storyboard",
   "name": "视频分镜",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "type": "react",
   "mainFile": "index.jsx",
   "icon": "🎬",
-  "description": "导入 JSON 分镜，批量生成参考图和视频，管理后台队列并重试失败片段，在三轨时间线上调整镜头、字幕和配乐并导出成片。",
+  "description": "导入 JSON 分镜，批量生成参考图和视频，查看进度、调整排队顺序、批量重试失败片段，在三轨时间线上拖动镜头排序并导出成片。",
   "tags": ["图像生成", "视频生成", "分镜", "创作"],
   "enabledPlugins": ["@flow-spaces/builtin"],
   "enabledWorkflows": [

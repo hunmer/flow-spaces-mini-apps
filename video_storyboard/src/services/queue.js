@@ -130,13 +130,20 @@ function onPaused(ctx, id) {
 
 async function run(ctx, job) {
   const paused = () => onPaused(ctx, job.id);
+  const progress = value => {
+    const state = read(ctx);
+    const current = state.jobs.find(j => j.id === job.id);
+    if (!current || !['running', 'pausing'].includes(current.status)) return;
+    current.progress = value;
+    write(ctx, state);
+  };
   let outcome;
   try {
     if (job.kind === 'image') {
-      const result = await ctx.runWorkflow(job.id, imageWorkflows[job.mode], job.input, paused);
+      const result = await ctx.runWorkflow(job.id, imageWorkflows[job.mode], job.input, paused, progress);
       outcome = { status: 'completed', images: imageResults(result, job) };
     } else {
-      const url = resultUrl(await ctx.runWorkflow(job.id, workflowId, job.input, paused));
+      const url = resultUrl(await ctx.runWorkflow(job.id, workflowId, job.input, paused, progress));
       const video = { id: 'video-' + job.id, name: job.name + ' · ' + new Date().toTimeString().slice(0, 8),
         url, generated: true, type: 'video', duration: +job.input.duration, resolution: '' };
       outcome = { status: 'completed', video };
@@ -150,11 +157,36 @@ async function run(ctx, job) {
   if (!current || !['running', 'pausing'].includes(current.status)) return;
   if (outcome.status === 'failed') fail(state, current, outcome.error);
   else {
+    delete current.progress;
     delete current.input;
     Object.assign(current, outcome);
   }
   write(ctx, state);
   advance(ctx, state);
+}
+
+// 只挪动排队中的任务。即使出图已成功，也要保持它和视频在同一行。
+function reorderQueue({ boardId, id, targetId, after }, ctx) {
+  const state = read(ctx);
+  const groups = new Map();
+  for (const job of state.jobs) {
+    if (job.boardId !== boardId) continue;
+    const key = job.dependsOn || job.id;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(job);
+  }
+  const waiting = [...groups.values()].filter(group => group.find(pending)?.status === 'queued');
+  const source = groups.get(id);
+  const target = targetId ? groups.get(targetId) : waiting[0];
+  if (!waiting.includes(source) || !waiting.includes(target)) throw Error('排队状态已变化，请刷新后重试');
+  if (source === target) return state;
+  const rest = state.jobs.filter(job => !source.includes(job));
+  const index = after && targetId ? rest.indexOf(target.at(-1)) + 1 : rest.indexOf(target[0]);
+  rest.splice(index, 0, ...source);
+  state.jobs = rest;
+  write(ctx, state);
+  advance(ctx, state);
+  return state;
 }
 
 // 按生成链处理，选中出图或视频都能控制同批次的关联步骤，不影响独立任务。
@@ -167,6 +199,7 @@ function controlQueue({ boardId, ids, action, replacement }, ctx) {
   const selected = jobs.filter(j => ids.includes(j.id));
   const chains = new Set(selected.map(j => j.dependsOn || j.id));
   if (action === 'retry') {
+    const busy = new Set(jobs.filter(pending).map(j => j.clip));
     for (const job of selected.filter(j => j.status === 'failed')) {
       const child = jobs.find(j => j.dependsOn === job.id && j.status === 'skipped');
       if (!job.input && job.kind !== 'image' && ids.length === 1 && replacement?.input?.prompt?.trim()) {
@@ -176,8 +209,12 @@ function controlQueue({ boardId, ids, action, replacement }, ctx) {
         job.attached = true;
       }
       if (!job.input || (child && !child.input)) throw Error('旧任务缺少生成参数，请从片段重新提交');
-      if (job.clip && jobs.some(j => j.clip === job.clip && pending(j))) throw Error(job.name + ' 已在队列中');
+      if (job.clip && busy.has(job.clip)) {
+        if (ids.length === 1) throw Error(job.name + ' 已在队列中');
+        continue;
+      }
       delete job.error;
+      delete job.progress;
       job.status = 'queued';
       if (child) child.status = 'queued';
     }
@@ -259,6 +296,7 @@ function enqueue(job, ctx) {
 
 export default {
   enqueueBatch,
+  reorderQueue,
   controlQueue,
   videoQueue(_, ctx) {
     const state = read(ctx);

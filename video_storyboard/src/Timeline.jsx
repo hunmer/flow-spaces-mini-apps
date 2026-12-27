@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { boundary, end, insert, number, remove, timecode } from './model.js';
+import { boundary, end, insert, number, remove, reorderClips, timecode } from './model.js';
 import { Button, Icon, Thumb } from './ui.jsx';
 
 export default function Timeline({ project, update, selected, selection, batch, select, time, seek, music, pause, replace }) {
   const { assets, clips, tracks } = project;
   const [ratio, setRatio] = useState(null);
   const [target, setTarget] = useState(null);
+  const [slot, setSlot] = useState(null);
+  const clipType = 'application/x-storyboard-clip';
   const assetType = 'application/x-storyboard-asset';
   const total = end(clips.at(-1));
   const [width, setWidth] = useState(500);
@@ -85,7 +87,26 @@ export default function Timeline({ project, update, selected, selection, batch, 
           </div>
           <div className="track caption" data-muted={!tracks.subtitles}>{clips.map(c => <button key={c.id} style={position(c)} onClick={e => select(c, e)}>
             {c.subtitle || '＋ 字幕'}</button>)}</div>
-          <div className="track film" data-muted={!tracks.video}>{clips.map((c, i) => {
+          <div className="track film" data-muted={!tracks.video}
+            onDragOver={e => {
+              if (!e.dataTransfer.types.includes(clipType)) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              const t = (e.clientX - e.currentTarget.getBoundingClientRect().left) / scale;
+              const index = clips.findIndex(c => t < c.start + c.duration / 2);
+              setSlot(index < 0 ? clips.length : index);
+            }}
+            onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setSlot(null); }}
+            onDrop={e => {
+              if (!e.dataTransfer.types.includes(clipType)) return;
+              e.preventDefault();
+              const id = e.dataTransfer.getData(clipType);
+              const next = reorderClips(clips, id, slot);
+              setSlot(null);
+              if (next === clips) return;
+              update({ clips: next });
+              select(next.find(c => c.id === id));
+            }}>{clips.map((c, i) => {
             const asset = assets.find(a => a.id === c.sourceId);
             const next = clips[i + 1];
             const paired = next && ratio === c.id;
@@ -103,7 +124,12 @@ export default function Timeline({ project, update, selected, selection, batch, 
                 const picked = assets.find(a => a.id === e.dataTransfer.getData(assetType));
                 if (picked) { setRatio(null); replace(c, picked); select(c); }
               }}>
-              <button className="shot-body" title={'片段 ' + number(i)} aria-pressed={selection.includes(c.id)}
+              <button className="shot-body" draggable onDragStart={e => {
+                pause();
+                setMenu(null);
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData(clipType, c.id);
+              }} onDragEnd={() => setSlot(null)} title={'片段 ' + number(i)} aria-pressed={selection.includes(c.id)}
                 onClick={e => select(selected === c.id && selection.length === 1 && !e.shiftKey ? null : c, e)}>
                 {asset && <Thumb asset={asset} />}
                 <b>{number(i)}</b><span>{c.duration}s</span>
@@ -132,7 +158,9 @@ export default function Timeline({ project, update, selected, selection, batch, 
                   update({ clips: boundary(clips, i, adjusting, e.key === 'ArrowLeft' ? -.1 : .1) });
                 }} />
             </div>;
-          })}</div>
+          })}
+            {slot !== null && <div className="shot-insert" style={{ left: Math.min(length - 3, (clips[slot]?.start ?? total) * scale) }}/>}
+          </div>
           <div className="track audio" data-muted={!tracks.music}>
             <button onClick={music}><Icon name={project.music ? 'music' : 'plus'} />{project.music?.name || '上传音乐'}</button>
             {project.music && <Button icon="close" title="移除音乐" onClick={() => update({ music: null })} />}
@@ -141,7 +169,7 @@ export default function Timeline({ project, update, selected, selection, batch, 
         </div>
       </div>
     </div>
-    <div className="hint">{ratio ? '比例调节 · 拖动描边手柄分配两段时长，双击退出' : '⌘ / Ctrl 多选 · Shift 连选 · 双击手柄调整比例'}</div>
+    <div className="hint">{ratio ? '比例调节 · 拖动描边手柄分配两段时长，双击退出' : '拖动片段排序 · ⌘ / Ctrl 多选 · Shift 连选 · 双击手柄调整比例'}</div>
     {menu && <div className="shot-menu" style={{ left: menu.x, top: menu.y }} onPointerDown={e => e.stopPropagation()}>
       <button onClick={() => add(menu.i)}>向前插入</button>
       <button onClick={() => add(menu.i + 1)}>向后插入</button>
