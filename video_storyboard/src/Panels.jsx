@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { aspects, end, generation, number, qualities, references, resize, timecode, videoDurations, videoModels } from './model.js';
 import { progressOf, queueLabels } from './queueView.js';
 import Prompt from './Prompt.jsx';
-import { Button, Icon, Size, Thumb } from './ui.jsx';
+import { ActionMenu, Button, Icon, Size, Thumb } from './ui.jsx';
 
-export function Library({ project, selected, jobs, failures, retry, dismiss, upload, useAsset, onInfo, select, createImage }) {
+export function Library({ project, selected, jobs, failures, retry, dismiss, upload, useAsset, onInfo, select, createImage, onDownload }) {
   const [filter, setFilter] = useState('全部');
   const { assets, clips } = project;
   const shown = assets.filter(a => filter === '全部' || (filter === '生成历史' ? a.generated : jobs.some(j => j.refs.includes(a.id))));
@@ -15,7 +15,7 @@ export function Library({ project, selected, jobs, failures, retry, dismiss, upl
     <Button icon="spark" className="image-create" onClick={() => { setFilter('全部'); createImage(); }}>AI 生成图片</Button>
     <div className="filters">{['全部', '生成历史', '队列'].map(label => <button key={label} className={filter === label ? 'active' : ''}
       onClick={() => setFilter(label)}>{label}{label === '队列' && ' ' + jobs.length}</button>)}</div>
-    <div className="library-body">
+    <div className="library-body" onScroll={e => e.currentTarget.querySelector('.shot-menu:popover-open')?.hidePopover()}>
       {filter !== '生成历史' && jobs.map(job => <div className="job" key={job.id}>
         <Icon name="clock"/>{job.name} · {job.status === 'queued' && jobs.some(j => j.id === job.dependsOn) ? '等待参考图' :
           queueLabels[job.status]}{job.progress && ' · ' + progressOf([job]) + '%'}
@@ -37,6 +37,9 @@ export function Library({ project, selected, jobs, failures, retry, dismiss, upl
             <span><Icon name={a.type} size={13}/>{a.duration > 0 && a.duration + 's'}</span>
             {queued && <em>队列中</em>}
           </button>
+          <ActionMenu title={a.name + ' 素材菜单'}>
+            <Button icon="download" onClick={() => onDownload(a)}>下载</Button>
+          </ActionMenu>
           <b title={a.name}>{a.name}</b>
           <small>{a.resolution?.replace('x',' × ') || '读取尺寸中'}</small>
           <div className="refs">{used.length ? used.map(i => <button key={i} title={'定位片段 ' + number(i)}

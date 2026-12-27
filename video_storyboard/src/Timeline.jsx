@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { boundary, end, insert, number, remove, reorderClips, timecode } from './model.js';
-import { Button, Icon, Thumb } from './ui.jsx';
+import { ActionMenu, Button, Icon, Thumb } from './ui.jsx';
 import { progressOf, timelineJobs } from './queueView.js';
 
 const badges = {
@@ -20,7 +20,7 @@ function shotStatus(job, asset) {
   return { status, icon, label, percent, title };
 }
 
-export default function Timeline({ project, update, selected, selection, batch, select, time, seek, music, pause, replace, records, preparing }) {
+export default function Timeline({ project, update, selected, selection, batch, select, time, seek, music, pause, replace, records, preparing, onDownload }) {
   const { assets, clips, tracks } = project;
   const jobs = timelineJobs(records, preparing);
   const [ratio, setRatio] = useState(null);
@@ -31,7 +31,6 @@ export default function Timeline({ project, update, selected, selection, batch, 
   const total = end(clips.at(-1));
   const [width, setWidth] = useState(500);
   const [zoom, setZoom] = useState(1);
-  const [menu, setMenu] = useState(null);
   const [drag, setDrag] = useState(null);
   const viewport = useRef(null);
   useEffect(() => {
@@ -39,16 +38,6 @@ export default function Timeline({ project, update, selected, selection, batch, 
     observer.observe(viewport.current);
     return () => observer.disconnect();
   }, []);
-  useEffect(() => {
-    if (!menu) return;
-    const close = () => setMenu(null);
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', close);
-    };
-  }, [menu]);
   const scale = drag?.scale ?? Math.max(width / (total || 15), 12) * zoom;
   const length = Math.max(width, total * scale);
   const interval = Math.max([0.5, 1, 2, 5, 10].find(n => n * scale > 47), Math.floor(total / 1000));
@@ -57,13 +46,11 @@ export default function Timeline({ project, update, selected, selection, batch, 
     const next = insert(project, index);
     update({ clips: next });
     select(next[index]);
-    setMenu(null);
   }
   function cut(index) {
     const next = remove(clips, index);
     update({ clips: next });
     select(next[Math.min(index, next.length - 1)]);
-    setMenu(null);
   }
   function scrub(event) {
     const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
@@ -92,7 +79,7 @@ export default function Timeline({ project, update, selected, selection, batch, 
             {label}
           </div>)}
       </div>
-      <div className="viewport" ref={viewport} onScroll={() => setMenu(null)}>
+      <div className="viewport" ref={viewport} onScroll={e => e.currentTarget.querySelector('.shot-menu:popover-open')?.hidePopover()}>
         <div style={{ width: length, position: 'relative' }} onClick={e => {
           if (e.target === e.currentTarget || e.target.classList.contains('track')) select(null);
         }}>
@@ -147,7 +134,6 @@ export default function Timeline({ project, update, selected, selection, batch, 
               <button className="shot-body" data-status={status} aria-busy={status === 'running'}
                 aria-label={'片段 ' + number(i) + '，' + c.duration + ' 秒，' + title} draggable onDragStart={e => {
                 pause();
-                setMenu(null);
                 e.dataTransfer.effectAllowed = 'move';
                 e.dataTransfer.setData(clipType, c.id);
               }} onDragEnd={() => setSlot(null)} title={'片段 ' + number(i) + ' · ' + title} aria-pressed={selection.includes(c.id)}
@@ -160,10 +146,14 @@ export default function Timeline({ project, update, selected, selection, batch, 
                   {percent && <span className="shot-percent">{percent}</span>}
                 </span>
               </button>
-              <Button icon="more" className="actions" title={'片段 ' + number(i) + ' 菜单'} onClick={e => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                setMenu({ i, x: rect.right - 115, y: rect.top - 115 });
-              }} />
+              <ActionMenu title={'片段 ' + number(i) + ' 菜单'}>
+                <button onClick={() => add(i)}>向前插入</button>
+                <button onClick={() => add(i + 1)}>向后插入</button>
+                <Button icon="download" aria-label="下载视频" disabled={asset?.type !== 'video'}
+                  title={asset?.type !== 'video' ? '当前片段没有视频' : undefined}
+                  onClick={() => onDownload(asset, project.title + ' · 片段 ' + number(i))}>下载视频</Button>
+                <button className="danger" onClick={() => cut(i)}>删除</button>
+              </ActionMenu>
               <button className={'handle' + (paired ? ' ratio' : '')} aria-pressed={!!paired}
                 title={paired ? '调整相邻片段时长比例，双击退出' : next ? '拖动调时，双击调整相邻片段比例' : '调整末段时长'}
                 onDoubleClick={() => { if (next) setRatio(paired ? null : c.id); }}
@@ -196,10 +186,5 @@ export default function Timeline({ project, update, selected, selection, batch, 
       </div>
     </div>
     <div className="hint">{ratio ? '比例调节 · 拖动描边手柄分配两段时长，双击退出' : '拖动片段排序 · ⌘ / Ctrl 多选 · Shift 连选 · 双击手柄调整比例'}</div>
-    {menu && <div className="shot-menu" style={{ left: menu.x, top: menu.y }} onPointerDown={e => e.stopPropagation()}>
-      <button onClick={() => add(menu.i)}>向前插入</button>
-      <button onClick={() => add(menu.i + 1)}>向后插入</button>
-      <button className="danger" onClick={() => cut(menu.i)}>删除</button>
-    </div>}
   </div>;
 }

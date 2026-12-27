@@ -1,7 +1,7 @@
 import { edit, historyFor } from './history.js';
 import { useState, useEffect, useRef, useReducer } from 'react';
 import { end, mergeGenerated, number, timecode, uid } from './model.js';
-import { download, exportMovie, prepareImage, prepareVideo, preview, upload } from './media.js';
+import { download, downloadAsset, exportMovie, prepareImage, prepareVideo, preview, upload } from './media.js';
 import { source } from './sample.js';
 import { blank, projectStore } from './storage.js';
 import ProjectHistory from './ProjectHistory.jsx';
@@ -309,6 +309,10 @@ function Studio({ initial, layout, store, switchTo }) {
     try { receive(await window.AgentSpaces.invokeService('dismissVideoError', { id })); }
     catch (e) { error(e.message); }
   }
+  async function onDownload(asset, name) {
+    try { await downloadAsset(asset, name); }
+    catch (e) { error('下载失败 · ' + asset.name + ' · ' + e.message); }
+  }
   const json = () => download(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), project.title + '.json');
   return <div ref={root} className="vs-app">
     <style>{styles}</style>
@@ -328,7 +332,7 @@ function Studio({ initial, layout, store, switchTo }) {
       <Button className="primary" disabled={!clips.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
     <Workspace initial={layout} error={error}>
-      <Library {...{ project, selected, jobs, failures, dismiss, onInfo, select, createImage }}
+      <Library {...{ project, selected, jobs, failures, dismiss, onInfo, select, createImage, onDownload }}
         retry={job => retry(job).catch(e => error(e.message))} upload={() => addFiles(false)}
         useAsset={a => selected ? replace(selected, a) : open(a)} />
       <div className="viewer">
@@ -348,7 +352,7 @@ function Studio({ initial, layout, store, switchTo }) {
           }} /></div>
         </div>
       </div>
-      <Timeline {...{ project, update, time, seek, select, pause, replace, selection, records, preparing }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
+      <Timeline {...{ project, update, time, seek, select, pause, replace, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
       <Inspector {...{ project, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}

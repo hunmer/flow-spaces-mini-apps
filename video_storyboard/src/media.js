@@ -10,6 +10,33 @@ export function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
 
+export function mediaFilename(asset, mime, name = asset.name) {
+  const type = mime.split(';')[0].toLowerCase();
+  const suffix = /\.(png|jpe?g|webp|avif|gif|bmp|svg|mp4|m4v|mov|webm|mkv)(?:[?#]|$)/i;
+  const ext = { 'image/jpeg': 'jpg', 'image/svg+xml': 'svg', 'video/quicktime': 'mov', 'video/x-matroska': 'mkv' }[type]
+    || type.match(/^(?:video|image)\/([a-z0-9]+)$/)?.[1]
+    || asset.url.match(suffix)?.[1] || asset.name.match(suffix)?.[1]
+    || (asset.type === 'video' ? 'mp4' : 'png');
+  const base = name.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(suffix, '').replace(/[. ]+$/, '');
+  return (Array.from(base).slice(0, 80).join('') || '分镜素材') + '.' + ext;
+}
+
+export async function downloadAsset(asset, name) {
+  const url = source(asset.url);
+  let response;
+  try {
+    response = await fetch(url);
+  } catch (e) {
+    const proxy = window.AgentSpaces?.proxyImageUrl?.(url);
+    if (!proxy || proxy === url) throw e;
+    response = await fetch(proxy);
+  }
+  if (!response.ok) throw Error('HTTP ' + response.status);
+  const blob = await response.blob();
+  if (!blob.size || /^(text\/|application\/json)/i.test(blob.type)) throw Error('未获取到有效的媒体文件');
+  download(blob, mediaFilename(asset, blob.type, name));
+}
+
 function load(url, type) {
   return new Promise((resolve, reject) => {
     const media = type === 'image' ? new Image() : document.createElement(type);

@@ -508,3 +508,31 @@ test('时间线只显示关联片段的任务，入队后不再显示提交中',
   assert.equal(timelineJobs([], [pending]).get('a').status, 'preparing');
   assert.equal(timelineJobs([{ ...pending, status: 'completed' }], [pending]).get('a').status, 'completed');
 });
+
+test('素材与片段下载保留媒体格式，清理文件名并避免重复后缀', async () => {
+  const { mediaFilename } = await import('../video_storyboard/src/media.js');
+  const video = { name: '片段 01 · 12:34:56.mp4', type: 'video', url: 'https://example.org/out.mov?token=abc' };
+  assert.equal(mediaFilename(video, 'video/mp4'), '片段 01 · 12_34_56.mp4');
+  assert.equal(mediaFilename(video, 'video/webm; codecs=vp9', '项目/一 · 片段 01'), '项目_一 · 片段 01.webm');
+  assert.equal(mediaFilename(video, 'application/octet-stream'), '片段 01 · 12_34_56.mov');
+  const image = { name: '参考图', type: 'image', url: 'data:image/webp;base64,AA==' };
+  assert.equal(mediaFilename(image, 'image/webp'), '参考图.webp');
+  assert.equal(mediaFilename(image, 'image/jpeg'), '参考图.jpg');
+  assert.equal(mediaFilename(image, 'image/svg+xml'), '参考图.svg');
+});
+
+test('跨域下载失败会尝试宿主代理，拒绝将错误页当成素材保存', async t => {
+  const { downloadAsset } = await import('../video_storyboard/src/media.js');
+  const prev = globalThis.window;
+  globalThis.window = { AgentSpaces: { proxyImageUrl: () => '/proxy' } };
+  t.after(() => { if (prev === undefined) delete globalThis.window; else globalThis.window = prev; });
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    calls.push(url);
+    if (url !== '/proxy') throw Error('CORS');
+    return new Response('error', { headers: { 'content-type': 'text/html' } });
+  });
+  const video = { type: 'video', name: '视频', url: 'https://example.org/out.mp4' };
+  await assert.rejects(downloadAsset(video), /未获取到有效的媒体文件/);
+  assert.deepEqual(calls, [video.url, '/proxy']);
+});

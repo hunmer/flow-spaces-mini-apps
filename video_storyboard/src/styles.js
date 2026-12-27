@@ -44,7 +44,8 @@ export default `
 .vs-app .library-body {flex:1;overflow:auto;padding:1px 14px}
 .vs-app .job {overflow-wrap:anywhere;color:var(--accent);font-size:12px;margin-bottom:12px}
 .vs-app .asset-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 10px}
-.vs-app .asset {min-width:0}
+.vs-app .asset {min-width:0;position:relative}
+.vs-app .asset .actions {right:5px;background:#101114c9}
 .vs-app .asset .cover {position:relative;padding:0;width:100%;aspect-ratio:1.46;overflow:hidden;display:block;background:#101114;border-radius:8px;margin-bottom:7px}
 .vs-app :is(.cover,.picker,.ref-list,.shot) :is(img,video) {width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 .vs-app .cover:hover,.vs-app .used .cover {outline:2px solid var(--accent);outline-offset:-2px}
@@ -140,8 +141,8 @@ export default `
 .vs-app .handle.ratio {outline:2px solid var(--accent);outline-offset:2px;color:#161b10;background:var(--accent);box-shadow:0 0 0 4px #111}
 .vs-app .playhead {position:absolute;top:16px;bottom:-3px;width:1.5px;background:var(--accent);pointer-events:none;z-index:3}
 .vs-app .playhead::before {content:'';display:block;background:var(--accent);width:11px;height:12px;transform:translateX(-5px);clip-path:polygon(0 0,100% 0,100% 55%,50% 100%,0 55%)}
-.vs-app .shot-menu,.vs-app .picker {position:absolute;z-index:8;display:grid;padding:5px;border-radius:10px;background:#2b2d32;border:1px solid #454850;box-shadow:0 8px 28px #0008}
-.vs-app .shot-menu {position:fixed;width:116px}
+.vs-app .shot-menu:popover-open,.vs-app .picker {position:absolute;z-index:8;display:grid;padding:5px;border-radius:10px;background:#2b2d32;border:1px solid #454850;box-shadow:0 8px 28px #0008}
+.vs-app .shot-menu:popover-open {position:fixed;inset:auto;margin:0;width:116px;color:inherit}
 .vs-app .danger {color:#ffa298}
 .vs-app .tabs {display:flex;flex-shrink:0;border-bottom:1px solid var(--line);height:54px}
 .vs-app .tabs button {flex:1;color:var(--muted);border-radius:0}
