@@ -215,6 +215,15 @@ export function generation(clip, assets) {
     quality: form.quality || String([480, 720, 1080].find(n => n >= Math.min(w, h)) || 1080) } };
 }
 
+export function appendReferences(clips, clipId, items) {
+  return clips.map(c => {
+    if (c.id !== clipId) return c;
+    const form = c.videoPrompt;
+    const assetIds = [...new Set([...form.assetIds, ...items.map(a => a.id)])];
+    return { ...c, videoPrompt: { ...form, assetIds } };
+  });
+}
+
 // 队列保存生成历史。每个结果只合并一次，保留用户在生成期间手动替换的画面。
 export function mergeGenerated(project, jobs) {
   const ids = new Set([...(project.deletedAssetIds || []), ...project.assets.map(a => a.id)]);
@@ -227,11 +236,7 @@ export function mergeGenerated(project, jobs) {
       if (!fresh.length) continue;
       additions.unshift(...fresh);
       fresh.forEach(a => ids.add(a.id));
-      if (job.clip) clips = clips.map(c => {
-        if (c.id !== job.clip) return c;
-        const form = c.videoPrompt;
-        return { ...c, videoPrompt: { ...form, assetIds: [...new Set([...form.assetIds, ...fresh.map(a => a.id)])] } };
-      });
+      if (job.clip) clips = appendReferences(clips, job.clip, fresh);
       continue;
     }
     if (!job.video || ids.has(job.video.id)) continue;

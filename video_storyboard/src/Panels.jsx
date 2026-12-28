@@ -5,6 +5,29 @@ import Prompt from './Prompt.jsx';
 import { ExportHistory } from './Exports.jsx';
 import { ActionMenu, Button, Icon, Size, Thumb } from './ui.jsx';
 
+function useFileDrop(upload) {
+  const [over, setOver] = useState(false);
+  return {
+    'data-file-over': over || undefined,
+    onDragOver(e) {
+      if (!e.dataTransfer.types.includes('Files')) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      setOver(true);
+    },
+    onDragLeave(e) {
+      if (!e.currentTarget.contains(e.relatedTarget)) setOver(false);
+    },
+    onDrop(e) {
+      if (!e.dataTransfer.types.includes('Files')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setOver(false);
+      upload(Array.from(e.dataTransfer.files));
+    },
+  };
+}
+
 export function Library({ project, selected, canApply, jobs, upload, useAsset, previewMedia, onInfo, select, createImage, onDownload, confirmDelete, error }) {
   const [filter, setFilter] = useState('全部');
   const { assets, clips } = project;
@@ -42,9 +65,9 @@ export function Library({ project, selected, canApply, jobs, upload, useAsset, p
     catch (e) { error('批量下载失败 · ' + e.message); }
     finally { setProgress(''); }
   }
-  return <aside className="library">
+  return <aside className="library" {...useFileDrop(upload)}>
     <div className="bar"><strong><Icon name="grid" />素材库</strong><small>{assets.length}</small><div className="spacer"/>
-      <Button icon="plus" className="secondary" onClick={upload}>上传</Button>
+      <Button icon="plus" className="secondary" onClick={() => upload()}>上传</Button>
     </div>
     <Button icon="spark" className="image-create" onClick={() => { setFilter('全部'); setType(''); setUsage(''); setPicked(null); createImage(); }}>AI 生成图片</Button>
     <div className="filters">{['全部', '生成历史'].map(label => <button key={label} className={filter === label ? 'active' : ''}
@@ -84,7 +107,7 @@ export function Library({ project, selected, canApply, jobs, upload, useAsset, p
             onClick={() => select(clips[i])}>#{number(i)}</button>) : '未引用'}</div>
         </div>;
       })}</div>
-      {!shown.length && <p className="empty">{type || usage ? '没有符合条件的素材' : filter === '全部' ? '上传图片、视频或音频' : '生成的图片和视频将保存在这里'}</p>}
+      {!shown.length && <p className="empty">{type || usage ? '没有符合条件的素材' : filter === '全部' ? '拖入图片、视频或音频上传' : '生成的图片和视频将保存在这里'}</p>}
     </div>
     {picked ? <div className="asset-batch">
       <div className="bar"><small aria-live="polite">已选 {chosen.length} / {shown.length}</small><div className="spacer"/>
@@ -108,8 +131,9 @@ function Duration({ value, change }) {
     onBlur={() => { if (Number(draft) > 0 && Number.isFinite(+draft)) change(+draft); setDraft(null); }} />;
 }
 
-export function Inspector({ project, exports, previewMedia, selected, tab, setTab, update, sync, error, submit, busy, select, createImage }) {
+export function Inspector({ upload, project, exports, previewMedia, selected, tab, setTab, update, sync, error, submit, busy, select, createImage }) {
   const { clips, assets } = project;
+  const drop = useFileDrop(upload);
   const visuals = assets.filter(a => a.type !== 'audio');
   const i = clips.indexOf(selected);
   const form = selected?.videoPrompt;
@@ -139,7 +163,7 @@ export function Inspector({ project, exports, previewMedia, selected, tab, setTa
           <label>分辨率<Size value={selected.resolution} onChange={resolution => change({ resolution })} /></label>
         </div>
         <div><div className="field-title">视频提示词</div><Prompt clip={form} assets={visuals} change={changeForm} /></div>
-        <div><div className="bar"><span className="field-title">参考素材 <small>{refs.length}</small></span>
+        <div {...drop}><div className="bar"><span className="field-title">参考素材 <small>{refs.length}</small></span>
           <Button icon="spark" className="ai-link" onClick={() => createImage(selected)}>生成参考图</Button></div>
           <div className="ref-list">{refs.map((a, j) => <div key={a.id} title={a.name}>
             <button className="ref-preview" aria-label={(a.type === 'video' ? '全屏播放 ' : '全屏查看 ') + a.name}
@@ -149,7 +173,12 @@ export function Inspector({ project, exports, previewMedia, selected, tab, setTa
               assetIds: form.assetIds.filter(id => id !== a.id),
               prompt: form.prompt.replaceAll('@[' + a.id + ']', ''),
             })} />
-          </div>)}{!refs.length && <small>在提示词中输入 @ 选择素材</small>}</div>
+          </div>)}
+            <button className="ref-upload" title="点击或拖入图片、视频" onClick={() => upload()}>
+              <Icon name="plus" />上传
+            </button>
+            {!refs.length && <small>拖入文件或输入 @ 选择素材</small>}
+          </div>
         </div>
         <details className="video-settings">
           <summary>视频生成参数</summary>

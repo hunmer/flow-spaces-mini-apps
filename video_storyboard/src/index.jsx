@@ -2,7 +2,7 @@ import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
 import { protectedClipIds } from './queueView.js';
 import { useState, useEffect, useRef, useReducer } from 'react';
-import { end, round, mergeGenerated, number, removeAssets, timecode, uid, videoModels } from './model.js';
+import { appendReferences, end, round, mergeGenerated, number, removeAssets, timecode, uid, videoModels } from './model.js';
 import { download, downloadAsset, exportMovie, prepareImage, prepareVideo, preview, upload } from './media.js';
 import { completedSince, notifyCompletion } from './notifications.js';
 import { useExports } from './Exports.jsx';
@@ -329,21 +329,29 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     return () => bg.pause();
   }, [playing, project.music, tracks.music]);
 
-  function addFiles(music) {
-    input.current.accept = music ? 'audio/*' : 'image/*,video/*,audio/*';
+  function addFiles(music, clipId = '') {
+    input.current.dataset.clipId = clipId;
+    input.current.accept = music ? 'audio/*' : clipId ? 'image/*,video/*' : 'image/*,video/*,audio/*';
     input.current.multiple = !music;
     input.current.click();
   }
-  async function handleFiles(event) {
-    const files = Array.from(event.target.files);
-    const music = !event.target.multiple;
-    event.target.value = '';
+  function handleFiles({ target }) {
+    uploadFiles(Array.from(target.files), target.dataset.clipId, !target.multiple);
+    target.value = '';
+  }
+  async function uploadFiles(files, clipId, music = false) {
     if (!files.length) return;
+    if (uploading || switching) return error('请稍后再上传');
+    const allowed = music ? ['audio'] : clipId ? ['image', 'video'] : ['image', 'video', 'audio'];
+    if (files.some(file => !allowed.includes(file.type.split('/')[0]))) {
+      return error(music ? '请选择音频' : clipId ? '参考素材仅支持图片或视频' : '仅支持图片、视频或音频');
+    }
     setUploading(true);
     try {
       const items = await Promise.all(files.map(upload));
       if (music) items[0].type = 'audio';
-      sync(p => ({ ...p, assets: [...items, ...p.assets] }));
+      sync(p => ({ ...p, assets: [...items, ...p.assets],
+        clips: clipId ? appendReferences(p.clips, clipId, items) : p.clips }));
       if (music) update({ music: items[0] });
     } catch (e) { error(e.message); }
     finally { setUploading(false); }
@@ -448,7 +456,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     <Workspace initial={layout} error={error}>
       <Library {...{ project, selected, canApply, jobs, previewMedia, onInfo, select, createImage, onDownload, error }}
         confirmDelete={(ids, done) => open({ type: 'deleteAssets', ids, done })}
-        upload={() => addFiles(false)}
+        upload={files => files ? uploadFiles(files) : addFiles(false)}
         useAsset={a => a.type === 'audio' ? open(a) : replace(selected, a)} />
       <div className="viewer">
         <div className="stage">
@@ -470,7 +478,8 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       <Timeline {...{ togglePlay, mark, range }} clearRange={() => setMarks({})}
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, replace, lockedClips, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
-      <Inspector {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
+      <Inspector upload={files => files ? uploadFiles(files, selected.id) : addFiles(false, selected.id)}
+        {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
     {modal === 'settings' && <QueueSettings notifications={queue.notifications} concurrency={queue.concurrency} defaultModels={defaultModels} save={saveSettings} close={() => setModal(null)} />}
