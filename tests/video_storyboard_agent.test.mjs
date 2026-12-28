@@ -1,0 +1,97 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import api from '../video_storyboard/src/api.js';
+import tools from '../video_storyboard/src/tools.js';
+import { runTool, editClips } from '../video_storyboard/src/agent.js';
+import { normalize } from '../video_storyboard/src/model.js';
+
+function fixture() {
+  const project = normalize({ assets: [{ id: 'img', url: 'https://example.org/a.jpg' }],
+    clips: [{ id: 'a', duration: 3, prompt: '推镜' }, { id: 'b', duration: 5, prompt: '远景' }] });
+  return { editor: 'here', project: { ...project, boardId: 'board' }, jobs: [], records: [], defaultModels: {} };
+}
+
+test('分镜助手声明匹配宿主工具，读取不返回素材地址，旧编辑器无法写入', async () => {
+  const read = name => JSON.parse(readFileSync(new URL('../video_storyboard/' + name, import.meta.url)));
+  const manifest = read('manifest.json');
+  assert.equal(manifest.enableAgents, true);
+  assert.deepEqual(manifest.agents, read('agents.json'));
+  assert.deepEqual(Object.keys(api), tools.map(t => t.name));
+  const ui = fixture();
+  const ctx = { requestClient(type, { name, input }) {
+    assert.equal(type, 'video_storyboard');
+    return runTool(name, input, ui);
+  } };
+  const state = await api.get_storyboard({}, ctx);
+  assert.equal(state.editor, ui.editor);
+  assert.ok(!JSON.stringify(state).includes('https://'));
+  await assert.rejects(api.update_project({ title: '修改' }, ctx), /get_storyboard/);
+  await assert.rejects(api.update_project({ editor: 'old' }, ctx), /已切换/);
+  ui.update = patch => Object.assign(ui.project, patch);
+  await api.update_project({ editor: state.editor, title: '分镜', tracks: { music: false } }, ctx);
+  assert.equal(ui.project.title, '分镜');
+  assert.equal(ui.project.tracks.music, false);
+  assert.equal(ui.project.tracks.video, true);
+});
+
+test('批量时间线编辑保留引用、校验素材与任务，错误不产生部分修改', async () => {
+  const ui = fixture();
+  const edit = (edits, busy = new Set()) => editClips(ui.project, edits, busy);
+  const update = { action: 'update', clipId: 'a', duration: 6, sourceId: 'img', videoPrompt: { prompt: '推近 @[img]' } };
+  const next = edit([update, { action: 'move', clipId: 'a', position: 2 }, { action: 'insert', position: 1, duration: 2 },
+    { action: 'remove', clipId: 'b' }]);
+  assert.deepEqual(next.map(c => [c.start, c.duration]), [[0, 2], [2, 6]]);
+  assert.deepEqual(next[1].videoPrompt.assetIds, ['img']);
+  assert.throws(() => edit([update, { action: 'update', clipId: 'b', sourceId: 'missing' }]), /素材/);
+  assert.equal(ui.project.clips[0].duration, 3);
+  assert.throws(() => edit([update], new Set(['a'])), /任务/);
+  const range = stop => runTool('timeline_control', { editor: ui.editor, action: 'range', start: 1, stop }, ui);
+  ui.setMarks = value => { ui.range = value; };
+  await range(7);
+  assert.deepEqual(ui.range, { start: 1, stop: 7 });
+  await assert.rejects(range(9), /越界/);
+});
+
+test('助手复用生图和批量视频入口，未提交真实工作流', async t => {
+  const original = globalThis.window;
+  globalThis.window = { AgentSpaces: { getWorkflowParameterOptions: async () => ['imgapi+seedream-5.5'] } };
+  t.after(() => { if (original === undefined) delete globalThis.window; else globalThis.window = original; });
+  const ui = fixture();
+  const call = (name, input) => runTool(name, { editor: ui.editor, ...input }, ui);
+  ui.submitImage = (form, clip) => {
+    assert.equal(clip.id, 'a');
+    assert.equal(form.mode, 'image_to_image');
+    assert.equal(form.model, 'imgapi+seedream-5.5');
+    return 'image-job';
+  };
+  assert.equal((await call('generate_image', { prompt: '灯塔', assetIds: ['img'], clipId: 'a' })).jobId, 'image-job');
+  let batch;
+  ui.submitBatch = (_, items) => { batch = items; };
+  await call('generate_video', { clipIds: ['a', 'b'], withImages: true });
+  assert.equal(batch.length, 2);
+  assert.equal(batch[0].image.input.prompt, '推镜');
+  assert.equal(batch[1].video.input.prompt, '远景');
+  ui.jobs = [{ clip: 'a' }];
+  await assert.rejects(call('generate_video', { clipIds: ['a'] }), /已有生成任务/);
+});
+
+test('项目管理区分历史与草稿，切换后按新项目读取，队列控制只接受本项目任务', async () => {
+  const ui = fixture();
+  const call = (name, input) => runTool(name, { editor: ui.editor, ...input }, ui);
+  ui.store = { drafts: new Map([['temp', { boardId: 'temp', title: '草稿' }]]) };
+  ui.listProjects = async () => [{ id: 'saved' }];
+  assert.deepEqual((await call('list_projects')).map(p => p.id), ['saved', 'temp']);
+  ui.importProject = async raw => {
+    ui.project = { ...normalize(raw), boardId: 'created' };
+    return ui.project.boardId;
+  };
+  await call('create_project', { title: '新分镜', clips: [{ prompt: '远景' }, { duration: 3 }] });
+  const next = await call('get_storyboard');
+  assert.equal(next.total, 8);
+  assert.equal(next.clips[0].videoPrompt.prompt, '远景');
+  ui.chooseProject = async id => { ui.project = { ...normalize({ clips: [] }), boardId: id }; };
+  await call('open_project', { boardId: 'saved' });
+  assert.equal((await call('get_storyboard')).boardId, 'saved');
+  await assert.rejects(call('control_generation', { jobId: 'other', action: 'cancel' }), /找不到任务/);
+});

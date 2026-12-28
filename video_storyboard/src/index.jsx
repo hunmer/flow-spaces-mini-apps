@@ -1,3 +1,4 @@
+import { runTool } from './agent.js';
 import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
 import { protectedClipIds } from './queueView.js';
@@ -203,7 +204,9 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
   function open(value) { pause(); setModal(value); }
   async function importProject(raw) {
     await persist(latest.current);
-    await switchTo(await store.create(raw, defaultModels.video), history);
+    const created = await store.create(raw, defaultModels.video);
+    await switchTo(created, history);
+    return created.boardId;
   }
   async function listProjects() {
     await persist(latest.current);
@@ -381,6 +384,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       // 入队前写入当前分镜并上传本地素材。服务端确认后不再依赖页面。
       const [input] = await Promise.all([preparation, persist(project)]);
       receive(await window.AgentSpaces.invokeService(job.kind === 'image' ? 'enqueueImage' : 'enqueueVideo', { ...job, input }));
+      return job.id;
     } catch (e) {
       refreshQueue();
       throw e;
@@ -443,6 +447,34 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     try { await downloadAsset(asset, name); }
     catch (e) { error('下载失败 · ' + asset.name + ' · ' + e.message); }
   }
+  const [editor] = useState(uid);
+  const agentBusy = useRef(false);
+  const agentContext = useRef(null);
+  useEffect(() => {
+    const submitCurrent = submit => (...args) => {
+      if (!root.current || latest.current !== project) throw Error('项目已变化，请重新读取分镜');
+      return submit(...args);
+    };
+    agentContext.current = { editor, project, store, records, jobs, defaultModels, selection, time, range,
+      listProjects, importProject, chooseProject, update, pause, select, seek, setMarks, move, control,
+      submitImage: submitCurrent(submitImage), submitBatch: submitCurrent(submitBatch),
+      blocked: !!modal || switching || uploading || preparing.length > 0 || queue.revision < 0 };
+  });
+  useEffect(() => {
+    const host = window.AgentSpaces;
+    return host.onTaskEvent?.(async (event, data) => {
+      if (event !== 'miniApp.clientRequest' || data?.type !== 'video_storyboard') return;
+      const { name, input } = data.payload;
+      const ui = agentContext.current;
+      if (name === 'get_storyboard' ? input.boardId && input.boardId !== ui.project.boardId : input.editor !== editor) return;
+      const respond = (result, message) => host.respondClientRequest(data.requestId, result, !message, message);
+      if (agentBusy.current) return respond(null, '上一个分镜操作尚未结束');
+      agentBusy.current = true;
+      try { respond(await runTool(name, input, ui)); }
+      catch (e) { respond(null, e.message || String(e)); }
+      finally { agentBusy.current = false; }
+    });
+  }, [editor]);
   return <div ref={root} className="vs-app">
     <style>{styles}</style>
     <input hidden ref={input} type="file" onChange={handleFiles} />
