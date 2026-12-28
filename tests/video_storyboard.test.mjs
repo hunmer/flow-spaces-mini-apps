@@ -1007,3 +1007,14 @@ test('拖到片段只追加引用，首尾帧支持先放尾帧、补首帧和�
   assert.deepEqual(replaced[0].videoPrompt.assetIds, [c.id, b.id]);
   assert.equal(replaced[0].videoPrompt.prompt, '@[' + c.id + '] 到 @[' + b.id + ']');
 });
+
+test('生成时长支持 2 到 45 秒的整数，重开后按原值提交且不改变剪辑时长', () => {
+  const board = duration => normalize({ clips: [{ duration: 6, videoPrompt: { duration, model: 'wanx3.0' } }] });
+  for (const duration of [2, 3, 11, 30, 45, '']) {
+    const project = normalize(JSON.parse(JSON.stringify(board(duration))));
+    const clip = project.clips[0];
+    assert.equal(clip.duration, 6);
+    assert.equal(generation(clip, []).input.duration, String(duration || 10));
+  }
+  for (const duration of [1, 2.5, 46]) assert.throws(() => board(duration), /duration/);
+});

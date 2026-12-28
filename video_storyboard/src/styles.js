@@ -216,6 +216,11 @@ export default `
 .vs-app .ref-list>div button:not(.ref-preview,.frame-upload) {position:absolute;top:1px;right:1px;border-radius:50%;background:#0007;padding:1px}
 .vs-app .ai-link {color:var(--accent);font-size:12px;padding:2px 0}
 .vs-app .video-settings {border-block:1px solid var(--line);font-size:12px;color:#c4c6ce}
+.vs-app .generation-duration>div {display:flex;align-items:center;gap:5px}
+.vs-app .generation-duration output {color:var(--accent);font-variant-numeric:tabular-nums}
+.vs-app .generation-duration button {margin-left:auto;padding:2px 4px;font-size:11px}
+.vs-app .generation-duration button[aria-pressed=true] {color:var(--accent);background:#c0f4771a}
+.vs-app .generation-duration input[type=range] {padding:0;border:0;cursor:pointer;accent-color:var(--accent);margin:10px 0 0}
 .vs-app .video-settings summary {cursor:pointer;padding:10px 0}
 .vs-app .video-settings .fields {grid-template-columns:1fr 1fr;margin:10px 0 14px}
 .vs-app .generate {padding:14px 18px 18px;border-top:1px solid var(--line);display:grid;gap:10px}

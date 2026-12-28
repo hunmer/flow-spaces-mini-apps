@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { aspects, end, generation, number, qualities, references, reorderReferences, resize, timecode, videoDurations, videoModels } from './model.js';
+import { aspects, end, generation, generationDuration, number, qualities, references, reorderReferences, resize, timecode, videoDurations, videoModels } from './model.js';
 import { downloadAssets } from './media.js';
 import Prompt from './Prompt.jsx';
 import { ExportHistory } from './Exports.jsx';
@@ -276,12 +276,20 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
           <label>参考模式<select value={form.mode || ''} onChange={e => changeForm({ mode: e.target.value })}>
             <option value="">自动</option><option value="frames2video">首尾帧（按引用顺序）</option>
           </select></label>
-          <div className="fields">{[['aspect','比例',aspects], ['quality','清晰度',qualities], ['duration','生成秒数',videoDurations],
+          <div className="fields">{[['aspect','比例',aspects], ['quality','清晰度',qualities],
             ['enableSound','生成原声',['off','on']]].map(([key,label,choices]) =>
             <label key={key}>{label}<select value={form[key]} onChange={e => changeForm({ [key]: e.target.value })}>
               {key !== 'enableSound' && <option value="">自动</option>}
               {choices.map(v => <option key={v} value={v}>{{off:'关闭',on:'开启'}[v] || v}</option>)}
-            </select></label>)}</div>
+            </select></label>)}
+            <div className="generation-duration">
+              <div>生成时长 <output>{generationDuration(selected)} 秒</output>
+                <button type="button" aria-pressed={!form.duration} onClick={() => changeForm({ duration: '' })}>自动</button>
+              </div>
+              <input type="range" aria-label="生成时长（秒）" min={videoDurations[0]} max={videoDurations.at(-1)} step="1"
+                value={generationDuration(selected)} onChange={e => changeForm({ duration: e.target.value })}/>
+            </div>
+          </div>
         </details>
         <label>字幕<textarea rows={3} placeholder="输入当前片段的字幕" value={selected.subtitle} onChange={e => change({ subtitle: e.target.value })}/></label>
         <label>片段画面<select value={selected.sourceId} onChange={e => change({ sourceId: e.target.value })}>
@@ -289,7 +297,7 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
         </select></label>
       </div>
       <div className="generate">
-        <small>LibTV · {form.model}　/　{form.duration || (selected.duration <= 5 ? 5 : 10)} 秒</small>
+        <small>LibTV · {form.model}　/　{generationDuration(selected)} 秒</small>
         <Button className="primary" icon="spark" disabled={!form.prompt.trim() || busy} onClick={() => {
           try { generation(selected, assets); submit(selected, i); } catch (e) { error(e.message); }
         }}>{busy ? '生成队列中' : '生成视频'}</Button>

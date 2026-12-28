@@ -34,7 +34,8 @@ function unique(items, label) {
 
 export const videoModels = ['star-video2.5', 'star-video2.5-draft', 'star-video2.5-flash', 'star-video2', 'star-video2-fast', 'star-video2-mini', 'kling-v4-5', 'kling-v4', 'kling-v4-flash', 'kling-v3-omni', 'kling-video-o3', 'magi-2', 'MiniMax-Hailuo-H3', 'MiniMax-Hailuo-H3-Max', 'minimax-h3-hs', 'wanx3.0', 'wanx3.0-prime', 'vidu-q4'];
 export const aspects = ['16:9', '9:16', '1:1', '4:3', '3:4'];
-export const videoDurations = ['5', '6', '7', '8', '9', '10'];
+export const videoDurations = Array.from({ length: 45 - 2 + 1 }, (_, i) => String(i + 2));
+export const generationDuration = clip => clip.videoPrompt?.duration || (clip.duration <= 5 ? '5' : '10');
 export const qualities = ['480', '720', '1080', '512', '768'];
 
 export function videoForm(value = {}, defaultModel = videoModels[0]) {
@@ -228,7 +229,7 @@ export function generation(clip, assets) {
   });
   if (!aspect) throw Error('生成支持 16:9、9:16、1:1、4:3 和 3:4，请调整片段分辨率');
   return { refs, input: { prompt, aspect, model: form.model, plugin: 'libtv', enableSound: form.enableSound,
-    mode, duration: form.duration || (clip.duration <= 5 ? '5' : '10'),
+    mode, duration: generationDuration(clip),
     quality: form.quality || String([480, 720, 1080].find(n => n >= Math.min(w, h)) || 1080) } };
 }
 

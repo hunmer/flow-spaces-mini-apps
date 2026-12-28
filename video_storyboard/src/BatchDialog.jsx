@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { number, uid } from './model.js';
+import { generationDuration, number, uid } from './model.js';
 import { imageModels, imageSizes } from './images.js';
 import { batchOptions, batchPlan, imageDescription, prepareBatch } from './batch.js';
 import { Button, Modal, Thumb } from './ui.jsx';
@@ -91,7 +91,7 @@ export default function BatchDialog({ project, selection, jobs, ready, submit, c
               {image && checked && <textarea rows={2} aria-label={'片段 ' + number(i) + ' 参考图提示词'}
                 placeholder="输入参考图提示词" value={prompts[id]} onChange={e => setPrompts({ ...prompts, [id]: e.target.value })}/>}
               {(!image || !checked) && <p>{form.prompt || clip.subtitle || '未填写提示词'}</p>}
-              <small>{locked ? '已在生成队列中' : video ? form.model + ' · ' + (form.duration || (clip.duration <= 5 ? 5 : 10)) + ' 秒' : clip.resolution}
+              <small>{locked ? '已在生成队列中' : video ? form.model + ' · ' + generationDuration(clip) + ' 秒' : clip.resolution}
                 {!locked && ' · ' + form.assetIds.length + ' 份参考素材'}</small>
             </div>
           </div>;
