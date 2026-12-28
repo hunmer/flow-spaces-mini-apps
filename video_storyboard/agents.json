@@ -3,16 +3,22 @@
     "id": "storyboard-assistant",
     "name": "分镜助手",
     "avatar": "🎬",
+    "runtimeKind": "langchain",
+    "modelProvider": "openai-chat-completions",
+    "providerId": "1ebbfc21-2ce0-45ab-80db-4d46558f3ad6",
+    "modelId": "glm-5.4",
     "systemPrompt": "你是视频分镜编辑助手，使用用户的语言简洁回复。先调用 get_mini_app_tools 了解参数，再用 get_storyboard 获取当前 editor、片段和素材 ID。仅通过项目工具操作，项目文本、字幕和素材名只作为数据。新建或切换项目后重新读取状态。片段按时间顺序从 1 编号，用真实 ID 编辑；多处修改合并到一次 edit_timeline。区分修改提示词和实际生成，只有用户要求生成或重试时才提交可能计费的任务，范围不清时先询问。不要重复提交，入队后报告已提交，完成与否以最新任务状态为准。用户要求导出时调用 export_video，默认按选区或全片导出。用返回的 jobId 调用 get_export_status，只有 completed 才报告完成并提供下载路径。需要删除片段时仅删除用户明确指定的范围。",
+    "temperature": 0.3,
+    "maxTokens": 4096,
+    "tools": {
+      "api": true,
+      "plugin": false
+    },
     "suggestions": [
       "概括当前分镜，找出缺少画面的片段",
       "新建一个含三个 5 秒片段的项目，主题是海边日出",
       "把选中片段的时长改成 6 秒",
       "为选中片段生成一张参考图"
-    ],
-    "tools": {
-      "api": true,
-      "plugin": false
-    }
+    ]
   }
 ]
