@@ -64,6 +64,7 @@ export function normalize(raw, defaultModel) {
     const audio = /^(audio|音频)/i.test(a.type ?? a.类型) || /\.(mp3|wav|m4a|aac|ogg|opus|flac)(\?|#|$)|^data:audio/i.test(url);
     return { id, url, type: audio ? 'audio' : video ? 'video' : 'image', name: String(a.name ?? a.名称 ?? '素材 ' + number(i)),
       resolution: a.resolution || a.分辨率 ? resolution(a.resolution ?? a.分辨率) : '',
+      ...(typeof a.imageVersion === 'string' ? { imageVersion: a.imageVersion } : {}),
       ...(typeof a.imagePrompt === 'string' ? { imagePrompt: a.imagePrompt } : {}),
       duration: Number(a.duration ?? a.时长) || 0, generated: !!a.generated };
   }), '素材');

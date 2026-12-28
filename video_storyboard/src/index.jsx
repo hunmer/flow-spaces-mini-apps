@@ -3,7 +3,7 @@ import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
 import { protectedClipIds } from './queueView.js';
 import { useState, useEffect, useRef, useReducer } from 'react';
-import { appendReferences, end, round, mergeGenerated, number, removeAssets, timecode, uid, videoModels } from './model.js';
+import { appendReferences, end, round, number, removeAssets, timecode, uid, videoModels } from './model.js';
 import { download, downloadAsset, exportMovie, prepareImage, prepareVideo, preview, upload } from './media.js';
 import { completedSince, notifyCompletion } from './notifications.js';
 import { useExports } from './Exports.jsx';
@@ -270,7 +270,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     return () => clearInterval(timer);
   }, [hasActiveJobs]);
   useEffect(() => {
-    sync(p => mergeGenerated(p, queue.jobs));
+    dispatch({ type: 'generated', jobs: queue.jobs });
   }, [queue]);
 
   // 对同一个分镜串行写入，切换项目或入队前等待最新快照保存完成。
@@ -376,6 +376,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
   function createImage(clip, imageId) { open({ type: 'createImage', clip, imageId }); }
   function submitImage(form, clip) {
     const job = { id: uid(), boardId: project.boardId, kind: 'image', mode: form.mode, clip: clip?.id,
+      editId: form.editId, replace: form.replace, imageVersion: assets.find(a => a.id === form.editId)?.imageVersion,
       name: 'AI · ' + form.prompt.trim().slice(0, 18), refs: form.assetIds, status: 'preparing' };
     return enqueue(job, prepareImage(form, assets));
   }

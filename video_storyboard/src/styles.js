@@ -76,6 +76,7 @@ export default `
 .vs-app .cover:hover,.vs-app .used .cover {outline:2px solid var(--accent);outline-offset:-2px}
 .vs-app .cover :is(span,em) {position:absolute;bottom:5px;left:5px;display:flex;align-items:center;gap:3px;padding:3px 5px;background:#090b10af;border-radius:4px;font-size:10px}
 .vs-app .cover em {left:auto;right:5px;color:var(--accent);font-style:normal}
+.vs-app .cover em.editing {inset:0;justify-content:center;gap:6px;font-size:12px}
 .vs-app .asset b {font-weight:500;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vs-app .asset small {font-size:11px;font-variant-numeric:tabular-nums}
 .vs-app .refs {display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;font-size:11px;color:var(--muted)}
@@ -285,6 +286,8 @@ export default `
 .vs-app .image-modes .active {color:var(--accent)}
 .vs-app .image-form {display:grid;gap:14px;padding:0;margin:0;border:none;min-width:0}
 .vs-app .image-form label {display:block;font-size:12px;color:#c4c6ce;min-width:0}
+.vs-app .image-form .replace-original {display:flex;align-items:center;gap:6px;margin:8px 0;overflow-wrap:anywhere;cursor:pointer}
+.vs-app .replace-original input {margin:0;accent-color:var(--accent)}
 .vs-app .image-form textarea {font:inherit;line-height:1.6}
 .vs-app .image-options {margin:8px 0;display:flex;flex-wrap:wrap;gap:8px;max-height:132px;overflow:auto}
 .vs-app .image-options button {width:72px;height:54px;padding:0;overflow:hidden;position:relative}

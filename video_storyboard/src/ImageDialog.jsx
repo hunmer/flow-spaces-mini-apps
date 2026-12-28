@@ -4,6 +4,7 @@ import { imageModels, imageRatios, imageSizes } from './images.js';
 
 export default function ImageDialog({ project, clip, imageId, close, submit, defaultModel }) {
   const [mode, setMode] = useState(imageId ? 'image_to_image' : 'text_to_image');
+  const [replaceOriginal, setReplaceOriginal] = useState(false);
   const [models, setModels] = useState([]);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -31,7 +32,10 @@ export default function ImageDialog({ project, clip, imageId, close, submit, def
   const ratio = ratios.includes(form.ratio) ? form.ratio : ratios[0];
   const resolution = sizes.includes(form.resolution) ? form.resolution : sizes[0];
   const edit = mode === 'image_to_image';
+  const target = edit && pictures.find(a => a.id === (imageId || form.assetIds[0]) && form.assetIds.includes(a.id));
+  const replace = !!target && replaceOriginal;
   function toggle(id) {
+    if (id === target?.id) setReplaceOriginal(false);
     const ids = form.assetIds;
     change({ assetIds: ids.includes(id) ? ids.filter(v => v !== id) : [...ids, id] });
   }
@@ -39,7 +43,8 @@ export default function ImageDialog({ project, clip, imageId, close, submit, def
     setPending(true);
     setError('');
     try {
-      await submit({ ...form, mode, model, ratio, resolution, assetIds: edit ? form.assetIds : [] }, clip);
+      await submit({ ...form, mode, model, ratio, resolution, editId: target?.id, replace,
+        assetIds: edit ? form.assetIds : [] }, clip);
       close();
     } catch (e) { setError(e.message); setPending(false); }
   }
@@ -65,6 +70,10 @@ export default function ImageDialog({ project, clip, imageId, close, submit, def
             </button>;
           })}
         </div>
+        <label className="replace-original">
+          <input type="checkbox" disabled={!target} checked={replace} onChange={e => setReplaceOriginal(e.target.checked)} />
+          替换原图{target ? ' · ' + target.name : imageId ? '（请选中原图）' : '（请先选择参考图）'}
+        </label>
         <small>提交时，所选参考图片将转存到公网供模型读取。</small>
       </div>}
       <label>图片提示词<textarea rows={4} placeholder="描述主体、构图、风格和光线…" value={form.prompt}
@@ -81,7 +90,7 @@ export default function ImageDialog({ project, clip, imageId, close, submit, def
       </div>
     </fieldset>
     {error && <div className="danger">{error} {!models.length && <button onClick={() => setAttempt(n => n + 1)}>重试</button>}</div>}
-    <small>{clip ? '生成后加入素材库和当前片段的参考素材，保留现有画面。' : '结果将保存到素材库的生成历史。'} 提交可能产生费用。</small>
+    <small>{replace ? '第一张结果将替换原图，所有引用同步更新，可撤销。' : clip ? '生成后加入素材库和当前片段的参考素材，保留现有画面。' : '结果将保存到素材库的生成历史。'} 提交可能产生费用。</small>
     <Button className="primary" icon="spark" onClick={generate}
       disabled={pending || !model || !form.prompt.trim() || (edit && !form.assetIds.length)}>
       {pending ? '提交中，请勿关闭…' : '生成图片'}

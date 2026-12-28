@@ -42,6 +42,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
       usedBy.get(id).push(i);
     }
   });
+  const editing = new Set(jobs.filter(j => j.editId && j.status !== 'paused').map(j => j.editId));
   const queuedIds = new Set(jobs.flatMap(j => j.refs));
   const shown = assets.filter(a => {
     const used = usedBy.has(a.id) || project.music?.id === a.id;
@@ -110,7 +111,8 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
             onClick={() => picked ? toggle(a.id) : audio ? useAsset(a) : previewMedia(shown, a)}>
             <Thumb asset={a} onInfo={onInfo} />
             <span><Icon name={audio ? 'music' : a.type} size={13}/>{a.duration > 0 && a.duration + 's'}</span>
-            {queuedIds.has(a.id) && <em>队列中</em>}
+            {editing.has(a.id) ? <em className="editing" role="status"><i className="shot-loader" />编辑中</em>
+              : queuedIds.has(a.id) && <em>队列中</em>}
           </button>
           {picked && <input type="checkbox" aria-label={'选择 ' + a.name} checked={active} onChange={() => toggle(a.id)}/>}
           <ActionMenu title={a.name + ' 素材菜单'} width={144}>

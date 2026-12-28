@@ -1,3 +1,5 @@
+import { mergeGenerated } from './model.js';
+
 export function historyFor(project) {
   return { project, past: [], future: [] };
 }
@@ -13,11 +15,27 @@ export function edit(state, action) {
   if (action.type === 'sync') return {
     ...state, project: action.apply(project), past: past.map(action.apply), future: future.map(action.apply),
   };
+  if (action.type === 'generated') {
+    let next = state;
+    for (const job of action.jobs) {
+      if (!job.replace || job.boardId !== project.boardId || job.status !== 'completed') continue;
+      const image = job.images?.[0];
+      const current = next.project;
+      if (!image || current.deletedAssetIds?.includes(image.id) || current.assets.some(a => a.id === image.id)) continue;
+      const target = current.assets.find(a => a.type === 'image' && a.id === job.editId);
+      // 等待期间原图已变更或删除时，按普通生成结果保留。
+      if (!target || target.imageVersion !== job.imageVersion) continue;
+      // 所有快照都跳过已用于替换的结果，撤销或重开项目也不会重复回填。
+      next = edit(next, { type: 'sync', apply: p => ({ ...p, deletedAssetIds: [...(p.deletedAssetIds || []), image.id] }) });
+      next = edit(next, { type: 'replaceImage', id: target.id, image });
+    }
+    return edit(next, { type: 'sync', apply: p => mergeGenerated(p, action.jobs) });
+  }
   if (action.type === 'replaceImage') {
     const { id, image } = action;
     if (!project.assets.some(a => a.id === id && a.type === 'image')) return state;
     const assets = project.assets.map(a => a.id === id
-      ? { ...a, url: image.url, resolution: '' } : a);
+      ? { ...a, url: image.url, imageVersion: image.id, resolution: '' } : a);
     return edit(state, { type: 'edit', patch: { assets } });
   }
   const { patch, group, time } = action;

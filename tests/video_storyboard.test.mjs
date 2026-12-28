@@ -944,9 +944,41 @@ test('替换图片保留名称和全部片段引用，支持撤销和重做', as
     clips: [{ duration: 2, sourceId: 'a' }, { duration: 3, videoPrompt: { prompt: '@[a]', assetIds: ['a'] } }] });
   const image = { id: 'new', name: 'b.png', url: 'https://example.org/b.png', type: 'image' };
   const state = edit(historyFor(project), { type: 'replaceImage', id: 'a', image });
-  assert.deepEqual(state.project.assets, [{ ...project.assets[0], url: image.url, resolution: '' }]);
+  assert.deepEqual(state.project.assets, [{ ...project.assets[0], url: image.url, imageVersion: image.id, resolution: '' }]);
   assert.equal(state.project.clips, project.clips);
   const undone = edit(state, { type: 'undo' });
   assert.deepEqual(undone.project, project);
   assert.deepEqual(edit(undone, { type: 'redo' }).project, state.project);
+});
+
+test('图生图完成后仅首图替换原图，撤销、重开和队列刷新不重复回填', async () => {
+  const { edit, historyFor } = await import('../video_storyboard/src/history.js');
+  const { ctx, finish, read } = serialHarness();
+  const project = { ...normalize(sample), boardId: 'board' };
+  const job = { boardId: 'board', id: 'paint', name: '海风', mode: 'image_to_image',
+    refs: ['coast0'], editId: 'coast0', replace: true, input: { prompt: '浪花' } };
+  service.enqueueImage(job, ctx);
+  const merge = state => edit(state, { type: 'generated', jobs: read().jobs });
+  const initial = historyFor(project);
+  assert.equal(merge(initial).project, project);
+  const urls = ['https://example.org/a.png', 'https://example.org/b.png'];
+  await finish(job.id, { nodeType: 'end', output: { result: urls } });
+  const result = merge(initial);
+  assert.equal(result.project.assets.length, project.assets.length + 1);
+  assert.equal(result.project.assets[0].url, urls[1]);
+  assert.equal(result.project.assets.find(a => a.id === 'coast0').url, urls[0]);
+  assert.equal(result.project.clips, project.clips);
+  assert.equal(merge(result).project, result.project);
+  const undone = merge(edit(result, { type: 'undo' }));
+  assert.equal(undone.project.assets.find(a => a.id === 'coast0').url, project.assets[0].url);
+  assert.deepEqual(edit(undone, { type: 'redo' }).project, result.project);
+  const reopened = { ...normalize(JSON.parse(JSON.stringify(result.project))), boardId: 'board' };
+  assert.equal(merge(historyFor(reopened)).project, reopened);
+  const newer = edit(initial, { type: 'replaceImage', id: 'coast0', image: { id: 'manual', url: 'https://example.org/new.png' } });
+  const safe = merge(newer);
+  assert.equal(safe.project.assets.find(a => a.id === 'coast0').url, 'https://example.org/new.png');
+  assert.equal(safe.project.assets.length, project.assets.length + 2);
+  for (const status of ['failed', 'cancelled']) {
+    assert.equal(edit(initial, { type: 'generated', jobs: [{ ...read().jobs[0], status }] }).project, project);
+  }
 });
