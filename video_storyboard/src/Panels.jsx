@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { aspects, end, generation, number, qualities, references, resize, timecode, videoDurations, videoModels } from './model.js';
+import { aspects, end, generation, number, qualities, references, reorderReferences, resize, timecode, videoDurations, videoModels } from './model.js';
 import { downloadAssets } from './media.js';
 import Prompt from './Prompt.jsx';
 import { ExportHistory } from './Exports.jsx';
@@ -131,6 +131,8 @@ function Duration({ value, change }) {
     onBlur={() => { if (Number(draft) > 0 && Number.isFinite(+draft)) change(+draft); setDraft(null); }} />;
 }
 
+const referenceType = 'application/x-storyboard-reference';
+
 export function Inspector({ upload, project, exports, previewMedia, selected, tab, setTab, update, sync, error, submit, busy, select, createImage }) {
   const { clips, assets } = project;
   const drop = useFileDrop(upload);
@@ -143,7 +145,9 @@ export function Inspector({ upload, project, exports, previewMedia, selected, ta
     else update({ clips: apply(project).clips }, 'subtitle' in patch ? 'subtitle-' + selected.id : undefined);
   };
   const changeForm = patch => change({ videoPrompt: { ...form, ...patch } });
-  const refs = selected ? references(selected, assets) : [];
+  const [dropTarget, setDropTarget] = useState(null);
+  const mixed = selected ? references(selected, assets) : [];
+  const refs = form ? form.assetIds.map(id => mixed.find(a => a.id === id)) : [];
   return <aside className="inspector">
     <div className="tabs">{['项目信息','片段信息'].map((name, i) =>
       <button className={tab === i ? 'active' : ''} key={name} onClick={() => setTab(i)}>{name}</button>)}</div>
@@ -165,10 +169,34 @@ export function Inspector({ upload, project, exports, previewMedia, selected, ta
         <div><div className="field-title">视频提示词</div><Prompt clip={form} assets={visuals} change={changeForm} /></div>
         <div {...drop}><div className="bar"><span className="field-title">参考素材 <small>{refs.length}</small></span>
           <Button icon="spark" className="ai-link" onClick={() => createImage(selected)}>生成参考图</Button></div>
-          <div className="ref-list">{refs.map((a, j) => <div key={a.id} title={a.name}>
-            <button className="ref-preview" aria-label={(a.type === 'video' ? '全屏播放 ' : '全屏查看 ') + a.name}
+          <div className="ref-list">{refs.map(a => <div key={a.id} title={a.name + (refs.length > 1 ? ' · 拖拽排序' : '')}
+            className={dropTarget === a.id ? 'ref-target' : ''}
+            onDragOver={e => {
+              if (!e.dataTransfer.types.includes(referenceType)) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              setDropTarget(a.id);
+            }}
+            onDragLeave={e => {
+              if (!e.currentTarget.contains(e.relatedTarget)) setDropTarget(null);
+            }}
+            onDrop={e => {
+              if (!e.dataTransfer.types.includes(referenceType)) return;
+              e.preventDefault();
+              e.stopPropagation();
+              setDropTarget(null);
+              const assetIds = reorderReferences(form.assetIds, e.dataTransfer.getData(referenceType), a.id);
+              if (assetIds !== form.assetIds) changeForm({ assetIds });
+            }}>
+            <button className="ref-preview" draggable={refs.length > 1}
+              onDragStart={e => {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData(referenceType, a.id);
+              }}
+              onDragEnd={() => setDropTarget(null)}
+              aria-label={(a.type === 'video' ? '全屏播放 ' : '全屏查看 ') + a.name}
               onClick={() => previewMedia(refs, a)}><Thumb asset={a} /></button>
-            <span>Mixed {j + 1}</span>
+            <span>Mixed {mixed.indexOf(a) + 1}</span>
             <Button icon="close" title="移除引用" onClick={() => changeForm({
               assetIds: form.assetIds.filter(id => id !== a.id),
               prompt: form.prompt.replaceAll('@[' + a.id + ']', ''),

@@ -187,6 +187,15 @@ export function remove(clips, index) {
   return next;
 }
 
+export function reorderReferences(ids, id, targetId) {
+  const from = ids.indexOf(id), to = ids.indexOf(targetId);
+  if (from < 0 || to < 0 || from === to) return ids;
+  const next = [...ids];
+  next.splice(from, 1);
+  next.splice(to, 0, id);
+  return next;
+}
+
 // LibTV 用 --left 依次传图片、视频，Mixed 的序号从 1 开始。
 export function references(clip, assets) {
   return (clip.videoPrompt ?? clip).assetIds.map(id => assets.find(a => a.id === id))

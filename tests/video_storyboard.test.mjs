@@ -2,7 +2,7 @@ import service from '../video_storyboard/src/services/queue.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { protectedClipIds, queueRows, timelineJobs } from '../video_storyboard/src/queueView.js';
-import { normalize, generation, mergeGenerated, end, insert, remove, reorderClips, boundary } from '../video_storyboard/src/model.js';
+import { normalize, generation, mergeGenerated, end, insert, remove, reorderClips, reorderReferences, boundary } from '../video_storyboard/src/model.js';
 import { sample } from '../video_storyboard/src/sample.js';
 
 test('项目支持中文字段、时间空档和 JSON 往返', () => {
@@ -39,6 +39,21 @@ test('在首尾及中间插入后删除，恢复原时间线', () => {
     assert.equal(end(clips.at(-1)), 25);
     assert.deepEqual(remove(clips, i), project.clips);
   }
+});
+
+test('拖拽参考素材保留引用关系，重开后沿用新首尾帧顺序', () => {
+  const project = normalize({
+    assets: ['a','b'].map(id => ({ id, url: 'https://example.org/' + id + '.png' })),
+    clips: [{ duration: 5, videoPrompt: { mode: 'frames2video', prompt: '@[a] 到 @[b]', assetIds: ['a','b'] } }],
+  });
+  const form = project.clips[0].videoPrompt;
+  form.assetIds = reorderReferences(form.assetIds, 'b', 'a');
+  const { clips, assets } = normalize(JSON.parse(JSON.stringify(project)));
+  const { refs, input } = generation(clips[0], assets);
+  assert.deepEqual(refs.map(a => a.id), ['b','a']);
+  assert.equal(input.prompt, '{{Mixed 2}} 到 {{Mixed 1}}');
+  assert.deepEqual(reorderReferences(['a','b','c'], 'a', 'c'), ['b','c','a']);
+  assert.equal(reorderReferences(form.assetIds, 'a', 'a'), form.assetIds);
 });
 
 test('Mixed 序号跟随 LibTV 的实际素材顺序，重复引用保持相同序号', () => {
