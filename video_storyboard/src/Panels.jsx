@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { aspects, end, generation, number, qualities, references, reorderReferences, resize, timecode, videoDurations, videoModels } from './model.js';
 import { downloadAssets } from './media.js';
 import Prompt from './Prompt.jsx';
@@ -28,7 +28,7 @@ function useFileDrop(upload) {
   };
 }
 
-export function Library({ project, selected, canApply, jobs, upload, useAsset, previewMedia, onInfo, select, createImage, onDownload, confirmDelete, error }) {
+export function Library({ locateRef, replaceImage, project, selected, canApply, jobs, upload, useAsset, previewMedia, onInfo, select, createImage, onDownload, confirmDelete, error }) {
   const [filter, setFilter] = useState('全部');
   const { assets, clips } = project;
   const [type, setType] = useState('');
@@ -48,6 +48,22 @@ export function Library({ project, selected, canApply, jobs, upload, useAsset, p
     return (!type || type === a.type) && (!usage || used === (usage === 'used'))
       && (filter === '全部' || a.generated);
   });
+  const [highlight, setHighlight] = useState(null);
+  const card = useRef(null);
+  useImperativeHandle(locateRef, () => id => {
+    if (!shown.some(a => a.id === id)) {
+      setFilter('全部');
+      setType('');
+      setUsage('');
+    }
+    setHighlight({ id });
+  });
+  useEffect(() => {
+    if (!highlight) return;
+    card.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const timer = setTimeout(() => setHighlight(null), 1600);
+    return () => clearTimeout(timer);
+  }, [highlight]);
   const chosen = picked ? shown.filter(a => picked.has(a.id)) : [];
   const all = chosen.length > 0 && chosen.length === shown.length;
   function toggle(id) {
@@ -86,7 +102,7 @@ export function Library({ project, selected, canApply, jobs, upload, useAsset, p
         const used = usedBy.get(a.id) || [];
         const audio = a.type === 'audio';
         const active = picked ? picked.has(a.id) : selected?.sourceId === a.id;
-        return <div key={a.id} className={'asset' + (active ? ' used' : '')}>
+        return <div key={a.id} ref={highlight?.id === a.id ? card : null} className={'asset' + (highlight?.id === a.id ? ' located' : '') + (active ? ' used' : '')}>
           <button className="cover" draggable={!picked && !audio} onDragStart={e => {
             e.dataTransfer.effectAllowed = 'copy';
             e.dataTransfer.setData('application/x-storyboard-asset', a.id);
@@ -99,6 +115,10 @@ export function Library({ project, selected, canApply, jobs, upload, useAsset, p
           {picked && <input type="checkbox" aria-label={'选择 ' + a.name} checked={active} onChange={() => toggle(a.id)}/>}
           <ActionMenu title={a.name + ' 素材菜单'} width={144}>
             {!audio && canApply && !picked && <Button icon={a.type} onClick={() => useAsset(a)}>用作片段画面</Button>}
+            {a.type === 'image' && <>
+              <Button icon="import" onClick={() => replaceImage(a.id)}>替换图片</Button>
+              <Button icon="edit" onClick={() => createImage(null, a.id)}>编辑图片</Button>
+            </>}
             <Button icon="download" onClick={() => onDownload(a)}>下载</Button>
           </ActionMenu>
           <b title={a.name}>{a.name}</b>
@@ -133,7 +153,7 @@ function Duration({ value, change }) {
 
 const referenceType = 'application/x-storyboard-reference';
 
-export function Inspector({ upload, project, exports, previewMedia, selected, tab, setTab, update, sync, error, submit, busy, select, createImage }) {
+export function Inspector({ locateImage, upload, project, exports, previewMedia, selected, tab, setTab, update, sync, error, submit, busy, select, createImage }) {
   const { clips, assets } = project;
   const drop = useFileDrop(upload);
   const visuals = assets.filter(a => a.type !== 'audio');
@@ -194,8 +214,8 @@ export function Inspector({ upload, project, exports, previewMedia, selected, ta
                 e.dataTransfer.setData(referenceType, a.id);
               }}
               onDragEnd={() => setDropTarget(null)}
-              aria-label={(a.type === 'video' ? '全屏播放 ' : '全屏查看 ') + a.name}
-              onClick={() => previewMedia(refs, a)}><Thumb asset={a} /></button>
+              aria-label={(a.type === 'video' ? '全屏播放 ' : '在素材库定位 ') + a.name}
+              onClick={() => a.type === 'image' ? locateImage(a.id) : previewMedia(refs, a)}><Thumb asset={a} /></button>
             <span>Mixed {mixed.indexOf(a) + 1}</span>
             <Button icon="close" title="移除引用" onClick={() => changeForm({
               assetIds: form.assetIds.filter(id => id !== a.id),

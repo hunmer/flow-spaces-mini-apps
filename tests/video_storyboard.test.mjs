@@ -937,3 +937,16 @@ test('连续预览提前加载下一段，等待首帧时保留画面，时间�
   await preview(canvas, null, 0, '', true, cache);
   assert.equal(frames.at(-1), null);
 });
+
+test('替换图片保留名称和全部片段引用，支持撤销和重做', async () => {
+  const { edit, historyFor } = await import('../video_storyboard/src/history.js');
+  const project = normalize({ assets: [{ id: 'a', name: '场景', url: 'https://example.org/a.png', resolution: '1920x1080' }],
+    clips: [{ duration: 2, sourceId: 'a' }, { duration: 3, videoPrompt: { prompt: '@[a]', assetIds: ['a'] } }] });
+  const image = { id: 'new', name: 'b.png', url: 'https://example.org/b.png', type: 'image' };
+  const state = edit(historyFor(project), { type: 'replaceImage', id: 'a', image });
+  assert.deepEqual(state.project.assets, [{ ...project.assets[0], url: image.url, resolution: '' }]);
+  assert.equal(state.project.clips, project.clips);
+  const undone = edit(state, { type: 'undo' });
+  assert.deepEqual(undone.project, project);
+  assert.deepEqual(edit(undone, { type: 'redo' }).project, state.project);
+});

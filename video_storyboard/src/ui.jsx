@@ -60,7 +60,7 @@ export function ActionMenu({ title, children, icon = 'more', className = 'action
 }
 
 export function Thumb({ asset, onInfo }) {
-  const info = e => onInfo?.(asset.id, metadata(e.currentTarget));
+  const info = e => onInfo?.(asset, metadata(e.currentTarget));
   const props = { draggable: false, src: source(asset.url) };
   if (asset.type === 'audio') return <><Icon name="music" size={26}/><audio {...props} preload="metadata" onLoadedMetadata={info}/></>;
   return asset.type === 'video'

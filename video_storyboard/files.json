@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.18.2",
+  "version": "1.18.3",
   "tags": [
     "图像生成",
     "视频生成",
@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "76a17a8abf6a9eb64e12a312353f1723",
-  "updatedAt": "2026-12-28T14:09:45.037Z",
+  "md5": "56611680f18ca83cf2d141824c22a018",
+  "updatedAt": "2026-12-28T14:56:28.207Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -22,7 +22,7 @@
     },
     {
       "path": "README.md",
-      "md5": "9da0f138a3c8d8e0b7a70cf5cd452b47"
+      "md5": "f0bfe900c4894dd04bd971fabe9f2258"
     },
     {
       "path": "agents.json",
@@ -30,11 +30,11 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "0758ec032fd6176f3f1095d2173d3396"
+      "md5": "8ee6c882231105b975f3e2c688c2735f"
     },
     {
       "path": "manifest.json",
-      "md5": "57e1b5d4d4dbfbeef1dcaf349a850ec2"
+      "md5": "cd0d502a3917aa78de7b8368c9c08f64"
     },
     {
       "path": "src/BatchDialog.jsx",
@@ -46,11 +46,11 @@
     },
     {
       "path": "src/ImageDialog.jsx",
-      "md5": "b9d40b7b25fe73807a51be3635b0074c"
+      "md5": "ce773e62a1cbf03568d3cdd5de4370ff"
     },
     {
       "path": "src/Panels.jsx",
-      "md5": "398f38d146a82bb624759fa011c4a230"
+      "md5": "2f0f39e050a227cfa0c65f7957a45924"
     },
     {
       "path": "src/ProjectHistory.jsx",
@@ -98,7 +98,7 @@
     },
     {
       "path": "src/history.js",
-      "md5": "10ac84b5b22757649cc019407ec0423f"
+      "md5": "fbaae95c8661ae03f9695a2dff0b847a"
     },
     {
       "path": "src/images.js",
@@ -106,7 +106,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "2dd215c0edeeebe190703e8df8de989a"
+      "md5": "c30edbaad33ce602d03c67536ddf83c7"
     },
     {
       "path": "src/media.js",
@@ -138,7 +138,7 @@
     },
     {
       "path": "src/styles.js",
-      "md5": "bd75363bb09a1614c6f025da795ba060"
+      "md5": "779d8b139135ebfe4c4adca5a512d9ea"
     },
     {
       "path": "src/tools.js",
@@ -146,7 +146,7 @@
     },
     {
       "path": "src/ui.jsx",
-      "md5": "174c416b144b453da270ab87e99433a9"
+      "md5": "f5a81d749aad5737d2bbcbd938291366"
     }
   ]
 }

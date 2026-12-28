@@ -2,18 +2,19 @@ import { useEffect, useState } from 'react';
 import { Button, Modal, Thumb } from './ui.jsx';
 import { imageModels, imageRatios, imageSizes } from './images.js';
 
-export default function ImageDialog({ project, clip, close, submit, defaultModel }) {
-  const [mode, setMode] = useState('text_to_image');
+export default function ImageDialog({ project, clip, imageId, close, submit, defaultModel }) {
+  const [mode, setMode] = useState(imageId ? 'image_to_image' : 'text_to_image');
   const [models, setModels] = useState([]);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const pictures = project.assets.filter(a => a.type === 'image');
+  if (imageId) pictures.sort((a, b) => Number(b.id === imageId) - Number(a.id === imageId));
   const [width, height] = (clip || project).resolution.split('x').map(Number);
   const [form, setForm] = useState(() => ({
     prompt: '', negativePrompt: '', model: defaultModel, resolution: '2k',
     ratio: width === height ? '1:1' : width > height ? '16:9' : '9:16',
-    assetIds: (clip?.videoPrompt.assetIds || []).filter(id => pictures.some(a => a.id === id)).slice(0, 4),
+    assetIds: imageId ? [imageId] : (clip?.videoPrompt.assetIds || []).filter(id => pictures.some(a => a.id === id)).slice(0, 4),
   }));
   const change = patch => setForm(prev => ({ ...prev, ...patch }));
   useEffect(() => {

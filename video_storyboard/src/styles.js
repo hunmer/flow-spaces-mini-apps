@@ -69,6 +69,7 @@ export default `
 .vs-app .library-body {flex:1;overflow:auto;padding:1px 14px}
 .vs-app .asset-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 10px}
 .vs-app .asset {min-width:0;position:relative}
+.vs-app .asset.located {border-radius:8px;background:#c0f47726;box-shadow:0 0 0 3px var(--accent)}
 .vs-app .asset .actions {right:5px;background:#101114c9}
 .vs-app .asset .cover {position:relative;padding:0;width:100%;aspect-ratio:1.46;overflow:hidden;display:block;background:#101114;border-radius:8px;margin-bottom:7px}
 .vs-app :is(.cover,.picker,.ref-list,.shot) :is(img,video) {width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
@@ -209,7 +210,7 @@ export default `
 .vs-app .ref-list .ref-target {outline:2px solid var(--accent);outline-offset:1px}
 .vs-app .ref-list .ref-preview[draggable=true] {cursor:grab}
 .vs-app .ref-list span {pointer-events:none;position:absolute;bottom:0;left:0;padding:2px 5px;background:#0b1013a6;font-size:10px}
-.vs-app .ref-list .ref-preview {width:100%;height:100%;padding:0;cursor:zoom-in}
+.vs-app .ref-list .ref-preview {width:100%;height:100%;padding:0;cursor:pointer}
 .vs-app .ref-list>div button:not(.ref-preview) {position:absolute;top:1px;right:1px;border-radius:50%;background:#0007;padding:1px}
 .vs-app .ai-link {color:var(--accent);font-size:12px;padding:2px 0}
 .vs-app .video-settings {border-block:1px solid var(--line);font-size:12px;color:#c4c6ce}

@@ -130,6 +130,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
   const savedProject = useRef(initial);
   const saveQueue = useRef(Promise.resolve());
   const input = useRef(null), audio = useRef(null), screen = useRef(null);
+  const locateRef = useRef(null);
   const cache = useRef({ ticket: 0 });
   const { assets, clips, tracks } = project;
   const total = end(clips.at(-1));
@@ -334,19 +335,22 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     return () => bg.pause();
   }, [playing, project.music, tracks.music]);
 
-  function addFiles(music, clipId = '') {
+  function addFiles(music, clipId = '', replaceId = '') {
+    input.current.dataset.replaceId = replaceId;
     input.current.dataset.clipId = clipId;
-    input.current.accept = music ? 'audio/*' : clipId ? 'image/*,video/*' : 'image/*,video/*,audio/*';
-    input.current.multiple = !music;
+    input.current.accept = replaceId ? 'image/*' : music ? 'audio/*' : clipId ? 'image/*,video/*' : 'image/*,video/*,audio/*';
+    input.current.multiple = !music && !replaceId;
     input.current.click();
   }
   function handleFiles({ target }) {
-    uploadFiles(Array.from(target.files), target.dataset.clipId, !target.multiple);
+    const { clipId, replaceId } = target.dataset;
+    uploadFiles(Array.from(target.files), clipId, !target.multiple && !replaceId, replaceId);
     target.value = '';
   }
-  async function uploadFiles(files, clipId, music = false) {
+  async function uploadFiles(files, clipId, music = false, replaceId) {
     if (!files.length) return;
     if (uploading || switching) return error('请稍后再上传');
+    if (replaceId && (files.length !== 1 || !files[0].type.startsWith('image/'))) return error('请选择一张图片');
     const allowed = music ? ['audio'] : clipId ? ['image', 'video'] : ['image', 'video', 'audio'];
     if (files.some(file => !allowed.includes(file.type.split('/')[0]))) {
       return error(music ? '请选择音频' : clipId ? '参考素材仅支持图片或视频' : '仅支持图片、视频或音频');
@@ -354,6 +358,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     setUploading(true);
     try {
       const items = await Promise.all(files.map(upload));
+      if (replaceId) return dispatch({ type: 'replaceImage', id: replaceId, image: items[0] });
       if (music) items[0].type = 'audio';
       sync(p => ({ ...p, assets: [...items, ...p.assets],
         clips: clipId ? appendReferences(p.clips, clipId, items) : p.clips }));
@@ -361,14 +366,14 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     } catch (e) { error(e.message); }
     finally { setUploading(false); }
   }
-  function onInfo(id, info) {
+  function onInfo({ id, url }, info) {
     sync(p => {
       const match = p.assets.find(a => a.id === id);
-      if (!match || (!info.resolution && match.type !== 'audio') || (info.resolution === match.resolution && info.duration === match.duration)) return p;
+      if (!match || match.url !== url || (!info.resolution && match.type !== 'audio') || (info.resolution === match.resolution && info.duration === match.duration)) return p;
       return { ...p, assets: p.assets.map(a => a.id === id ? { ...a, ...info } : a) };
     });
   }
-  function createImage(clip) { open({ type: 'createImage', clip }); }
+  function createImage(clip, imageId) { open({ type: 'createImage', clip, imageId }); }
   function submitImage(form, clip) {
     const job = { id: uid(), boardId: project.boardId, kind: 'image', mode: form.mode, clip: clip?.id,
       name: 'AI · ' + form.prompt.trim().slice(0, 18), refs: form.assetIds, status: 'preparing' };
@@ -488,7 +493,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       <Button className="primary" disabled={!clips.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
     <Workspace initial={layout} error={error}>
-      <Library {...{ project, selected, canApply, jobs, previewMedia, onInfo, select, createImage, onDownload, error }}
+      <Library replaceImage={id => addFiles(false, '', id)} {...{ locateRef, project, selected, canApply, jobs, previewMedia, onInfo, select, createImage, onDownload, error }}
         confirmDelete={(ids, done) => open({ type: 'deleteAssets', ids, done })}
         upload={files => files ? uploadFiles(files) : addFiles(false)}
         useAsset={a => a.type === 'audio' ? open(a) : replace(selected, a)} />
@@ -512,7 +517,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       <Timeline {...{ togglePlay, mark, range }} clearRange={() => setMarks({})}
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, replace, lockedClips, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
-      <Inspector upload={files => files ? uploadFiles(files, selected.id) : addFiles(false, selected.id)}
+      <Inspector locateImage={id => locateRef.current(id)} upload={files => files ? uploadFiles(files, selected.id) : addFiles(false, selected.id)}
         {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
@@ -523,7 +528,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     {modal?.type === 'project-edit' && <ProjectEditor project={modal.project} save={editInfo} close={() => setModal(null)} />}
     {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
-    {modal?.type === 'createImage' && <ImageDialog defaultModel={defaultModels.image} project={project} clip={modal.clip} submit={submitImage} close={() => setModal(null)}/>}
+    {modal?.type === 'createImage' && <ImageDialog imageId={modal.imageId} defaultModel={defaultModels.image} project={project} clip={modal.clip} submit={submitImage} close={() => setModal(null)}/>}
     {modal === 'export' && <ExportDialog notify={queue.notifications?.export !== false} range={range} project={project} exports={exports} close={() => setModal(null)}
       queued={jobs => {
         exports.receive(jobs);
