@@ -7,7 +7,8 @@ import { queueLabels, queueRows } from './queueView.js';
 const filters = { all: '全部', running: '生成中', queued: '排队中', paused: '已暂停', failed: '失败', completed: '已完成', cancelled: '已取消' };
 const queueType = 'application/x-storyboard-task';
 
-export function QueueSettings({ concurrency, defaultModels, save, close }) {
+export function QueueSettings({ concurrency, defaultModels, notifications, save, close }) {
+  const [alerts, setAlerts] = useState(notifications);
   const [models, setModels] = useState(defaultModels);
   const [images, setImages] = useState(null);
   const [parallel, setParallel] = useState(concurrency !== null);
@@ -23,7 +24,7 @@ export function QueueSettings({ concurrency, defaultModels, save, close }) {
   const valid = Object.values(limits).every(n => Number.isSafeInteger(n) && n > 0);
   async function apply(value) {
     setPending(true);
-    try { await save({ concurrency: value, defaultModels: models }); }
+    try { await save({ concurrency: value, defaultModels: models, notifications: alerts }); }
     catch (e) { setError(e.message); setPending(false); }
   }
   return <Modal title="设置" className="queue-settings" close={() => { if (!pending) close(); }}>
@@ -43,6 +44,11 @@ export function QueueSettings({ concurrency, defaultModels, save, close }) {
       </label>
     </div>
     <small>图片模型不可用时自动选择可用模型。视频模型用于新片段及导入时未指定模型的片段。</small>
+    <div className="bar"><strong>完成通知</strong>
+      {[['export', '导出完成通知'], ['video', '视频生成完毕通知']].map(([key, label]) =>
+        <label key={key}><input type="checkbox" checked={alerts?.[key] !== false} disabled={pending}
+          onChange={e => setAlerts({ ...alerts, [key]: e.target.checked })}/>{label}</label>)}
+    </div>
     <div className="bar"><strong>生成队列并发数</strong>
       <label><input type="checkbox" checked={parallel} disabled={pending} onChange={e => setParallel(e.target.checked)}/>图片和视频并行</label>
     </div>

@@ -839,3 +839,41 @@ test('选区裁切首尾、保留空档并跳过范围外缺失的素材', async
   assert.deepEqual(exportClips(project, { start: 4, stop: 4.8 }), [{ start: 0, duration: .8 }]);
   assert.throws(() => exportClips(project), /片段 1/);
 });
+
+test('新旧队列默认开启两类通知，可独立关闭且并发设置不覆盖通知', () => {
+  const { ctx } = harness();
+  const settings = () => service.videoQueue(null, ctx).notifications;
+  assert.deepEqual(settings(), { export: true, video: true });
+  ctx.writeConfig('generation-queue.json', { revision: 4, jobs: [], concurrency: null });
+  assert.deepEqual(settings(), { export: true, video: true });
+  service.saveSettings({ concurrency: null, notifications: { export: false } }, ctx);
+  assert.deepEqual(settings(), { export: false, video: true });
+  service.saveSettings({ concurrency: null, notifications: { export: true, video: false } }, ctx);
+  service.setQueueConcurrency({ concurrency: { image: 3, video: 2 } }, ctx);
+  assert.deepEqual(settings(), { export: true, video: false });
+});
+
+test('完成通知排除历史、重复快照、图片、失败和取消，支持批量视频和后台导出', async () => {
+  const { completedSince } = await import('../video_storyboard/src/notifications.js');
+  const old = [{ id: 'history', status: 'completed' }, { id: 'video', status: 'running' }];
+  const jobs = [old[0], { id: 'video', kind: 'video', status: 'completed' },
+    { id: 'batch', kind: 'video', status: 'completed' }, { id: 'export', status: 'completed' },
+    { id: 'image', kind: 'image', status: 'completed' }, { id: 'cancel', status: 'cancelled' },
+    { id: 'fail', status: 'failed' }];
+  assert.deepEqual(completedSince(undefined, old), []);
+  assert.deepEqual(completedSince(old, jobs).map(j => j.id), ['video', 'batch', 'export']);
+  assert.deepEqual(completedSince(jobs, structuredClone(jobs)), []);
+});
+
+test('调用 Miniapp 原生通知，权限不可用时改发通知中心', async () => {
+  const { notifyCompletion } = await import('../video_storyboard/src/notifications.js');
+  const sent = [];
+  const host = {
+    sendNotifiction: async (...args) => { sent.push(args); return { ok: true }; },
+    sendNotification: async (...args) => sent.push(args),
+  };
+  await notifyCompletion('video', '分镜 · 片段 01', host);
+  host.sendNotifiction = async () => ({ ok: false, reason: 'denied' });
+  await notifyCompletion('export', '分镜', host);
+  assert.deepEqual(sent, [['视频生成完毕', '分镜 · 片段 01'], ['issue_completed', '导出完成', '分镜']]);
+});

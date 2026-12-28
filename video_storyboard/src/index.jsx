@@ -4,6 +4,7 @@ import { protectedClipIds } from './queueView.js';
 import { useState, useEffect, useRef, useReducer } from 'react';
 import { end, round, mergeGenerated, number, removeAssets, timecode, uid, videoModels } from './model.js';
 import { download, downloadAsset, exportMovie, prepareImage, prepareVideo, preview, upload } from './media.js';
+import { completedSince, notifyCompletion } from './notifications.js';
 import { useExports } from './Exports.jsx';
 import { source } from './sample.js';
 import { blank, projectStore } from './storage.js';
@@ -24,6 +25,24 @@ export default function App() {
   const [tabs, setTabs] = useState([]);
   const [switching, setSwitching] = useState(false);
   const exports = useExports();
+  const [queue, setQueue] = useState({ revision: -1, jobs: [] });
+  function receive(snapshot) {
+    if (snapshot) setQueue(prev => snapshot.revision > prev.revision ? snapshot : prev);
+  }
+  const previous = useRef({});
+  useEffect(() => {
+    if (queue.revision < 0) return;
+    for (const [kind, jobs] of [['video', queue.jobs], ['export', exports.ready && exports.jobs]]) {
+      if (!jobs || previous.current[kind] === jobs) continue;
+      if (queue.notifications?.[kind] !== false) {
+        for (const job of completedSince(previous.current[kind], jobs)) {
+          const title = tabs.find(tab => tab.id === job.boardId)?.title;
+          void notifyCompletion(kind, job.title || [title, job.name].filter(Boolean).join(' · '));
+        }
+      }
+      previous.current[kind] = jobs;
+    }
+  }, [queue, exports.ready, exports.jobs, tabs]);
   const [initial, setInitial] = useState(null);
   const [failure, setFailure] = useState('');
   useEffect(() => {
@@ -72,11 +91,11 @@ export default function App() {
     else histories.current.set(history.project.boardId, history);
     setInitial({ ...initial, project, layout });
   }
-  return <Studio {...{ exports, tabs, switching, setSwitching, changeTabs, switchTo }} histories={histories.current}
+  return <Studio {...{ queue, receive, exports, tabs, switching, setSwitching, changeTabs, switchTo }} histories={histories.current}
     key={initial.project.boardId} initial={initial.project} layout={initial.layout} store={initial.store} />;
 }
 
-function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, histories, switching, setSwitching }) {
+function Studio({ queue, receive, exports, initial, layout, store, switchTo, tabs, changeTabs, histories, switching, setSwitching }) {
   const [history, dispatch] = useReducer(edit, initial, p => {
     const cached = histories.get(p.boardId);
     if (!cached) return historyFor(p);
@@ -91,7 +110,6 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
   const [tab, setTab] = useState(initial.clips.length ? 1 : 0);
   const [time, setTime] = useState(initial.clips[0]?.start || 0);
   const [playing, setPlaying] = useState(false);
-  const [queue, setQueue] = useState({ revision: -1, jobs: [] });
   const defaultModels = { image: queue.defaultModels?.image || '',
     video: videoModels.includes(queue.defaultModels?.video) ? queue.defaultModels.video : videoModels[0] };
   const [preparing, setPreparing] = useState([]);
@@ -227,9 +245,7 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
     }
   }
 
-  function receive(snapshot) {
-    if (snapshot) setQueue(prev => snapshot.revision > prev.revision ? snapshot : prev);
-  }
+  const hasActiveJobs = queue.jobs.some(j => ['running', 'queued', 'pausing'].includes(j.status));
   async function refreshQueue() {
     try { receive(await window.AgentSpaces.invokeService('videoQueue')); }
     catch (e) { error('读取后台队列失败 · ' + e.message); }
@@ -243,10 +259,10 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
     return () => { off?.(); window.removeEventListener('focus', refreshQueue); };
   }, []);
   useEffect(() => {
-    if (!jobs.length) return;
+    if (!hasActiveJobs) return;
     const timer = setInterval(refreshQueue, 5000);
     return () => clearInterval(timer);
-  }, [jobs.length]);
+  }, [hasActiveJobs]);
   useEffect(() => {
     sync(p => mergeGenerated(p, queue.jobs));
   }, [queue]);
@@ -457,7 +473,7 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
       <Inspector {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
-    {modal === 'settings' && <QueueSettings concurrency={queue.concurrency} defaultModels={defaultModels} save={saveSettings} close={() => setModal(null)} />}
+    {modal === 'settings' && <QueueSettings notifications={queue.notifications} concurrency={queue.concurrency} defaultModels={defaultModels} save={saveSettings} close={() => setModal(null)} />}
     {modal === 'queue' && <QueueDialog {...{ records, control, retry, retryAll, reorder, dismiss }} close={() => setModal(null)} />}
     {modal === 'batch' && <BatchDialog defaultModel={defaultModels.image} {...{ project, selection, jobs }} ready={queue.revision >= 0}
       submit={submitBatch} close={() => setModal(null)} />}
@@ -465,7 +481,7 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
     {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
     {modal?.type === 'createImage' && <ImageDialog defaultModel={defaultModels.image} project={project} clip={modal.clip} submit={submitImage} close={() => setModal(null)}/>}
-    {modal === 'export' && <ExportDialog range={range} project={project} exports={exports} close={() => setModal(null)}
+    {modal === 'export' && <ExportDialog notify={queue.notifications?.export !== false} range={range} project={project} exports={exports} close={() => setModal(null)}
       queued={jobs => {
         exports.receive(jobs);
         setModal(null);
@@ -515,7 +531,7 @@ function ImportDialog({ close, apply }) {
   </Modal>;
 }
 
-function ExportDialog({ range, project, exports, queued, close }) {
+function ExportDialog({ notify, range, project, exports, queued, close }) {
   const [selectedOnly, setSelectedOnly] = useState(!!range);
   const duration = selectedOnly ? range.stop - range.start : end(project.clips.at(-1));
   const [subtitles, burn] = useState(project.tracks.subtitles);
@@ -536,7 +552,10 @@ function ExportDialog({ range, project, exports, queued, close }) {
     try {
       const jobs = await exportMovie(project, { subtitles, music, ffmpeg, range: selectedOnly ? range : null }, setProgress, controller.current.signal, setStage);
       if (jobs) queued(jobs);
-      else close();
+      else {
+        if (notify) void notifyCompletion('export', project.title);
+        close();
+      }
     } catch (e) { setFailure(e.message); setProgress(null); }
   }
   return <Modal title="导出视频" close={() => { if (!submitting) close(); }}>

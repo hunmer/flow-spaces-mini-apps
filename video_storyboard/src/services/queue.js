@@ -48,6 +48,7 @@ function read(ctx) {
   const state = ctx.readConfig(file) || { revision: 0, jobs: [] };
   // 老队列可能没有并发配置，显式的 null 表示用户选择了串行执行。
   if (state.concurrency === undefined) state.concurrency = { image: 5, video: 3 };
+  state.notifications = { export: state.notifications?.export !== false, video: state.notifications?.video !== false };
   return state;
 }
 function write(ctx, state) {
@@ -129,12 +130,17 @@ function advance(ctx, state, recover = true) {
   }
 }
 
-function saveSettings({ concurrency, defaultModels }, ctx) {
+function saveSettings({ concurrency, defaultModels, notifications }, ctx) {
   const valid = value => Number.isSafeInteger(value) && value >= 1;
   if (concurrency !== null && (!valid(concurrency?.image) || !valid(concurrency?.video))) {
     throw Error('图片和视频并发数必须是正整数');
   }
   const state = read(ctx);
+  if (notifications) {
+    for (const key of ['export', 'video']) {
+      if (typeof notifications[key] === 'boolean') state.notifications[key] = notifications[key];
+    }
+  }
   if (defaultModels) {
     const { image, video } = defaultModels;
     if (typeof image !== 'string' || typeof video !== 'string' || !video.trim()) throw Error('无效的默认模型');
