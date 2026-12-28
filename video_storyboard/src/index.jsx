@@ -156,8 +156,10 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
   const selected = clips.find(c => c.id === selectedId);
   const lockedClips = protectedClipIds(project, jobs, records);
   const canApply = !!selected && !lockedClips.has(selectedId);
-  const current = clips.find(c => time >= c.start && time < end(c)) || (time >= total ? clips.at(-1) : null);
+  const currentIndex = clips.findIndex(c => time >= c.start && time < end(c));
+  const current = clips[currentIndex] || (time >= total ? clips.at(-1) : null);
   const asset = tracks.video && assets.find(a => a.id === current?.sourceId);
+  const nextAsset = playing && tracks.video && currentIndex >= 0 && assets.find(a => a.id === clips[currentIndex + 1]?.sourceId);
   const [w, h] = project.resolution.split('x').map(Number);
   const update = (patch, group) => dispatch({ type: 'edit', patch, group, time: Date.now() });
   function replace(clip, item) {
@@ -318,9 +320,9 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       state.media?.pause?.();
       state.url = null;
     }
-    preview(screen.current, asset, time - (current?.start || 0), tracks.subtitles && current?.subtitle, playing, state)
+    preview(screen.current, asset, time - (current?.start || 0), tracks.subtitles && current?.subtitle, playing, state, nextAsset)
       .catch(e => { pause(); error(e.message); });
-  }, [time, playing, asset, current, w, h, tracks.subtitles]);
+  }, [time, playing, asset, nextAsset, current, w, h, tracks.subtitles]);
   useEffect(() => () => { cache.current.ticket++; cache.current.media?.pause?.(); }, []);
   useEffect(() => {
     const bg = audio.current;

@@ -72,6 +72,7 @@ function load(url, type) {
   return new Promise((resolve, reject) => {
     const media = type === 'image' ? new Image() : document.createElement(type);
     media.crossOrigin = 'anonymous';
+    if (type === 'video') media.preload = 'auto';
     const timeout = setTimeout(() => reject(Error('加载媒体超时')), 45000);
     media[type === 'image' ? 'onload' : 'onloadeddata'] = () => {
       clearTimeout(timeout);
@@ -190,13 +191,22 @@ function draw(canvas, media, subtitle, transparent = false) {
 }
 
 // 预览和导出共享绘制、补帧及字幕换行规则。
-export async function preview(canvas, asset, offset, subtitle, playing, cache) {
+export async function preview(canvas, asset, offset, subtitle, playing, cache, nextAsset) {
   if (!asset) return draw(canvas, null, subtitle);
   if (cache.url !== asset.url) {
     cache.media?.pause?.();
-    draw(canvas, null, '');
+    if (!playing) draw(canvas, null, '');
     cache.url = asset.url;
-    cache.ready = openMedia(asset);
+    cache.ready = cache.next?.url === asset.url ? cache.next.ready : openMedia(asset);
+    cache.next = null;
+  }
+  if (nextAsset && nextAsset.url !== cache.url && cache.next?.url !== nextAsset.url) {
+    const ready = openMedia(nextAsset);
+    cache.next = { url: nextAsset.url, ready };
+    // 预加载失败不打断当前片段，切换时重新加载。
+    ready.catch(() => {
+      if (cache.next?.ready === ready) cache.next = null;
+    });
   }
   const ticket = ++cache.ticket;
   let media;

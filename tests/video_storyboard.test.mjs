@@ -903,3 +903,37 @@ test('调用 Miniapp 原生通知，权限不可用时改发通知中心', async
   await notifyCompletion('export', '分镜', host);
   assert.deepEqual(sent, [['视频生成完毕', '分镜 · 片段 01'], ['issue_completed', '导出完成', '分镜']]);
 });
+
+test('连续预览提前加载下一段，等待首帧时保留画面，时间空档仍清屏', async t => {
+  const { preview } = await import('../video_storyboard/src/media.js');
+  const videos = [], frames = [], cache = { ticket: 0 };
+  const original = globalThis.document;
+  t.after(() => {
+    if (original === undefined) delete globalThis.document;
+    else globalThis.document = original;
+  });
+  globalThis.document = { createElement() {
+    const video = { videoWidth: 16, videoHeight: 9, currentTime: 0, duration: 3, paused: true,
+      play() { this.paused = false; }, pause() { this.paused = true; } };
+    videos.push(video);
+    return video;
+  } };
+  const canvas = { width: 16, height: 9, getContext: () => ({
+    fillRect: () => frames.push(null), drawImage: media => frames.push(media.src)
+  }) };
+  const [a, b] = ['a', 'b'].map(name => ({ type: 'video', url: 'https://example.org/' + name + '.mp4' }));
+  const first = preview(canvas, a, 0, '', true, cache, b);
+  videos[0].onloadeddata();
+  await first;
+  assert.equal(videos[1].src, b.url);
+  assert.equal(videos[1].paused, true);
+  const second = preview(canvas, b, 0, '', true, cache);
+  assert.equal(videos.length, 2);
+  assert.equal(videos[0].paused, true);
+  assert.equal(frames.at(-1), a.url);
+  videos[1].onloadeddata();
+  await second;
+  assert.equal(frames.at(-1), b.url);
+  await preview(canvas, null, 0, '', true, cache);
+  assert.equal(frames.at(-1), null);
+});
