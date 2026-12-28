@@ -176,11 +176,11 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
     setPicked(ids);
     if (clip) { setTab(1); seek(clip.start); }
   }
-  function previewImage(list, asset) {
+  function previewMedia(list, asset) {
     pause();
-    const images = list.filter(a => a.type === 'image');
-    openMediaGallery(images.map(a => ({ src: source(a.url), type: 'image', fileName: a.name })),
-      images.findIndex(a => a.id === asset.id));
+    const media = list.filter(a => a.type !== 'audio');
+    openMediaGallery(media.map(a => ({ src: source(a.url), type: a.type, fileName: a.name })),
+      media.findIndex(a => a.id === asset.id));
   }
   function open(value) { pause(); setModal(value); }
   async function importProject(raw) {
@@ -430,10 +430,10 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
       <Button className="primary" disabled={!clips.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
     <Workspace initial={layout} error={error}>
-      <Library {...{ project, selected, canApply, jobs, previewImage, onInfo, select, createImage, onDownload, error }}
+      <Library {...{ project, selected, canApply, jobs, previewMedia, onInfo, select, createImage, onDownload, error }}
         confirmDelete={(ids, done) => open({ type: 'deleteAssets', ids, done })}
         upload={() => addFiles(false)}
-        useAsset={a => canApply && a.type !== 'audio' ? replace(selected, a) : open(a)} />
+        useAsset={a => a.type === 'audio' ? open(a) : replace(selected, a)} />
       <div className="viewer">
         <div className="stage">
           <canvas ref={screen} width={w} height={h} style={{ aspectRatio: w + '/' + h }} />
@@ -454,7 +454,7 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
       <Timeline {...{ togglePlay, mark, range }} clearRange={() => setMarks({})}
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, replace, lockedClips, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
-      <Inspector {...{ project, exports, sync, previewImage, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
+      <Inspector {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
     {modal === 'settings' && <QueueSettings concurrency={queue.concurrency} defaultModels={defaultModels} save={saveSettings} close={() => setModal(null)} />}
@@ -482,11 +482,9 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
         }}>确认删除</Button>
       </div>
     </Modal>}
-    {modal?.url && <Modal title={modal.name} close={() => setModal(null)}>
-      {modal.type === 'audio' ? <>
-        <audio src={modal.url} controls/>
-        <Button className="primary" onClick={() => { update({ music: modal }); setModal(null); }}>用作配乐</Button>
-      </> : <video src={source(modal.url)} controls/>}
+    {modal?.type === 'audio' && <Modal title={modal.name} close={() => setModal(null)}>
+      <audio src={modal.url} controls/>
+      <Button className="primary" onClick={() => { update({ music: modal }); setModal(null); }}>用作配乐</Button>
     </Modal>}
   </div>;
 }

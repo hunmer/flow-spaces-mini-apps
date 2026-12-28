@@ -299,9 +299,12 @@ export default `
   .vs-app .timeline .bar strong svg {display:none}
   .vs-app .timeline .bar .secondary,.vs-app .timeline .batch-open {padding:6px;margin:0}
 }
+@container workarea (max-width:520px) {
+  .vs-app .timeline .bar strong {display:none}
+  .vs-app .timeline .bar>button:not(.zoom) {padding-inline:3px}
+}
 @container workarea (max-width:440px) {
   .vs-app .timeline .hint {gap:5px;padding:0 6px}
   .vs-app .timeline-stats span+span {margin-left:6px;padding-left:6px}
-  .vs-app .timeline .bar strong {display:none}
 }
 `;

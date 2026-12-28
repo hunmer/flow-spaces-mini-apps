@@ -166,6 +166,9 @@ export default function Timeline({ togglePlay, mark, range, clearRange, project,
       <strong><Icon name="timeline" />时间线</strong>
       <Button title="撤销时间线操作 (⌘/Ctrl+Z)" icon="undo" disabled={!canUndo} onClick={() => move('undo')} />
       <Button title="重做时间线操作 (⌘/Ctrl+Shift+Z)" icon="redo" disabled={!canRedo} onClick={() => move('redo')} />
+      <Button title="设置起点 (I)" icon="markIn" disabled={time >= total} onClick={() => mark('i')} />
+      <Button title="设置终点 (O)" icon="markOut" disabled={!total || time <= 0} onClick={() => mark('o')} />
+      <Button title="取消选区 (Esc)" icon="clearRange" disabled={!range} onClick={clearRange} />
       <Button icon="spark" className="batch-open" disabled={!clips.length} onClick={batch}>批量生成</Button>
       <div className="spacer" />
       <Button title="缩小" icon="minus" disabled={zoom <= 1} onClick={() => changeZoom(zoom / 2)} />
