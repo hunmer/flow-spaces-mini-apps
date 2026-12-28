@@ -146,3 +146,46 @@ test('AI 查询浏览器录制进度、成功下载地址、失败和项目隔�
   await new Promise(resolve => setImmediate(resolve));
   assert.equal((await query(failed.jobId)).jobs[0].error, '录制失败');
 });
+
+test('导入本地素材返回稳定 ID，可绑定画面与引用，错误路径不会入库', async t => {
+  const { importLocalAssets } = await import('../video_storyboard/src/media.js');
+  const ui = fixture();
+  const original = globalThis.window;
+  const fetchOriginal = globalThis.fetch;
+  t.after(() => {
+    if (original === undefined) delete globalThis.window;
+    else globalThis.window = original;
+    globalThis.fetch = fetchOriginal;
+  });
+  globalThis.window = { AgentSpaces: {
+    localFileUrl: path => 'https://host.test/local-file?token=private&path=' + encodeURIComponent(path),
+    uploadFile: async file => ({ httpPath: 'https://host.test/static/uploads/' + encodeURIComponent(file.name) }),
+  } };
+  globalThis.fetch = async url => url.includes('missing') ? new Response(null, { status: 404 }) :
+    new Response('image', { headers: { 'Content-Type': 'image/png' } });
+  ui.pause = () => {};
+  ui.importAssets = async paths => {
+    const items = await importLocalAssets(paths);
+    ui.project.assets.unshift(...items);
+    return items;
+  };
+  ui.update = patch => Object.assign(ui.project, patch);
+  const ctx = { requestClient: (_, { name, input }) => runTool(name, input, ui) };
+  const call = params => api.import_assets({ editor: ui.editor, ...params }, ctx);
+  const result = await call({ path: '/tmp/首帧 1.png' });
+  assert.equal(result.assetId, result.assets[0].assetId);
+  assert.equal(result.assets[0].name, '首帧 1.png');
+  const batch = await call({ paths: ['C:\\shots\\B.PNG', '/tmp/C.png'] });
+  assert.deepEqual(batch.assets.map(a => a.name), ['B.PNG', 'C.png']);
+  await api.edit_timeline({ editor: ui.editor, edits: [{ action: 'update', clipId: 'a', sourceId: result.assetId,
+    videoPrompt: { assetIds: batch.assets.map(a => a.assetId) } }] }, ctx);
+  const restored = normalize(JSON.parse(JSON.stringify(ui.project)));
+  assert.equal(restored.clips[0].sourceId, result.assetId);
+  assert.deepEqual(restored.clips[0].videoPrompt.assetIds, batch.assets.map(a => a.assetId));
+  assert.doesNotMatch(JSON.stringify([restored, result, batch]), /private|local-file|\/tmp\//);
+  await assert.rejects(call({ paths: [] }), /路径/);
+  await assert.rejects(call({ path: '../a.png' }), /绝对路径/);
+  await assert.rejects(call({ path: '/tmp/file.txt' }), /不支持/);
+  await assert.rejects(call({ paths: ['/tmp/a.png', '/tmp/missing.png'] }), /404/);
+  assert.equal(ui.project.assets.length, 4);
+});

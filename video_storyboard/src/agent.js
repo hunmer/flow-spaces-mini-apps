@@ -95,6 +95,14 @@ export async function runTool(name, input, ui) {
     ...Array.from(ui.store.drafts.values(), p => ({ id: p.boardId, title: p.title, draft: true }))];
   check(!ui.blocked, '请先结束弹窗操作或等待当前提交完成');
   switch (name) {
+    case 'import_assets': {
+      check((input.path !== undefined) !== (input.paths !== undefined), '请提供 path 或 paths 其中一项');
+      const paths = input.path !== undefined ? [input.path] : input.paths;
+      check(Array.isArray(paths) && paths.length, '请提供本地素材路径');
+      const items = await ui.importAssets(paths);
+      const assets = items.map(({ id, name, type }) => ({ assetId: id, name, type }));
+      return { boardId, ...(assets.length === 1 ? { assetId: assets[0].assetId } : {}), assets };
+    }
     case 'export_video':
       return ui.exports.start(project, ui.range, input);
     case 'create_project': {

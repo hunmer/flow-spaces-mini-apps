@@ -4,7 +4,7 @@ import { edit, historyFor } from './history.js';
 import { protectedClipIds } from './queueView.js';
 import { useState, useEffect, useRef, useReducer } from 'react';
 import { appendReferences, end, round, number, removeAssets, timecode, uid, videoModels } from './model.js';
-import { download, downloadAsset, exportMovie, prepareImage, prepareVideo, preview, upload } from './media.js';
+import { download, downloadAsset, exportMovie, importLocalAssets, prepareImage, prepareVideo, preview, upload } from './media.js';
 import { completedSince, notifyCompletion } from './notifications.js';
 import { useExports } from './Exports.jsx';
 import { source } from './sample.js';
@@ -377,6 +377,15 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     } catch (e) { error(e.message); }
     finally { setUploading(false); }
   }
+  async function importAssets(paths) {
+    setUploading(true);
+    try {
+      const items = await importLocalAssets(paths);
+      if (!root.current) throw Error('编辑器已关闭，请重新读取分镜');
+      sync(p => ({ ...p, assets: [...items, ...p.assets] }));
+      return items;
+    } finally { setUploading(false); }
+  }
   function onInfo({ id, url }, info) {
     sync(p => {
       const match = p.assets.find(a => a.id === id);
@@ -475,7 +484,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       return submit(...args);
     };
     agentContext.current = { editor, exports, project, store, records, jobs, defaultModels, selection, time, range,
-      listProjects, importProject, chooseProject, update, pause, select, seek, setMarks, move, control,
+      listProjects, importProject, importAssets, chooseProject, update, pause, select, seek, setMarks, move, control,
       submitImage: submitCurrent(submitImage), submitBatch: submitCurrent(submitBatch),
       blocked: !!modal || switching || uploading || preparing.length > 0 || queue.revision < 0 };
   });

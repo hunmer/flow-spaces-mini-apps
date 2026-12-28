@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.18.7",
+  "version": "1.19.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "4e0d31d1700bfd4d15ae61b114f50ac3",
-  "updatedAt": "2026-12-28T16:18:19.210Z",
+  "md5": "23faf98127b5eea3b409fd1c4a697b95",
+  "updatedAt": "2026-12-28T16:22:15.449Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -22,7 +22,7 @@
     },
     {
       "path": "README.md",
-      "md5": "a6f5c5b0c7e2f9f6f682caff0b1107e0"
+      "md5": "d8b8d77e35026d20deacec31f889791b"
     },
     {
       "path": "agents.json",
@@ -30,11 +30,11 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "38b34bfde3dd6f4a5c3e0cd5011396da"
+      "md5": "b5f2ce478ef21391ca460e33899fa079"
     },
     {
       "path": "manifest.json",
-      "md5": "26b67312252328c31cc4306067dfe662"
+      "md5": "7643dee972931c49659ccc8e8b01058f"
     },
     {
       "path": "src/BatchDialog.jsx",
@@ -78,7 +78,7 @@
     },
     {
       "path": "src/agent.js",
-      "md5": "1e4308212537675ea2ac625ce180eb2a"
+      "md5": "3037f340572f03706a87374374761a9e"
     },
     {
       "path": "src/agentExport.js",
@@ -86,7 +86,7 @@
     },
     {
       "path": "src/api.js",
-      "md5": "2837db570b15dffe8e6c30bc09427fa2"
+      "md5": "b6e822b180b97ee586f7fb1df3d9484f"
     },
     {
       "path": "src/batch.js",
@@ -106,11 +106,11 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "cb4661145faf5ce6ffefd26ddf4fbb4a"
+      "md5": "92967a1fb45995db95086ddc57b45ab8"
     },
     {
       "path": "src/media.js",
-      "md5": "f3ba71c74b5227bafc573267fde64d2e"
+      "md5": "3b1d75e269fade051e070c75da919a4b"
     },
     {
       "path": "src/model.js",
@@ -142,7 +142,7 @@
     },
     {
       "path": "src/tools.js",
-      "md5": "7f8ab531ffbf7aa5a885736ce030e763"
+      "md5": "1bd303228c7fdc079c4edee84003bd3e"
     },
     {
       "path": "src/ui.jsx",

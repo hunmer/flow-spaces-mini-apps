@@ -4,7 +4,7 @@ import tools from './tools.js';
 export default Object.fromEntries(tools.map(({ name }) => [name, async (input, ctx) => {
   if (name !== 'get_storyboard' && !input.editor) throw Error('请先调用 get_storyboard 获取 editor');
   try {
-    const result = await ctx.requestClient('video_storyboard', { name, input }, name.startsWith('generate_') ? 120000 : 15000);
+    const result = await ctx.requestClient('video_storyboard', { name, input }, name === 'import_assets' || name.startsWith('generate_') ? 120000 : 15000);
     if (name === 'get_export_status') {
       for (const job of result.jobs) {
         if (job.status === 'completed' && job.file) {

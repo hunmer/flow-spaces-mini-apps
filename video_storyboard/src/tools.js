@@ -19,6 +19,8 @@ const clip = object({
 export default [
   { name: 'get_storyboard', description: '读取当前项目、片段与提示词、素材 ID、选区、任务和模型。可指定 boardId 定位已打开的编辑器。',
     inputSchema: object({ boardId: text, includeImageModels: { type: 'boolean' } }) },
+  tool('import_assets', '从 Flow Spaces 服务端电脑导入用户指定的本地图片（如 PNG）、视频或音频到当前素材库。传 path 或 paths，必须是绝对路径。单个文件返回 assetId，批量按顺序返回 assets[].assetId。用 edit_timeline 的 sourceId 或 videoPrompt.assetIds 绑定，不自动生成。',
+    { path: text, paths: { type: 'array', items: text, minItems: 1 } }),
   tool('list_projects', '列出历史项目与当前会话的草稿。'),
   tool('create_project', '新建独立项目并切换，可传入按顺序排列的片段。空项目仅为草稿。', {
     title: text, notes: text, resolution: text,

@@ -114,6 +114,30 @@ export async function upload(file) {
     type: file.type.startsWith('audio') ? 'audio' : file.type.startsWith('video') ? 'video' : 'image' };
 }
 
+// 只在读取时使用宿主鉴权地址。入库沿用手动上传后的素材和工作流路径。
+export async function importLocalAssets(paths) {
+  const host = window.AgentSpaces;
+  if (!host?.localFileUrl || !host.uploadFile) throw Error('当前宿主不支持本地素材导入');
+  const names = paths.map((path, i) => {
+    if (typeof path !== 'string' || !/^(?:\/(?!\/)|[a-z]:[\\/])/i.test(path) || /[\0\r\n]|(?:^|[\\/])\.\.(?:[\\/]|$)/.test(path)) {
+      throw Error('第 ' + (i + 1) + ' 项需要本地文件绝对路径');
+    }
+    const name = path.split(/[\\/]/).pop();
+    if (!/\.(png|jpe?g|gif|webp|bmp|ico|mp4|webm|mov|m4v|mp3|wav|flac|aac|m4a|ogg|opus)$/i.test(name)) {
+      throw Error('不支持的素材格式 · ' + name);
+    }
+    return name;
+  });
+  const files = await Promise.all(paths.map(async (path, i) => {
+    const response = await fetch(host.localFileUrl(path));
+    if (!response.ok) throw Error('读取失败 · ' + names[i] + ' (HTTP ' + response.status + ')');
+    const blob = await response.blob();
+    if (!blob.size || !/^(image|video|audio)\//.test(blob.type)) throw Error('无效的媒体文件 · ' + names[i]);
+    return new File([blob], names[i], { type: blob.type });
+  }));
+  return Promise.all(files.map(upload));
+}
+
 // 本地视频被显式选作参考时，先通过宿主上传，避免将本地读取地址发给模型。
 async function workflowSource(asset) {
   const url = source(asset.url);
