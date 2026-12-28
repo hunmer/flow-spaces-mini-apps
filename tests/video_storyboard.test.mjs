@@ -2,7 +2,7 @@ import service from '../video_storyboard/src/services/queue.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { protectedClipIds, queueRows, timelineJobs } from '../video_storyboard/src/queueView.js';
-import { normalize, generation, mergeGenerated, end, insert, remove, reorderClips, reorderReferences, boundary } from '../video_storyboard/src/model.js';
+import { appendReferences, normalize, generation, mergeGenerated, end, insert, remove, reorderClips, reorderReferences, boundary } from '../video_storyboard/src/model.js';
 import { sample } from '../video_storyboard/src/sample.js';
 
 test('项目支持中文字段、时间空档和 JSON 往返', () => {
@@ -981,4 +981,29 @@ test('图生图完成后仅首图替换原图，撤销、重开和队列刷新�
   for (const status of ['failed', 'cancelled']) {
     assert.equal(edit(initial, { type: 'generated', jobs: [{ ...read().jobs[0], status }] }).project, project);
   }
+});
+
+test('拖到片段只追加引用，首尾帧支持先放尾帧、补首帧和满位取消', () => {
+  const project = normalize({ assets: sample.assets, clips: [
+    { id: 'pair', duration: 5, sourceId: 'coast3', videoPrompt: { mode: 'frames2video' } },
+    { id: 'auto', duration: 3, sourceId: 'coast0' },
+  ] });
+  const [a, b, c] = project.assets;
+  const auto = appendReferences(project.clips, 'auto', [a, b, c]);
+  assert.equal(auto[1].sourceId, 'coast0');
+  assert.deepEqual(auto[1].videoPrompt.assetIds, [a.id, b.id, c.id]);
+  assert.equal(appendReferences(auto, 'auto', [a]), auto);
+  assert.equal(appendReferences(auto, 'pair', [{ id: 'v', type: 'video' }]), auto);
+  const tail = appendReferences(auto, 'pair', [b], 1);
+  const reopened = normalize(JSON.parse(JSON.stringify({ ...project, clips: tail })));
+  assert.throws(() => generation(reopened.clips[0], reopened.assets), /补充首帧/);
+  const full = appendReferences(reopened.clips, 'pair', [a]);
+  assert.deepEqual(full[0].videoPrompt.assetIds, [a.id, b.id]);
+  assert.equal(full[0].sourceId, 'coast3');
+  assert.equal(generation(full[0], project.assets).input.mode, 'frames2video');
+  assert.equal(appendReferences(full, 'pair', [c]), full);
+  full[0].videoPrompt.prompt = '@[' + a.id + '] 到 @[' + b.id + ']';
+  const replaced = appendReferences(full, 'pair', [c], 0);
+  assert.deepEqual(replaced[0].videoPrompt.assetIds, [c.id, b.id]);
+  assert.equal(replaced[0].videoPrompt.prompt, '@[' + c.id + '] 到 @[' + b.id + ']');
 });

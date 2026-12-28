@@ -5,12 +5,15 @@ import Prompt from './Prompt.jsx';
 import { ExportHistory } from './Exports.jsx';
 import { ActionMenu, Button, Icon, Size, Thumb } from './ui.jsx';
 
-function useFileDrop(upload) {
+const assetType = 'application/x-storyboard-asset';
+
+function useFileDrop(upload, dropAsset) {
+  const accepts = e => e.dataTransfer.types.includes('Files') || (dropAsset && e.dataTransfer.types.includes(assetType));
   const [over, setOver] = useState(false);
   return {
     'data-file-over': over || undefined,
     onDragOver(e) {
-      if (!e.dataTransfer.types.includes('Files')) return;
+      if (!accepts(e)) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = 'copy';
       setOver(true);
@@ -19,11 +22,14 @@ function useFileDrop(upload) {
       if (!e.currentTarget.contains(e.relatedTarget)) setOver(false);
     },
     onDrop(e) {
-      if (!e.dataTransfer.types.includes('Files')) return;
+      if (!accepts(e)) return;
       e.preventDefault();
       e.stopPropagation();
       setOver(false);
-      upload(Array.from(e.dataTransfer.files));
+      const frame = e.target.closest('[data-frame]')?.dataset.frame;
+      const slot = frame == null ? undefined : Number(frame);
+      if (dropAsset && e.dataTransfer.types.includes(assetType)) dropAsset(e.dataTransfer.getData(assetType), slot);
+      else upload(Array.from(e.dataTransfer.files), slot);
     },
   };
 }
@@ -106,7 +112,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
         return <div key={a.id} ref={highlight?.id === a.id ? card : null} className={'asset' + (highlight?.id === a.id ? ' located' : '') + (active ? ' used' : '')}>
           <button className="cover" draggable={!picked && !audio} onDragStart={e => {
             e.dataTransfer.effectAllowed = 'copy';
-            e.dataTransfer.setData('application/x-storyboard-asset', a.id);
+            e.dataTransfer.setData(assetType, a.id);
           }} title={picked ? '切换选择' : audio ? '试听音频' : a.type === 'video' ? '全屏播放视频' : '全屏查看图片'}
             onClick={() => picked ? toggle(a.id) : audio ? useAsset(a) : previewMedia(shown, a)}>
             <Thumb asset={a} onInfo={onInfo} />
@@ -140,8 +146,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
         <Button className="danger" disabled={!chosen.length || !!progress}
           onClick={() => confirmDelete(chosen.map(a => a.id), () => setPicked(new Set()))}>删除</Button>
       </div>
-    </div> : <div className="hint">{canApply ? '点击替换当前画面，或拖到其他片段' :
-      selected ? '当前片段受保护，点击素材仅预览' : '拖动素材到未生成片段替换画面'}</div>}
+    </div> : <div className="hint">拖到时间线片段或右侧参考素材区添加引用</div>}
   </aside>;
 }
 
@@ -155,10 +160,13 @@ function Duration({ value, change }) {
 
 const referenceType = 'application/x-storyboard-reference';
 
-export function Inspector({ locateImage, upload, project, exports, previewMedia, selected, tab, setTab, update, sync, error, submit, busy, select, createImage }) {
+export function Inspector({ dropReference, locateImage, upload, project, exports, previewMedia, selected, tab, setTab, update, sync, error, submit, busy, select, createImage }) {
   const { clips, assets } = project;
-  const drop = useFileDrop(upload);
   const visuals = assets.filter(a => a.type !== 'audio');
+  const drop = useFileDrop(upload, (id, slot) => {
+    const asset = visuals.find(a => a.id === id);
+    if (asset && selected) dropReference(selected, asset, slot);
+  });
   const i = clips.indexOf(selected);
   const form = selected?.videoPrompt;
   const change = patch => {
@@ -166,10 +174,24 @@ export function Inspector({ locateImage, upload, project, exports, previewMedia,
     if ('videoPrompt' in patch || 'resolution' in patch) sync(apply);
     else update({ clips: apply(project).clips }, 'subtitle' in patch ? 'subtitle-' + selected.id : undefined);
   };
-  const changeForm = patch => change({ videoPrompt: { ...form, ...patch } });
+  const frames = form?.mode === 'frames2video';
+  const changeForm = patch => {
+    const next = { ...form, ...patch };
+    if (next.mode === 'frames2video') {
+      if (next.assetIds.length > 2 || next.assetIds.some(id => visuals.find(a => a.id === id)?.type !== 'image')) {
+        if (!frames || next.assetIds.length >= form.assetIds.length) return error('首尾帧仅支持最多两张图片，请先移除多余的引用');
+      }
+      if (frames && form.assetIds.length === 2 && next.assetIds[0] === form.assetIds[1] && next.assetIds.length === 1) next.tailOnly = true;
+      if (form.tailOnly && next.assetIds.length === 2 && next.assetIds[0] === form.assetIds[0]) next.assetIds.reverse();
+    }
+    if (next.mode !== 'frames2video' || next.assetIds.length !== 1) delete next.tailOnly;
+    change({ videoPrompt: next });
+  };
   const [dropTarget, setDropTarget] = useState(null);
   const mixed = selected ? references(selected, assets) : [];
   const refs = form ? form.assetIds.map(id => mixed.find(a => a.id === id)) : [];
+  const slots = frames ? (form.tailOnly ? [null, refs[0]] : [refs[0], refs[1], ...refs.slice(2)]) : refs;
+  const frameNames = ['首帧', '尾帧'];
   return <aside className="inspector">
     <div className="tabs">{['项目信息','片段信息'].map((name, i) =>
       <button className={tab === i ? 'active' : ''} key={name} onClick={() => setTab(i)}>{name}</button>)}</div>
@@ -191,7 +213,10 @@ export function Inspector({ locateImage, upload, project, exports, previewMedia,
         <div><div className="field-title">视频提示词</div><Prompt clip={form} assets={visuals} change={changeForm} /></div>
         <div {...drop}><div className="bar"><span className="field-title">参考素材 <small>{refs.length}</small></span>
           <Button icon="spark" className="ai-link" onClick={() => createImage(selected)}>生成参考图</Button></div>
-          <div className="ref-list">{refs.map(a => <div key={a.id} title={a.name + (refs.length > 1 ? ' · 拖拽排序' : '')}
+          <div className="ref-list">{slots.map((a, slot) => !a ?
+            <button key={'empty-' + slot} className="ref-upload" data-frame={slot} title={'上传' + frameNames[slot]}
+              onClick={() => upload(null, slot)}><Icon name="plus" />{frameNames[slot]}</button>
+            : <div key={a.id} title={a.name + (refs.length > 1 ? ' · 拖拽排序' : '')}
             className={dropTarget === a.id ? 'ref-target' : ''}
             onDragOver={e => {
               if (!e.dataTransfer.types.includes(referenceType)) return;
@@ -218,16 +243,18 @@ export function Inspector({ locateImage, upload, project, exports, previewMedia,
               onDragEnd={() => setDropTarget(null)}
               aria-label={(a.type === 'video' ? '全屏播放 ' : '在素材库定位 ') + a.name}
               onClick={() => a.type === 'image' ? locateImage(a.id) : previewMedia(refs, a)}><Thumb asset={a} /></button>
-            <span>Mixed {mixed.indexOf(a) + 1}</span>
+            {frames && slot < 2 ? <button className="frame-upload" title={'替换' + frameNames[slot]}
+              onClick={() => upload(null, slot)}><Icon name="import" size={11}/>{frameNames[slot]}</button>
+              : <span>Mixed {mixed.indexOf(a) + 1}</span>}
             <Button icon="close" title="移除引用" onClick={() => changeForm({
               assetIds: form.assetIds.filter(id => id !== a.id),
               prompt: form.prompt.replaceAll('@[' + a.id + ']', ''),
             })} />
           </div>)}
-            <button className="ref-upload" title="点击或拖入图片、视频" onClick={() => upload()}>
+            {!frames && <button className="ref-upload" title="点击或拖入图片、视频" onClick={() => upload()}>
               <Icon name="plus" />上传
-            </button>
-            {!refs.length && <small>拖入文件或输入 @ 选择素材</small>}
+            </button>}
+            {!frames && !refs.length && <small>拖入文件或输入 @ 选择素材</small>}
           </div>
         </div>
         <details className="video-settings">

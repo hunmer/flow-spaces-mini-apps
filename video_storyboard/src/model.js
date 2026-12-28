@@ -48,7 +48,7 @@ export function videoForm(value = {}, defaultModel = videoModels[0]) {
     prompt: String(form.prompt ?? form.text ?? ''), assetIds: form.assetIds ?? form.references ?? form.assets ?? [],
     model: option('model', videoModels, defaultModel), enableSound: [true, 'on'].includes(form.enableSound) ? 'on' : 'off',
     aspect: option('aspect', aspects), quality: option('quality', qualities), duration: option('duration', videoDurations),
-    ...(form.mode === 'frames2video' ? { mode: 'frames2video' } : {}),
+    ...(form.mode === 'frames2video' ? { mode: 'frames2video', ...(form.tailOnly && { tailOnly: true }) } : {}),
   };
 }
 
@@ -105,6 +105,7 @@ export function normalize(raw, defaultModel) {
         if (!refs.includes(key)) refs.push(key);
         return '@[' + key + ']';
       });
+    if (refs.length !== 1) delete form.tailOnly;
     const source = c.sourceId ?? c.画面素材;
     return { id: String(c.id || uid()), start, duration, resolution: resolution(c.resolution ?? c.分辨率 ?? size),
       ...(typeof c.imagePrompt === 'string' ? { imagePrompt: c.imagePrompt } : {}),
@@ -126,9 +127,12 @@ export function removeAssets(project, ids) {
   const clean = text => text.replace(/@\[([^\]]+)\]/g, (token, id) => keep(id) ? token : '');
   const clips = project.clips.map(clip => {
     const form = clip.videoPrompt;
+    const videoPrompt = { ...form, assetIds: form.assetIds.filter(keep), prompt: clean(form.prompt) };
+    if (form.mode === 'frames2video' && form.assetIds.length === 2 && !keep(form.assetIds[0])) videoPrompt.tailOnly = true;
+    if (videoPrompt.assetIds.length !== 1) delete videoPrompt.tailOnly;
     return { ...clip, sourceId: keep(clip.sourceId) ? clip.sourceId : '',
       ...(clip.imagePrompt && { imagePrompt: clean(clip.imagePrompt) }),
-      videoPrompt: { ...form, assetIds: form.assetIds.filter(keep), prompt: clean(form.prompt) } };
+      videoPrompt };
   });
   // 保留后台任务历史，避免重新打开项目时再次合并已删除的生成结果。
   const deleted = project.assets.filter(a => a.generated && removed.has(a.id));
@@ -208,6 +212,7 @@ export function generation(clip, assets) {
   const form = clip.videoPrompt ?? videoForm(clip.prompt);
   let mode = refs.length ? 'mixed2video' : 'text2video';
   if (form.mode === 'frames2video') {
+    if (form.tailOnly && refs.length === 1) throw Error('请先补充首帧图片');
     if (refs.length > 2 || refs.some(a => a.type !== 'image')) throw Error('首尾帧模式仅支持图片，最多两张');
     mode = ['text2video', 'singleImage2video', 'frames2video'][refs.length];
   }
@@ -227,13 +232,30 @@ export function generation(clip, assets) {
     quality: form.quality || String([480, 720, 1080].find(n => n >= Math.min(w, h)) || 1080) } };
 }
 
-export function appendReferences(clips, clipId, items) {
-  return clips.map(c => {
-    if (c.id !== clipId) return c;
-    const form = c.videoPrompt;
-    const assetIds = [...new Set([...form.assetIds, ...items.map(a => a.id)])];
-    return { ...c, videoPrompt: { ...form, assetIds } };
-  });
+export function appendReferences(clips, clipId, items, slot) {
+  const clip = clips.find(c => c.id === clipId);
+  if (!clip) return clips;
+  const form = clip.videoPrompt;
+  const additions = items.filter(a => !form.assetIds.includes(a.id));
+  if (!additions.length) return clips;
+  const next = { ...form, assetIds: [...new Set([...form.assetIds, ...additions.map(a => a.id)])] };
+  if (form.mode === 'frames2video') {
+    if (additions.some(a => a.type !== 'image')) return clips;
+    if (slot != null) {
+      if (additions.length !== 1 || form.assetIds.length > 2) return clips;
+      const frames = form.tailOnly ? [null, form.assetIds[0]] : [...form.assetIds];
+      const previous = frames[slot];
+      frames[slot] = additions[0].id;
+      next.assetIds = frames.filter(Boolean);
+      if (previous) next.prompt = form.prompt.replaceAll('@[' + previous + ']', () => '@[' + additions[0].id + ']');
+      if (!frames[0]) next.tailOnly = true;
+    } else {
+      if (next.assetIds.length > 2) return clips;
+      if (form.tailOnly) next.assetIds.reverse();
+    }
+    if (next.assetIds.length === 2) delete next.tailOnly;
+  }
+  return clips.map(c => c === clip ? { ...c, videoPrompt: next } : c);
 }
 
 // 队列保存生成历史。每个结果只合并一次，保留用户在生成期间手动替换的画面。

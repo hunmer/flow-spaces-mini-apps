@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.18.4",
+  "version": "1.18.5",
   "tags": [
     "图像生成",
     "视频生成",
@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "1987220dc808d8d4ef6a6a01da846f76",
-  "updatedAt": "2026-12-28T15:21:50.745Z",
+  "md5": "5b2addbefd78895a1cb79a48ea4a473b",
+  "updatedAt": "2026-12-28T15:26:18.031Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -22,7 +22,7 @@
     },
     {
       "path": "README.md",
-      "md5": "8bef4c73f5dc5e22a8323a17576dd7b3"
+      "md5": "c737213af0e6e23622c1412251c6a587"
     },
     {
       "path": "agents.json",
@@ -30,11 +30,11 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "0928e84662665c1e8341b6de9996cba4"
+      "md5": "fdc205d5b9495878987765fd7f6f4cd8"
     },
     {
       "path": "manifest.json",
-      "md5": "f0a87d6728141ea26c88ad629ce3935e"
+      "md5": "03cd3d6832e1c55f894deaf125f9e552"
     },
     {
       "path": "src/BatchDialog.jsx",
@@ -50,7 +50,7 @@
     },
     {
       "path": "src/Panels.jsx",
-      "md5": "1dc29bc09981bdc3ef39ed0d28f977e8"
+      "md5": "b786a389cd33bf561833668cee26e541"
     },
     {
       "path": "src/ProjectHistory.jsx",
@@ -62,7 +62,7 @@
     },
     {
       "path": "src/Prompt.jsx",
-      "md5": "6e7a6d7c63d3914860c1cac815ce8112"
+      "md5": "35f76919987823e89c8df8e42f1c7951"
     },
     {
       "path": "src/QueueDialog.jsx",
@@ -70,7 +70,7 @@
     },
     {
       "path": "src/Timeline.jsx",
-      "md5": "7e445fe32ab163604129269f194181b5"
+      "md5": "79db49209cb274d503f70a3734bd74d4"
     },
     {
       "path": "src/Workspace.jsx",
@@ -106,7 +106,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "8d794d6a44659f0e3c094048664869c3"
+      "md5": "cb4661145faf5ce6ffefd26ddf4fbb4a"
     },
     {
       "path": "src/media.js",
@@ -114,7 +114,7 @@
     },
     {
       "path": "src/model.js",
-      "md5": "f0d20a8ab020fea7458f4a23cd4153b9"
+      "md5": "3ded1406d44aec7e2c8be9a65385411e"
     },
     {
       "path": "src/notifications.js",
@@ -138,7 +138,7 @@
     },
     {
       "path": "src/styles.js",
-      "md5": "fc92223a1c93cf74be45cf6256828db2"
+      "md5": "037948889eae705647c4ce4f4c9409e9"
     },
     {
       "path": "src/tools.js",

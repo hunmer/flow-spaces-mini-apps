@@ -166,6 +166,12 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
   function replace(clip, item) {
     if (!lockedClips.has(clip.id) && clip.sourceId !== item.id) update({ clips: clips.map(c => c.id === clip.id ? { ...c, sourceId: item.id } : c) });
   }
+  function dropReference(clip, item, slot) {
+    const next = appendReferences(clips, clip.id, [item], slot);
+    if (next === clips) return false;
+    update({ clips: next });
+    return true;
+  }
   function move(type) {
     pause();
     dispatch({ type });
@@ -335,22 +341,27 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     return () => bg.pause();
   }, [playing, project.music, tracks.music]);
 
-  function addFiles(music, clipId = '', replaceId = '') {
+  function addFiles(music, clipId = '', replaceId = '', slot) {
+    input.current.dataset.slot = slot ?? '';
     input.current.dataset.replaceId = replaceId;
     input.current.dataset.clipId = clipId;
-    input.current.accept = replaceId ? 'image/*' : music ? 'audio/*' : clipId ? 'image/*,video/*' : 'image/*,video/*,audio/*';
-    input.current.multiple = !music && !replaceId;
+    input.current.accept = replaceId || slot != null ? 'image/*' : music ? 'audio/*' : clipId ? 'image/*,video/*' : 'image/*,video/*,audio/*';
+    input.current.multiple = !music && !replaceId && slot == null;
     input.current.click();
   }
   function handleFiles({ target }) {
-    const { clipId, replaceId } = target.dataset;
-    uploadFiles(Array.from(target.files), clipId, !target.multiple && !replaceId, replaceId);
+    const { clipId, replaceId, slot } = target.dataset;
+    uploadFiles(Array.from(target.files), clipId, target.accept === 'audio/*', replaceId, slot === '' ? undefined : Number(slot));
     target.value = '';
   }
-  async function uploadFiles(files, clipId, music = false, replaceId) {
+  async function uploadFiles(files, clipId, music = false, replaceId, slot) {
     if (!files.length) return;
     if (uploading || switching) return error('请稍后再上传');
-    if (replaceId && (files.length !== 1 || !files[0].type.startsWith('image/'))) return error('请选择一张图片');
+    const form = clips.find(c => c.id === clipId)?.videoPrompt;
+    if (form?.mode === 'frames2video' && slot == null) {
+      if (files.some(file => !file.type.startsWith('image/')) || files.length + form.assetIds.length > 2) return error('首尾帧仅支持最多两张图片');
+    }
+    if ((replaceId || slot != null) && (files.length !== 1 || !files[0].type.startsWith('image/'))) return error('请选择一张图片');
     const allowed = music ? ['audio'] : clipId ? ['image', 'video'] : ['image', 'video', 'audio'];
     if (files.some(file => !allowed.includes(file.type.split('/')[0]))) {
       return error(music ? '请选择音频' : clipId ? '参考素材仅支持图片或视频' : '仅支持图片、视频或音频');
@@ -361,7 +372,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       if (replaceId) return dispatch({ type: 'replaceImage', id: replaceId, image: items[0] });
       if (music) items[0].type = 'audio';
       sync(p => ({ ...p, assets: [...items, ...p.assets],
-        clips: clipId ? appendReferences(p.clips, clipId, items) : p.clips }));
+        clips: clipId ? appendReferences(p.clips, clipId, items, slot) : p.clips }));
       if (music) update({ music: items[0] });
     } catch (e) { error(e.message); }
     finally { setUploading(false); }
@@ -501,7 +512,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       <div className="viewer">
         <div className="stage">
           <canvas ref={screen} width={w} height={h} style={{ aspectRatio: w + '/' + h }} />
-          {tracks.video && !asset && <span>{current && canApply ? '拖入素材设置画面，或生成视频' : '暂无画面'}</span>}
+          {tracks.video && !asset && <span>{current && canApply ? '从素材菜单设置画面，或生成视频' : '暂无画面'}</span>}
         </div>
         <div className="controls">
           <div className="counter">{timecode(time)}<small> / {timecode(total)}</small></div>
@@ -517,8 +528,9 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       </div>
       <Timeline {...{ togglePlay, mark, range }} clearRange={() => setMarks({})}
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
-        move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, replace, lockedClips, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
-      <Inspector locateImage={id => locateRef.current(id)} upload={files => files ? uploadFiles(files, selected.id) : addFiles(false, selected.id)}
+        move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
+      <Inspector locateImage={id => locateRef.current(id)} dropReference={dropReference}
+        upload={(files, slot) => files ? uploadFiles(files, selected.id, false, '', slot) : addFiles(false, selected.id, '', slot)}
         {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}

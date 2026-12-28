@@ -109,7 +109,7 @@ function useTimelineZoom(timeline, viewport, setDrag) {
   return { zoom, changeZoom, pinch };
 }
 
-export default function Timeline({ togglePlay, mark, range, clearRange, project, status, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, select, time, seek, music, pause, replace, lockedClips, records, preparing, onDownload }) {
+export default function Timeline({ togglePlay, mark, range, clearRange, project, status, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, select, time, seek, music, pause, dropReference, records, preparing, onDownload }) {
   const { assets, clips, tracks } = project;
   const [statusIcon, statusText] = projectBadges[status] || [];
   const deleted = new Set(project.deletedAssetIds);
@@ -221,25 +221,25 @@ export default function Timeline({ togglePlay, mark, range, clearRange, project,
               update({ clips: next });
               select(next.find(c => c.id === id));
             }}>{clips.map((c, i) => {
-            const locked = lockedClips.has(c.id);
+            const full = c.videoPrompt.mode === 'frames2video' && c.videoPrompt.assetIds.length >= 2;
             const asset = assets.find(a => a.id === c.sourceId);
             const { status, icon, label, percent, title } = shotStatus(jobs.get(c.id), asset);
             const next = clips[i + 1];
             const paired = next && ratio === c.id;
             const adjusting = paired ? null : next && selected === next.id ? next.id : c.id;
-            return <div className={'shot' + (selection.includes(c.id) ? ' chosen' : '') + (!locked && target === c.id ? ' dropping' : '')}
+            return <div className={'shot' + (selection.includes(c.id) ? ' chosen' : '') + (!full && target === c.id ? ' dropping' : '')}
               key={c.id} style={position(c)} onDragOver={e => {
-                if (locked || !e.dataTransfer.types.includes(assetType)) return;
+                if (full || !e.dataTransfer.types.includes(assetType)) return;
                 e.preventDefault();
                 e.dataTransfer.dropEffect = 'copy';
                 setTarget(c.id);
               }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setTarget(null); }}
               onDrop={e => {
                 setTarget(null);
-                if (locked || !e.dataTransfer.types.includes(assetType)) return;
+                if (full || !e.dataTransfer.types.includes(assetType)) return;
                 e.preventDefault();
                 const picked = assets.find(a => a.type !== 'audio' && a.id === e.dataTransfer.getData(assetType));
-                if (picked) { setRatio(null); replace(c, picked); select(c); }
+                if (picked) { setRatio(null); if (dropReference(c, picked)) select(c); }
               }}>
               <button className="shot-body" data-status={status} aria-busy={status === 'running'}
                 aria-label={'片段 ' + number(i) + '，' + c.duration + ' 秒，' + title} draggable onDragStart={e => {

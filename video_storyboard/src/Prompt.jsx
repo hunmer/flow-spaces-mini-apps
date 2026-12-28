@@ -37,7 +37,8 @@ export default function Prompt({ clip, assets, change }) {
   const [menu, setMenu] = useState(null);
   const [index, setIndex] = useState(0);
   const latest = useRef(null);
-  const items = menu ? assets.filter(a => a.name.toLowerCase().includes(menu.query.toLowerCase())) : [];
+  const items = menu ? assets.filter(a => (clip.mode !== 'frames2video' || (a.type === 'image' && (clip.assetIds.length < 2 || clip.assetIds.includes(a.id))))
+    && a.name.toLowerCase().includes(menu.query.toLowerCase())) : [];
   function updateMenu({ editor }) {
     setMenu(suggestion(editor));
     setIndex(0);
