@@ -246,7 +246,7 @@ export function exportClips(project, range, subtitles) {
   return clips;
 }
 
-export async function exportMovie(project, { subtitles, music, ffmpeg, range }, progress, signal, status) {
+export async function exportMovie(project, { subtitles, music, ffmpeg, range, jobId }, progress, signal, status) {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = project.resolution.split('x').map(Number);
   const clips = exportClips(project, range, subtitles);
@@ -259,7 +259,7 @@ export async function exportMovie(project, { subtitles, music, ffmpeg, range }, 
       return new Promise((resolve, reject) => canvas.toBlob(blob =>
         blob ? resolve(blob) : reject(Error('无法生成画面')), 'image/png'));
     }
-    return enqueueExport(project, clips, soundtrack, frame, status, signal, range?.start);
+    return enqueueExport(project, clips, soundtrack, frame, status, signal, range?.start, jobId);
   }
   if (!window.MediaRecorder) throw Error('当前浏览器不支持录制，请用 Chrome 打开');
   const sound = (soundtrack || project.tracks.video && clips.some(c => c.asset?.type === 'video')) ? new AudioContext() : null;
@@ -329,7 +329,9 @@ export async function exportMovie(project, { subtitles, music, ffmpeg, range }, 
       tick();
     });
     if (!chunks.length) throw Error('没有录制到视频');
-    download(new Blob(chunks, { type: mimeType }), project.title + (mimeType.includes('mp4') ? '.mp4' : '.webm'));
+    const movie = new Blob(chunks, { type: mimeType });
+    if (jobId) return movie;
+    download(movie, project.title + (mimeType.includes('mp4') ? '.mp4' : '.webm'));
   } finally {
     players.forEach(m => m.pause());
     tracks.forEach(t => t.stop());

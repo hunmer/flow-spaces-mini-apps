@@ -24,13 +24,12 @@ export async function exportQueue(operation = 'list', params = {}) {
 }
 
 // Canvas 只负责静帧、透明字幕。入队后暂存文件归插件管理，关闭页面无需等待编码。
-export async function enqueueExport(project, clips, music, frame, status, signal, musicOffset = 0) {
+export async function enqueueExport(project, clips, music, frame, status, signal, musicOffset = 0, id = uid()) {
   const api = window.AgentSpaces;
   if ((music && musicOffset) || clips.some(c => (c.asset?.type === 'video' && c.offset) || c.duration < .1)) {
     const result = await api.executePluginTool(plugin, 'ffmpeg_export_queue', { operation: 'list' });
     if (!result?.supportsRange) throw Error('请更新 FFmpeg 插件至 1.2.0 并重启服务端，或勾选浏览器实时录制');
   }
-  const id = uid();
   const files = [], paths = new Map();
   async function stage(blob, ext) {
     signal.throwIfAborted();

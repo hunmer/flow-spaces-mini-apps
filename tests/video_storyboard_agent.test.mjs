@@ -95,3 +95,54 @@ test('项目管理区分历史与草稿，切换后按新项目读取，队列�
   assert.equal((await call('get_storyboard')).boardId, 'saved');
   await assert.rejects(call('control_generation', { jobId: 'other', action: 'cancel' }), /找不到任务/);
 });
+
+test('AI 导出默认选区，无选区或强制全片时导出完整时间线，并交接同一任务 ID', async () => {
+  const { startExport } = await import('../video_storyboard/src/agentExport.js');
+  const ui = fixture();
+  ui.project.tracks.video = false;
+  const range = { start: 1.2, stop: 4.5 };
+  let options, received;
+  ui.exports = { start: (project, range, input) => startExport(project, range, input, true, () => {},
+    jobs => { received = jobs; }, async (_, opts) => { options = opts; return [{ id: opts.jobId }]; }) };
+  for (const [selection, scope, expected] of [[range, undefined, 3.3], [null, undefined, 8], [range, 'all', 8]]) {
+    ui.range = selection;
+    const job = await runTool('export_video', { editor: ui.editor, scope, music: false }, ui);
+    assert.equal(job.duration, expected);
+    assert.equal(job.jobId, received[0].id);
+    assert.equal(options.music, false);
+    assert.equal(options.range, expected === 8 ? null : range);
+  }
+});
+
+test('AI 查询浏览器录制进度、成功下载地址、失败和项目隔离', async t => {
+  const { startExport } = await import('../video_storyboard/src/agentExport.js');
+  const original = globalThis.window;
+  t.after(() => { if (original === undefined) delete globalThis.window; else globalThis.window = original; });
+  let file, finish;
+  globalThis.window = { AgentSpaces: { saveDataFile: async path => { file = path; } } };
+  const ui = fixture();
+  ui.project.tracks.video = false;
+  const row = {};
+  ui.exports = { jobs: [row, { id: 'other', boardId: 'another' }] };
+  const ctx = { projectId: 'my app', requestClient: (_, { name, input }) => runTool(name, input, ui) };
+  const query = jobId => api.get_export_status({ editor: ui.editor, jobId }, ctx);
+  const report = (_, changes) => Object.assign(row, changes);
+  const job = startExport(ui.project, null, {}, false, report, null, (_, opts, progress) => {
+    progress(37);
+    return new Promise(resolve => { finish = resolve; });
+  });
+  assert.equal((await query(job.jobId)).jobs[0].progress, 37);
+  finish(new Blob(['test'], { type: 'video/webm' }));
+  await new Promise(resolve => setImmediate(resolve));
+  const { jobs } = await query();
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].status, 'completed');
+  assert.equal(jobs[0].progress, 100);
+  assert.equal(file, 'video-output/' + job.jobId + '.webm');
+  assert.equal(jobs[0].downloadPath, '/api/mini-apps/my%20app/data/file?download=true&path=' + encodeURIComponent(file));
+  assert.ok(!('controller' in jobs[0]));
+  await assert.rejects(query('other'), /找不到/);
+  const failed = startExport(ui.project, null, {}, false, report, null, async () => { throw Error('录制失败'); });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal((await query(failed.jobId)).jobs[0].error, '录制失败');
+});

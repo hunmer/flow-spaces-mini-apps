@@ -1,14 +1,28 @@
-import { useEffect, useRef, useState } from 'react';
+import { startExport } from './agentExport.js';
+import { useMemo, useEffect, useRef, useState } from 'react';
 import { exportQueue, hasFFmpeg } from './ffmpeg.js';
 import { download, mediaFilename } from './media.js';
 import { timecode } from './model.js';
 import { Button } from './ui.jsx';
 
-const labels = { queued: '排队中', running: '编码中', cancelling: '取消中', completed: '已完成', failed: '失败', cancelled: '已取消' };
+const labels = { preparing: '准备中', saving: '保存中', queued: '排队中', running: '编码中', cancelling: '取消中', completed: '已完成', failed: '失败', cancelled: '已取消' };
 const active = job => ['queued', 'running', 'cancelling'].includes(job.status);
 
 export function useExports() {
   const [state, setState] = useState({ ready: null, jobs: [], error: '' });
+  const [local, setLocal] = useState([]);
+  const jobs = useMemo(() => [...local, ...state.jobs], [local, state.jobs]);
+  function report(id, patch) {
+    setLocal(prev => {
+      if (!patch) return prev.filter(j => j.id !== id);
+      if (patch.id) return [patch, ...prev];
+      return prev.map(j => j.id === id ? { ...j, ...patch } : j);
+    });
+  }
+  function start(project, range, input) {
+    if (state.ready === null) throw Error('正在检测导出方式，请稍后再试');
+    return startExport(project, range, input, state.ready, report, receive);
+  }
   const counter = useRef(0);
   const current = state.jobs.find(job => job.status === 'running') || state.jobs.find(active);
   function receive(jobs) {
@@ -39,8 +53,12 @@ export function useExports() {
     const timer = current && setTimeout(refresh, 750);
     return () => { window.removeEventListener('focus', refresh); clearTimeout(timer); };
   }, [state]);
-  async function cancel(id) { receive(await exportQueue('cancel', { id })); }
-  return { ...state, cancel, receive, refresh };
+  async function cancel(id) {
+    const task = local.find(job => job.id === id);
+    if (task) task.controller?.abort();
+    else receive(await exportQueue('cancel', { id }));
+  }
+  return { ...state, jobs, start, cancel, receive, refresh };
 }
 
 export function ExportHistory({ exports, boardId }) {
@@ -73,6 +91,7 @@ export function ExportHistory({ exports, boardId }) {
     {jobs.map(job => <div key={job.id} className="export-row">
         <div className="bar"><b>{job.title || '未命名项目'}</b><span>{labels[job.status]}{active(job) && ' · ' + job.progress + '%'}</span></div>
         <small>{new Date(job.createdAt).toLocaleString('zh-CN')}　{job.width} × {job.height}　{timecode(job.duration)}</small>
+        {job.status === 'preparing' && <small>{job.stage}</small>}
         {active(job) && <progress max="100" value={job.progress} aria-label="编码进度"/>}
         {job.error && <small className="danger">{job.error}</small>}
         {(active(job) || job.file) && <Button className="secondary" disabled={!!pending || job.status === 'cancelling'}

@@ -1,3 +1,4 @@
+import { exportStatus } from './agentExport.js';
 import { aspects, end, insert, remove, reorderClips, resize, resolution, videoModels, videoForm, qualities, videoDurations, uid } from './model.js';
 import { imageModels, imageRatios, imageSizes } from './images.js';
 import { batchPlan, imageDescription, prepareBatch } from './batch.js';
@@ -84,10 +85,18 @@ export async function runTool(name, input, ui) {
       })) };
   }
   check(editor === input.editor, '编辑器已切换，请重新读取分镜');
+  if (name === 'get_export_status') {
+    if (ui.exports.ready === null) throw Error('正在读取导出任务，请稍后再试');
+    const result = exportStatus(ui.exports.jobs, boardId, input.jobId);
+    if (ui.exports.error) result.warning = ui.exports.error;
+    return result;
+  }
   if (name === 'list_projects') return [...await ui.listProjects(),
     ...Array.from(ui.store.drafts.values(), p => ({ id: p.boardId, title: p.title, draft: true }))];
   check(!ui.blocked, '请先结束弹窗操作或等待当前提交完成');
   switch (name) {
+    case 'export_video':
+      return ui.exports.start(project, ui.range, input);
     case 'create_project': {
       check(input.title?.trim(), '请填写项目名');
       const rows = (input.clips || []).map(({ duration = 5, subtitle, imagePrompt, prompt }) => ({ duration, subtitle, imagePrompt, prompt }));

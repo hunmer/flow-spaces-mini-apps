@@ -33,7 +33,7 @@ export default function App() {
   const previous = useRef({});
   useEffect(() => {
     if (queue.revision < 0) return;
-    for (const [kind, jobs] of [['video', queue.jobs], ['export', exports.ready && exports.jobs]]) {
+    for (const [kind, jobs] of [['video', queue.jobs], ['export', exports.ready !== null && exports.jobs]]) {
       if (!jobs || previous.current[kind] === jobs) continue;
       if (queue.notifications?.[kind] !== false) {
         for (const job of completedSince(previous.current[kind], jobs)) {
@@ -455,7 +455,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       if (!root.current || latest.current !== project) throw Error('项目已变化，请重新读取分镜');
       return submit(...args);
     };
-    agentContext.current = { editor, project, store, records, jobs, defaultModels, selection, time, range,
+    agentContext.current = { editor, exports, project, store, records, jobs, defaultModels, selection, time, range,
       listProjects, importProject, chooseProject, update, pause, select, seek, setMarks, move, control,
       submitImage: submitCurrent(submitImage), submitBatch: submitCurrent(submitBatch),
       blocked: !!modal || switching || uploading || preparing.length > 0 || queue.revision < 0 };

@@ -37,6 +37,9 @@ export default [
     { prompt: text, clipId: text, assetIds: ids, model: text, ratio: text, resolution: text, negativePrompt: text }, ['prompt']),
   tool('generate_video', '按片段已有提示词和引用生成一个或多个视频。先用 edit_timeline 编辑。先出图再生视频时设 withImages=true。可能计费。',
     { clipIds: { ...ids, minItems: 1 }, withImages: { type: 'boolean' }, imageModel: text }, ['clipIds']),
+  tool('export_video', '异步导出当前项目。默认导出时间线选区，没有选区则导出全部。scope=all 强制全片。默认沿用字幕与配乐轨设置。返回 jobId，使用 get_export_status 查询，勿重复提交。浏览器录制需保持页面在前台。',
+    { scope: choice('auto', 'all'), subtitles: { type: 'boolean' }, music: { type: 'boolean' } }),
+  tool('get_export_status', '查询当前项目导出记录，可按 jobId 查询单项。jobs 中 progress 为 0–100，completed 时 downloadPath 为需携带 Bearer 的 HTTP 相对下载路径，failed 时查看 error。', { jobId: text }),
   tool('control_generation', '按任务 ID 暂停、恢复、取消或重试当前项目的生成任务。重试可能计费。',
     { action: choice('pause', 'resume', 'cancel', 'retry'), jobId: text }, ['action', 'jobId']),
 ];
