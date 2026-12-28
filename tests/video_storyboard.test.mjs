@@ -574,8 +574,19 @@ test('首尾帧分镜保留模型、日文字幕、原声、精确秒数和两�
     assert.equal(input.enableSound, 'on');
     assert.deepEqual(refs.map(r => r.id), ['start','end']);
   }
-  project.clips[0].videoPrompt.assetIds.pop();
-  assert.throws(() => generation(project.clips[0], project.assets), /两张图片/);
+  const clip = project.clips[0];
+  for (const [assetIds, mode] of [[['start'], 'singleImage2video'], [[], 'text2video']]) {
+    clip.videoPrompt.assetIds = assetIds;
+    const [row] = batchPlan(project, [clip.id], { action: 'video' });
+    const result = generation(row.clip, project.assets);
+    assert.equal(result.input.mode, mode);
+    assert.deepEqual(result.refs.map(a => a.id), assetIds);
+    assert.equal(clip.videoPrompt.mode, 'frames2video');
+  }
+  clip.videoPrompt.assetIds = ['start', 'end', 'third'];
+  assert.throws(() => generation(clip, [...project.assets, { id: 'third', type: 'image' }]), /最多两张/);
+  clip.videoPrompt.assetIds = ['video'];
+  assert.throws(() => generation(clip, [{ id: 'video', type: 'video' }]), /仅支持图片/);
 });
 
 test('素材替换保护按片段生效，保留生成中的任务和已生成视频，删除结果后可重新替换', () => {

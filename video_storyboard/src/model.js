@@ -196,8 +196,10 @@ export function references(clip, assets) {
 export function generation(clip, assets) {
   const refs = references(clip, assets);
   const form = clip.videoPrompt ?? videoForm(clip.prompt);
-  if (form.mode === 'frames2video' && (refs.length !== 2 || refs.some(a => a.type !== 'image'))) {
-    throw Error('首尾帧模式需要按顺序选择两张图片');
+  let mode = refs.length ? 'mixed2video' : 'text2video';
+  if (form.mode === 'frames2video') {
+    if (refs.length > 2 || refs.some(a => a.type !== 'image')) throw Error('首尾帧模式仅支持图片，最多两张');
+    mode = ['text2video', 'singleImage2video', 'frames2video'][refs.length];
   }
   const prompt = form.prompt.replace(/@\[([^\]]+)\]/g, (_, id) => {
     const index = refs.findIndex(a => a.id === id);
@@ -211,7 +213,7 @@ export function generation(clip, assets) {
   });
   if (!aspect) throw Error('生成支持 16:9、9:16、1:1、4:3 和 3:4，请调整片段分辨率');
   return { refs, input: { prompt, aspect, model: form.model, plugin: 'libtv', enableSound: form.enableSound,
-    mode: form.mode || (refs.length ? 'mixed2video' : 'text2video'), duration: form.duration || (clip.duration <= 5 ? '5' : '10'),
+    mode, duration: form.duration || (clip.duration <= 5 ? '5' : '10'),
     quality: form.quality || String([480, 720, 1080].find(n => n >= Math.min(w, h)) || 1080) } };
 }
 
