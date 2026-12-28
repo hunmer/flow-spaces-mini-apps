@@ -1,4 +1,5 @@
-import { uid } from './model.js';
+import { isLocalVideo, uid } from './model.js';
+import { source } from './sample.js';
 
 const plugin = 'workflow.ffmpeg';
 
@@ -37,8 +38,14 @@ export async function enqueueExport(project, clips, music, frame, status, signal
   async function mediaPath(asset) {
     const url = asset.url;
     if (/^https?:\/\//i.test(url) || url.startsWith('/static/uploads/')) return url;
-    if (!url.startsWith('data:')) throw Error('不支持的媒体地址');
-    if (!paths.has(url)) paths.set(url, await stage(await (await fetch(url, { signal })).blob(), 'media'));
+    if (!url.startsWith('data:') && !isLocalVideo(url)) throw Error('不支持的媒体地址');
+    if (!paths.has(url)) {
+      const src = source(url);
+      if (!src) throw Error('当前宿主无法读取本地视频');
+      const response = await fetch(src, { signal });
+      if (!response.ok) throw Error('读取导出素材失败 · ' + asset.name);
+      paths.set(url, await stage(await response.blob(), 'media'));
+    }
     return paths.get(url);
   }
   let submitted = false;

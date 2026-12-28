@@ -1,4 +1,4 @@
-import { end, generation, uid } from './model.js';
+import { end, generation, isLocalVideo, uid } from './model.js';
 import { enqueueExport } from './ffmpeg.js';
 import { imageInput } from './images.js';
 import { source } from './sample.js';
@@ -29,6 +29,7 @@ export function mediaFilename(asset, mime, name = asset.name) {
 
 async function fetchAsset(asset) {
   const url = source(asset.url);
+  if (!url) throw Error('请在支持本地文件的宿主中打开项目');
   let response;
   try {
     response = await fetch(url);
@@ -86,11 +87,13 @@ function load(url, type) {
 
 async function openMedia(asset) {
   const url = source(asset.url);
+  if (!url) throw Error('请在支持本地文件的宿主中打开项目');
   try {
     return await load(url, asset.type);
   } catch (err) {
     const proxy = /^https?:/.test(url) && window.AgentSpaces?.proxyImageUrl?.(url);
     if (proxy && proxy !== url) return load(proxy, asset.type);
+    if (isLocalVideo(asset.url)) throw Error('无法读取本地视频，请检查文件路径 · ' + asset.url);
     throw Error(asset.name + ' · ' + err.message);
   }
 }
@@ -110,11 +113,12 @@ export async function upload(file) {
     type: file.type.startsWith('audio') ? 'audio' : file.type.startsWith('video') ? 'video' : 'image' };
 }
 
-// 只将宿主上传接口返回的本地路径传给 LibTV，项目 JSON 不接受本机路径。
+// 本地视频被显式选作参考时，先通过宿主上传，避免将本地读取地址发给模型。
 async function workflowSource(asset) {
   const url = source(asset.url);
   if (uploadPaths.has(url)) return uploadPaths.get(url);
-  if (/^https?:/.test(url) && !new URL(url).pathname.startsWith('/static/uploads/')) return url;
+  if (!url) throw Error('请在支持本地文件的宿主中打开项目');
+  if (!isLocalVideo(asset.url) && /^https?:/.test(url) && !new URL(url).pathname.startsWith('/static/uploads/')) return url;
   let blob;
   if (asset.url.startsWith('sample:')) {
     const canvas = document.createElement('canvas');

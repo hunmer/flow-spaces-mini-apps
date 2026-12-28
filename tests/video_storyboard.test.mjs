@@ -774,3 +774,40 @@ test('入队交接暂存文件，关闭页面不删除后台输入，准备阶�
   assert.deepEqual(deleted, [saved[1]]);
   assert.equal(tasks.length, 1);
 });
+
+test('本地成片按原路径保存，预览解析宿主地址，生成只引用首尾帧，导出仅传暂存文件', async t => {
+  const { source } = await import('../video_storyboard/src/sample.js');
+  const { enqueueExport } = await import('../video_storyboard/src/ffmpeg.js');
+  const { batchOptions } = await import('../video_storyboard/src/batch.js');
+  const path = '/Users/示例/分镜 01/C01_kling45_480p.mp4';
+  const project = normalize({ title: '本地视频', assets: [
+    { id: 'start', url: 'sample:0' }, { id: 'end', url: 'sample:1' },
+    { id: 'result', url: path, generated: true },
+  ], clips: [{ id: 'C01', sourceId: 'result', duration: 7,
+    videoPrompt: { prompt: '运镜', mode: 'frames2video', assetIds: ['start','end'] } }] });
+  const asset = project.assets[2];
+  assert.equal(asset.type, 'video');
+  assert.deepEqual(normalize(JSON.parse(JSON.stringify(project))), project);
+  assert.deepEqual(batchOptions(project, []).missing, []);
+  assert.deepEqual(generation(project.clips[0], project.assets).refs.map(a => a.id), ['start','end']);
+  for (const url of ['../clip.mp4', '/tmp/../clip.mp4', '/tmp/secret.txt', '//host/clip.mp4']) {
+    assert.throws(() => normalize({ assets: [{ url }], clips: [] }));
+  }
+  const prev = globalThis.window;
+  t.after(() => { if (prev === undefined) delete globalThis.window; else globalThis.window = prev; });
+  let staged;
+  globalThis.window = { AgentSpaces: {
+    localFileUrl: value => { assert.equal(value, path); return 'data:video/mp4;base64,QUJD'; },
+    saveDataFile: async (name, blob) => { staged = name; assert.equal(blob.size, 3); },
+    executePluginTool: async (plugin, tool, args) => {
+      assert.equal('video-output/' + args.clips[0].path, staged);
+      assert.ok(!JSON.stringify(args).includes(path));
+      return { success: true, jobs: [{ id: args.id }] };
+    },
+  } };
+  assert.equal(source(path), 'data:video/mp4;base64,QUJD');
+  assert.equal(source('/static/uploads/clip.mp4'), '/static/uploads/clip.mp4');
+  await enqueueExport(project, [{ start: 0, duration: 7, asset }], null, null, () => {}, new AbortController().signal);
+  assert.ok(staged);
+  assert.equal(asset.url, path);
+});

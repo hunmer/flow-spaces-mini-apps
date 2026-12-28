@@ -15,6 +15,11 @@ export function resolution(value) {
   return Number(match[1]) + 'x' + Number(match[2]);
 }
 
+export function isLocalVideo(url) {
+  return typeof url === 'string' && /^(?:\/(?!\/|static\/uploads\/)|[a-z]:[\\/])/i.test(url)
+    && /\.(mp4|webm|mov|m4v)$/i.test(url) && !/[\0\r\n]/.test(url) && !/(^|[\\/])\.\.([\\/]|$)/.test(url);
+}
+
 function mediaUrl(url) {
   if (typeof url !== 'string' || !/^(https?:\/\/|\/static\/uploads\/|data:(image|video|audio)\/|sample:[0-3]$)/i.test(url)) {
     throw Error('请为素材提供有效的 HTTP(S) 或媒体 data 地址');
@@ -51,7 +56,8 @@ export function normalize(raw, defaultModel) {
   const size = resolution(raw.resolution ?? raw.分辨率 ?? '1920x1080');
   const assets = unique((raw.assets ?? raw.materials ?? raw.素材列表 ?? []).map((item, i) => {
     const a = typeof item === 'string' ? { url: item } : item;
-    const url = mediaUrl(a.url ?? a.src ?? a.地址);
+    const path = a.url ?? a.src ?? a.地址;
+    const url = isLocalVideo(path) ? path : mediaUrl(path);
     const id = String(a.id ?? i + 1);
     if (!id || /[\]\r\n]/.test(id)) throw Error('素材 ID 不能为空或含有 ] 和换行符');
     const video = /^(video|视频)/i.test(a.type ?? a.类型) || /\.(mp4|webm|mov|m4v)(\?|#|$)|^data:video/i.test(url);

@@ -62,6 +62,7 @@
 ```
 
 - 时间单位为秒。每段至少 0.1 秒，省略开始时间会紧接上一段。空档显示黑场，重叠会报错。省略片段分辨率时继承项目分辨率。
+- 本地视频可在 `assets[].url` 填写宿主可读取的 MP4、MOV、M4V 或 WebM 绝对路径。将片段的 `sourceId` 指向该视频 ID，`videoPrompt.assetIds` 仍按首帧、尾帧顺序引用图片。项目保存原路径，迁移时需同步视频并更新路径。
 - 素材可用图片或视频的 HTTP(S) 地址，也可用 `data:image/webp;base64,...` 将图片内嵌在 JSON 里，或在素材库上传。示例中的 `sample:0` 至 `sample:3` 是内置静帧。
 - `videoPrompt` 是片段的视频生成表单。`model` 默认使用 `star-video2.5`，`enableSound` 可选 `on` 或 `off`。比例、清晰度和生成秒数省略时按片段自动推算。旧版字符串提示词和外层 `assetIds` 可直接导入。
 - 使用首尾帧时，将 `videoPrompt.mode` 设为 `frames2video`，在 `assetIds` 中依次放入首帧和尾帧的图片 ID。Kling 4.5 Preview 对应 `kling-v4-5`，可选 480p 并指定 5 到 10 秒的整数时长。已有首尾帧的分镜批量生成时选择「仅生成视频」。

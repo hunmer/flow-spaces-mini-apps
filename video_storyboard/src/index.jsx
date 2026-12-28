@@ -450,7 +450,7 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
       {modal.type === 'audio' ? <>
         <audio src={modal.url} controls/>
         <Button className="primary" onClick={() => { update({ music: modal }); setModal(null); }}>用作配乐</Button>
-      </> : modal.type === 'image' ? <img src={source(modal.url)} alt={modal.name}/> : <video src={modal.url} controls/>}
+      </> : modal.type === 'image' ? <img src={source(modal.url)} alt={modal.name}/> : <video src={source(modal.url)} controls/>}
     </Modal>}
   </div>;
 }
