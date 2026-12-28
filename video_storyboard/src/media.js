@@ -49,7 +49,14 @@ export async function downloadAsset(asset, name) {
   download(blob, mediaFilename(asset, blob.type, name));
 }
 
-export async function downloadAssets(assets, progress, projectTitle = '') {
+export function archiveAssets(project, referencedOnly) {
+  if (!referencedOnly) return project.assets;
+  const used = new Set(project.clips.flatMap(c => [c.sourceId, ...c.videoPrompt.assetIds]));
+  if (project.music) used.add(project.music.id);
+  return project.assets.filter(a => used.has(a.id));
+}
+
+export async function downloadAssets(assets, progress, projectTitle = '', project) {
   const files = [], names = new Set();
   try {
     for (const asset of assets) {
@@ -59,7 +66,13 @@ export async function downloadAssets(assets, progress, projectTitle = '') {
       let filename = base, n = 2;
       while (names.has(filename.toLowerCase())) filename = base.replace(/\.[^.]+$/, '-' + n++ + '$&');
       names.add(filename.toLowerCase());
-      files.push({ url: URL.createObjectURL(blob), filename });
+      files.push({ url: URL.createObjectURL(blob), filename: project ? 'assets/' + filename : filename });
+    }
+    if (project) {
+      const entries = assets.map((a, i) => ({ ...a, archivePath: files[i].filename }));
+      const snapshot = { ...project, assets: entries, music: entries.find(a => a.id === project.music?.id) || null };
+      const json = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+      files.push({ url: URL.createObjectURL(json), filename: 'project.json' });
     }
     progress('打包中…');
     await window.AgentSpaces.downloadZip(files, filenameBase(projectTitle, /\.zip$/i) + '.zip');

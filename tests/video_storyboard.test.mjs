@@ -1018,3 +1018,37 @@ test('生成时长支持 2 到 45 秒的整数，重开后按原值提交且不�
   }
   for (const duration of [1, 2.5, 46]) assert.throws(() => board(duration), /duration/);
 });
+
+test('项目压缩包按引用过滤画面、参考图和配乐，重名映射到实际文件且不写入宿主鉴权地址', async t => {
+  const { archiveAssets, downloadAssets } = await import('../video_storyboard/src/media.js');
+  const project = normalize({ title: '夜景', assets: [
+    { id: 'movie', name: '成片', url: '/tmp/shot.mp4', type: 'video' },
+    ...['a', 'b', 'unused'].map(id => ({ id, name: '场景', url: 'data:image/png;base64,AA==' })),
+  ], clips: [{ duration: 3, sourceId: 'movie', videoPrompt: { assetIds: ['a', 'b'] } },
+    { duration: 2, sourceId: 'a' }], music: { name: '配乐', url: 'data:audio/mpeg;base64,AA==' } });
+  const prev = globalThis.window;
+  t.after(() => { if (prev === undefined) delete globalThis.window; else globalThis.window = prev; });
+  const zips = [];
+  globalThis.window = { AgentSpaces: {
+    localFileUrl: () => 'data:video/mp4,private-runtime-token',
+    async downloadZip(files, name) {
+      const json = await (await fetch(files.at(-1).url)).text();
+      assert.ok(!json.includes('private-runtime-token'));
+      assert.equal(name, '夜景.zip');
+      assert.equal(files.at(-1).filename, 'project.json');
+      const snapshot = JSON.parse(json);
+      assert.deepEqual(snapshot.assets.map(a => a.archivePath), files.slice(0, -1).map(f => f.filename));
+      zips.push(snapshot);
+    },
+  } };
+  for (const only of [true, false]) await downloadAssets(archiveAssets(project, only), () => {}, project.title, project);
+  assert.deepEqual(zips[0].assets.map(a => a.archivePath), ['assets/成片.mp4', 'assets/场景.png', 'assets/场景-2.png', 'assets/配乐.mp3']);
+  assert.equal(zips[0].music.id, project.music.id);
+  assert.equal(zips[0].assets[0].url, '/tmp/shot.mp4');
+  assert.deepEqual(normalize(zips[0]).clips, project.clips);
+  assert.deepEqual(normalize(zips[1]), project);
+  assert.equal(project.assets[0].archivePath, undefined);
+  const empty = normalize({ title: '夜景', clips: [{ duration: 1 }] });
+  await downloadAssets([], () => {}, empty.title, empty);
+  assert.deepEqual(zips[2].assets, []);
+});

@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -13,8 +13,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "23faf98127b5eea3b409fd1c4a697b95",
-  "updatedAt": "2026-12-28T16:22:15.449Z",
+  "md5": "6291cd6fdf577d4ccad72cf074b77534",
+  "updatedAt": "2026-12-28T16:54:22.607Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -22,19 +22,19 @@
     },
     {
       "path": "README.md",
-      "md5": "d8b8d77e35026d20deacec31f889791b"
+      "md5": "48f8cfe1d2ba49ae7f4a60d1b1abfaf9"
     },
     {
       "path": "agents.json",
-      "md5": "a0ebd0b0e525d33e4bbc7d3a6ed64720"
+      "md5": "bd8e5d3de3ec37b2cc9916943919132d"
     },
     {
       "path": "dist/index.cjs",
-      "md5": "b5f2ce478ef21391ca460e33899fa079"
+      "md5": "d60822243c1b82b0b683de76ed164155"
     },
     {
       "path": "manifest.json",
-      "md5": "7643dee972931c49659ccc8e8b01058f"
+      "md5": "0941e3253dbf25e22aa2bae1b97f119e"
     },
     {
       "path": "src/BatchDialog.jsx",
@@ -106,11 +106,11 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "92967a1fb45995db95086ddc57b45ab8"
+      "md5": "8d09cb2146a2594dd44a5b1f007977fb"
     },
     {
       "path": "src/media.js",
-      "md5": "3b1d75e269fade051e070c75da919a4b"
+      "md5": "43f313bc0abf8ab88499aa4c2d619e91"
     },
     {
       "path": "src/model.js",

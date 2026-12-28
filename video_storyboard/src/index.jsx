@@ -4,7 +4,7 @@ import { edit, historyFor } from './history.js';
 import { protectedClipIds } from './queueView.js';
 import { useState, useEffect, useRef, useReducer } from 'react';
 import { appendReferences, end, round, number, removeAssets, timecode, uid, videoModels } from './model.js';
-import { download, downloadAsset, exportMovie, importLocalAssets, prepareImage, prepareVideo, preview, upload } from './media.js';
+import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, importLocalAssets, prepareImage, prepareVideo, preview, upload } from './media.js';
 import { completedSince, notifyCompletion } from './notifications.js';
 import { useExports } from './Exports.jsx';
 import { source } from './sample.js';
@@ -511,7 +511,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       <ProjectTabs {...{ project, tabs, navigate, open }} disabled={switching || uploading || !!preparing.length} />
       <Button className="secondary" icon="clock" onClick={() => open('queue')}>队列管理</Button>
       <Button className="secondary" icon="settings" disabled={queue.revision < 0} onClick={() => open('settings')}>设置</Button>
-      <Button className="primary" disabled={!clips.length} icon="export" onClick={() => open('export')}>导出</Button>
+      <Button className="primary" disabled={!clips.length && !assets.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
     <Workspace initial={layout} error={error}>
       <Library replaceImage={id => addFiles(false, '', id)} {...{ locateRef, project, selected, canApply, jobs, previewMedia, onInfo, select, createImage, onDownload, error }}
@@ -602,6 +602,10 @@ function ImportDialog({ close, apply }) {
 }
 
 function ExportDialog({ notify, range, project, exports, queued, close }) {
+  const [archive, setArchive] = useState(!project.clips.length);
+  const [referencedOnly, setReferencedOnly] = useState(false);
+  const [packing, setPacking] = useState('');
+  const items = archiveAssets(project, referencedOnly);
   const [selectedOnly, setSelectedOnly] = useState(!!range);
   const duration = selectedOnly ? range.stop - range.start : end(project.clips.at(-1));
   const [subtitles, burn] = useState(project.tracks.subtitles);
@@ -628,8 +632,33 @@ function ExportDialog({ notify, range, project, exports, queued, close }) {
       }
     } catch (e) { setFailure(e.message); setProgress(null); }
   }
-  return <Modal title="导出视频" close={() => { if (!submitting) close(); }}>
+  async function saveArchive() {
+    setFailure('');
+    try {
+      await downloadAssets(items, setPacking, project.title, project);
+      close();
+    } catch (e) {
+      setFailure('导出压缩包失败 · ' + e.message);
+      setPacking('');
+    }
+  }
+  return <Modal title="导出" close={() => { if (!submitting && !packing) close(); }}>
+    <div className="tabs" role="tablist" aria-label="导出方式">
+      {['导出视频', '导出压缩包'].map((label, i) =>
+        <button key={label} role="tab" aria-selected={archive === !!i} className={archive === !!i ? 'active' : ''}
+          disabled={progress !== null || !!packing || (!i && !project.clips.length)}
+          onClick={() => { setArchive(!!i); setFailure(''); }}>{label}</button>)}
+    </div>
     <strong>{project.title}</strong>
+    {archive ? <>
+      <small>完整项目 JSON · {project.clips.length} 个片段 · {items.length} 份素材</small>
+      <label><input type="checkbox" disabled={!!packing} checked={referencedOnly}
+        onChange={e => { setReferencedOnly(e.target.checked); setFailure(''); }} />只导出引用的素材</label>
+      <small>引用包括全部片段的画面、参考素材和配乐。项目 JSON 保留原素材地址和包内路径。</small>
+      {failure && <p className="danger">{failure}</p>}
+      {packing && <progress/>}
+      <Button className="primary" icon="download" disabled={!!packing} onClick={saveArchive}>{packing || '下载压缩包'}</Button>
+    </> : <>
     <small>{project.resolution}　·　{timecode(duration)}　·　{ffmpeg === null ? '检测导出方式…' : ffmpeg ? 'FFmpeg 后台导出 · MP4' : '浏览器录制 · MP4 / WebM'}</small>
     {exports.error && <small className="danger">后台导出不可用 · {exports.error}</small>}
     {!project.tracks.video && <small>视频轨已隐藏，导出画面为黑底。</small>}
@@ -645,6 +674,7 @@ function ExportDialog({ notify, range, project, exports, queued, close }) {
       <small>{ffmpeg ? stage || '准备导出…' : '正在实时合成 ' + progress + '% · 请保持页面在前台'}</small>
       {ffmpeg && <small>请等待入队完成后再关闭应用。</small>}
       <button disabled={submitting} onClick={close}>取消导出</button>
+    </>}
     </>}
   </Modal>;
 }
