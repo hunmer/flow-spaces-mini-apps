@@ -174,6 +174,9 @@ export default `
 .vs-app .handle::after {content:'';border-inline:1px solid currentColor;width:4px;height:12px}
 .vs-app .chosen .handle,.vs-app .handle:hover {color:#1c2510;background:var(--accent)}
 .vs-app .handle.ratio {outline:2px solid var(--accent);outline-offset:2px;color:#161b10;background:var(--accent);box-shadow:0 0 0 4px #111}
+.vs-app .range-mask {position:absolute;inset-block:0;background:#05060ab0;pointer-events:none;z-index:3}
+.vs-app .range-mask.before {border-right:2px solid var(--accent)}
+.vs-app .range-mask.after {border-left:2px solid var(--accent)}
 .vs-app .playhead {position:absolute;top:16px;bottom:-3px;width:1.5px;background:var(--accent);pointer-events:none;z-index:3}
 .vs-app .playhead::before {content:'';display:block;background:var(--accent);width:11px;height:12px;transform:translateX(-5px);clip-path:polygon(0 0,100% 0,100% 55%,50% 100%,0 55%)}
 .vs-app .shot-menu:popover-open,.vs-app .picker {position:absolute;z-index:8;display:grid;padding:5px;border-radius:10px;background:#2b2d32;border:1px solid #454850;box-shadow:0 8px 28px #0008}

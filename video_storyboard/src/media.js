@@ -1,4 +1,4 @@
-import { end, generation, isLocalVideo, uid } from './model.js';
+import { end, round, generation, isLocalVideo, uid } from './model.js';
 import { enqueueExport } from './ffmpeg.js';
 import { imageInput } from './images.js';
 import { source } from './sample.js';
@@ -227,14 +227,31 @@ export async function preview(canvas, asset, offset, subtitle, playing, cache) {
   draw(canvas, media, subtitle);
 }
 
-export async function exportMovie(project, { subtitles, music, ffmpeg }, progress, signal, status) {
+export function exportClips(project, range, subtitles) {
+  const { start = 0, stop = end(project.clips.at(-1)) } = range || {};
+  const clips = [];
+  for (const [i, clip] of project.clips.entries()) {
+    const from = Math.max(start, clip.start);
+    const to = Math.min(stop, end(clip));
+    if (to <= from) continue;
+    const asset = project.tracks.video && project.assets.find(a => a.id === clip.sourceId);
+    if (project.tracks.video && !asset) throw Error('请先为片段 ' + (i + 1) + ' 指定画面或生成视频');
+    clips.push({ start: round(from - start), duration: round(to - from), offset: round(from - clip.start),
+      asset, subtitle: subtitles ? clip.subtitle : '' });
+  }
+  // 选区可能完全落在空档，或以空档结束。
+  const tail = end(clips.at(-1));
+  const remaining = round(stop - start - tail);
+  if (remaining > 0) clips.push({ start: tail, duration: remaining });
+  return clips;
+}
+
+export async function exportMovie(project, { subtitles, music, ffmpeg, range }, progress, signal, status) {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = project.resolution.split('x').map(Number);
-  const total = end(project.clips.at(-1));
-  const clips = project.clips.map(c => ({ ...c, subtitle: subtitles ? c.subtitle : '',
-    asset: project.tracks.video && project.assets.find(a => a.id === c.sourceId) }));
-  const missing = project.tracks.video ? clips.findIndex(c => !c.asset) : -1;
-  if (missing >= 0) throw Error('请先为片段 ' + (missing + 1) + ' 指定画面或生成视频');
+  const clips = exportClips(project, range, subtitles);
+  const total = end(clips.at(-1));
+  if (total < 1 / 60) throw Error('请至少选择一帧');
   const soundtrack = music && project.music;
   if (ffmpeg) {
     async function frame(asset, subtitle, transparent) {
@@ -242,28 +259,37 @@ export async function exportMovie(project, { subtitles, music, ffmpeg }, progres
       return new Promise((resolve, reject) => canvas.toBlob(blob =>
         blob ? resolve(blob) : reject(Error('无法生成画面')), 'image/png'));
     }
-    return enqueueExport(project, clips, soundtrack, frame, status, signal);
+    return enqueueExport(project, clips, soundtrack, frame, status, signal, range?.start);
   }
   if (!window.MediaRecorder) throw Error('当前浏览器不支持录制，请用 Chrome 打开');
-  const sound = (soundtrack || project.tracks.video && clips.some(c => c.asset.type === 'video')) ? new AudioContext() : null;
+  const sound = (soundtrack || project.tracks.video && clips.some(c => c.asset?.type === 'video')) ? new AudioContext() : null;
   const tracks = [];
   const players = [];
   try {
     await sound?.resume();
     const mixer = sound?.createMediaStreamDestination();
-    async function prepare(asset) {
+    async function prepare(asset, offset) {
       const media = await openMedia(asset);
       if (media.play) {
         players.push(media);
+        if (offset >= media.duration && asset.type === 'audio') return null;
+        if (offset > 0) {
+          await new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(Error('定位导出起点超时')), 45000);
+            media.onseeked = () => { clearTimeout(timer); resolve(); };
+            media.onerror = () => reject(Error('无法定位导出起点'));
+            media.currentTime = Math.min(offset, Math.max(0, media.duration - .001));
+          });
+        }
         sound.createMediaElementSource(media).connect(mixer);
       }
       return media;
     }
     for (const c of clips) {
       signal.throwIfAborted();
-      if (project.tracks.video) c.media = await prepare(c.asset);
+      if (c.asset) c.media = await prepare(c.asset, c.offset);
     }
-    const bg = soundtrack && await prepare({ ...soundtrack, type: 'audio' });
+    const bg = soundtrack && await prepare({ ...soundtrack, type: 'audio' }, range?.start);
     signal.throwIfAborted();
     tracks.push(...canvas.captureStream(30).getVideoTracks(), ...(mixer?.stream.getAudioTracks() || []));
     const mimeType = ['video/mp4;codecs=avc1.42001f,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm']

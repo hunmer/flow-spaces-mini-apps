@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.15.3",
+  "version": "1.16.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -13,20 +13,24 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "bc3e786d6aedd4fc11fa7bce1211f5ae",
-  "updatedAt": "2026-12-28T11:20:30.317Z",
+  "md5": "aea86a89f534fbc589635d667a3d9391",
+  "updatedAt": "2026-12-28T11:32:54.268Z",
   "files": [
     {
+      "path": "HANDOFF.md",
+      "md5": "2effc41dee79945a7d1b3fe3f0d428dd"
+    },
+    {
       "path": "README.md",
-      "md5": "ddb493cd265e261051a99beaca8eac65"
+      "md5": "115f1a227076600ad3012c9c9f960365"
     },
     {
       "path": "dist/index.cjs",
-      "md5": "b689050e2418f27efc5bc88bda7dba9d"
+      "md5": "3c9cf9b1d6830677f6335a8ba4f659d8"
     },
     {
       "path": "manifest.json",
-      "md5": "7127bddaaa5920da41e58f4c81b70cb3"
+      "md5": "0346e4968cacd8daae9f4e96ab9e9f77"
     },
     {
       "path": "src/BatchDialog.jsx",
@@ -62,7 +66,7 @@
     },
     {
       "path": "src/Timeline.jsx",
-      "md5": "e08e2fcb2d2f3f8c1d844afd09c81a36"
+      "md5": "14c4f791a2619ca7fbbee232e7970dde"
     },
     {
       "path": "src/Workspace.jsx",
@@ -74,7 +78,7 @@
     },
     {
       "path": "src/ffmpeg.js",
-      "md5": "26e8cda5c05cd77bb2f9ddfd0ca2c2f3"
+      "md5": "9f5b5bc6724d7ea24e36c80aba3552a3"
     },
     {
       "path": "src/history.js",
@@ -86,11 +90,11 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "b1a4961d68870114db84f25e74762a3d"
+      "md5": "c3dfe4f328d30cb6d21f074ab8336224"
     },
     {
       "path": "src/media.js",
-      "md5": "553c2dd95d660ba39e3306719976059c"
+      "md5": "0bd19e557e972b7382100c15616f4d17"
     },
     {
       "path": "src/model.js",
@@ -110,11 +114,11 @@
     },
     {
       "path": "src/storage.js",
-      "md5": "e4e46f299bada2df4fc5de804eef9711"
+      "md5": "4ba125ccf17256a861c92e9be6555df0"
     },
     {
       "path": "src/styles.js",
-      "md5": "5b523a73ac2f399a0a0b1277b16158c1"
+      "md5": "60da453cecd5f4acab1d133335c7c27b"
     },
     {
       "path": "src/ui.jsx",

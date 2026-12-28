@@ -1,7 +1,7 @@
 import { edit, historyFor } from './history.js';
 import { protectedClipIds } from './queueView.js';
 import { useState, useEffect, useRef, useReducer } from 'react';
-import { end, mergeGenerated, number, removeAssets, timecode, uid, videoModels } from './model.js';
+import { end, round, mergeGenerated, number, removeAssets, timecode, uid, videoModels } from './model.js';
 import { download, downloadAsset, exportMovie, prepareImage, prepareVideo, preview, upload } from './media.js';
 import { useExports } from './Exports.jsx';
 import { source } from './sample.js';
@@ -48,8 +48,12 @@ export default function App() {
     return () => { live = false; };
   }, []);
   if (!initial) return <p>{failure ? '无法读取项目，请刷新后重试 · ' + failure : '正在载入分镜…'}</p>;
-  async function changeTabs(next) {
-    await window.AgentSpaces.writeConfigJson(tabsFile, next.map(tab => tab.id));
+  async function changeTabs(next, firstSave = false) {
+    const savedIds = list => list.map(tab => tab.id).filter(id => !initial.store.drafts.has(id));
+    const ids = savedIds(next);
+    if (firstSave || JSON.stringify(ids) !== JSON.stringify(savedIds(tabs))) {
+      await window.AgentSpaces.writeConfigJson(tabsFile, ids);
+    }
     setTabs(next);
   }
   async function switchTo(project, history, closing) {
@@ -58,9 +62,12 @@ export default function App() {
     const ids = new Set(tabs.map(t => t.id));
     ids.delete(closing);
     ids.add(project.boardId);
-    const next = [...ids].map(id => rows.find(r => r.id === id)).filter(Boolean);
+    const next = [...ids].map(id => {
+      const draft = initial.store.drafts.get(id);
+      return draft ? { id, title: draft.title } : rows.find(r => r.id === id);
+    }).filter(Boolean);
     await changeTabs(next);
-    if (closing) histories.current.delete(closing);
+    if (closing) { histories.current.delete(closing); initial.store.drafts.delete(closing); }
     else histories.current.set(history.project.boardId, history);
     setInitial({ ...initial, project, layout });
   }
@@ -106,6 +113,24 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
   const cache = useRef({ ticket: 0 });
   const { assets, clips, tracks } = project;
   const total = end(clips.at(-1));
+  const [marks, setMarks] = useState({});
+  const start = marks.start ?? 0;
+  const stop = Math.min(marks.stop ?? total, total);
+  const range = start < stop && (marks.start != null || marks.stop != null) ? { start, stop } : null;
+  useEffect(() => {
+    if (!total || marks.start >= total) setMarks({});
+    else if (marks.stop > total) setMarks({ ...marks, stop: total });
+  }, [total]);
+  function mark(key) {
+    const t = round(time);
+    if (key === 'i' && t < total) setMarks({ start: t, stop: t < stop ? marks.stop : undefined });
+    if (key === 'o' && t > 0) setMarks({ start: t > start ? marks.start : undefined, stop: t });
+  }
+  function togglePlay() {
+    if (!total) return;
+    if (time >= total) setTime(0);
+    setPlaying(value => !value);
+  }
   const selection = picked.filter(id => clips.some(c => c.id === id));
   const selectedId = selection.at(-1);
   const selected = clips.find(c => c.id === selectedId);
@@ -180,6 +205,7 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
         } else {
           await changeTabs(rest);
           histories.delete(id);
+          store.drafts.delete(id);
         }
       } else await chooseProject(id);
     } catch (e) { error(e.message); }
@@ -222,7 +248,9 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
   function persist(snapshot) {
     const write = saveQueue.current.then(async () => {
       if (snapshot === savedProject.current) return;
+      const firstSave = snapshot.clips.length && store.drafts.has(snapshot.boardId);
       await store.save(snapshot);
+      if (firstSave) await changeTabs(tabs, true);
       savedProject.current = snapshot;
     });
     saveQueue.current = write.catch(() => {});
@@ -408,7 +436,7 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
           <div className="counter">{timecode(time)}<small> / {timecode(total)}</small></div>
           <Button title="上一片段" icon="back" onClick={() => seek(clips.findLast(c => c.start < time - .05)?.start || 0)} />
           <Button className="play" title={playing ? '暂停' : '播放'} icon={playing ? 'pause' : 'play'} disabled={!total}
-            onClick={() => { if (time >= total) setTime(0); setPlaying(!playing); }} />
+            onClick={togglePlay} />
           <Button title="下一片段" icon="next" onClick={() => seek(clips.find(c => c.start > time + .01)?.start ?? total)} />
           <div className="expand"><small>{w} × {h}</small><Button title="全屏" icon="expand" onClick={e => {
             if (document.fullscreenElement) document.exitFullscreen();
@@ -416,7 +444,8 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
           }} /></div>
         </div>
       </div>
-      <Timeline status={preparing.length ? 'submitting' : uploading ? 'uploading' : saveStatus}
+      <Timeline {...{ togglePlay, mark, range }} clearRange={() => setMarks({})}
+        status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, replace, lockedClips, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
       <Inspector {...{ project, exports, sync, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </Workspace>
@@ -429,7 +458,7 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
     {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
     {modal?.type === 'createImage' && <ImageDialog defaultModel={defaultModels.image} project={project} clip={modal.clip} submit={submitImage} close={() => setModal(null)}/>}
-    {modal === 'export' && <ExportDialog project={project} exports={exports} close={() => setModal(null)}
+    {modal === 'export' && <ExportDialog range={range} project={project} exports={exports} close={() => setModal(null)}
       queued={jobs => {
         exports.receive(jobs);
         setModal(null);
@@ -481,7 +510,9 @@ function ImportDialog({ close, apply }) {
   </Modal>;
 }
 
-function ExportDialog({ project, exports, queued, close }) {
+function ExportDialog({ range, project, exports, queued, close }) {
+  const [selectedOnly, setSelectedOnly] = useState(!!range);
+  const duration = selectedOnly ? range.stop - range.start : end(project.clips.at(-1));
   const [subtitles, burn] = useState(project.tracks.subtitles);
   const [music, mix] = useState(project.tracks.music && !!project.music);
   const [progress, setProgress] = useState(null);
@@ -498,17 +529,18 @@ function ExportDialog({ project, exports, queued, close }) {
     setFailure('');
     setStage('');
     try {
-      const jobs = await exportMovie(project, { subtitles, music, ffmpeg }, setProgress, controller.current.signal, setStage);
+      const jobs = await exportMovie(project, { subtitles, music, ffmpeg, range: selectedOnly ? range : null }, setProgress, controller.current.signal, setStage);
       if (jobs) queued(jobs);
       else close();
     } catch (e) { setFailure(e.message); setProgress(null); }
   }
   return <Modal title="导出视频" close={() => { if (!submitting) close(); }}>
     <strong>{project.title}</strong>
-    <small>{project.resolution}　·　{timecode(end(project.clips.at(-1)))}　·　{ffmpeg === null ? '检测导出方式…' : ffmpeg ? 'FFmpeg 后台导出 · MP4' : '浏览器录制 · MP4 / WebM'}</small>
+    <small>{project.resolution}　·　{timecode(duration)}　·　{ffmpeg === null ? '检测导出方式…' : ffmpeg ? 'FFmpeg 后台导出 · MP4' : '浏览器录制 · MP4 / WebM'}</small>
     {exports.error && <small className="danger">后台导出不可用 · {exports.error}</small>}
     {!project.tracks.video && <small>视频轨已隐藏，导出画面为黑底。</small>}
     {progress === null ? <>
+      {range && <label><input type="checkbox" checked={selectedOnly} onChange={e => setSelectedOnly(e.target.checked)} />仅导出选区 {timecode(range.start)} – {timecode(range.stop)}</label>}
       {exports.ready && <label><input type="checkbox" checked={browser} onChange={e => setBrowser(e.target.checked)}/>使用浏览器实时录制</label>}
       <label><input type="checkbox" checked={subtitles} onChange={e => burn(e.target.checked)} />烧录字幕</label>
       <label><input type="checkbox" disabled={!project.music} checked={music} onChange={e => mix(e.target.checked)} />包含音乐{!project.music && '（未上传）'}</label>

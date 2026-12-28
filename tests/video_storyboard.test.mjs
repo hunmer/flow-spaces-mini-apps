@@ -811,3 +811,31 @@ test('本地成片按原路径保存，预览解析宿主地址，生成只引�
   assert.ok(staged);
   assert.equal(asset.url, path);
 });
+
+test('新建空分镜仅在会话内切换，添加首段后入库，已有项目允许清空', async t => {
+  const store = await storageFixture(t);
+  const first = await store.start();
+  const second = await store.create({ clips: [] });
+  for (const draft of [first, second]) {
+    await store.save({ ...draft, title: '临时标题' });
+    assert.equal((await store.open(draft.boardId)).title, '临时标题');
+  }
+  assert.deepEqual(await store.list(), []);
+  await store.save({ ...first, clips: [{ start: 0, duration: 1 }] });
+  assert.equal((await store.list())[0].clipCount, 1);
+  await store.save(first);
+  assert.equal((await store.list())[0].clipCount, 0);
+});
+
+test('选区裁切首尾、保留空档并跳过范围外缺失的素材', async () => {
+  const { exportClips } = await import('../video_storyboard/src/media.js');
+  const project = { tracks: { video: true }, assets: [{ id: 'v', type: 'video' }], clips: [
+    { start: 0, duration: 1 },
+    { start: 1, duration: 3, sourceId: 'v', subtitle: '开始' },
+    { start: 5, duration: 3, sourceId: 'v', subtitle: '结束' },
+  ] };
+  const clips = exportClips(project, { start: 2.2, stop: 5.5 }, true);
+  assert.deepEqual(clips.map(c => [c.start, c.duration, c.offset, c.subtitle]), [[0, 1.8, 1.2, '开始'], [2.8, .5, 0, '结束']]);
+  assert.deepEqual(exportClips(project, { start: 4, stop: 4.8 }), [{ start: 0, duration: .8 }]);
+  assert.throws(() => exportClips(project), /片段 1/);
+});

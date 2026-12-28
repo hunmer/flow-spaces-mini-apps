@@ -4,6 +4,7 @@ import { ActionMenu, Button, Icon, Thumb } from './ui.jsx';
 import { progressOf, timelineJobs } from './queueView.js';
 
 const projectBadges = {
+  draft: ['clock', '添加片段后保存'],
   saved: ['check', '已保存'], saving: ['clock', '保存中'], failed: ['warning', '保存失败'],
   uploading: ['export', '正在上传…'], submitting: ['clock', '提交中，请勿关闭'],
 };
@@ -34,6 +35,8 @@ function TimelineHelp() {
       onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }} />
     {open && <div id={id} role="tooltip">
       <strong>时间线快捷键和操作</strong>
+      <b>播放</b><span>空格播放或暂停</span>
+      <b>导出选区</b><span>I 设置起点，O 设置终点，Esc 清除选区</span>
       <b>缩放</b><span>Ctrl + 滚轮或双指缩放，点击顶部百分比复位</span>
       <b>多选</b><span>⌘ / Ctrl + 点击多选，Shift + 点击连选</span>
       <b>定位</b><span>点击时间尺跳转到对应位置</span>
@@ -106,7 +109,7 @@ function useTimelineZoom(timeline, viewport, setDrag) {
   return { zoom, changeZoom, pinch };
 }
 
-export default function Timeline({ project, status, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, select, time, seek, music, pause, replace, lockedClips, records, preparing, onDownload }) {
+export default function Timeline({ togglePlay, mark, range, clearRange, project, status, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, select, time, seek, music, pause, replace, lockedClips, records, preparing, onDownload }) {
   const { assets, clips, tracks } = project;
   const [statusIcon, statusText] = projectBadges[status] || [];
   const deleted = new Set(project.deletedAssetIds);
@@ -147,9 +150,18 @@ export default function Timeline({ project, status, defaultModel, move, canUndo,
     const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
     seek(Math.max(0, Math.min(x / scale, total)));
   }
-  return <div ref={timeline} className="timeline" onPointerDownCapture={e => {
+  return <div ref={timeline} className="timeline" tabIndex={-1} onPointerDownCapture={e => {
+    if (!e.target.closest('button,input,textarea,select,[contenteditable=true]')) e.currentTarget.focus({ preventScroll: true });
     if (!e.target.closest('.handle.ratio')) setRatio(null);
-  }} onKeyDown={e => { if (e.key === 'Escape') setRatio(null); }}>
+  }} onKeyDown={e => {
+    if (e.isComposing || e.altKey || e.metaKey || e.ctrlKey || e.target.closest('input,textarea,select,[contenteditable=true],.shot-menu')) return;
+    const key = e.key.toLowerCase();
+    if (key === 'escape') return ratio ? setRatio(null) : clearRange();
+    if (![' ', 'i', 'o'].includes(key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) key === ' ' ? togglePlay() : mark(key);
+  }}>
     <div className="bar">
       <strong><Icon name="timeline" />时间线</strong>
       <Button title="撤销时间线操作 (⌘/Ctrl+Z)" icon="undo" disabled={!canUndo} onClick={() => move('undo')} />
@@ -277,6 +289,8 @@ export default function Timeline({ project, status, defaultModel, move, canUndo,
             <button onClick={music}><Icon name={project.music ? 'music' : 'plus'} />{project.music?.name || '上传音乐'}</button>
             {project.music && <Button icon="close" title="移除音乐" onClick={() => update({ music: null })} />}
           </div>
+          {range && range.start > 0 && <div className="range-mask before" style={{ left: 0, width: range.start * scale }} />}
+          {range && range.stop < total && <div className="range-mask after" style={{ left: range.stop * scale, right: 0 }} />}
           <div className="playhead" style={{ left: time * scale }} />
         </div>
       </div>
@@ -286,7 +300,7 @@ export default function Timeline({ project, status, defaultModel, move, canUndo,
       <div className="timeline-stats">
         <span>{clips.length} 个片段</span>
         <span>总时长 {timecode(total)}</span>
-        <span>缩放 {zoomLabel}</span>
+        {range ? <button title="清除选区 (Esc)" onClick={clearRange}>I {timecode(range.start)} – O {timecode(range.stop)} ×</button> : <span>缩放 {zoomLabel}</span>}
       </div>
       {statusText && <span role="status" className="project-status" data-state={status}>
         <Icon name={statusIcon} size={13} />{statusText}
