@@ -209,7 +209,7 @@ export default `
 .vs-app .ref-list {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
 .vs-app .ref-list>div {width:68px;height:54px;position:relative;overflow:hidden;border-radius:6px}
 .vs-app .ref-list .ref-target {outline:2px solid var(--accent);outline-offset:1px}
-.vs-app .ref-list .ref-preview[draggable=true] {cursor:grab}
+.vs-app .ref-list [draggable=true] :is(.ref-preview,.frame-upload) {cursor:grab}
 .vs-app .ref-list span {pointer-events:none;position:absolute;bottom:0;left:0;padding:2px 5px;background:#0b1013a6;font-size:10px}
 .vs-app .ref-list .ref-preview {width:100%;height:100%;padding:0;cursor:pointer}
 .vs-app .ref-list .frame-upload {position:absolute;bottom:0;left:0;gap:2px;padding:3px 5px;background:#0b1013d9;font-size:11px}

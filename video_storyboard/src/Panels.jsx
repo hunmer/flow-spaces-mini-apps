@@ -184,7 +184,7 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
       if (frames && form.assetIds.length === 2 && next.assetIds[0] === form.assetIds[1] && next.assetIds.length === 1) next.tailOnly = true;
       if (form.tailOnly && next.assetIds.length === 2 && next.assetIds[0] === form.assetIds[0]) next.assetIds.reverse();
     }
-    if (next.mode !== 'frames2video' || next.assetIds.length !== 1) delete next.tailOnly;
+    if (!next.tailOnly || next.mode !== 'frames2video' || next.assetIds.length !== 1) delete next.tailOnly;
     change({ videoPrompt: next });
   };
   const [dropTarget, setDropTarget] = useState(null);
@@ -192,6 +192,34 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
   const refs = form ? form.assetIds.map(id => mixed.find(a => a.id === id)) : [];
   const slots = frames ? (form.tailOnly ? [null, refs[0]] : [refs[0], refs[1], ...refs.slice(2)]) : refs;
   const frameNames = ['首帧', '尾帧'];
+  function referenceDrop(slot) {
+    const target = slots[slot];
+    return {
+      className: (target ? '' : 'ref-upload') + (dropTarget === slot ? ' ref-target' : ''),
+      onDragOver(e) {
+        if (!e.dataTransfer.types.includes(referenceType)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        setDropTarget(slot);
+      },
+      onDragLeave(e) {
+        if (!e.currentTarget.contains(e.relatedTarget)) setDropTarget(null);
+      },
+      onDrop(e) {
+        if (!e.dataTransfer.types.includes(referenceType)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setDropTarget(null);
+        const id = e.dataTransfer.getData(referenceType);
+        if (!target) {
+          if (frames && refs.length === 1 && refs[0].id === id) changeForm({ tailOnly: slot === 1 });
+          return;
+        }
+        const assetIds = reorderReferences(form.assetIds, id, target.id);
+        if (assetIds !== form.assetIds) changeForm({ assetIds });
+      },
+    };
+  }
   return <aside className="inspector">
     <div className="tabs">{['项目信息','片段信息'].map((name, i) =>
       <button className={tab === i ? 'active' : ''} key={name} onClick={() => setTab(i)}>{name}</button>)}</div>
@@ -214,33 +242,16 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
         <div {...drop}><div className="bar"><span className="field-title">参考素材 <small>{refs.length}</small></span>
           <Button icon="spark" className="ai-link" onClick={() => createImage(selected)}>生成参考图</Button></div>
           <div className="ref-list">{slots.map((a, slot) => !a ?
-            <button key={'empty-' + slot} className="ref-upload" data-frame={slot} title={'上传' + frameNames[slot]}
+            <button key={'empty-' + slot} {...referenceDrop(slot)} data-frame={slot} title={'上传' + frameNames[slot]}
               onClick={() => upload(null, slot)}><Icon name="plus" />{frameNames[slot]}</button>
-            : <div key={a.id} title={a.name + (refs.length > 1 ? ' · 拖拽排序' : '')}
-            className={dropTarget === a.id ? 'ref-target' : ''}
-            onDragOver={e => {
-              if (!e.dataTransfer.types.includes(referenceType)) return;
-              e.preventDefault();
-              e.dataTransfer.dropEffect = 'move';
-              setDropTarget(a.id);
-            }}
-            onDragLeave={e => {
-              if (!e.currentTarget.contains(e.relatedTarget)) setDropTarget(null);
-            }}
-            onDrop={e => {
-              if (!e.dataTransfer.types.includes(referenceType)) return;
-              e.preventDefault();
-              e.stopPropagation();
-              setDropTarget(null);
-              const assetIds = reorderReferences(form.assetIds, e.dataTransfer.getData(referenceType), a.id);
-              if (assetIds !== form.assetIds) changeForm({ assetIds });
-            }}>
-            <button className="ref-preview" draggable={refs.length > 1}
+            : <div key={a.id} {...referenceDrop(slot)} title={a.name + (frames ? ' · 拖动互换首尾帧' : refs.length > 1 ? ' · 拖拽排序' : '')}
+              draggable={frames || refs.length > 1}
               onDragStart={e => {
                 e.dataTransfer.effectAllowed = 'move';
                 e.dataTransfer.setData(referenceType, a.id);
               }}
-              onDragEnd={() => setDropTarget(null)}
+              onDragEnd={() => setDropTarget(null)}>
+            <button className="ref-preview"
               aria-label={(a.type === 'video' ? '全屏播放 ' : '在素材库定位 ') + a.name}
               onClick={() => a.type === 'image' ? locateImage(a.id) : previewMedia(refs, a)}><Thumb asset={a} /></button>
             {frames && slot < 2 ? <button className="frame-upload" title={'替换' + frameNames[slot]}
