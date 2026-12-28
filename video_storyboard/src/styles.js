@@ -203,8 +203,9 @@ export default `
 .vs-app .picker :is(img,video) {width:36px;height:26px;border-radius:4px}
 .vs-app .ref-list {display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .vs-app .ref-list>div {width:68px;height:54px;position:relative;overflow:hidden;border-radius:6px}
-.vs-app .ref-list span {position:absolute;bottom:0;left:0;padding:2px 5px;background:#0b1013a6;font-size:10px}
-.vs-app .ref-list button {position:absolute;top:1px;right:1px;border-radius:50%;background:#0007;padding:1px}
+.vs-app .ref-list span {pointer-events:none;position:absolute;bottom:0;left:0;padding:2px 5px;background:#0b1013a6;font-size:10px}
+.vs-app .ref-list .ref-preview {width:100%;height:100%;padding:0;cursor:zoom-in}
+.vs-app .ref-list button:not(.ref-preview) {position:absolute;top:1px;right:1px;border-radius:50%;background:#0007;padding:1px}
 .vs-app .ai-link {color:var(--accent);font-size:12px;padding:2px 0}
 .vs-app .video-settings {border-block:1px solid var(--line);font-size:12px;color:#c4c6ce}
 .vs-app .video-settings summary {cursor:pointer;padding:10px 0}

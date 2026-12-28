@@ -5,7 +5,7 @@ import Prompt from './Prompt.jsx';
 import { ExportHistory } from './Exports.jsx';
 import { ActionMenu, Button, Icon, Size, Thumb } from './ui.jsx';
 
-export function Library({ project, selected, canApply, jobs, upload, useAsset, onInfo, select, createImage, onDownload, confirmDelete, error }) {
+export function Library({ project, selected, canApply, jobs, upload, useAsset, previewImage, onInfo, select, createImage, onDownload, confirmDelete, error }) {
   const [filter, setFilter] = useState('全部');
   const { assets, clips } = project;
   const [type, setType] = useState('');
@@ -62,19 +62,21 @@ export function Library({ project, selected, canApply, jobs, upload, useAsset, o
       <div className="asset-grid">{shown.map(a => {
         const used = usedBy.get(a.id) || [];
         const audio = a.type === 'audio';
+        const image = a.type === 'image';
         const active = picked ? picked.has(a.id) : selected?.sourceId === a.id;
         return <div key={a.id} className={'asset' + (active ? ' used' : '')}>
           <button className="cover" draggable={!picked && !audio} onDragStart={e => {
             e.dataTransfer.effectAllowed = 'copy';
             e.dataTransfer.setData('application/x-storyboard-asset', a.id);
-          }} title={picked ? '切换选择' : audio ? '试听音频' : canApply ? '用作选中片段的画面' : '查看素材'}
-            onClick={() => picked ? toggle(a.id) : useAsset(a)}>
+          }} title={picked ? '切换选择' : image ? '全屏查看图片' : audio ? '试听音频' : canApply ? '用作选中片段的画面' : '查看素材'}
+            onClick={() => picked ? toggle(a.id) : image ? previewImage(shown, a) : useAsset(a)}>
             <Thumb asset={a} onInfo={onInfo} />
             <span><Icon name={audio ? 'music' : a.type} size={13}/>{a.duration > 0 && a.duration + 's'}</span>
             {queuedIds.has(a.id) && <em>队列中</em>}
           </button>
           {picked && <input type="checkbox" aria-label={'选择 ' + a.name} checked={active} onChange={() => toggle(a.id)}/>}
-          <ActionMenu title={a.name + ' 素材菜单'}>
+          <ActionMenu title={a.name + ' 素材菜单'} width={144}>
+            {image && canApply && !picked && <Button icon="image" onClick={() => useAsset(a)}>用作片段画面</Button>}
             <Button icon="download" onClick={() => onDownload(a)}>下载</Button>
           </ActionMenu>
           <b title={a.name}>{a.name}</b>
@@ -107,7 +109,7 @@ function Duration({ value, change }) {
     onBlur={() => { if (Number(draft) > 0 && Number.isFinite(+draft)) change(+draft); setDraft(null); }} />;
 }
 
-export function Inspector({ project, exports, selected, tab, setTab, update, sync, error, submit, busy, select, createImage }) {
+export function Inspector({ project, exports, previewImage, selected, tab, setTab, update, sync, error, submit, busy, select, createImage }) {
   const { clips, assets } = project;
   const visuals = assets.filter(a => a.type !== 'audio');
   const i = clips.indexOf(selected);
@@ -141,7 +143,9 @@ export function Inspector({ project, exports, selected, tab, setTab, update, syn
         <div><div className="bar"><span className="field-title">参考素材 <small>{refs.length}</small></span>
           <Button icon="spark" className="ai-link" onClick={() => createImage(selected)}>生成参考图</Button></div>
           <div className="ref-list">{refs.map((a, j) => <div key={a.id} title={a.name}>
-            <Thumb asset={a} /><span>Mixed {j + 1}</span>
+            {a.type === 'image' ? <button className="ref-preview" aria-label={'全屏查看 ' + a.name}
+              onClick={() => previewImage(refs, a)}><Thumb asset={a} /></button> : <Thumb asset={a} />}
+            <span>Mixed {j + 1}</span>
             <Button icon="close" title="移除引用" onClick={() => changeForm({
               assetIds: form.assetIds.filter(id => id !== a.id),
               prompt: form.prompt.replaceAll('@[' + a.id + ']', ''),

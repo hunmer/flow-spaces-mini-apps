@@ -1,3 +1,4 @@
+import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
 import { protectedClipIds } from './queueView.js';
 import { useState, useEffect, useRef, useReducer } from 'react';
@@ -174,6 +175,12 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
     }
     setPicked(ids);
     if (clip) { setTab(1); seek(clip.start); }
+  }
+  function previewImage(list, asset) {
+    pause();
+    const images = list.filter(a => a.type === 'image');
+    openMediaGallery(images.map(a => ({ src: source(a.url), type: 'image', fileName: a.name })),
+      images.findIndex(a => a.id === asset.id));
   }
   function open(value) { pause(); setModal(value); }
   async function importProject(raw) {
@@ -423,14 +430,14 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
       <Button className="primary" disabled={!clips.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
     <Workspace initial={layout} error={error}>
-      <Library {...{ project, selected, canApply, jobs, onInfo, select, createImage, onDownload, error }}
+      <Library {...{ project, selected, canApply, jobs, previewImage, onInfo, select, createImage, onDownload, error }}
         confirmDelete={(ids, done) => open({ type: 'deleteAssets', ids, done })}
         upload={() => addFiles(false)}
         useAsset={a => canApply && a.type !== 'audio' ? replace(selected, a) : open(a)} />
       <div className="viewer">
         <div className="stage">
           <canvas ref={screen} width={w} height={h} style={{ aspectRatio: w + '/' + h }} />
-          {tracks.video && !asset && <span>{current && canApply ? '点击左侧素材设置画面，或生成视频' : '暂无画面'}</span>}
+          {tracks.video && !asset && <span>{current && canApply ? '拖入素材设置画面，或生成视频' : '暂无画面'}</span>}
         </div>
         <div className="controls">
           <div className="counter">{timecode(time)}<small> / {timecode(total)}</small></div>
@@ -447,7 +454,7 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
       <Timeline {...{ togglePlay, mark, range }} clearRange={() => setMarks({})}
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, replace, lockedClips, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
-      <Inspector {...{ project, exports, sync, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
+      <Inspector {...{ project, exports, sync, previewImage, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
     {modal === 'settings' && <QueueSettings concurrency={queue.concurrency} defaultModels={defaultModels} save={saveSettings} close={() => setModal(null)} />}
@@ -479,7 +486,7 @@ function Studio({ exports, initial, layout, store, switchTo, tabs, changeTabs, h
       {modal.type === 'audio' ? <>
         <audio src={modal.url} controls/>
         <Button className="primary" onClick={() => { update({ music: modal }); setModal(null); }}>用作配乐</Button>
-      </> : modal.type === 'image' ? <img src={source(modal.url)} alt={modal.name}/> : <video src={source(modal.url)} controls/>}
+      </> : <video src={source(modal.url)} controls/>}
     </Modal>}
   </div>;
 }
