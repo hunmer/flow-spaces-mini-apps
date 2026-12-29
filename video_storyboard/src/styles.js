@@ -223,6 +223,23 @@ export default `
 .vs-app .shot {position:absolute;height:100%;padding-right:2px}
 .vs-app .shot-insert {position:absolute;top:0;bottom:0;width:3px;z-index:4;background:var(--accent);box-shadow:0 0 6px #101311;pointer-events:none}
 .vs-app .shot-body {container:shot / size;cursor:grab;position:relative;height:100%;width:100%;background:#26303e;overflow:hidden;padding:0}
+.vs-app .clip-mark {position:absolute;top:4px;left:32px;max-width:calc(100% - 62px);display:block;overflow:hidden;text-overflow:ellipsis;border-left:7px solid;border-radius:3px;background:#121317ed;padding:2px 6px;font-size:11px}
+.vs-app .clip-mark:hover {background:#25262b}
+.vs-app dialog.clip-editor {width:680px}
+.vs-app .clip-editor video {width:100%;height:min(40vh,360px);background:#0b0c0e;border-radius:9px;flex:none}
+.vs-app dialog.clip-editor label,.vs-app dialog.mark-dialog label {white-space:nowrap}
+.vs-app dialog input[type=color] {width:54px;height:34px;padding:3px;cursor:pointer;margin:0}
+.vs-app .edit-range {position:relative;height:34px;margin:4px 9px}
+.vs-app .edit-range:before,.vs-app .edit-range i {content:'';position:absolute;inset:13px 0;background:#40434b;border-radius:5px}
+.vs-app .edit-range i {background:var(--accent)}
+.vs-app .edit-range input[type=range] {position:absolute;inset:0 -9px;appearance:none;pointer-events:none;width:calc(100% + 18px);margin:0;padding:0;background:none;border:0}
+.vs-app .edit-range input:first-of-type {transform:translateX(-8px)}
+.vs-app .edit-range input:last-of-type {transform:translateX(8px)}
+.vs-app .edit-range input::-webkit-slider-thumb {appearance:none;pointer-events:auto;width:18px;height:26px;border-radius:5px;border:2px solid #23252a;background:var(--accent);cursor:ew-resize}
+.vs-app .edit-queue {display:grid;gap:8px;max-height:280px;overflow:auto;flex:none}
+.vs-app .edit-queue>div {display:grid;gap:6px;padding:10px;background:var(--soft);border-radius:9px;overflow-wrap:anywhere;min-width:0}
+.vs-app .edit-queue .bar {flex-wrap:wrap;gap:3px}
+.vs-app .edit-queue button {padding:5px;font-size:12px}
 .vs-app .shot-filmstrip,.vs-app .shot-references {width:100%;height:100%;display:block;pointer-events:none}
 .vs-app .shot-references {display:flex;gap:1px;overflow:hidden}
 .vs-app .shot-references :is(img,video) {flex:1 1 0;min-width:0}

@@ -137,7 +137,8 @@ export function regenerateVideo(asset, project) {
 
 export function clipVideoHistory(assets, clipId) {
   if (!clipId) return [];
-  return assets.filter(a => a.type === 'video' && (a.uploadedClipId === clipId || (a.generated && a.generatedClipId === clipId)))
+  const originals = new Set(assets.filter(a => a.uploadedClipId === clipId && a.editSourceId).map(a => a.editSourceId));
+  return assets.filter(a => a.type === 'video' && (originals.has(a.id) || a.uploadedClipId === clipId || (a.generated && a.generatedClipId === clipId)))
     .sort((a, b) => (b.generatedAt || 0) - (a.generatedAt || 0));
 }
 
@@ -302,6 +303,7 @@ export function normalize(raw, defaultModel) {
       resolution: a.resolution || a.分辨率 ? resolution(a.resolution ?? a.分辨率) : '',
       ...(typeof a.imageVersion === 'string' ? { imageVersion: a.imageVersion } : {}),
       ...(Number.isFinite(a.generatedAt) && { generatedAt: a.generatedAt }),
+      ...(video && typeof a.editSourceId === 'string' && { editSourceId: a.editSourceId }),
       ...(video && typeof a.uploadedClipId === 'string' && { uploadedClipId: a.uploadedClipId }),
       ...(video && a.generated && typeof a.generatedClipId === 'string' && { generatedClipId: a.generatedClipId }),
       ...(a.currentVersion === true && { currentVersion: true }),
@@ -383,6 +385,7 @@ export function normalize(raw, defaultModel) {
     if (form.duration && !form.manualDuration && form.duration !== automaticDuration(duration, form.model) &&
       /(?:^|\n)[ \t]*镜头\s*\d+\s*[｜|]\s*段内/.test(prompt)) form.duration = '';
     return { id: String(c.id || uid()), start, duration, resolution: resolution(c.resolution ?? c.分辨率 ?? size),
+      ...(/^#[0-9a-f]{6}$/i.test(c.mark?.color) && { mark: { color: c.mark.color, note: String(c.mark.note ?? '') } }),
       ...(promptIds.length && { promptIds: [...new Set(promptIds)] }),
       ...(typeof c.imagePrompt === 'string' ? { imagePrompt: c.imagePrompt } : {}),
       videoPrompt: { ...form, prompt, assetIds: refs }, subtitle: String(c.subtitle ?? c.字幕 ?? ''),
@@ -782,7 +785,7 @@ export function mergeGenerated(project, jobs) {
   let migrated = false;
   let clips = project.clips;
   // 项目关闭期间可能有多个任务乱序完成，按完成顺序回填，最后完成的版本生效。
-  const completed = jobs.filter(job => job.boardId === project.boardId && job.status === 'completed');
+  const completed = jobs.filter(job => !job.edit && job.boardId === project.boardId && job.status === 'completed');
   const generatedAt = job => (job.images?.[0] || job.audio || job.video)?.generatedAt || 0;
   completed.sort((a, b) => generatedAt(a) - generatedAt(b));
   for (const job of completed) {

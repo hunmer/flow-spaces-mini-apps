@@ -383,7 +383,7 @@ export function VideoInfo({ asset, label, close }) {
     form.duration && form.duration + ' 秒', form.enableSound && (form.enableSound === 'on' ? '原声开启' : '原声关闭')];
   const rows = [
     [uploaded ? '文件名' : '素材名称', asset.name],
-    [uploaded ? '上传时间' : '生成时间', asset.generatedAt && new Date(asset.generatedAt).toLocaleString('zh-CN', { hour12: false })],
+    [asset.editSourceId ? '合并时间' : uploaded ? '上传时间' : '生成时间', asset.generatedAt && new Date(asset.generatedAt).toLocaleString('zh-CN', { hour12: false })],
     ['视频规格', [asset.resolution, asset.duration > 0 && asset.duration + ' 秒'].filter(Boolean).join(' · ')],
     ['生成服务', task.plugin === 'libtv' ? 'LibTV' : task.plugin],
     ['生成参数', settings && settings.filter(Boolean).join(' · ')],
@@ -397,7 +397,7 @@ export function VideoInfo({ asset, label, close }) {
       {canvas && <a href={canvas} target="_blank" rel="noopener noreferrer">打开 LibTV 画布 <Icon name="external"/></a>}
       {execution && <a href={execution} target="_blank" rel="noopener noreferrer">打开工作流执行记录 <Icon name="external"/></a>}
     </div>}
-    {uploaded ? <small>手动上传的成片，没有生成任务。</small>
+    {asset.editSourceId ? <small>由原视频和选区修改结果合并生成。</small> : uploaded ? <small>手动上传的成片，没有生成任务。</small>
       : !execution && !canvas ? <small>此版本未记录可打开的画布或工作流执行信息。</small>
       : !execution ? <small>此版本缺少工作流 ID 或原执行 ID。</small>
       : !canvas && task.plugin === 'libtv' && <small>此版本未记录有效的画布 UUID。</small>}
@@ -425,7 +425,7 @@ function ClipVideoHistory({ assets, clip, change, showVideoInfo, uploadClipVideo
     {!versions.length && <small>此片段暂无成片</small>}
     {versions.map((asset, index) => {
       const current = asset.id === clip.sourceId;
-      const label = (asset.uploadedClipId ? '上传 ' : '版本 ') + number(versions.length - index - 1);
+      const label = (asset.editSourceId ? '修改 ' : asset.uploadedClipId ? '上传 ' : '版本 ') + number(versions.length - index - 1);
       const detail = asset.uploadedClipId || !asset.generatedAt ? asset.name
         : new Date(asset.generatedAt).toLocaleString('zh-CN', { hour12: false });
       const info = asset.uploadedClipId ? '文件信息' : '生成信息';
@@ -445,7 +445,7 @@ function ClipVideoHistory({ assets, clip, change, showVideoInfo, uploadClipVideo
   </div>;
 }
 
-export function Inspector({ cover, showVideoInfo, uploadClipVideo, uploading, copyProjectInfo, unbindCanvas, subtitleFocus, dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
+export function Inspector({ editQueue, cover, showVideoInfo, uploadClipVideo, uploading, copyProjectInfo, unbindCanvas, subtitleFocus, dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
   const subtitleInput = useRef(null);
   useLayoutEffect(() => {
     const input = subtitleInput.current;
@@ -551,6 +551,7 @@ export function Inspector({ cover, showVideoInfo, uploadClipVideo, uploading, co
     </div> : !selected ? <div className="empty">在时间线上选择片段{clips.length > 0 && <button onClick={() => select(clips[0])}>选择第一个片段</button>}</div>
       : <><div className="form">
         <div className="bar"><strong>片段 {number(i)}</strong><small>{timecode(selected.start)} – {timecode(end(selected))}</small></div>
+        {editQueue}
         <div className="fields" key={selected.id}>
           <label>时长（秒）<Duration value={selected.duration} change={v => update({ clips: resize(clips, i, v) })} /></label>
           <Size label="分辨率" value={selected.resolution} onChange={resolution => change({ resolution })}/>

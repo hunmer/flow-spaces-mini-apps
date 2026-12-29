@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { boundary, insert, number, remove, reorderClips, timecode } from './model.js';
-import { ActionMenu, Button, Icon, Loader, Thumb } from './ui.jsx';
+import { ActionMenu, openContextMenu, Button, Icon, Loader, Thumb } from './ui.jsx';
 import { fillEmptySubtitles } from './shotTimes.js';
 import { progressOf, timelineJobs } from './queueView.js';
 import { drawFilmstrip, filmstripStore } from './filmstrip.js';
@@ -23,7 +23,8 @@ function shotStatus(job, asset) {
   const status = job?.status || (asset?.type === 'video' ? 'ready' : 'idle');
   const image = job?.kind === 'image';
   const [icon, text] = badges[status];
-  const label = image && status === 'running' ? '出图中' : image && status === 'completed' ? '已出图' : text;
+  const label = job?.edit && ['preparing', 'queued', 'running'].includes(status) ? '片段修改中'
+    : job?.edit && status === 'completed' ? '修改完成' : image && status === 'running' ? '出图中' : image && status === 'completed' ? '已出图' : text;
   const percent = status === 'running' && job.progress?.total ? progressOf([job]) + '%' : '';
   const title = [job && (image ? '参考图' : '视频'), label, percent, job?.error].filter(Boolean).join(' · ');
   return { status, icon, label, percent, title };
@@ -39,6 +40,7 @@ function TimelineHelp() {
     {open && <div id={id} role="tooltip">
       <strong>时间线快捷键和操作</strong>
       <b>播放</b><span>空格播放或暂停，← / → 快退或快进 1 秒</span>
+      <b>标记</b><span>M 编辑片段 Mark，右键打开片段菜单</span>
       <b>导出选区</b><span>I 设置起点，O 设置终点，Esc 清除选区</span>
       <b>缩放</b><span>Ctrl + 滚轮或双指缩放，点击顶部百分比复位</span>
       <b>多选</b><span>⌘ / Ctrl + 点击多选，Shift + 点击连选</span>
@@ -162,7 +164,7 @@ function RangeButtons({ clock, mark, total, disabled }) {
   </>;
 }
 
-export default function Timeline({ mark, range, total, clearRange, project, byId, status, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, chooseReference, reference, toggleReference, clearReference, select, clock, seek, music, pause, dropReference, records, preparing, onDownload }) {
+export default function Timeline({ editClip, mark, range, total, clearRange, project, byId, status, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, chooseReference, reference, toggleReference, clearReference, select, clock, seek, music, pause, dropReference, records, preparing, onDownload }) {
   const { clips, tracks } = project;
   const subtitled = useMemo(() => fillEmptySubtitles(clips), [clips]);
   const chosen = useMemo(() => new Set(selection), [selection]);
@@ -343,7 +345,7 @@ export default function Timeline({ mark, range, total, clearRange, project, byId
             const paired = next && ratio === c.id;
             const adjusting = paired ? null : next && selected === next.id ? next.id : c.id;
             return <div className={'shot' + (chosen.has(c.id) ? ' chosen' : '') + (!full && target === c.id ? ' dropping' : '')}
-              key={c.id} style={position(c)} onDragOver={e => {
+              key={c.id} style={position(c)} onContextMenu={openContextMenu} onDragOver={e => {
                 if (full || !e.dataTransfer.types.includes(assetType)) return;
                 e.preventDefault();
                 e.dataTransfer.dropEffect = 'copy';
@@ -375,7 +377,11 @@ export default function Timeline({ mark, range, total, clearRange, project, byId
                   <span className="shot-label">{label}{percent && <span className="shot-percent"> {percent}</span>}</span>
                 </span>
               </button>
-              <ActionMenu title={'片段 ' + number(i) + ' 菜单'}>
+              {c.mark && <button className="clip-mark" style={{ borderColor: c.mark.color }} title={c.mark.note || '编辑 Mark'}
+                onClick={() => editClip(c, 'mark')}>{c.mark.note || 'Mark'}</button>}
+              <ActionMenu width={148} title={'片段 ' + number(i) + ' 菜单'}>
+                <button onClick={() => editClip(c, 'mark')}>{c.mark ? '编辑' : '添加'} Mark　M</button>
+                <button disabled={asset?.type !== 'video'} onClick={() => editClip(c, 'videoEdit')}>视频编辑</button>
                 <button onClick={() => add(i)}>向前插入</button>
                 <button onClick={() => add(i + 1)}>向后插入</button>
                 <Button icon="download" aria-label="下载视频" disabled={asset?.type !== 'video'}

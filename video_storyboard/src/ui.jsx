@@ -95,7 +95,12 @@ export function openContextMenu(e) {
   const { clientX: x, clientY: y } = e;
   const width = parseFloat(menu.style.width);
   positionMenu(menu, { top: y, bottom: y, right: x + width <= window.innerWidth - 6 ? x + width : x });
-  menu.showPopover();
+  // macOS 在按下右键时触发 contextmenu，提前打开会在松开时被浏览器关闭。
+  if (e.buttons & 2) {
+    window.addEventListener('pointerup', () => {
+      if (menu.isConnected) menu.showPopover();
+    }, { once: true });
+  } else menu.showPopover();
 }
 
 export function ActionMenu({ title, children, icon = 'more', className = 'actions', disabled, width = 116, label, closeOnClick = true }) {

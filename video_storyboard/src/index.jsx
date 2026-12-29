@@ -5,7 +5,7 @@ import { projectJobs, protectedClipIds, queueSummary } from './queueView.js';
 import { useState, useEffect, useEffectEvent, useMemo, useRef, useReducer, useSyncExternalStore } from 'react';
 import { appendReferences, aspects, assetGeneration, assignVoice, clipIndexAt, editVideoForm, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
 import { presetJob, presetKey } from './batch.js';
-import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, importLocalAssets, prepareImage, prepareVideo, preview, previewSize, upload } from './media.js';
+import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, mergeClipVideo, importLocalAssets, prepareImage, prepareVideo, preview, previewSize, upload } from './media.js';
 import { completedSince, notifyCompletion } from './notifications.js';
 import { useExports } from './Exports.jsx';
 import { source } from './sample.js';
@@ -25,6 +25,8 @@ import AudioDialog, { AudioPreview } from './AudioDialog.jsx';
 import { audioInput, voicePreset } from './audio.js';
 import { retimePrompts, shotPosition } from './shotTimes.js';
 import { playbackClock } from './timelineScroll.js';
+import { MarkDialog, VideoEditDialog, EditQueue } from './ClipEdit.jsx';
+import { editRequest, editSegments } from './clipEdit.js';
 import Timeline from './Timeline.jsx';
 import ReferenceVideo, { PlaybackContext } from './ReferenceVideo.jsx';
 import Workspace, { layoutFile } from './Workspace.jsx';
@@ -311,6 +313,17 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const playbackKey = useEffectEvent(event => {
     if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const { target, key } = event;
+    if (!modal && !event.repeat && key.toLowerCase() === 'm' &&
+        (target === document.body || root.current?.contains(target)) &&
+        !target.isContentEditable && !target.closest('input,textarea,select,[role=textbox],[role=combobox],.shot-menu,dialog')) {
+      const clip = selected || clips[clipIndexAt(clips, getTime())];
+      if (clip) {
+        event.preventDefault();
+        editClip(clip, 'mark');
+      }
+      return;
+    }
+    if (target.closest('dialog.clip-editor')) return;
     if (![' ', 'ArrowLeft', 'ArrowRight'].includes(key) || !total) return;
     if (target !== document.body && !root.current?.contains(target) && !target.closest('.prompt-dialog')) return;
     if (target.isContentEditable || target.closest('.video-info,.version-info,input,textarea,select,.reference-clear,[role=textbox],[role=combobox],.shot-menu')) return;
@@ -602,6 +615,35 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     }
     return enqueue(job, prepareImage(form, assets));
   }
+  function editClip(clip, type) {
+    select(clip, null, 'follow');
+    open({ type, clip });
+  }
+  function submitEdit(clip, edit) {
+    if (byId.get(clip.sourceId)?.type !== 'video') throw Error('找不到原视频');
+    const request = editRequest(clip, edit);
+    return enqueue({ id: uid(), boardId: project.boardId, kind: 'video', clip: clip.id, sourceId: clip.sourceId,
+      name: '片段 ' + number(clipIndices.get(clip.id)) + ' · 视频编辑', edit, status: 'preparing',
+      refs: [clip.sourceId], videoPrompt: request.videoPrompt }, prepareVideo(request, assets));
+  }
+  const [mergeProgress, setMergeProgress] = useState(0);
+  async function applyEdit(job) {
+    const controller = new AbortController();
+    setMergeProgress(0);
+    open({ type: 'merging', controller });
+    setUploading(job.clip);
+    try {
+      const segments = editSegments(selected, byId.get(job.sourceId), job);
+      const file = await mergeClipVideo({ ...project, title: job.name, resolution: selected.resolution,
+        tracks: { video: true } }, segments, exports.ready, setMergeProgress, controller.signal);
+      setMergeProgress(100);
+      const asset = await store.saveClipVideo(project.boardId, job.clip, file);
+      asset.editSourceId = job.sourceId;
+      dispatch({ type: 'uploadClipVideo', asset });
+    } catch (e) {
+      if (!controller.signal.aborted) error('应用失败 · ' + e.message);
+    } finally { setUploading(false); setModal(null); }
+  }
   async function submitVideo(clip, i, referenceTarget) {
     const job = { id: uid(), boardId: project.boardId, videoPrompt: clip.videoPrompt, referenceTarget,
       ...(clip.regenerateId ? { regenerateId: clip.regenerateId, name: '重新生成视频' }
@@ -761,12 +803,15 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         </div>
         {referenceFile && <ReferenceVideo file={referenceFile} clock={clock} offset={referenceOffset} playing={playing} onDuration={setReferenceDuration} close={() => changeReference(null)}/>}
       </div>
-      <Timeline {...{ mark, range, total }} clearRange={() => setMarks({})}
+      <Timeline {...{ editClip, mark, range, total }} clearRange={() => setMarks({})}
         chooseReference={() => referenceInput.current.click()} reference={reference}
         toggleReference={() => setReference({ ...reference, enabled: !reference.enabled })} clearReference={() => changeReference(null)}
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, byId, update, clock, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
-      <Inspector showVideoInfo={(asset, label) => open({ type: 'videoInfo', asset, label })}
+      <Inspector editQueue={selected && <EditQueue key={selected.id} records={records.filter(j => j.edit && j.clip === selected.id).reverse()}
+        busy={videoBusy || !!uploading} control={control} apply={applyEdit} preview={previewMedia} error={error}
+        retry={job => job.status === 'failed' ? retry(job) : submitEdit({ ...selected, sourceId: job.sourceId, duration: job.edit.duration }, job.edit)}/>}
+        showVideoInfo={(asset, label) => open({ type: 'videoInfo', asset, label })}
         cover={<ProjectCover project={project} records={records} version={queue.covers?.[project.boardId]}
           changeCover={changeCover} onDownload={onDownload}
           onEdit={coverPreset => createImage({ coverPreset })}
@@ -776,6 +821,17 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, createVideo, select, createImage, createAudio, regenerateAsset, jobs }} busy={videoBusy} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
+    {modal?.type === 'mark' && <MarkDialog clip={modal.clip} close={() => setModal(null)} save={mark => {
+      update({ clips: clips.map(c => c.id === modal.clip.id ? { ...c, mark: mark || undefined } : c) });
+      setModal(null);
+    }}/>}
+    {modal?.type === 'videoEdit' && <VideoEditDialog clip={modal.clip} asset={byId.get(modal.clip.sourceId)}
+      busy={videoBusy} submit={edit => submitEdit(modal.clip, edit)} close={() => setModal(null)}/>}
+    {modal?.type === 'merging' && <Modal title={mergeProgress === 100 ? '正在保存成片' : '正在合并视频 · ' + mergeProgress + '%'}
+      close={() => { if (mergeProgress < 100) modal.controller.abort(); }}>
+      <progress style={{ width: '100%' }} value={mergeProgress} max="100"/>
+      <small>请保持窗口在前台。合并后将切换到新成片，原版本仍可在历史版本中查看。</small>
+    </Modal>}
     {modal?.type === 'videoInfo' && <VideoInfo asset={modal.asset} label={modal.label} close={() => setModal(null)}/>}
     {modal === 'presets' && <PresetLibrary onUse={coverPreset => createImage({ coverPreset })}
       busy={coverBusy || !!uploading} close={() => setModal(null)}/>}

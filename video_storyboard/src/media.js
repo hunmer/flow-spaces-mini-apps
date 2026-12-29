@@ -1,5 +1,5 @@
 import { clipIndexAt, end, round, generation, isLocalVideo, isProjectAsset, resolution, uid } from './model.js';
-import { enqueueExport } from './ffmpeg.js';
+import { enqueueExport, exportQueue } from './ffmpeg.js';
 import { imageInput } from './images.js';
 import { source } from './sample.js';
 
@@ -409,10 +409,35 @@ export function exportClips(project, range, subtitles) {
   return clips;
 }
 
-export async function exportMovie(project, { subtitles, music, ffmpeg, range, jobId }, progress, signal, status) {
+export async function mergeClipVideo(project, segments, ffmpeg, progress, signal) {
+  const jobId = uid();
+  const result = await exportMovie(project, { segments, jobId, ffmpeg }, progress, signal, () => {});
+  let movie = result;
+  if (ffmpeg) {
+    let job = result.find(j => j.id === jobId);
+    while (job && ['running', 'queued'].includes(job.status)) {
+      if (signal.aborted) {
+        await exportQueue('cancel', { id: jobId });
+        signal.throwIfAborted();
+      }
+      progress(job.progress);
+      await new Promise(resolve => setTimeout(resolve, 500));
+      job = (await exportQueue()).find(j => j.id === jobId);
+    }
+    if (job?.status !== 'completed') throw Error(job?.error || '未完成视频合并');
+    const response = await fetch(window.AgentSpaces.dataFileUrl(job.file), { signal });
+    if (!response.ok) throw Error('读取合并视频失败');
+    movie = await response.blob();
+  }
+  signal.throwIfAborted();
+  const ext = movie.type.includes('webm') ? 'webm' : 'mp4';
+  return new File([movie], project.title + '.' + ext, { type: 'video/' + ext });
+}
+
+export async function exportMovie(project, { subtitles, music, ffmpeg, range, jobId, segments }, progress, signal, status) {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = project.resolution.split('x').map(Number);
-  const clips = exportClips(project, range, subtitles);
+  const clips = segments || exportClips(project, range, subtitles);
   const total = end(clips.at(-1));
   if (total < 1 / 60) throw Error('请至少选择一帧');
   const soundtrack = music && project.music;

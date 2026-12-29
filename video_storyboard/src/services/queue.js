@@ -509,14 +509,22 @@ function reorderQueue({ boardId, id, targetId, after }, ctx) {
 
 // 按生成链处理，选中出图或视频都能控制同批次的关联步骤，不影响独立任务。
 function controlQueue({ boardId, ids, action, replacement }, ctx) {
-  if (!boardId || !Array.isArray(ids) || !ids.length || !['pause', 'resume', 'cancel', 'retry', 'query'].includes(action)) {
+  if (!boardId || !Array.isArray(ids) || !ids.length || !['pause', 'resume', 'cancel', 'retry', 'query', 'deleteEdit'].includes(action)) {
     throw Error('无效的队列操作');
   }
   const state = read(ctx);
   const jobs = state.jobs.filter(j => j.boardId === boardId);
   const selected = jobs.filter(j => ids.includes(j.id));
   const chains = new Set(selected.map(j => j.dependsOn || j.id));
-  if (action === 'query') {
+  if (action === 'deleteEdit') {
+    for (const job of selected) {
+      if (!job.edit || pending(job)) throw Error('请先取消修改任务');
+      // 保留计费记录，已应用的成片独立存储。
+      job.editDeleted = true;
+      delete job.input;
+      delete job.pendingSave;
+    }
+  } else if (action === 'query') {
     accountId(ctx);
     const [job] = selected;
     if (ids.length !== 1 || job?.kind !== 'video' || job.status !== 'failed' || job.pendingSave ||
@@ -660,7 +668,7 @@ function enqueue(job, ctx) {
   if (video && job.clip && state.jobs.some(j => j.kind !== 'image' && j.boardId === job.boardId && j.clip === job.clip && pending(j))) {
     throw Error('该片段已在生成队列中');
   }
-  if (video && job.clip) state.jobs = state.jobs.filter(j => !(j.kind !== 'image' && j.status === 'failed' && j.clip === job.clip && j.boardId === job.boardId));
+  if (video && job.clip) state.jobs = state.jobs.filter(j => !(!!j.edit === !!job.edit && j.kind !== 'image' && j.status === 'failed' && j.clip === job.clip && j.boardId === job.boardId));
   state.jobs.push({ ...job, owner, usage: undefined, pendingSave: undefined, queryOnly: undefined, videoTask: undefined, status: 'queued' });
   write(ctx, state);
   advance(ctx, state);

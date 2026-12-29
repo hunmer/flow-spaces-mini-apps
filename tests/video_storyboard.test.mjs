@@ -3236,3 +3236,55 @@ test('队列进度不重建撤销历史，素材库不同的历史快照仍会�
   assert.equal(updated.project, state.project);
   assert(updated.past.every(p => p.assets.some(a => a.id === video.id) && p.clips[0].sourceId === video.id));
 });
+
+test('片段 Mark 和修改前的普通视频在项目重开后保留，历史不跨片段', async () => {
+  const { clipVideoHistory } = await import('../video_storyboard/src/model.js');
+  const mark = { color: '#be5533', note: '调亮' };
+  const project = normalize({ assets: [{ id: 'src', url }, { id: 'merged', url, uploadedClipId: 'a', editSourceId: 'src', generatedAt: 20 }],
+    clips: [{ id: 'a', duration: 5, sourceId: 'merged', mark }, { id: 'b', duration: 5, mark: { color: 'invalid' } }] });
+  const reopened = normalize(JSON.parse(JSON.stringify(project)));
+  assert.deepEqual(reopened.clips[0].mark, mark);
+  assert.equal(reopened.clips[1].mark, undefined);
+  assert.deepEqual(clipVideoHistory(reopened.assets, 'a').map(a => a.id), ['merged', 'src']);
+  assert.deepEqual(clipVideoHistory(reopened.assets, 'b'), []);
+});
+
+test('视频编辑按模型取整生成秒数，合并仅替换选区并恢复原片偏移', async () => {
+  const { editRequest, editSegments } = await import('../video_storyboard/src/clipEdit.js');
+  const { clips: [clip], assets } = normalize({ assets: [{ id: 'src', url }], clips: [{ id: 'a', duration: 6, sourceId: 'src' }] });
+  const edit = { start: 1.25, stop: 3.6, duration: 6, model: 'star-video2.5', note: '调亮' };
+  const { input, refs } = generation(editRequest(clip, edit), assets);
+  assert.equal(input.duration, '4');
+  assert.equal(input.model, edit.model);
+  assert.match(input.prompt, /Mixed 1.*1.25.*3.6.*调亮/);
+  assert.deepEqual(refs, assets);
+  const job = { clip: 'a', sourceId: 'src', edit, video: { id: 'out' } };
+  const parts = editSegments(clip, assets[0], job);
+  assert.deepEqual(parts.map(c => [c.asset.id, c.start, c.duration, c.offset || 0]),
+    [['src', 0, 1.25, 0], ['out', 1.25, 2.35, 0], ['src', 3.6, 2.4, 3.6]]);
+  assert.equal(editSegments(clip, assets[0], { ...job, edit: { ...edit, start: 0, stop: 6 } }).length, 1);
+  assert.throws(() => editSegments({ ...clip, duration: 4 }, assets[0], job), /时长/);
+  assert.throws(() => editRequest(clip, { ...edit, start: 5 }), /有效区间/);
+  assert.throws(() => editRequest({ ...clip, duration: 40 }, { ...edit, stop: 40 }), /上限/);
+});
+
+test('修改任务可取消、重试保留多个结果，完成后不自动切换，删除仅移除指定版本', async () => {
+  const q = harness();
+  const project = { boardId: 'board', assets: [], clips: [{ id: 'a', sourceId: 'src' }] };
+  const submit = id => service.enqueueVideo({ id, boardId: 'board', clip: 'a', sourceId: 'src', name: '片段 01 · 视频编辑',
+    edit: { start: 1, stop: 3, note: '调亮', model: 'wanx3.0', duration: 5 }, input: { duration: '2', prompt: 'test' } }, q.ctx);
+  submit('x');
+  assert.throws(() => q.control('deleteEdit', 'x'), /先取消/);
+  q.control('cancel', 'x');
+  q.control('deleteEdit', 'x');
+  for (const id of ['one', 'two']) {
+    submit(id);
+    await q.finish(id, endStep(url));
+  }
+  const jobs = projectJobs(q.read().jobs, project);
+  assert.deepEqual(jobs.map(j => [j.id, j.status, j.edit.note]), [['one', 'completed', '调亮'], ['two', 'completed', '调亮']]);
+  assert.equal(mergeGenerated(project, jobs), project);
+  assert.equal(protectedClipIds(project, [], jobs).size, 0);
+  q.control('deleteEdit', 'one');
+  assert.deepEqual(projectJobs(q.read().jobs, project).map(j => j.id), ['two']);
+});
