@@ -286,6 +286,7 @@ export default `
 .vs-app .prompt.expanded .tiptap {height:218px}
 .vs-app .prompt p {margin:0}
 .vs-app .tiptap::highlight(vs-shot-number) {color:#d1b4ff;background:#b887ff1c}
+.vs-app .tiptap::highlight(vs-shot-dialogue) {color:#ffca82;background:#ffaf4517}
 .vs-app .tiptap::highlight(vs-shot-local) {color:#c0f477;background:#c0f47712;text-decoration:underline}
 .vs-app .tiptap::highlight(vs-shot-original) {color:#89ceff;background:#83c8ff13;text-decoration:underline}
 .vs-app .prompt .is-editor-empty:first-child:before {content:attr(data-placeholder);float:left;color:var(--muted);height:0;pointer-events:none}

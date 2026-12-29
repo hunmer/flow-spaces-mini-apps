@@ -13,6 +13,15 @@ export function shotTimes(text) {
   return spans;
 }
 
+// 单层花括号标记台词，双层花括号留给素材引用。
+export function dialogueSpans(text) {
+  const spans = [];
+  for (const match of text.matchAll(/(?<!\{)\{([^{}\r\n]+)\}(?!\})/g)) {
+    if (match[1].trim()) spans.push({ kind: 'dialogue', from: match.index, to: match.index + match[0].length });
+  }
+  return spans;
+}
+
 // 原片时间可以超出分镜时长，只调整参考视频的同步偏移。
 export function shotPosition(start, shot, hasReference) {
   const time = start + shot.local;
@@ -32,7 +41,7 @@ export function highlightShots(editor) {
     const { view } = editor;
     view.state.doc.descendants((node, pos) => {
       if (!node.isText) return;
-      for (const span of shotTimes(node.text)) {
+      for (const span of [...shotTimes(node.text), ...dialogueSpans(node.text)]) {
         const start = view.domAtPos(pos + span.from, 1);
         const end = view.domAtPos(pos + span.to, -1);
         const range = document.createRange();
@@ -56,7 +65,7 @@ export function highlightShots(editor) {
     at(event) {
       const line = event.target.closest('p');
       if (!line) return;
-      return ranges.find(({ kind, range }) => kind !== 'number' && line.contains(range.startContainer) &&
+      return ranges.find(({ kind, range }) => (kind === 'local' || kind === 'original') && line.contains(range.startContainer) &&
         [...range.getClientRects()].some(r => event.clientX >= r.left && event.clientX <= r.right &&
           event.clientY >= r.top && event.clientY <= r.bottom));
     },

@@ -2070,6 +2070,15 @@ test('调用 Miniapp 原生通知，权限不可用时改发通知中心', async
   assert.deepEqual(sent, [['视频生成完毕', '分镜 · 片段 01'], ['issue_completed', '导出完成', '分镜']]);
 });
 
+test('提示词高亮单层花括号台词，跳过素材引用、空白和未闭合内容', async () => {
+  const { dialogueSpans } = await import('../video_storyboard/src/shotTimes.js');
+  const text = '阿岚{{ Mixed1 }}用普通话说：{做一辈子枯禅，不如救今天一条命！} 小禾说：{ 好！ }';
+  assert.deepEqual(dialogueSpans(text).map(s => [s.kind, text.slice(s.from, s.to)]), [
+    ['dialogue', '{做一辈子枯禅，不如救今天一条命！}'], ['dialogue', '{ 好！ }'],
+  ]);
+  assert.deepEqual(dialogueSpans('{{Mixed 2}} {} {   } {跨行\n台词} {未闭合'), []);
+});
+
 test('镜头标题识别完整区间、常见分隔符和多行位置，忽略倒序及不完整时间', async () => {
   const { shotTimes } = await import('../video_storyboard/src/shotTimes.js');
   const text = '镜头 3｜段内 4.9–7.9 秒｜原片 4.9–7.9 秒\n镜头4 | 段内0-2秒 | 原片 12—14 秒';
