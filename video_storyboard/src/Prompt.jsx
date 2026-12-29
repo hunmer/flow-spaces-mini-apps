@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { aspects, editVideoForm, generationDuration, number, qualities, references, regenerationNote, videoDurations, videoModels } from './model.js';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@flow-spaces/ui';
+import { aspects, editVideoForm, generationDuration, number, qualities, references, regenerationNote, videoDurations, videoModelGroups, videoModels } from './model.js';
 import { Button, Choices, Modal, Thumb } from './ui.jsx';
 
 export default function Prompt({ clip, assets, change, dialog = false }) {
@@ -55,11 +56,21 @@ export default function Prompt({ clip, assets, change, dialog = false }) {
   </div>;
 }
 
-export function VideoSettings({ clip, change, hasAudio }) {
+export function VideoSettings({ clip, change, hasAudio, dialog = false }) {
   const form = clip.videoPrompt;
   return <details className="video-settings">
     <summary>视频生成参数 · {form.model}</summary>
-    <Choices label="LibTV 模型" values={videoModels} value={form.model} change={model => change({ model })}/>
+    {dialog ? <Choices label="LibTV 模型" values={videoModels} value={form.model} change={model => change({ model })}/>
+      : <Select className="video-model" value={form.model} onValueChange={model => change({ model })}>
+        <SelectLabel>LibTV 模型</SelectLabel>
+        <SelectTrigger size="sm"><SelectValue/></SelectTrigger>
+        <SelectContent>
+          {Object.entries(videoModelGroups).map(([name, models]) =>
+            <SelectGroup key={name} aria-label={name} className="vs-video-model-group">
+              {models.map(model => <SelectItem key={model} value={model}>{model}</SelectItem>)}
+            </SelectGroup>)}
+        </SelectContent>
+      </Select>}
     <Choices label="参考模式" values={['', 'frames2video']} labels={{ frames2video: '首尾帧（按引用顺序）' }}
       value={form.mode || ''} change={mode => change({ mode })}/>
     <Choices label="比例" values={['', ...aspects]} value={form.aspect} change={aspect => change({ aspect })}/>
@@ -95,7 +106,7 @@ export function VideoDialog({ clip, index, assets, initialPrompt, referenceTarge
     <fieldset className="image-form" disabled={pending}>
       <div><div className="field-title">视频提示词</div><Prompt dialog clip={form} assets={assets} change={change}/></div>
       {!!refs.length && <small>参考素材 · {refs.map(a => a.name).join('、')}</small>}
-      <VideoSettings clip={draft} change={change} hasAudio={refs.some(a => a.type === 'audio')}/>
+      <VideoSettings dialog clip={draft} change={change} hasAudio={refs.some(a => a.type === 'audio')}/>
     </fieldset>
     {error && <div role="alert" className="danger">{error}</div>}
     <small>{referenceTarget ? regenerationNote(referenceTarget) : '本次修改仅用于这次生成，片段原提示词和参数会保留。'}提交可能产生费用。</small>

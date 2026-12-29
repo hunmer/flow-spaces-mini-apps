@@ -264,7 +264,11 @@ export default `
 .vs-app .generation-duration button[aria-pressed=true] {color:var(--accent);background:#c0f4771a}
 .vs-app .generation-duration input[type=range] {padding:0;border:0;cursor:pointer;accent-color:var(--accent);margin:10px 0 0}
 .vs-app .video-settings summary {cursor:pointer;padding:10px 0}
-.vs-app .generation-choices {margin:10px 0 14px;min-width:0}
+.vs-app :is(.video-model,.generation-choices) {margin:10px 0 14px;min-width:0}
+.vs-app .video-model [data-slot=select-label] {margin-bottom:5px;color:var(--muted);font:inherit}
+.vs-app .video-model [data-slot=select-trigger] {width:100%;justify-content:space-between;background:var(--bg);border:1px solid #37393f;padding:8px 10px;color:#f1f2f4}
+.vs-app .video-model [data-slot=select-trigger]:hover {border-color:#626571}
+.vs-video-model-group::before {content:attr(aria-label);display:block;padding:6px 8px;color:var(--color-text-primary);opacity:.7;font-size:12px;font-weight:600}
 .vs-app .generation-choices [role=group] {display:flex;flex-wrap:wrap;gap:5px;max-height:154px;overflow:auto;margin-top:5px}
 .vs-app .generation-choices button {font-size:12px;background:var(--soft);white-space:normal;overflow-wrap:anywhere;text-align:left}
 .vs-app .generation-choices button[aria-pressed=true] {color:var(--accent);background:#c0f47719}

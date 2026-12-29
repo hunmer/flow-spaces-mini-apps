@@ -32,7 +32,15 @@ function unique(items, label) {
   return items;
 }
 
-export const videoModels = ['star-video2.5', 'star-video2.5-draft', 'star-video2.5-flash', 'star-video2', 'star-video2-fast', 'star-video2-mini', 'kling-v4-5', 'kling-v4', 'kling-v4-flash', 'kling-v3-omni', 'kling-video-o3', 'magi-2', 'MiniMax-Hailuo-H3', 'MiniMax-Hailuo-H3-Max', 'minimax-h3-hs', 'wanx3.0', 'wanx3.0-prime', 'vidu-q4'];
+export const videoModelGroups = {
+  Seedance: ['star-video2.5', 'star-video2.5-draft', 'star-video2.5-flash', 'star-video2', 'star-video2-fast', 'star-video2-mini'],
+  '可灵 Kling': ['kling-v4-5', 'kling-v4', 'kling-v4-flash', 'kling-v3-omni', 'kling-video-o3'],
+  Magi: ['magi-2'],
+  '海螺 MiniMax': ['MiniMax-Hailuo-H3', 'MiniMax-Hailuo-H3-Max', 'minimax-h3-hs'],
+  '万相 Wan': ['wanx3.0', 'wanx3.0-prime'],
+  Vidu: ['vidu-q4'],
+};
+export const videoModels = Object.values(videoModelGroups).flat();
 export const aspects = ['16:9', '9:16', '1:1', '4:3', '3:4'];
 export const videoDurations = Array.from({ length: 45 - 2 + 1 }, (_, i) => String(i + 2));
 export const generationDuration = clip => clip.videoPrompt?.duration || (clip.duration <= 5 ? '5' : '10');
