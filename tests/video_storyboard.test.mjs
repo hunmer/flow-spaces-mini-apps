@@ -4,7 +4,11 @@ import assert from 'node:assert/strict';
 import { protectedClipIds, queueRows, queueSummary, timelineJobs } from '../video_storyboard/src/queueView.js';
 import { appendReferences, assignVoice, normalize, generation, mergeGenerated, end, insert, remove, removeAssets, reorderClips, reorderReferences, boundary } from '../video_storyboard/src/model.js';
 import { sample } from '../video_storyboard/src/sample.js';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { audioInput, voiceDescription } from '../video_storyboard/src/audio.js';
 import { assetGeneration, editVideoForm, libraryByType, referenceSlots, regenerateVideo, regenerationTarget, setCurrentVersion, versionGroups } from '../video_storyboard/src/model.js';
 import { imageTitle, presetFields } from '../video_storyboard/src/images.js';
@@ -535,6 +539,7 @@ test('片段静帧和音色占位适配旧项目及画外音，首尾帧保持�
 test('角色音色只关联发声片段，图音双参考可重开、替换和删除，保留配乐和用户选择', async t => {
   const { prepareVideo, archiveAssets } = await import('../video_storyboard/src/media.js');
   const raw = JSON.parse(readFileSync(new URL('../video_storyboard/skills/video-to-storyboard/example.json', import.meta.url)));
+  raw.clips[1].promptIds = ['S1'];
   raw.clips.push({ id: 'still', duration: 3, promptIds: ['C1'] },
     { id: 'frames', duration: 3, promptIds: ['S1'], videoPrompt: { mode: 'frames2video' } });
   const store = await storageFixture(t);
@@ -720,6 +725,30 @@ test('语音服务回包兼容多种地址，拒绝空文本、错误分支和�
   }
 });
 
+test('skill 初稿按不同片段分别检查人物和音色，单段对白无需设定', t => {
+  const skill = new URL('../video_storyboard/skills/video-to-storyboard/', import.meta.url);
+  const raw = JSON.parse(readFileSync(new URL('example.json', skill)));
+  const dir = mkdtempSync(join(tmpdir(), 'storyboard-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'draft.json');
+  function check(draft) {
+    writeFileSync(file, JSON.stringify(draft));
+    return spawnSync(process.execPath, [fileURLToPath(new URL('check.mjs', skill)), file], { encoding: 'utf8' });
+  }
+  const example = check(raw);
+  assert.equal(example.status, 0, example.stderr);
+  const single = check({ ...raw, assetPrompts: [], clips: [{ ...raw.clips[0], promptIds: [] }] });
+  assert.equal(single.status, 0, single.stderr);
+  for (const id of ['C1', 'S1']) {
+    const draft = structuredClone(raw);
+    draft.clips[0].promptIds.push(id);
+    draft.clips[1].promptIds = draft.clips[1].promptIds.filter(key => key !== id);
+    const result = check(draft);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, new RegExp('至少.*2.*片段.*' + id));
+  }
+});
+
 test('skill 示例可导入、重开和再导入，保留人物、试音和视频提示词中的台词，设定图首次生成关联对应片段', async t => {
   const raw = JSON.parse(readFileSync(new URL('../video_storyboard/skills/video-to-storyboard/example.json', import.meta.url)));
   const store = await storageFixture(t);
@@ -742,7 +771,7 @@ test('skill 示例可导入、重开和再导入，保留人物、试音和视�
   }
   const saved = mergeGenerated(project, q.read().jobs);
   assert.deepEqual(saved.clips[0].videoPrompt.assetIds, ['image-i1-0']);
-  assert.deepEqual(saved.clips[1].videoPrompt.assetIds, []);
+  assert.deepEqual(saved.clips[1].videoPrompt.assetIds, ['image-i1-0']);
   assert.match(generation(saved.clips[0], saved.assets).input.prompt, /^\{\{Mixed 1\}\} 是阿岚/);
   const copy = await store.create(JSON.parse(JSON.stringify(saved)));
   assert.deepEqual({ ...copy, boardId: saved.boardId }, saved);
@@ -771,7 +800,7 @@ test('素材库按设定筛选人物、场景和道具，改名、多图和 JSON
     assert.deepEqual(media.map(a => a.id), ['image-' + id + '-0', 'image-' + id + '-1']);
   }
   assert.deepEqual(copy.clips[0].videoPrompt.assetIds, ['image-L1-0', 'image-C1-0', 'image-D1-0']);
-  assert.deepEqual(copy.clips[1].videoPrompt.assetIds, []);
+  assert.deepEqual(copy.clips[1].videoPrompt.assetIds, ['image-L1-0', 'image-C1-0', 'image-D1-0']);
   assert.match(generation(copy.clips[0], copy.assets).input.prompt, /\{\{Mixed 3\}\} 是铜灯座/);
   assert.equal(libraryByType(copy, 'image').media.length, 7);
   assert.equal(libraryByType(copy, 'audio').media.length, 1);
@@ -822,7 +851,9 @@ test('素材批量生成一次入队，四类设定及独立参考图乱序完�
   const { presetBatch, presetJob } = await import('../video_storyboard/src/batch.js');
   const store = await storageFixture(t);
   await store.start();
-  const board = await store.create(JSON.parse(readFileSync(new URL('../video_storyboard/skills/video-to-storyboard/example.json', import.meta.url))));
+  const raw = JSON.parse(readFileSync(new URL('../video_storyboard/skills/video-to-storyboard/example.json', import.meta.url)));
+  raw.clips[1].promptIds = ['S1']; // 第二段另测无设定图时的独立参考图占位。
+  const board = await store.create(raw);
   const presets = libraryByType(board, '').pending;
   const items = presetBatch(presets, { model: 'imgapi+gpt-image-2.6', voiceModel: 'seed-audio-1.5', voiceIds: new Map([['S1', 'vendor']]) });
   const batch = { batchId: 'library', boardId: board.boardId, items };
