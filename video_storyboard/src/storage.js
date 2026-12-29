@@ -1,5 +1,5 @@
 import { end, normalize, uid } from './model.js';
-import { previewDirectory } from './filmstrip.js';
+import { boardDirectory, previewDirectory } from './filmstrip.js';
 
 export const blank = { title: '新项目', resolution: '1920x1080', assets: [], clips: [] };
 
@@ -22,6 +22,7 @@ export function projectStore(api, creatorId) {
       '片段：' + clips.length + '，素材：' + assets.length,
       '本地数据库：' + (file || 'data/db/storyboards.sqlite'),
       drafts.has(boardId) ? '保存状态：临时草稿，尚未入库' : '数据表：projects（id 为项目 ID，body 为分镜 JSON）',
+      '生成素材目录：' + path('data/' + boardDirectory(boardId) + '/assets'),
       '预览缓存目录：' + path('data/' + previewDirectory(boardId)),
       '生成队列：' + path('configs/generation-queue.json'),
     ];

@@ -72,7 +72,8 @@ export function QueueDialog({ summary, control, retry, retryAll, reorder, dismis
   const [drop, setDrop] = useState(null);
   const { rows, counts } = summary;
   const visible = rows.filter(row => filter === 'all' || row.status === filter);
-  const selectable = row => ['queued', 'running', 'paused'].includes(row.status);
+  const selectable = row => ['queued', 'running', 'paused'].includes(row.status)
+    && !(row.job.pendingSave && row.status === 'running');
   const active = visible.filter(selectable);
   const selected = active.filter(row => picked.includes(row.id));
   const first = rows.find(row => row.status === 'queued');
@@ -154,7 +155,7 @@ export function QueueDialog({ summary, control, retry, retryAll, reorder, dismis
           </label>
           <div className="queue-steps">
             {steps.map((step, i) => <span key={step.id} data-status={step.status}>
-              {i > 0 && ' → '}{step.kind === 'audio' ? '音频' : step.kind !== 'image' ? '视频' : step.clip ? '参考图' : '图片'} · {queueLabels[step.status]}
+              {i > 0 && ' → '}{step.kind === 'audio' ? '音频' : step.kind !== 'image' ? '视频' : step.clip ? '参考图' : '图片'} · {step.pendingSave && step.status === 'running' ? '正在保存到本地' : queueLabels[step.status]}
             </span>)}
             <div className="queue-progress">
               <progress aria-label={name + '生成进度'} max="100" value={progress}/><small>{progress}%</small>
@@ -166,7 +167,7 @@ export function QueueDialog({ summary, control, retry, retryAll, reorder, dismis
           {status === 'queued' && <Button className="secondary" disabled={!movable || row === first} onClick={() => apply('move', { id })}>置顶</Button>}
           {failed && <div>
             {job.input || job.kind !== 'image'
-              ? <Button className="batch-open" disabled={pending} onClick={() => apply('retry', job)}>重试</Button>
+              ? <Button className="batch-open" disabled={pending} onClick={() => apply('retry', job)}>{job.pendingSave ? '重试保存' : '重试'}</Button>
               : <small>旧任务请重新提交</small>}
             <Button disabled={pending} title="关闭失败记录" onClick={() => apply('dismiss', job)}>移除</Button>
           </div>}

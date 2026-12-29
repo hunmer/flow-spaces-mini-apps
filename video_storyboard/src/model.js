@@ -20,7 +20,15 @@ export function isLocalVideo(url) {
     && /\.(mp4|webm|mov|m4v)$/i.test(url) && !/[\0\r\n]/.test(url) && !/(^|[\\/])\.\.([\\/]|$)/.test(url);
 }
 
+export function isProjectAsset(url) {
+  if (typeof url !== 'string' || /[\0\r\n]/.test(url)) return false;
+  const path = url.replaceAll('\\', '/');
+  return /^(?:[a-z]:\/|\/(?!\/))/i.test(path) && !path.includes('/../')
+    && /\/data\/storyboards\/[\w-]+\/assets\/(?:image|audio|video)-[\w-]+\.(?:png|jpe?g|webp|gif|bmp|avif|mp4|webm|mov|m4v|mp3|wav|ogg|aac|flac|m4a|opus)$/i.test(path);
+}
+
 function mediaUrl(url) {
+  if (isProjectAsset(url)) return url;
   if (typeof url !== 'string' || !/^(https?:\/\/|\/static\/uploads\/|data:(image|video|audio)\/|sample:[0-3]$)/i.test(url)) {
     throw Error('请为素材提供有效的 HTTP(S) 或媒体 data 地址');
   }
@@ -737,6 +745,9 @@ export function mergeGenerated(project, jobs) {
       if (!result || deleted.has(result.id)) continue;
       const existing = byId.get(result.id);
       let asset = existing || result;
+      if (existing?.generated && !existing.imageVersion && !isProjectAsset(existing.url) && isProjectAsset(result.url)) {
+        asset = { ...existing, url: result.url };
+      }
       if (versionRootId && !asset.versionRootId) asset = { ...asset, versionRootId, versionRootName };
       if (generatedClipId && !asset.generatedClipId) asset = { ...asset, generatedClipId };
       if (existing === asset) continue;
@@ -762,5 +773,6 @@ export function mergeGenerated(project, jobs) {
     return regenerated.has(versionRoot(saved)) ? clearCurrentVersion(saved) : saved;
   });
   const merged = [...additions, ...assets];
-  return { ...project, clips: migrated ? repairSharedVersions(clips, merged) : clips, assets: merged };
+  return { ...project, clips: migrated ? repairSharedVersions(clips, merged) : clips, assets: merged,
+    ...(project.music && { music: byId.get(project.music.id) || project.music }) };
 }

@@ -2522,3 +2522,95 @@ test('项目压缩包按引用过滤画面、参考图和配乐，重名映射�
   await downloadAssets([], () => {}, empty.title, empty);
   assert.deepEqual(zips[2].assets, []);
 });
+
+function diskQueue(t) {
+  const q = harness();
+  const root = q.ctx.projectDir = mkdtempSync(join(tmpdir(), '分镜生成-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const wait = async (id, status = 'completed') => {
+    for (let i = 0; i < 300; i++) {
+      const job = q.read().jobs.find(j => j.id === id);
+      if (job.status === status) return job;
+      if (job.status === 'failed') assert.fail(job.error);
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    assert.fail(id + ' 未到达 ' + status);
+  };
+  return { ...q, wait, folder: join(root, 'data', 'storyboards', 'board', 'assets') };
+}
+
+test('后台先保存生成图片，再以本地路径启动视频，音视频落盘后跨 SQLite 重开复用', async t => {
+  const q = diskQueue(t);
+  const { prepareVideo } = await import('../video_storyboard/src/media.js');
+  const { source } = await import('../video_storyboard/src/sample.js');
+  const input = { prompt: '测试', images: [], duration: '5' };
+  service.enqueueBatch({ boardId: 'board', batchId: 'gen', items: [{ clip: 'clip', name: '片段',
+    image: { mode: 'text_to_image', input: { prompt: '海岸' } }, video: { input } }] }, q.ctx);
+  await q.finish('gen-0-image', endStep(['data:image/png;base64,QUJD', 'data:image/jpeg;base64,REVG']));
+  const image = await q.wait('gen-0-image');
+  const paths = image.images.map(a => a.url);
+  assert.deepEqual(paths, [join(q.folder, 'image-gen-0-image-0.png'), join(q.folder, 'image-gen-0-image-1.jpg')]);
+  assert.deepEqual(paths.map(p => readFileSync(p, 'utf8')), ['ABC', 'DEF']);
+  assert.deepEqual(q.calls[1].input.images, paths);
+  await q.finish('gen-0-video', endStep('data:video/mp4;base64,R0hJ'));
+  const { video } = await q.wait('gen-0-video');
+  assert.equal(readFileSync(video.url, 'utf8'), 'GHI');
+  service.enqueueAudio({ id: 'sound', boardId: 'board', name: '声音',
+    input: { prompt: '测试', plugin: 'libtv', model: 'seed-audio-1.5' } }, q.ctx);
+  await q.finish('sound', endStep('data:audio/wav;base64,SktM'));
+  const { audio } = await q.wait('sound');
+  assert.equal(readFileSync(audio.url, 'utf8'), 'JKL');
+  const store = await storageFixture(t);
+  await store.start(false);
+  const old = { ...image.images[0], url: 'https://example.org/expired.png' };
+  const project = { ...normalize({ assets: [old], clips: [{ id: 'clip', duration: 5, prompt: '测试' }] }), boardId: 'board' };
+  const merged = mergeGenerated(project, q.read().jobs);
+  await store.save({ ...merged, music: audio });
+  const saved = await store.open('board');
+  assert.equal(saved.music.url, audio.url);
+  assert.equal(saved.assets.find(a => a.id === old.id).url, paths[0]);
+  const prev = globalThis.window;
+  t.after(() => { if (prev === undefined) delete globalThis.window; else globalThis.window = prev; });
+  globalThis.window = { AgentSpaces: { localFileUrl: path => 'runtime-token:' + path } };
+  assert.equal(source(audio.url), 'runtime-token:' + audio.url);
+  const { clips, assets } = normalize({ assets: saved.assets, clips: [{ duration: 5,
+    videoPrompt: { prompt: '测试', assetIds: [old.id, audio.id, video.id] } }] });
+  const next = await prepareVideo(clips[0], assets);
+  assert.deepEqual([next.images, next.audios, next.videos], [[paths[0]], [audio.url], [video.url]]);
+  assert.doesNotMatch(JSON.stringify(saved), /expired|runtime-token/);
+});
+
+test('下载期间轮询不误判重启，拒绝失效页面，重试只下载且保留积分', async t => {
+  const { createServer } = await import('node:http');
+  const { readdirSync } = await import('node:fs');
+  const q = diskQueue(t);
+  let requests = 0;
+  const server = createServer((_, res) => {
+    assert.equal(service.videoQueue({}, q.ctx).jobs[0].status, 'running');
+    res.setHeader('Content-Type', ++requests === 1 ? 'text/html' : 'video/mp4');
+    res.end(requests === 1 ? 'invalid' : 'video');
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  q.enqueue('clip');
+  await q.finish('clip', [{ nodeType: 'libtv_generate_video', output: { creditsUsed: 12 } },
+    endStep('http://127.0.0.1:' + server.address().port + '/file?token=temp')]);
+  assert.match((await q.wait('clip', 'failed')).error, /重试仅下载/);
+  assert.deepEqual(readdirSync(q.folder), []);
+  q.control('retry', 'clip');
+  const job = await q.wait('clip');
+  assert.equal(q.calls.length, 1);
+  assert.equal(requests, 2);
+  assert.equal(job.usage.credits, 12);
+  assert.deepEqual(readdirSync(q.folder), ['video-clip.mp4']);
+  assert.doesNotMatch(JSON.stringify(job), /token=temp|pendingSave/);
+});
+
+test('视频失败展示 LibTV 下载错误，忽略未执行分支', async () => {
+  const q = harness();
+  q.enqueue('fail');
+  const message = 'image reference 1 (download): socket hang up';
+  await q.finish('fail', [{ status: 'skipped', error: 'Inactive branch' },
+    { nodeId: 'node_1794936170449_a961b1', output: { success: false, message } }, endStep([])]);
+  assert.equal(q.read().jobs[0].error, message);
+});

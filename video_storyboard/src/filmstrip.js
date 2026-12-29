@@ -26,9 +26,13 @@ function fingerprint(value) {
   return (a >>> 0).toString(36) + '-' + (b >>> 0).toString(36);
 }
 
-export function previewDirectory(boardId) {
+export function boardDirectory(boardId) {
   const folder = /^[\w-]{1,80}$/.test(boardId) ? boardId : fingerprint(boardId);
-  return 'storyboards/' + folder + '/previews';
+  return 'storyboards/' + folder;
+}
+
+export function previewDirectory(boardId) {
+  return boardDirectory(boardId) + '/previews';
 }
 
 function cachePath(boardId, url) {

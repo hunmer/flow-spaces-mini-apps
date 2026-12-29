@@ -1,3 +1,4 @@
+import { source } from './sample.js';
 import { useState } from 'react';
 import { Button, Modal } from './ui.jsx';
 import { audioModels, sampleModel, supportsVoicePrompt, voiceDescription } from './audio.js';
@@ -67,7 +68,7 @@ export function AudioPreview({ asset, project, apply, close }) {
   const voices = (project.assetPrompts || []).filter(p => p.type === 'voice' && (!asset.promptId || p.id === asset.promptId));
   const [id, setId] = useState(asset.promptId || '');
   return <Modal title={asset.name} close={close}>
-    <audio src={asset.url} controls/>
+    <audio src={source(asset.url)} controls/>
     {!!voices.length && <>
       <label>角色音色<select value={id} onChange={e => setId(e.target.value)}>
         <option value="">选择发音人</option>

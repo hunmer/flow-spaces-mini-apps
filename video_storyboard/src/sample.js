@@ -1,4 +1,4 @@
-import { isLocalVideo } from './model.js';
+import { isLocalVideo, isProjectAsset } from './model.js';
 
 // 本地示例使用可缩放的静帧，不依赖外部图床。
 export const sample = {
@@ -59,7 +59,7 @@ function scene(i) {
 const scenes = new Map();
 export function source(url) {
   // 只在使用素材时解析宿主地址，避免将临时鉴权信息写入项目或分发给工作流。
-  if (isLocalVideo(url)) return window.AgentSpaces?.localFileUrl?.(url);
+  if (isLocalVideo(url) || isProjectAsset(url)) return window.AgentSpaces?.localFileUrl?.(url);
   if (!url.startsWith('sample:')) return url;
   if (!scenes.has(url)) scenes.set(url, scene(Number(url.slice(-1))));
   return scenes.get(url);

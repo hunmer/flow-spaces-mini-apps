@@ -673,7 +673,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       if (file) changeReference(file);
       e.target.value = '';
     }}/>
-    {tracks.music && project.music && <audio ref={audio} muted={mainMuted} src={project.music.url} preload="auto" />}
+    {tracks.music && project.music && <audio ref={audio} muted={mainMuted} src={source(project.music.url)} preload="auto" />}
     <header>
       <ProjectTabs {...{ project, tabs, navigate, open }} disabled={switching || uploading || !!preparing.length} />
       <AccountButton {...{ user, open }}/>

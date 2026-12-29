@@ -63,7 +63,7 @@ function setCredits({ id, credits }, ctx) {
 
 function resultUrl(response) {
   const run = response?.data ?? response?.result ?? response;
-  const steps = run?.steps || [];
+  const steps = (run?.steps || []).filter(s => s.status !== 'skipped');
   const last = steps.find(s => s.nodeId === 'node_1782272191524_rvv1lk' && s.status !== 'skipped');
   const result = last?.output?.result ?? steps.find(s => s.nodeId === 'node_1794936170449_a961b1')?.output?.urls;
   let video = result?.video ?? result;
@@ -72,7 +72,8 @@ function resultUrl(response) {
   }
   const url = Array.isArray(video) ? video[0] : video;
   if (typeof url === 'string' && /^(https?:\/\/|\/static\/uploads\/|data:video\/)/i.test(url)) return url;
-  const error = response?.error || run?.error || steps.find(s => s.error)?.error || steps.find(s => s.output?.error)?.output.error;
+  const failure = steps.find(s => s.error || s.output?.error || s.output?.success === false);
+  const error = response?.error || run?.error || failure?.error || failure?.output?.error || failure?.output?.message;
   throw Error(error?.message || error || (run?.timedOut ? '工作流等待超时' : '工作流未返回视频，请检查 LibTV 配置或执行记录'));
 }
 
@@ -124,6 +125,57 @@ function imageResults(run, job) {
   }));
 }
 
+// 工作流结束后宿主已移除运行标记，下载期间仍占用队列并发名额。
+const saving = new Set();
+
+async function saveAsset(projectDir, boardId, asset) {
+  if (!/^[\w-]{1,80}$/.test(boardId) || !/^[\w-]{1,160}$/.test(asset.id)) throw Error('无效的项目或素材 ID');
+  const { join } = await import('node:path');
+  const { mkdir, rename, rm, stat } = await import('node:fs/promises');
+  const { createWriteStream } = await import('node:fs');
+  const { pipeline } = await import('node:stream/promises');
+  const folder = join(projectDir, 'data', 'storyboards', boardId, 'assets');
+  await mkdir(folder, { recursive: true });
+  if (asset.url.startsWith(join(folder, asset.id + '.'))) return;
+  let url = asset.url;
+  if (url.startsWith('/static/uploads/')) {
+    url = (process.env.HTTPS ? 'https' : 'http') + '://localhost:' + (process.env.PORT || 3100) + url;
+  }
+  const extensions = {
+    image: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif'],
+    video: ['mp4', 'webm', 'mov', 'm4v'],
+    audio: ['mp3', 'wav', 'ogg', 'aac', 'flac', 'm4a', 'opus'],
+  }[asset.type];
+  const aliases = { 'image/jpeg': 'jpg', 'video/quicktime': 'mov', 'audio/mpeg': 'mp3',
+    'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/x-wav': 'wav', 'audio/wave': 'wav' };
+  const temp = join(folder, crypto.randomUUID() + '.part');
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const signal = AbortSignal.timeout(300_000);
+      const response = await fetch(url, { signal });
+      const mime = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (!response.ok || !response.body || (mime && mime !== 'application/octet-stream' && !mime.startsWith(asset.type + '/'))) {
+        await response.body?.cancel();
+        throw Error('HTTP ' + response.status + ' ' + mime);
+      }
+      const suffix = response.url.split(/[?#]/)[0].split('.').pop().toLowerCase();
+      const format = aliases[mime] || mime.split('/')[1];
+      const ext = [format, suffix].find(value => extensions.includes(value)) || extensions[0];
+      const path = join(folder, asset.id + '.' + ext);
+      await pipeline(response.body, createWriteStream(temp, { flags: 'wx' }), { signal });
+      if (!(await stat(temp)).size) throw Error('文件为空');
+      await rename(temp, path);
+      asset.url = path;
+      return;
+    } catch (error) {
+      await rm(temp, { force: true });
+      const transient = ['TypeError', 'TimeoutError'].includes(error.name) || /^HTTP (429|5\d\d)/.test(error.message);
+      if (!transient || attempt >= 2 || !/^https?:/i.test(url)) throw error;
+      await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
+    }
+  }
+}
+
 function read(ctx) {
   const state = ctx.readConfig(file) || { revision: 0, jobs: [] };
   // 老队列可能没有并发配置，显式的 null 表示用户选择了串行执行。
@@ -169,8 +221,8 @@ function advance(ctx, state, recover = true) {
   const start = [];
   let changed = false;
   for (const job of state.jobs) {
-    if (live && executing(job) && !live.has(job.id)) {
-      fail(state, job, '服务已重启，请核对工作流记录后再重试');
+    if (live && executing(job) && !live.has(job.id) && !saving.has(job.id)) {
+      fail(state, job, job.pendingSave ? '保存中断，重试仅下载已生成的素材' : '服务已重启，请核对工作流记录后再重试');
       changed = true;
     } else if (job.status === 'running' || job.status === 'pausing') {
       active[kind(job)]++;
@@ -251,9 +303,10 @@ async function run(ctx, job) {
     current.progress = value;
     write(ctx, state);
   };
-  let outcome, result;
+  let outcome, result, partial;
   try {
-    if (job.kind === 'audio') {
+    if (job.pendingSave) outcome = job.pendingSave;
+    else if (job.kind === 'audio') {
       // text_to_voice 只有一个 prompt。保留队列原文，重试时不会重复拼接。
       const { voicePrompt, ...input } = job.input;
       if (input.plugin === 'libtv') {
@@ -280,20 +333,41 @@ async function run(ctx, job) {
           ...(job.videoPrompt?.mode === 'frames2video' && { mode: 'frames2video' }) } }) };
       outcome = { status: 'completed', video };
     }
+    if (ctx.projectDir) {
+      const state = read(ctx);
+      const current = state.jobs.find(j => j.id === job.id);
+      if (!current || !['running', 'pausing'].includes(current.status)) return;
+      // 保存付费结果，重试下载或服务重启时不再调用生成工作流。
+      partial = outcome;
+      current.pendingSave = outcome;
+      current.status = 'running';
+      current.usage ??= usageFor(job, result, Date.now());
+      saving.add(job.id);
+      write(ctx, state);
+      for (const asset of outcome.images || [outcome.audio || outcome.video]) {
+        await saveAsset(ctx.projectDir, job.boardId, asset);
+      }
+    }
   } catch (error) {
-    outcome = { status: 'failed', error: error.message || String(error) };
+    const detail = error.cause?.message || error.message || String(error);
+    outcome = { status: 'failed', error: saving.has(job.id) ? '素材已生成，保存失败，重试仅下载：' + detail : detail };
+  } finally {
+    saving.delete(job.id);
   }
   // 等待期间可能又入队了其他片段，不能写回早先的整个快照。
   const state = read(ctx);
   const current = state.jobs.find(j => j.id === job.id);
   if (!current || !['running', 'pausing'].includes(current.status)) return;
-  if (outcome.status === 'failed') fail(state, current, outcome.error);
-  else {
+  if (outcome.status === 'failed') {
+    if (partial) current.pendingSave = partial;
+    fail(state, current, outcome.error);
+  } else {
     delete current.progress;
     const generatedAt = Math.max(Date.now(), (state.lastGeneratedAt || 0) + 1);
     state.lastGeneratedAt = generatedAt;
     for (const asset of outcome.images || [outcome.audio || outcome.video]) asset.generatedAt = generatedAt;
-    current.usage = usageFor(job, result, generatedAt);
+    current.usage ??= usageFor(job, result, generatedAt);
+    delete current.pendingSave;
     delete current.input;
     delete current.videoPrompt;
     Object.assign(current, outcome);
@@ -354,16 +428,18 @@ function controlQueue({ boardId, ids, action, replacement }, ctx) {
       }
       delete job.error;
       delete job.progress;
-      job.owner = accountId(ctx);
+      const owner = accountId(ctx);
+      if (!job.pendingSave) job.owner = owner;
       job.status = 'queued';
       if (child) {
-        child.owner = job.owner;
+        child.owner = owner;
         child.status = 'queued';
       }
     }
   } else {
     const targets = jobs.filter(j => pending(j) && chains.has(j.dependsOn || j.id));
     for (const job of targets) {
+      if (job.pendingSave && job.status === 'running') continue;
       if (action === 'pause' && job.status === 'running') {
         if (!ctx.controlWorkflow?.(job.id, 'pause')) throw Error('请更新并重启服务端以暂停执行中的任务');
         job.status = 'pausing';
@@ -378,6 +454,7 @@ function controlQueue({ boardId, ids, action, replacement }, ctx) {
         if (executing(job)) ctx.controlWorkflow?.(job.id, 'cancel');
         job.status = 'cancelled';
         delete job.suspended;
+        delete job.pendingSave;
         delete job.input;
       }
     }
@@ -459,7 +536,7 @@ function enqueue(job, ctx) {
     throw Error('该片段已在生成队列中');
   }
   if (video && job.clip) state.jobs = state.jobs.filter(j => !(j.kind !== 'image' && j.status === 'failed' && j.clip === job.clip && j.boardId === job.boardId));
-  state.jobs.push({ ...job, owner, usage: undefined, status: 'queued' });
+  state.jobs.push({ ...job, owner, usage: undefined, pendingSave: undefined, status: 'queued' });
   write(ctx, state);
   advance(ctx, state);
   return state;

@@ -1,4 +1,4 @@
-import { end, round, generation, isLocalVideo, uid } from './model.js';
+import { end, round, generation, isLocalVideo, isProjectAsset, uid } from './model.js';
 import { enqueueExport } from './ffmpeg.js';
 import { imageInput } from './images.js';
 import { source } from './sample.js';
@@ -107,7 +107,7 @@ export async function openMedia(asset) {
   } catch (err) {
     const proxy = /^https?:/.test(url) && window.AgentSpaces?.proxyImageUrl?.(url);
     if (proxy && proxy !== url) return load(proxy, asset.type);
-    if (isLocalVideo(asset.url)) throw Error('无法读取本地视频，请检查文件路径 · ' + asset.url);
+    if (isLocalVideo(asset.url) || isProjectAsset(asset.url)) throw Error('无法读取本地素材，请检查文件路径 · ' + asset.url);
     throw Error(asset.name + ' · ' + err.message);
   }
 }
@@ -153,6 +153,7 @@ export async function importLocalAssets(paths) {
 
 // 本地视频被显式选作参考时，先通过宿主上传，避免将本地读取地址发给模型。
 async function workflowSource(asset) {
+  if (isProjectAsset(asset.url)) return asset.url;
   const url = source(asset.url);
   if (uploadPaths.has(url)) return uploadPaths.get(url);
   if (!url) throw Error('请在支持本地文件的宿主中打开项目');
