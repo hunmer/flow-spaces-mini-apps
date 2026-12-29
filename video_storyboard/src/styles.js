@@ -312,6 +312,16 @@ export default `
 .vs-app .image-form .replace-original {display:flex;align-items:center;gap:6px;margin:8px 0;overflow-wrap:anywhere;cursor:pointer}
 .vs-app .replace-original input {margin:0;accent-color:var(--accent)}
 .vs-app .image-form textarea {font:inherit;line-height:1.6}
+.vs-app .voice-settings {font-size:12px;color:var(--muted)}
+.vs-app .voice-settings summary {cursor:pointer}
+.vs-app .voice-settings [role=group] {display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
+.vs-app .voice-settings button {background:var(--soft)}
+.vs-app .voice-settings button[aria-pressed=true] {color:var(--accent);background:#c0f47719}
+.vs-app .voice-settings label {margin-top:10px}
+.vs-app .clip-speech {display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+.vs-app .clip-speech button {justify-content:flex-start;background:var(--soft);font-size:12px}
+.vs-app .clip-speech button:hover {color:var(--accent)}
+.vs-app .clip-speech span {overflow:hidden;text-overflow:ellipsis}
 .vs-app .image-options {margin:8px 0;display:flex;flex-wrap:wrap;gap:8px;max-height:132px;overflow:auto}
 .vs-app .image-options button {width:72px;height:54px;padding:0;overflow:hidden;position:relative}
 .vs-app .image-options [aria-pressed=true] {outline:2px solid var(--accent);outline-offset:-2px}

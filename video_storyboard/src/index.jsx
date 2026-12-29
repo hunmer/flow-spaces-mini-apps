@@ -425,7 +425,9 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     });
   }
   function createImage(clip, imageId, preset) { open({ type: 'createImage', clip, imageId, preset }); }
-  function createAudio(speakerId) { open({ type: 'createAudio', speakerId }); }
+  function createAudio(initialPrompt = '', voice, bindVoice = false) {
+    open({ type: 'createAudio', initialPrompt, voice, bindVoice });
+  }
   function submitAudio(form) {
     const input = audioInput(form);
     const voice = voicePreset(project, form.speakerId);
@@ -601,7 +603,8 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     {modal?.type === 'project-edit' && <ProjectEditor project={modal.project} save={editInfo} close={() => setModal(null)} />}
     {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
-    {modal?.type === 'createAudio' && <AudioDialog project={project} clip={selected} speakerId={modal.speakerId} submit={submitAudio} close={() => setModal(null)}/>}
+    {modal?.type === 'createAudio' && <AudioDialog initialPrompt={modal.initialPrompt} voice={modal.voice}
+      bindVoice={modal.bindVoice} submit={submitAudio} close={() => setModal(null)}/>}
     {modal?.type === 'createImage' && <ImageDialog imageId={modal.imageId} preset={modal.preset} defaultModel={defaultModels.image} project={project} clip={modal.clip} submit={submitImage} close={() => setModal(null)}/>}
     {modal === 'export' && <ExportDialog notify={queue.notifications?.export !== false} range={range} project={project} exports={exports} close={() => setModal(null)}
       queued={jobs => {

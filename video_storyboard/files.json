@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.26.0",
+  "version": "1.26.1",
   "tags": [
     "图像生成",
     "视频生成",
@@ -14,8 +14,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "df4d31def6a8f4fec0d00eadb0c28e7e",
-  "updatedAt": "2026-12-29T02:22:09.757Z",
+  "md5": "9d3d6ffb68bcdc68a9bb473f33b9faa2",
+  "updatedAt": "2026-12-29T02:26:53.138Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -23,7 +23,7 @@
     },
     {
       "path": "README.md",
-      "md5": "c252038050d10ec54b4a75586ae080b8"
+      "md5": "565a8548cdf345b8fb7754c71069d9a2"
     },
     {
       "path": "agents.json",
@@ -31,11 +31,11 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "30aff5d72c206e2b5216559ee1d7b66c"
+      "md5": "77f6384e07eb168ba4a7b45233464b12"
     },
     {
       "path": "manifest.json",
-      "md5": "fc725d6d5c223cf0e109c7fabe8811b1"
+      "md5": "c7c84114b7a0ae3eeab71d1771f95ce2"
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
@@ -51,7 +51,7 @@
     },
     {
       "path": "src/AudioDialog.jsx",
-      "md5": "7315e6187a988a5acd92cb5a87db6c09"
+      "md5": "5e14f0aaf9dc60c1c2f1e0922d520ab3"
     },
     {
       "path": "src/BatchDialog.jsx",
@@ -67,7 +67,7 @@
     },
     {
       "path": "src/Panels.jsx",
-      "md5": "b1abf6779af7612be51fda038dfb2db5"
+      "md5": "571a6f5b9eec16c011a983351341452f"
     },
     {
       "path": "src/ProjectHistory.jsx",
@@ -107,7 +107,7 @@
     },
     {
       "path": "src/audio.js",
-      "md5": "964c22aec130c2c86087aab459432834"
+      "md5": "0f15c4561c5f94f6417ca80f2bb3d740"
     },
     {
       "path": "src/batch.js",
@@ -127,7 +127,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "f61e5ac9e1e7f6f56d7f138dd9ac38a2"
+      "md5": "96028bd6cbd26a47c691895a4d4f3e7b"
     },
     {
       "path": "src/media.js",
@@ -159,7 +159,7 @@
     },
     {
       "path": "src/styles.js",
-      "md5": "4934f94dcee9a2673796ca81b70ad5d3"
+      "md5": "8bb1aaa4b677d3f07f5146880046897b"
     },
     {
       "path": "src/tools.js",

@@ -15,15 +15,12 @@ export function audioInput({ prompt, plugin = 'libtv', model, voiceId = '' }) {
   return { plugin, model, prompt: prompt.trim(), voiceId: voiceId.trim() };
 }
 
-export function audioPresets(project, clip) {
-  const voices = (project.assetPrompts || []).filter(p => p.type === 'voice');
-  const lines = (clip?.lines || []).map(line => {
-    const voice = voices.find(p => p.id === line.speakerId);
-    return { speakerId: voice.id, description: voice.description, prompt: line.text,
-      label: line.start + 's · ' + voice.name + ' · ' + line.type + ' · ' + line.text.slice(0, 24) };
-  });
-  if (clip?.subtitle) lines.push({ name: '片段字幕', label: '选中片段的字幕', prompt: clip.subtitle });
-  return [...lines, ...voices.map(p => ({ ...p, speakerId: p.id, label: '音色基准 · ' + p.name }))];
+export function clipAudioPrompts(project, clip) {
+  const lines = (clip?.lines || []).map(line => ({
+    prompt: line.text, voice: voicePreset(project, line.speakerId), label: line.start + 's · ' + line.type,
+  }));
+  if (clip?.subtitle?.trim()) lines.push({ label: '字幕', prompt: clip.subtitle });
+  return lines;
 }
 
 export function voicePreset(project, speakerId) {

@@ -5,7 +5,7 @@ import { protectedClipIds, queueRows, timelineJobs } from '../video_storyboard/s
 import { appendReferences, assignVoice, normalize, generation, mergeGenerated, end, insert, remove, removeAssets, reorderClips, reorderReferences, boundary } from '../video_storyboard/src/model.js';
 import { sample } from '../video_storyboard/src/sample.js';
 import { readFileSync } from 'node:fs';
-import { audioInput, audioPresets } from '../video_storyboard/src/audio.js';
+import { audioInput, clipAudioPrompts } from '../video_storyboard/src/audio.js';
 import { libraryByType, referenceSlots } from '../video_storyboard/src/model.js';
 import { imageTitle, presetFields } from '../video_storyboard/src/images.js';
 
@@ -317,7 +317,12 @@ test('skill 示例可导入、重开和再导入，保留人物、试音和片�
   assert.deepEqual(await store.open(project.boardId), project);
   assert.deepEqual(project.assetPrompts, raw.assetPrompts);
   assert.deepEqual(project.clips[1].lines, raw.clips[1].lines);
-  assert.deepEqual(audioPresets(project, project.clips[1]).map(p => p.prompt), ['看见了。', '这到底是怎么一回事？']);
+  const [line, subtitle] = clipAudioPrompts(project, { ...project.clips[1], subtitle: '灯塔亮了' });
+  assert.equal(line.prompt, '看见了。');
+  assert.equal(line.voice.id, 'S1');
+  assert.equal(line.voice.prompt, '这到底是怎么一回事？');
+  assert.deepEqual(subtitle, { label: '字幕', prompt: '灯塔亮了' });
+  assert.deepEqual(clipAudioPrompts(project, { subtitle: ' ' }), []);
   assert.deepEqual(project.clips.map(c => generation(c, []).input.duration), ['3', '5']);
   assert.equal(end(project.clips.at(-1)), 8);
   assert.throws(() => normalize({ ...raw, assetPrompts: [] }), /引用无效/);

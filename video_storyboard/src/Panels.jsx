@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { aspects, end, generation, generationDuration, imagePresetLabels, libraryByType, number, qualities, references, referenceSlots, reorderReferences, resize, timecode, videoDurations, videoModels } from './model.js';
 import { queueLabels } from './queueView.js';
 import { presetJob, presetKey } from './batch.js';
+import { clipAudioPrompts } from './audio.js';
 import { downloadAssets } from './media.js';
 import Prompt from './Prompt.jsx';
 import { ExportHistory } from './Exports.jsx';
@@ -123,6 +124,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
       <div className="asset-grid">{shown.map(a => {
         const used = usedBy.get(a.id) || [];
         const audio = a.type === 'audio';
+        const voice = audio && a.promptId && project.assetPrompts?.find(p => p.type === 'voice' && p.id === a.promptId);
         const key = 'asset-' + a.id;
         const active = picked ? picked.has(key) : selected?.sourceId === a.id;
         return <div key={key} ref={highlight?.id === a.id ? card : null} className={'asset' + (highlight?.id === a.id ? ' located' : '') + (active ? ' used' : '')}>
@@ -138,6 +140,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
           </button>
           {picked && <input type="checkbox" aria-label={'选择 ' + a.name} checked={active} onChange={() => toggle(key)}/>}
           <ActionMenu title={a.name + ' 素材菜单'} width={144}>
+            {voice && <Button icon="music" onClick={() => createAudio(voice.prompt, voice, true)}>重新生成音色</Button>}
             {!audio && canApply && !picked && <Button icon={a.type} onClick={() => useAsset(a)}>用作片段画面</Button>}
             {a.type === 'image' && <>
               <Button icon="import" onClick={() => replaceImage(a.id)}>替换图片</Button>
@@ -159,7 +162,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
         return <div className="preset-card" key={key}>
           <button className="ref-preset" title={p.prompt} disabled={!!job} aria-label={action + ' · ' + p.name}
             aria-pressed={picked ? picked.has(key) : undefined}
-            onClick={() => picked ? toggle(key) : audio ? createAudio(p.id) : createImage(p.clip || null, null, p.clip ? undefined : p)}>
+            onClick={() => picked ? toggle(key) : audio ? createAudio(p.prompt, p, true) : createImage(p.clip || null, null, p.clip ? undefined : p)}>
             <small>{job ? queueLabels[job.status] : <><Icon name={audio ? 'music' : 'spark'} size={13}/>{action}</>}</small>
             <b>{p.name}</b>
           </button>
@@ -231,6 +234,7 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
   const refs = form ? form.assetIds.map(id => mixed.find(a => a.id === id)) : [];
   const slots = selected ? referenceSlots(selected, project, refs, jobs) : [];
   const pendingCount = slots.filter(a => a?.pending).length;
+  const speech = clipAudioPrompts(project, selected);
   function placeholder({ pending: preset, job }) {
     const audio = preset.type === 'voice';
     const label = audio ? '音色' : imagePresetLabels[preset.type] || '图片';
@@ -238,7 +242,7 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
     return <button key={preset.id ? 'preset-' + preset.id : 'clip-prompt'} className="ref-preset"
       title={label + ' · ' + preset.name + '\n' + preset.prompt}
       aria-label={action + ' · ' + label + ' · ' + preset.name} disabled={!!job}
-      onClick={() => audio ? createAudio(preset.id) : createImage(selected, null, preset.id ? preset : undefined)}>
+      onClick={() => audio ? createAudio(preset.prompt, preset, true) : createImage(selected, null, preset.id ? preset : undefined)}>
       <small>{job ? queueLabels[job.status] : <><Icon name={audio ? 'music' : 'spark'} size={12}/>{label}</>}</small>
       <b>{preset.name}</b>
     </button>;
@@ -346,6 +350,14 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
           </div>
         </details>
         <label>字幕<textarea rows={3} placeholder="输入当前片段的字幕" value={selected.subtitle} onChange={e => change({ subtitle: e.target.value })}/></label>
+        {!!speech.length && <div className="clip-speech">
+          <div className="field-title">片段配音</div>
+          {speech.map(({ prompt, voice, label }, index) => <Button key={index} icon="music"
+            title={'生成音频 · ' + (voice ? voice.name + ' · ' : '') + label + ' · ' + prompt}
+            onClick={() => createAudio(prompt, voice)}>
+            <span>{voice && voice.name + ' · '}{label} · {prompt}</span>
+          </Button>)}
+        </div>}
         <label>片段画面<select value={selected.sourceId} onChange={e => change({ sourceId: e.target.value })}>
           <option value="">暂无画面</option>{visuals.map(a => <option value={a.id} key={a.id}>{a.name}</option>)}
         </select></label>
