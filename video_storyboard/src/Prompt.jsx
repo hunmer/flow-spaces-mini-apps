@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, Mention, Placeholder, StarterKit, useEditor } from '@flow-spaces/ui';
 import { aspects, attachPreset, editVideoForm, generationDuration, number, qualities, references, regenerationNote, videoDurations, videoModelGroups } from './model.js';
-import { editPrompt, mentionOptions, promptDocument } from './mentions.js';
+import { editPrompt, mentionAction, mentionOptions, promptDocument } from './mentions.js';
 import { Button, Choices, GroupedSelect, Icon, SelectDialog, Thumb } from './ui.jsx';
 
 const extensions = [
@@ -16,13 +16,15 @@ const extensions = [
     addProseMirrorPlugins() { return []; }, // 沿用素材选择器，允许紧接中文输入 @。
     renderHTML({ node }) {
       const { id, label, kind, pending } = node.attrs;
+      const title = (pending ? '生成' : '预览') + ' · ' + label;
       return ['span', { 'data-type': 'mention', 'data-id': id, 'data-label': label,
-        'data-kind': kind, 'data-pending': String(pending), title: label + (pending ? ' · 待生成' : '') }, '@' + label];
+        'data-kind': kind, 'data-pending': String(pending), title, role: 'button', tabindex: 0,
+        'aria-label': title }, '@' + label];
     },
   }).configure({ deleteTriggerWithBackspace: true }),
 ];
 
-export default function Prompt({ clip, assets, presets, change, onError, dialog = false, disabled = false }) {
+export default function Prompt({ clip, assets, presets, change, onError, onMention, dialog = false, disabled = false }) {
   const [menu, setMenu] = useState(null);
   const [index, setIndex] = useState(0);
   const active = useRef(null);
@@ -42,12 +44,24 @@ export default function Prompt({ clip, assets, presets, change, onError, dialog 
       { type: 'mention', attrs: item.attrs }).run();
     setMenu(null);
   }
+  function activate(event) {
+    const node = event.target.closest('[data-type="mention"]');
+    const item = node && options.get(node.dataset.id);
+    if (!item || disabled) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    setMenu(null);
+    onMention(mentionAction(item, clip));
+    return true;
+  }
   const editor = useEditor({
     extensions, content, autofocus: dialog ? 'end' : false, editable: !disabled, injectCSS: false,
     editorProps: {
       attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': '视频提示词', spellcheck: 'false' },
+      handleDOMEvents: { click: (_, event) => activate(event) },
       handleKeyDown(_, e) {
         if (e.isComposing) return false;
+        if ((e.key === 'Enter' || e.key === ' ') && activate(e)) return true;
         if (menu) {
           if (e.key === 'Escape') { setMenu(null); e.stopPropagation(); return true; }
           if (items.length && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
@@ -115,7 +129,7 @@ export function VideoSettings({ clip, change, hasAudio }) {
   </details>;
 }
 
-export function VideoDialog({ clip, index, assets, presets, initialPrompt, referenceTarget, submit, close }) {
+export function VideoDialog({ clip, index, assets, presets, initialPrompt, referenceTarget, submit, close, onMention, hidden }) {
   const [draft, setDraft] = useState(() => ({ ...clip, videoPrompt: { ...clip.videoPrompt, prompt: initialPrompt } }));
   const previous = useRef(assets);
   useEffect(() => {
@@ -139,10 +153,11 @@ export function VideoDialog({ clip, index, assets, presets, initialPrompt, refer
     try { await submit(draft, index, referenceTarget); close(); }
     catch (e) { setError(e.message); setPending(false); }
   }
+  if (hidden) return null;
   return <SelectDialog title={clip.regenerateId ? '重新生成视频' : 'AI 生成视频 · 片段 ' + number(index)} close={close} busy={pending}>
     <fieldset className="image-form" disabled={pending}>
       <div><div className="field-title">视频提示词</div><Prompt dialog disabled={pending} clip={draft} assets={assets}
-        presets={presets} onError={setError} change={patch => setDraft({ ...draft, ...patch })}/></div>
+        presets={presets} onMention={onMention} onError={setError} change={patch => setDraft({ ...draft, ...patch })}/></div>
       {!!refs.length && <small>参考素材 · {refs.map(a => a.name).join('、')}</small>}
       <VideoSettings clip={draft} change={change} hasAudio={refs.some(a => a.type === 'audio')}/>
     </fieldset>

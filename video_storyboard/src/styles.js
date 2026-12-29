@@ -238,6 +238,8 @@ export default `
 .vs-app .prompt p {margin:0}
 .vs-app .prompt .is-editor-empty:first-child:before {content:attr(data-placeholder);float:left;color:var(--muted);height:0;pointer-events:none}
 .vs-app .prompt [data-type=mention] {display:inline-block;max-width:100%;overflow:hidden;vertical-align:middle;white-space:nowrap;text-overflow:ellipsis;font-size:12px;line-height:1.5;margin:0 2px;padding:0 5px;border-radius:5px;color:var(--tint,#83c8ff);border:1px solid color-mix(in srgb,currentColor 40%,transparent);background:color-mix(in srgb,currentColor 10%,transparent)}
+.vs-app .prompt [data-type=mention] {cursor:pointer}
+.vs-app .prompt [data-type=mention]:hover {border-color:currentColor;background:color-mix(in srgb,currentColor 20%,transparent)}
 .vs-app .prompt [data-pending=true] {border-style:dashed}
 .vs-app .prompt [data-pending=true]:after {content:' · 待生成';font-size:10px}
 .vs-app .mention-add {color:var(--muted);font-size:12px;margin:2px 5px 4px}
@@ -298,6 +300,8 @@ export default `
 .vs-app.vs-select-dialog {height:auto;color:#f2f3f6}
 .vs-app.vs-select-dialog [data-slot=dialog-title] {color:inherit;font-size:14px;font-weight:600}
 .vs-app dialog::backdrop {background:#050608aa}
+.vs-app dialog.mention-preview {width:min(95vw,1100px)}
+.vs-app .mention-preview :is(img,video) {width:100%;max-height:75vh;object-fit:contain}
 .vs-app dialog .bar,.vs-select-dialog .bar {justify-content:space-between}
 .vs-app dialog textarea {font:12px/1.6 monospace}
 .vs-app dialog label,.vs-select-dialog label {display:flex;align-items:center;gap:9px}

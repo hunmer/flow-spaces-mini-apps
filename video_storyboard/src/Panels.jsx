@@ -292,7 +292,7 @@ function Duration({ value, change }) {
 
 const referenceType = 'application/x-storyboard-reference';
 
-export function Inspector({ dropReference, locateImage, upload, project, exports, previewMedia, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
+export function Inspector({ dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
   const { clips, assets } = project;
   const visuals = assets.filter(a => a.type !== 'audio');
   const drop = useFileDrop(upload, (id, slot) => {
@@ -387,7 +387,7 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
           <label>时长（秒）<Duration value={selected.duration} change={v => update({ clips: resize(clips, i, v) })} /></label>
           <Size label="分辨率" value={selected.resolution} onChange={resolution => change({ resolution })}/>
         </div>
-        <div><div className="field-title">视频提示词</div><Prompt clip={selected} presets={project.assetPrompts} assets={assets} change={change} onError={error}/></div>
+        <div><div className="field-title">视频提示词</div><Prompt clip={selected} presets={project.assetPrompts} assets={assets} change={change} onError={error} onMention={onMention}/></div>
         <div {...drop}><div className="field-title">参考素材 <small>{refs.length}{pendingCount > 0 && ' · 待生成 ' + pendingCount}</small></div>
           <div className="ref-list">{slots.map((a, slot) => a?.pending ? placeholder(a) : !a ?
             <button key={'empty-' + slot} {...referenceDrop(slot)} data-frame={slot} title={'上传' + frameNames[slot]}

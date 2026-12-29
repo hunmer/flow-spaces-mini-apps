@@ -2,10 +2,36 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { generation, mergeGenerated, normalize } from '../video_storyboard/src/model.js';
-import { editPrompt, mentionOptions, promptDocument, removeMention } from '../video_storyboard/src/mentions.js';
+import { editPrompt, mentionAction, mentionOptions, promptDocument, removeMention } from '../video_storyboard/src/mentions.js';
 
 const raw = JSON.parse(readFileSync(new URL('../video_storyboard/skills/video-to-storyboard/example.json', import.meta.url)));
 const mentions = doc => doc.content.flatMap(line => line.content.filter(n => n.type === 'mention').map(n => n.attrs));
+
+test('点击待生成提及按设定类型打开表单，保留图片提示词、音色描述和试音句', () => {
+  const { clips: [clip], assetPrompts } = normalize(raw);
+  const items = mentionOptions(clip, [], assetPrompts);
+  for (const preset of assetPrompts) {
+    const action = mentionAction(items.get('preset:' + preset.id), clip);
+    assert.deepEqual(action, preset.type === 'voice'
+      ? { type: 'createAudio', voice: preset, initialPrompt: preset.prompt }
+      : { type: 'createImage', clip, preset, initialPrompt: preset.prompt });
+  }
+});
+
+test('点击已有提及优先预览实际引用版本，手动引用按媒体 ID 区分图片、视频和音频', () => {
+  const { clips: [clip], assetPrompts } = normalize(raw);
+  const face = { id: 'face', promptId: 'C1', type: 'image', name: '阿岚' };
+  const current = { ...face, id: 'latest', currentVersion: true };
+  const voice = { id: 'voice', promptId: 'S1', type: 'audio', name: '阿岚' };
+  const movie = { id: 'movie', type: 'video', name: '阿岚' };
+  clip.videoPrompt.assetIds = [face.id, voice.id, movie.id];
+  const items = mentionOptions(clip, [current, face, voice, movie], assetPrompts);
+  assert.deepEqual(mentionAction(items.get('preset:C1'), clip), { type: 'preview', asset: face });
+  assert.equal(mentionAction(items.get('preset:S1'), clip), voice);
+  assert.equal(mentionAction(items.get('asset:voice'), clip), voice);
+  assert.deepEqual(mentionAction(items.get('asset:movie'), clip), { type: 'preview', asset: movie });
+  assert.deepEqual(mentionAction(items.get('asset:latest'), clip), { type: 'preview', asset: current });
+});
 
 test('未生成的四类 Mixed 都是独立提及，生成后同名人物和音色分别更新，重开保留原文', () => {
   const board = normalize(raw);

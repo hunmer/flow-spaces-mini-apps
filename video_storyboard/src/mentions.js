@@ -17,19 +17,25 @@ export function mentionOptions(clip, assets, presets = []) {
     if (a?.promptId && !linked.has(a.promptId)) linked.set(a.promptId, a);
   }
   const items = new Map();
-  function add(id, name, type, asset, visible) {
+  function add(id, name, type, asset, visible, preset) {
     const label = name + ' · ' + labels[type];
-    items.set(id, { attrs: { id, label, kind: type, pending: !asset }, name, asset, visible });
+    items.set(id, { attrs: { id, label, kind: type, pending: !asset }, name, asset, visible, preset });
   }
   for (const p of presets) {
     const asset = linked.get(p.id) || generated.get(p.id);
-    add('preset:' + p.id, p.name, p.type, asset, !asset && !frames);
+    add('preset:' + p.id, p.name, p.type, asset, !asset && !frames, p);
   }
   for (const a of assets) {
     const visible = !frames || (a.type === 'image' && (form.assetIds.length < 2 || form.assetIds.includes(a.id)));
     add('asset:' + a.id, a.name, a.type, a, visible);
   }
   return items;
+}
+
+export function mentionAction({ asset, preset }, clip) {
+  if (asset) return asset.type === 'audio' ? asset : { type: 'preview', asset };
+  if (preset.type === 'voice') return { type: 'createAudio', voice: preset, initialPrompt: preset.prompt };
+  return { type: 'createImage', clip, preset, initialPrompt: preset.prompt };
 }
 
 function withLegacyMentions(clip, items) {

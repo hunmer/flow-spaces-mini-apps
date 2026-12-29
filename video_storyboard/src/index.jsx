@@ -267,6 +267,15 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       media.findIndex(a => a.id === asset.id));
   }
   function open(value) { pause(); setModal(value); }
+  // 保持视频弹窗的草稿状态，子弹窗单独管理焦点和关闭操作。
+  const videoDialog = modal?.type === 'createVideo' ? modal : modal?.parentVideo;
+  const detail = modal?.mention || modal;
+  function openMention(action) {
+    if (videoDialog) return open({ parentVideo: videoDialog, mention: action });
+    if (action.type === 'preview') return previewMedia([action.asset], action.asset);
+    open(action);
+  }
+  function closeDetail() { setModal(modal?.parentVideo || null); }
   async function importProject(raw) {
     await persist(latest.current);
     const created = await store.create(raw, defaultModels.video);
@@ -632,7 +641,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       <Timeline {...{ togglePlay, mark, range }} clearRange={() => setMarks({})}
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
-      <Inspector locateImage={id => locateRef.current(id)} dropReference={dropReference}
+      <Inspector locateImage={id => locateRef.current(id)} dropReference={dropReference} onMention={openMention}
         upload={(files, slot) => files ? uploadFiles(files, selected.id, false, '', slot) : addFiles(false, selected.id, '', slot)}
         {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, createVideo, select, createImage, createAudio, regenerateAsset, jobs }} busy={videoBusy} />
     </Workspace>
@@ -654,12 +663,16 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     {modal?.type === 'project-edit' && <ProjectEditor project={modal.project} save={editInfo} close={() => setModal(null)} />}
     {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
-    {modal?.type === 'createAudio' && <AudioDialog initialPrompt={modal.initialPrompt} initialVoicePrompt={modal.initialVoicePrompt} voice={modal.voice}
-      referenceTarget={modal.referenceTarget} submit={submitAudio} close={() => setModal(null)}/>}
-    {modal?.type === 'createImage' && <ImageDialog imageId={modal.imageId} preset={modal.preset} initialPrompt={modal.initialPrompt}
-      defaultModel={defaultModels.image} project={project} clip={modal.clip} referenceTarget={modal.referenceTarget} submit={submitImage} close={() => setModal(null)}/>}
-    {modal?.type === 'createVideo' && <VideoDialog clip={modal.clip} index={modal.index} assets={assets} presets={project.assetPrompts}
-      initialPrompt={modal.initialPrompt} referenceTarget={modal.referenceTarget} submit={submitVideo} close={() => setModal(null)}/>}
+    {detail?.type === 'createAudio' && <AudioDialog initialPrompt={detail.initialPrompt} initialVoicePrompt={detail.initialVoicePrompt} voice={detail.voice}
+      referenceTarget={detail.referenceTarget} submit={submitAudio} close={closeDetail}/>}
+    {detail?.type === 'createImage' && <ImageDialog imageId={detail.imageId} preset={detail.preset} initialPrompt={detail.initialPrompt}
+      defaultModel={defaultModels.image} project={project} clip={detail.clip} referenceTarget={detail.referenceTarget} submit={submitImage} close={closeDetail}/>}
+    {videoDialog && <VideoDialog clip={videoDialog.clip} index={videoDialog.index} assets={assets} presets={project.assetPrompts}
+      hidden={!!modal.parentVideo} onMention={openMention} initialPrompt={videoDialog.initialPrompt}
+      referenceTarget={videoDialog.referenceTarget} submit={submitVideo} close={() => setModal(null)}/>}
+    {detail?.type === 'preview' && <Modal title={detail.asset.name} close={closeDetail} className="mention-preview">
+      {detail.asset.type === 'video' ? <video src={source(detail.asset.url)} controls/> : <img src={source(detail.asset.url)} alt={detail.asset.name}/>}
+    </Modal>}
     {modal === 'export' && <ExportDialog notify={queue.notifications?.export !== false} range={range} project={project} exports={exports} close={() => setModal(null)}
       queued={jobs => {
         exports.receive(jobs);
@@ -677,9 +690,9 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         }}>确认删除</Button>
       </div>
     </Modal>}
-    {modal?.type === 'audio' && <AudioPreview asset={modal} project={project} close={() => setModal(null)} apply={id => {
-      update(id ? assignVoice(project, modal.id, id) : { music: modal });
-      setModal(null);
+    {detail?.type === 'audio' && <AudioPreview asset={detail} project={project} close={closeDetail} apply={id => {
+      update(id ? assignVoice(project, detail.id, id) : { music: detail });
+      closeDetail();
     }}/>}
   </div>;
 }
