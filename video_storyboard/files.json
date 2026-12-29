@@ -14,8 +14,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "a0dd282b016176e30a48a33bb338094c",
-  "updatedAt": "2026-12-29T06:51:05.000Z",
+  "md5": "1fc645d12d9af65411636ca164bdb5c4",
+  "updatedAt": "2026-12-29T06:51:49.718Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -39,15 +39,15 @@
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
-      "md5": "aa378e65155c325bd6810cffe921db4d"
+      "md5": "df24e039ec97ec32c0583ff3c2f3761d"
     },
     {
       "path": "skills/video-to-storyboard/check.mjs",
-      "md5": "5141db733cb1b812ac453e7267195cea"
+      "md5": "c3f9507e83c5e1428e02489761cda99b"
     },
     {
       "path": "skills/video-to-storyboard/example.json",
-      "md5": "bac4bdd991dfd02b09bedd38f8b0c62a"
+      "md5": "fc215e9f6a61354129ff428e238180fc"
     },
     {
       "path": "src/AudioDialog.jsx",

@@ -791,7 +791,7 @@ test('语音服务回包兼容多种地址，拒绝空文本、错误分支和�
   }
 });
 
-test('skill 初稿按不同片段分别检查人物和音色，单段对白无需设定', t => {
+test('skill 初稿的四类设定均须跨片段引用，单段对白无需设定', t => {
   const skill = new URL('../video_storyboard/skills/video-to-storyboard/', import.meta.url);
   const raw = JSON.parse(readFileSync(new URL('example.json', skill)));
   const dir = mkdtempSync(join(tmpdir(), 'storyboard-'));
@@ -805,7 +805,7 @@ test('skill 初稿按不同片段分别检查人物和音色，单段对白无�
   assert.equal(example.status, 0, example.stderr);
   const single = check({ ...raw, assetPrompts: [], clips: [{ ...raw.clips[0], promptIds: [] }] });
   assert.equal(single.status, 0, single.stderr);
-  for (const id of ['C1', 'S1']) {
+  for (const id of ['C1', 'S1', 'L1', 'D1']) {
     const draft = structuredClone(raw);
     draft.clips[0].promptIds.push(id);
     draft.clips[1].promptIds = draft.clips[1].promptIds.filter(key => key !== id);

@@ -45,8 +45,6 @@ for (const preset of project.assetPrompts || []) {
   const count = project.clips.filter(c => c.promptIds?.includes(preset.id)).length;
   const label = preset.name + ' (' + preset.id + ')';
   assert(count, '设定未被片段引用 · ' + label);
-  if (preset.type === 'character' || preset.type === 'voice') {
-    assert(count >= 2, '人物图和音色各需至少 2 个不同片段引用，单段请改用文字描述 · ' + label);
-  }
+  assert(count >= 2, '设定需至少 2 个不同片段引用，单段请改用文字描述 · ' + label);
 }
 console.log('校验通过', project.clips.length, '段，共', cursor, '秒');
