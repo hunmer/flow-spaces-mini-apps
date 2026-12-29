@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { normalize, generation, end, round } from '../../src/model.js';
+import { normalize, generation, end, round, markFirstMentions } from '../../src/model.js';
 
 // 仅检查 skill 初稿，不限制编辑器已有项目的剪辑时长和媒体类型。
 const raw = JSON.parse(readFileSync(process.argv[2], 'utf8').replace(/^\uFEFF/, ''));
 const project = normalize(raw);
 assert(project.clips.length && raw.title?.trim(), '缺少标题或片段');
 assert.equal(project.assets.length, 0, '初稿请使用 assetPrompts，不要添加占位素材');
+const names = new Map();
+for (const preset of project.assetPrompts || []) {
+  const count = project.clips.filter(c => c.promptIds?.includes(preset.id)).length;
+  const label = preset.name + ' (' + preset.id + ')';
+  assert(count, '设定未被片段引用 · ' + label);
+  assert(count >= 2, '设定需至少 2 个不同片段引用，单段请改用文字描述 · ' + label);
+  names.set(preset.id, preset.name);
+}
 let cursor = 0;
 let sourceOffset, shot = 0;
 for (const [i, clip] of project.clips.entries()) {
@@ -15,6 +23,14 @@ for (const [i, clip] of project.clips.entries()) {
   assert.equal(raw.clips[i].start, cursor, label + ' 的开始时间不连续');
   assert(clip.duration >= 2 && clip.duration <= 30 && raw.clips[i].duration === clip.duration, label + ' 时长应为 2–30 秒');
   const { input } = generation(clip, project.assets);
+  const tags = new Map();
+  for (const [index, id] of (clip.promptIds || []).entries()) {
+    const name = names.get(id);
+    tags.set(name, (tags.get(name) || '') + '{{ Mixed' + (index + 1) + ' }}');
+  }
+  const { prompt: expected, missing } = markFirstMentions(input.prompt, tags);
+  assert(!missing.size, label + ' 缺少素材名称 · ' + [...missing].join('、'));
+  assert.equal(clip.videoPrompt.prompt, expected, label + ' 请在首次提及素材后按 promptIds 顺序标注 Mixed');
   assert.equal(clip.videoPrompt.duration, String(Math.ceil(clip.duration)), label + ' 生成秒数错误');
   assert(clip.imagePrompt?.trim() && input.prompt.trim(), label + ' 缺少图片或视频提示词');
   const shots = input.prompt.split(/(?=^镜头\s*\d+)/m);
@@ -40,11 +56,5 @@ for (const [i, clip] of project.clips.entries()) {
   const hasDialogue = /\{[^{}]+\}/.test(input.prompt);
   assert(!voices.length || hasDialogue, label + ' 引用了音色却没有台词');
   cursor = end(clip);
-}
-for (const preset of project.assetPrompts || []) {
-  const count = project.clips.filter(c => c.promptIds?.includes(preset.id)).length;
-  const label = preset.name + ' (' + preset.id + ')';
-  assert(count, '设定未被片段引用 · ' + label);
-  assert(count >= 2, '设定需至少 2 个不同片段引用，单段请改用文字描述 · ' + label);
 }
 console.log('校验通过', project.clips.length, '段，共', cursor, '秒');

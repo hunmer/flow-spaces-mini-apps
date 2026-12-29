@@ -413,6 +413,53 @@ export function editVideoForm(form, patch, assets) {
   return next;
 }
 
+// 同名人物图和音色并列。长名称优先，跳过台词原文和手动引用。
+export function markFirstMentions(text, tags) {
+  const missing = new Set(tags.keys());
+  if (!tags.size) return { prompt: text, missing };
+  const names = [...tags.keys()].sort((a, b) => b.length - a.length)
+    .map(name => name.replace(/[.*+?^$()|[\]{}\\]/g, '\\$&'));
+  const pattern = new RegExp('@\\[[^\\]]+\\]|\\{[^{}]*\\}|(' + names.join('|') + ')', 'g');
+  const prompt = text.replace(pattern, (match, name) =>
+    name && missing.delete(name) ? name + tags.get(name) : match);
+  return { prompt, missing };
+}
+
+function mixedPrompt(clip, form, refs, mode) {
+  const tags = new Map(), fallback = [];
+  const used = new Set([...form.prompt.matchAll(/@\[([^\]]+)\]/g)].map(m => m[1]));
+  function tag(index) {
+    const asset = refs[index];
+    return '{{Mixed ' + (index + 1) + '}}' + (asset.type === 'audio' && asset.promptId
+      ? '（音色参考，仅模仿声线，不复述样句）' : '');
+  }
+  // 初稿编号只表示 promptIds 的位置。缺失、移除或重排素材后按实际附件重新编号。
+  const text = form.prompt.replace(/\{\{\s*Mixed(\d+)\s*\}\}/g, (_, n) => {
+    const id = clip.promptIds?.[Number(n) - 1];
+    const index = id && mode === 'mixed2video' ? refs.findIndex(a => a.promptId === id) : -1;
+    if (index < 0 || used.has(refs[index].id)) return '';
+    used.add(refs[index].id);
+    return tag(index);
+  });
+  // 兼容没有初稿标记的旧分镜及重新生成的视频。
+  if (mode === 'mixed2video') refs.forEach((a, i) => {
+    const name = a.speakerName || a.promptName || a.name;
+    if (!name || used.has(a.id)) return;
+    tags.set(name, (tags.get(name) || '') + tag(i));
+    if (a.promptId) fallback.push({ name, index: i });
+  });
+  const { prompt, missing } = markFirstMentions(text, tags);
+  const declarations = fallback.filter(a => missing.has(a.name)).map(({ name, index }) => {
+    const suffix = refs[index].type === 'audio' ? '的音色参考，仅模仿声线，不复述样句' : '';
+    return '{{Mixed ' + (index + 1) + '}} 是' + name + suffix + '。\n';
+  });
+  return declarations.join('') + prompt.replace(/@\[([^\]]+)\]/g, (_, id) => {
+    const index = refs.findIndex(a => a.id === id);
+    if (index < 0) throw Error('提示词中有无效引用');
+    return tag(index);
+  });
+}
+
 export function generation(clip, assets) {
   const refs = references(clip, assets);
   const form = clip.videoPrompt ?? videoForm(clip.prompt);
@@ -432,20 +479,7 @@ export function generation(clip, assets) {
       }
     }
   }
-  // 提交时动态生成声明，删除引用或拖动排序后编号始终与附件匹配。
-  const declarations = refs.map((a, i) => {
-    const tag = '{{Mixed ' + (i + 1) + '}}';
-    if (a.type === 'audio' && a.promptId) return tag + ' 是' + (a.speakerName || a.name) + '的音色参考，仅模仿声线，不复述样句。\n';
-    if (mode === 'mixed2video' && a.promptId && a.type === 'image' && !form.prompt.includes('@[' + a.id + ']')) {
-      return tag + ' 是' + (a.promptName || a.name) + '。\n';
-    }
-    return '';
-  }).join('');
-  const prompt = declarations + form.prompt.replace(/@\[([^\]]+)\]/g, (_, id) => {
-    const index = refs.findIndex(a => a.id === id);
-    if (index < 0) throw Error('提示词中有无效引用');
-    return '{{Mixed ' + (index + 1) + '}}';
-  });
+  const prompt = mixedPrompt(clip, form, refs, mode);
   const [w, h] = clip.resolution.split('x').map(Number);
   const aspect = form.aspect || aspects.find(s => {
     const [x, y] = s.split(':');
