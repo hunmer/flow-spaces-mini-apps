@@ -143,7 +143,7 @@ export default `
 }
 .vs-app .reference-window:active {cursor:grabbing}
 .vs-app .reference-title {display:flex;align-items:center;gap:5px;height:var(--header);padding:0 10px 0 12px;background:#222429;flex:none}
-.vs-app .reference-title>svg,.vs-app .reference-open[aria-pressed=true] {color:var(--accent)}
+.vs-app .reference-title>svg,.vs-app .reference-open[data-enabled=true] {color:var(--accent)}
 .vs-app .reference-title strong {font-size:12px}
 .vs-app .reference-title small {flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .vs-app .volume-trigger:has(+ :popover-open) {color:var(--accent);background:#ffffff10}
@@ -195,6 +195,13 @@ export default `
 .vs-app .project-status[data-state=saved] {color:var(--accent);background:#c0f4771a}
 .vs-app .project-status[data-state=failed] {color:#ffaba0;background:#ff86751f}
 .vs-app .timeline .bar {height:49px;flex:none;border-bottom:1px solid var(--line);padding:0 16px;gap:6px}
+.vs-app .reference-switch {appearance:none;flex:none;width:30px;height:18px;padding:3px;border:0;border-radius:12px;background:#60636c;cursor:pointer}
+.vs-app .reference-switch::before {content:"";display:block;width:12px;height:12px;border-radius:50%;background:white;transition:transform .15s}
+.vs-app .reference-switch:checked {background:var(--accent)}
+.vs-app .reference-switch:checked::before {transform:translateX(12px);background:#203012}
+.vs-app .reference-switch:focus-visible {outline-offset:2px}
+.vs-app .reference-clear {color:var(--muted)}
+.vs-app .reference-clear:hover {color:#ffaba0;background:#ff86751f}
 .vs-app .zoom {font-size:11px;width:38px}
 .vs-app .lanes {flex:1;min-height:0;display:flex;padding:6px 9px 0 0}
 .vs-app .viewport {touch-action:pan-x;overflow:auto hidden;flex:1;padding:0 7px 6px}
@@ -546,11 +553,11 @@ export default `
   .vs-app .expand small {display:none}
   .vs-app .tracknames {padding:0 6px 6px 10px}
   .vs-app .timeline .bar strong {display:none}
+  .vs-app .timeline .bar>button:not(.zoom) {padding-inline:3px}
+  .vs-app .timeline .bar :is(.batch-open,.secondary) svg,.vs-app .reference-open span {display:none}
 }
 @container workarea (max-width:520px) {
   .vs-app .expand {right:8px;gap:3px}
-  .vs-app .timeline .bar>button:not(.zoom) {padding-inline:3px}
-  .vs-app .timeline .bar :is(.batch-open,.reference-open,.secondary) svg {display:none}
 }
 @container workarea (max-width:440px) {
   .vs-app .expand button {padding-inline:4px}

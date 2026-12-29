@@ -173,7 +173,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const [referenceOffset, setReferenceOffset] = useState(0);
   const [mainMuted, setMainMuted] = useState(false);
   const referenceLayer = useRef(null);
-  const [referenceFile, setReferenceFile] = useState(null);
+  const [reference, setReference] = useState(null);
+  const referenceFile = reference?.enabled ? reference.file : null;
   const referenceInput = useRef(null);
   const defaultModels = { image: queue.defaultModels?.image || '',
     video: videoModels.includes(queue.defaultModels?.video) ? queue.defaultModels.video : videoModels[0] };
@@ -201,9 +202,9 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const { assets, clips, tracks } = project;
   const [referenceDuration, setReferenceDuration] = useState(0);
   const duration = end(clips.at(-1));
-  const total = duration || referenceDuration;
+  const total = duration || (referenceFile ? referenceDuration : 0);
   function changeReference(file) {
-    setReferenceFile(file);
+    setReference(file ? { file, enabled: true } : null);
     setReferenceDuration(0);
     setReferenceOffset(0);
   }
@@ -287,7 +288,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     const { target, key } = event;
     if (![' ', 'ArrowLeft', 'ArrowRight'].includes(key) || !total) return;
     if (target !== document.body && !root.current?.contains(target) && !target.closest('.prompt-dialog')) return;
-    if (target.isContentEditable || target.closest('.video-info,.version-info,input,textarea,select,[role=textbox],[role=combobox],.shot-menu')) return;
+    if (target.isContentEditable || target.closest('.video-info,.version-info,input,textarea,select,.reference-clear,[role=textbox],[role=combobox],.shot-menu')) return;
     if (key !== ' ' && target.closest('.handle,[role=separator]')) return;
     event.preventDefault();
     event.stopPropagation();
@@ -748,7 +749,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         {referenceFile && <ReferenceVideo file={referenceFile} time={time + referenceOffset} playing={playing} onDuration={setReferenceDuration} close={() => changeReference(null)}/>}
       </div>
       <Timeline {...{ mark, range, total }} clearRange={() => setMarks({})}
-        chooseReference={() => referenceInput.current.click()} hasReference={!!referenceFile}
+        chooseReference={() => referenceInput.current.click()} reference={reference}
+        toggleReference={() => setReference({ ...reference, enabled: !reference.enabled })} clearReference={() => changeReference(null)}
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
       <Inspector showVideoInfo={(asset, label) => open({ type: 'videoInfo', asset, label })}

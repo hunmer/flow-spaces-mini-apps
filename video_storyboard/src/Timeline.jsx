@@ -142,7 +142,7 @@ function VideoStrip({ boardId, asset, duration, load, children }) {
   return strip ? <canvas ref={canvas} className="shot-filmstrip" aria-hidden="true"/> : children;
 }
 
-export default function Timeline({ mark, range, total, clearRange, project, status, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, chooseReference, hasReference, select, time, seek, music, pause, dropReference, records, preparing, onDownload }) {
+export default function Timeline({ mark, range, total, clearRange, project, status, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, chooseReference, reference, toggleReference, clearReference, select, time, seek, music, pause, dropReference, records, preparing, onDownload }) {
   const { assets, clips, tracks } = project;
   const byId = useMemo(() => new Map(assets.map(a => [a.id, a])), [assets]);
   const loadStrip = useMemo(() => filmstripStore(window.AgentSpaces), []);
@@ -241,8 +241,14 @@ export default function Timeline({ mark, range, total, clearRange, project, stat
       <Button title="设置终点 (O)" icon="markOut" disabled={!clips.length || time <= 0} onClick={() => mark('o')} />
       <Button title="取消选区 (Esc)" icon="clearRange" disabled={!range} onClick={clearRange} />
       <Button icon="spark" className="batch-open" disabled={!clips.length} onClick={batch}>批量生成</Button>
-      <Button icon="video" className="reference-open" title="参考视频" aria-pressed={hasReference}
-        onClick={chooseReference}>参考视频</Button>
+      <Button icon="video" className="reference-open" title={reference ? '替换参考视频 · ' + reference.file.name : '参考视频'}
+        aria-label="参考视频" data-enabled={reference?.enabled} onClick={chooseReference}><span>参考视频</span></Button>
+      {reference && <>
+        <input className="reference-switch" type="checkbox" role="switch" aria-label="使用参考视频"
+          title={reference.enabled ? '停用参考视频，保留文件' : '启用参考视频'}
+          checked={reference.enabled} onChange={toggleReference}/>
+        <Button className="reference-clear" icon="close" title="清空参考视频" onClick={clearReference}/>
+      </>}
       <div className="spacer" />
       <Button title="缩小" icon="minus" disabled={zoom <= 1} onClick={() => changeZoom(zoom / 2)} />
       <button className="zoom" onClick={() => changeZoom(1)} title="适应时间线 · Ctrl + 滚轮或双指缩放">{zoomLabel}</button>
