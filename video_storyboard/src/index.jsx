@@ -161,6 +161,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const [saveStatus, setSaveStatus] = useState('');
   const [picked, setPicked] = useState(() => initial.clips.slice(0, 1).map(c => c.id));
   const [tab, setTab] = useState(initial.clips.length ? 1 : 0);
+  const [subtitleFocus, requestSubtitleFocus] = useReducer(n => n + 1, 0);
   const [time, setTime] = useState(initial.clips[0]?.start || 0);
   const [playing, setPlaying] = useState(false);
   const defaultModels = { image: queue.defaultModels?.image || '',
@@ -247,7 +248,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   }, [modal]);
   const pause = () => setPlaying(false);
   function seek(t) { pause(); setTime(t); }
-  function select(clip, event) {
+  function select(clip, event, field) {
     let ids = clip ? [clip.id] : [];
     if (clip && event?.shiftKey && selected) {
       const a = clips.indexOf(selected), b = clips.indexOf(clip);
@@ -255,6 +256,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       if (b < a) ids.reverse();
     } else if (clip && (event?.metaKey || event?.ctrlKey)) {
       ids = selection.includes(clip.id) ? selection.filter(id => id !== clip.id) : [...selection, clip.id];
+    } else if (field === 'subtitle') {
+      requestSubtitleFocus();
     }
     setPicked(ids);
     if (clip) { setTab(1); seek(clip.start); }
@@ -641,7 +644,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       <Timeline {...{ togglePlay, mark, range }} clearRange={() => setMarks({})}
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
-      <Inspector locateImage={id => locateRef.current(id)} dropReference={dropReference} onMention={openMention}
+      <Inspector subtitleFocus={subtitleFocus} locateImage={id => locateRef.current(id)} dropReference={dropReference} onMention={openMention}
         upload={(files, slot) => files ? uploadFiles(files, selected.id, false, '', slot) : addFiles(false, selected.id, '', slot)}
         {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, createVideo, select, createImage, createAudio, regenerateAsset, jobs }} busy={videoBusy} />
     </Workspace>

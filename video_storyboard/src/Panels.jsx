@@ -1,4 +1,4 @@
-import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { assetGeneration, editVideoForm, end, generationDuration, imagePresetLabels, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode, versionGroups, versionRoot } from './model.js';
 import { queueLabels } from './queueView.js';
 import { imageDescription, presetJob, presetKey } from './batch.js';
@@ -294,7 +294,14 @@ function Duration({ value, change }) {
 
 const referenceType = 'application/x-storyboard-reference';
 
-export function Inspector({ dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
+export function Inspector({ subtitleFocus, dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
+  const subtitleInput = useRef(null);
+  useLayoutEffect(() => {
+    const input = subtitleInput.current;
+    if (!subtitleFocus || !input) return;
+    input.focus({ preventScroll: true });
+    input.scrollIntoView({ block: 'center', inline: 'nearest' });
+  }, [subtitleFocus]);
   const { clips, assets } = project;
   const visuals = assets.filter(a => a.type !== 'audio');
   const drop = useFileDrop(upload, (id, slot) => {
@@ -425,7 +432,7 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
             ? 'Mixed ' + (i + 1) + ' ' + (a.speakerName || a.name) : null).filter(Boolean).join('、')}</small>}
         </div>
         <VideoSettings clip={selected} change={changeForm} hasAudio={mixed.some(a => a.type === 'audio')}/>
-        <label>字幕<textarea rows={3} placeholder="输入当前片段的字幕" value={selected.subtitle} onChange={e => change({ subtitle: e.target.value })}/></label>
+        <label>字幕<textarea ref={subtitleInput} rows={3} placeholder="输入当前片段的字幕" value={selected.subtitle} onChange={e => change({ subtitle: e.target.value })}/></label>
         <label>片段画面<select value={selected.sourceId} onChange={e => change({ sourceId: e.target.value })}>
           <option value="">暂无画面</option>{visuals.map(a => <option value={a.id} key={a.id}>{a.name}</option>)}
         </select></label>

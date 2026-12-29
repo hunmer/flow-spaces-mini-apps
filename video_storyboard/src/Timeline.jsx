@@ -276,7 +276,7 @@ export default function Timeline({ togglePlay, mark, range, clearRange, project,
             {Array.from({ length: Math.ceil(length / scale / interval) }, (_, i) =>
               <span key={i} style={{ left: i * interval * scale }}>{timecode(i * interval).slice(0, interval < 1 ? 7 : 5)}</span>)}
           </div>
-          <div className="track caption" data-muted={!tracks.subtitles}>{clips.map(c => <button key={c.id} style={position(c)} onClick={e => select(c, e)}>
+          <div className="track caption" data-muted={!tracks.subtitles}>{clips.map(c => <button key={c.id} style={position(c)} onClick={e => select(c, e, 'subtitle')}>
             {c.subtitle || '＋ 字幕'}</button>)}</div>
           <div className="track film" data-muted={!tracks.video}
             onDragEnter={dragClip} onDragOver={dragClip}
