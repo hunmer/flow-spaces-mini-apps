@@ -109,6 +109,8 @@ export default `
 .vs-preview-info small {flex:none;color:#b9bbc3;font-size:11px}
 .vs-app .asset.located {border-radius:8px;background:#c0f47726;box-shadow:0 0 0 3px var(--accent)}
 .vs-app .asset .actions {right:5px;background:#101114c9}
+.vs-app .asset .regeneration-status {width:100%;padding:4px;margin-bottom:5px;background:#c0f4771a;color:var(--accent);font-size:11px}
+.vs-app .asset .regeneration-status:hover {background:#c0f47730;text-decoration:underline}
 .vs-app .asset .shot-menu button {justify-content:flex-start;padding:8px 10px;gap:9px}
 .vs-app .asset .cover {position:relative;padding:0;width:100%;aspect-ratio:1.46;overflow:hidden;display:block;background:#101114;border-radius:8px;margin-bottom:7px}
 .vs-app .asset .cover>svg {position:absolute;inset:0;margin:auto}

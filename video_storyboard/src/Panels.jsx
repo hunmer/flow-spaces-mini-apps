@@ -2,7 +2,7 @@ import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef
 import { Masonry } from '@flow-spaces/ui';
 import { assetGeneration, clipVideoHistory, editVideoForm, end, generationDuration, imagePresetLabels, isLocalVideo, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode, versionGroups, versionRoot } from './model.js';
 import { videoHistoryLinks } from './libtv.js';
-import { queueLabels } from './queueView.js';
+import { queueLabels, regeneratingAssetIds } from './queueView.js';
 import { imageDescription, presetJob, presetKey } from './batch.js';
 import { downloadAssets } from './media.js';
 import Prompt, { VideoSettings } from './Prompt.jsx';
@@ -93,7 +93,7 @@ function LibraryMasonry({ cards, highlight, renderCard }) {
     }}/>;
 }
 
-export function Library({ locateRef, replaceImage, project, selected, canApply, jobs, upload, useAsset, applyVersion, previewMedia, onInfo, select, createImage, createAudio, createVideo, regenerateAsset, busy, generatePresets, onDownload, confirmDelete, error }) {
+export function Library({ locateRef, replaceImage, project, selected, canApply, jobs, openQueue, upload, useAsset, applyVersion, previewMedia, onInfo, select, createImage, createAudio, createVideo, regenerateAsset, busy, generatePresets, onDownload, confirmDelete, error }) {
   const [filter, setFilter] = useState('全部');
   const { clips } = project;
   const [type, setType] = useState('');
@@ -121,6 +121,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
   }
   const [progress, setProgress] = useState('');
   const editing = new Set(jobs.filter(j => j.editId && j.status !== 'paused').map(j => j.editId));
+  const regenerating = regeneratingAssetIds(jobs);
   const queuedIds = new Set(jobs.filter(j => j.kind === 'image').flatMap(j => j.refs));
   const { media: shown, pending: presets, usedBy, rows } = libraryByType(project, type, {
     status, usage, history, origin, groups, sort, direction,
@@ -244,9 +245,10 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
         const { initialPrompt } = assetGeneration(a, project.assetPrompts);
         const key = 'asset-' + a.id;
         const active = picked ? picked.has(key) : selected?.sourceId === a.id;
+        const inProgress = regenerating.has(a.id);
         return <AssetCard key={key} asset={a} cardRef={cardRef} onContextMenu={openContextMenu}
           className={'asset' + (cardRef ? ' located' : '') + (active ? ' used' : '')}
-          onInfo={onInfo} editing={editing.has(a.id)} queued={queuedIds.has(a.id)}
+          onInfo={onInfo} editing={editing.has(a.id)} queued={!inProgress && queuedIds.has(a.id)}
           button={{
             style: { aspectRatio: !audio && a.resolution ? a.resolution.replace('x', ' / ') : undefined },
             draggable: !picked,
@@ -263,6 +265,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
             <div className="refs">{project.music?.id === a.id ? '音乐轨' : used.length ? used.map(i => <button key={i} title={'定位片段 ' + number(i)}
               onClick={() => select(clips[i])}>#{number(i)}</button>) : '未引用'}</div>
           </>}>
+          {inProgress && <button type="button" className="regeneration-status" title="打开队列管理" onClick={openQueue}>正在重新生成</button>}
           {picked && <input type="checkbox" aria-label={'选择 ' + a.name} checked={active} onChange={() => toggle(key)}/>}
           <ActionMenu title={a.name + ' 素材菜单'} width={144}>
             {initialPrompt.trim() && <Button icon="spark" onClick={() => regenerateAsset(a)}>重新生成</Button>}

@@ -713,6 +713,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     </header>
     <Workspace initial={layout} error={error}>
       <Library replaceImage={id => addFiles(false, '', id)} busy={videoBusy} {...{ locateRef, project, selected, canApply, jobs, previewMedia, onInfo, select, createImage, createAudio, createVideo, regenerateAsset, onDownload, error }}
+        openQueue={() => open('queue')}
         generatePresets={(presets, done) => open({ type: 'preset-batch', presets, done })}
         confirmDelete={(ids, done) => open({ type: 'deleteAssets', ids, done })}
         applyVersion={asset => update(setCurrentVersion(project, asset, selected))}

@@ -1,7 +1,7 @@
 import service from '../video_storyboard/src/services/queue.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { projectJobs, protectedClipIds, queueRows, queueSummary, timelineJobs } from '../video_storyboard/src/queueView.js';
+import { projectJobs, protectedClipIds, queueRows, queueSummary, regeneratingAssetIds, timelineJobs } from '../video_storyboard/src/queueView.js';
 import { appendReferences, assignVoice, normalize, generation, mergeGenerated, end, insert, remove, removeAssets, reorderClips, reorderReferences, boundary } from '../video_storyboard/src/model.js';
 import { sample } from '../video_storyboard/src/sample.js';
 import { edgeScroller, followTime } from '../video_storyboard/src/timelineScroll.js';
@@ -1766,6 +1766,19 @@ test('置顶和拖拽只改变等待任务，整条生成链重开后仍按调�
   await finish('b-3-image', endStep(['https://example.org/3.png']));
   await finish('b-3-video', endStep(url));
   assert.deepEqual(calls.map(c => c.id), ['running','b-3-image','b-3-video','b-2-image']);
+});
+
+test('重新生成只标记排队或运行中的原素材，不标记同源版本、编辑目标或参考素材', () => {
+  const image = { kind: 'image', status: 'queued', refs: ['ref'],
+    referenceTarget: { assetId: 'image', refId: 'ref', versionRootId: 'root' } };
+  const jobs = [image, { ...image, status: 'running' },
+    { kind: 'audio', status: 'running', referenceTarget: { assetId: 'voice' } },
+    { kind: 'video', status: 'queued', regenerateId: 'video' },
+    { kind: 'image', status: 'running', editId: 'edit', refs: ['ref'] }];
+  assert.deepEqual(regeneratingAssetIds(jobs), new Set(['image', 'voice', 'video']));
+  for (const status of ['preparing', 'paused', 'pausing', 'failed', 'completed', 'cancelled', 'skipped']) {
+    assert.equal(regeneratingAssetIds([{ ...image, status }]).size, 0);
+  }
 });
 
 test('队列徽标只累计生成和排队行，连续出图与视频不重复计数', () => {

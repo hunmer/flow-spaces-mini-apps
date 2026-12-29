@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.69.0](manifest.json)。[封面区](src/Cover.jsx) 并排展示上传、智能生成和下载图标。[coverHistory](src/images.js) 按项目列出生成封面的每张原图，排除删除的素材。[selectCover](src/services/queue.js) 校验项目和原图路径后写入 cover.webp，队列 covers 用 image:素材 ID 标识手选版本。编辑随所选版本回填，下载使用当前 WebP。
+当前版本为 [1.70.0](manifest.json)。[左侧素材库](src/Panels.jsx) 通过 [regeneratingAssetIds](src/queueView.js) 按排队和运行中任务的 referenceTarget.assetId 或 regenerateId 标记原素材，点击「正在重新生成」打开队列管理。
+
+1.69.0 起，[封面区](src/Cover.jsx) 并排展示上传、智能生成和下载图标。[coverHistory](src/images.js) 按项目列出生成封面的每张原图，排除删除的素材。[selectCover](src/services/queue.js) 校验项目和原图路径后写入 cover.webp，队列 covers 用 image:素材 ID 标识手选版本。编辑随所选版本回填，下载使用当前 WebP。
 
 1.68.0 起，生成封面右上角「编辑封面」通过 [coverForm](src/images.js) 恢复表单。队列 covers 按项目记录 job:任务 ID 或 upload:版本 ID。旧版没有来源标记，按该项目最后成功的封面任务回填，缺少比例时用 3:4。上传和生成都仅在成功后更新版本。
 
@@ -49,6 +51,8 @@
 - LibTV 并发重名问题已在 [工作流模板](../../flow-spaces-workflows/video-generator.json) 和 [本地工作流](../../flow-spaces-workflows/5130958f-a78e-4c36-8f03-1f2f733b87d7/workflow.json) 修复，见工作流仓库 `efdab0f`。若再次出现，先核对实际执行的节点名是否包含执行 ID。
 
 ## 已验证和未验证
+
+- 1.70.0 通过 148 项分镜测试。Chromium 模拟图片、视频和音频重新生成，验证标记、点击和回车打开队列、多选隔离、暂停、恢复及完成。未提交付费任务。
 
 - 1.69.0 通过 147 项分镜测试和示例校验。Chromium 隔离验证三图标布局、封面多图选择、重开、编辑参数和下载文件内容。模拟工作流，未提交付费生成。
 

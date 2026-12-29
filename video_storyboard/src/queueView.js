@@ -28,6 +28,16 @@ export function projectJobs(jobs, { boardId, assets }) {
   return records.filter(job => !resolved.has(job.id) && !(job.status === 'skipped' && resolved.has(job.dependsOn)));
 }
 
+export function regeneratingAssetIds(jobs) {
+  const ids = new Set();
+  for (const job of jobs) {
+    if (job.status !== 'queued' && job.status !== 'running') continue;
+    const id = job.referenceTarget?.assetId || job.regenerateId;
+    if (id) ids.add(id);
+  }
+  return ids;
+}
+
 export function queueRows(records) {
   const groups = new Map();
   for (const job of records) {
