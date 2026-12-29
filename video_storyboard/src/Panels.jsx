@@ -345,21 +345,33 @@ function CopyProjectInfo({ copy, error }) {
   </Button>;
 }
 
-function ClipVideoHistory({ assets, clip, change }) {
+function ClipVideoHistory({ assets, clip, change, uploadClipVideo, uploading }) {
+  const input = useRef(null);
   const versions = useMemo(() => clipVideoHistory(assets, clip.id), [assets, clip.id]);
   return <div className="clip-history" role="group" aria-label="历史版本">
-    <div className="field-title">历史版本 <small>{versions.length}</small></div>
-    {!versions.length && <small>此片段暂无生成的视频</small>}
+    <div className="bar">
+      <div className="field-title">历史版本 <small>{versions.length}</small></div>
+      <input hidden type="file" accept=".mp4,.webm,.mov,.m4v" ref={input} onChange={e => {
+        const file = e.target.files[0];
+        e.target.value = '';
+        if (file) uploadClipVideo(clip.id, file);
+      }}/>
+      <Button className="secondary" icon="import" disabled={!!uploading} onClick={() => input.current.click()}>
+        {uploading === clip.id ? '上传中…' : '上传成片'}
+      </Button>
+    </div>
+    {!versions.length && <small>此片段暂无成片</small>}
     {versions.map((asset, index) => {
       const current = asset.id === clip.sourceId;
-      const label = '版本 ' + number(versions.length - index - 1);
-      const date = asset.generatedAt && new Date(asset.generatedAt).toLocaleString('zh-CN', { hour12: false });
+      const label = (asset.uploadedClipId ? '上传 ' : '版本 ') + number(versions.length - index - 1);
+      const detail = asset.uploadedClipId || !asset.generatedAt ? asset.name
+        : new Date(asset.generatedAt).toLocaleString('zh-CN', { hour12: false });
       return <AssetButton key={asset.id} asset={asset} side="left" aria-pressed={current}
-        aria-label={label + ' · ' + (date || asset.name)}
+        aria-label={label + ' · ' + detail}
         onClick={() => { if (!current) change({ sourceId: asset.id }); }}>
         <span>
           <b>{label}{current && <em>当前</em>}</b>
-          <small>{date || asset.name}</small>
+          <small>{detail}</small>
         </span>
         {asset.duration > 0 && <small>{asset.duration} 秒</small>}
       </AssetButton>;
@@ -367,7 +379,7 @@ function ClipVideoHistory({ assets, clip, change }) {
   </div>;
 }
 
-export function Inspector({ copyProjectInfo, unbindCanvas, subtitleFocus, dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
+export function Inspector({ uploadClipVideo, uploading, copyProjectInfo, unbindCanvas, subtitleFocus, dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
   const subtitleInput = useRef(null);
   useLayoutEffect(() => {
     const input = subtitleInput.current;
@@ -510,7 +522,7 @@ export function Inspector({ copyProjectInfo, unbindCanvas, subtitleFocus, dropRe
         </div>
         <VideoSettings key={'settings-' + selected.id} clip={selected} change={changeForm} hasAudio={mixed.some(a => a.type === 'audio')}/>
         <label>字幕<textarea ref={subtitleInput} rows={3} placeholder="输入当前片段的字幕" value={selected.subtitle} onChange={e => change({ subtitle: e.target.value })}/></label>
-        <ClipVideoHistory assets={assets} clip={selected} change={change}/>
+        <ClipVideoHistory assets={assets} clip={selected} change={change} uploadClipVideo={uploadClipVideo} uploading={uploading}/>
       </div>
       <div className="generate">
         <small>LibTV · {form.model}　/　剪辑 {selected.duration} 秒 · 生成 {generationDuration(selected)} 秒</small>

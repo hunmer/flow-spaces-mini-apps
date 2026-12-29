@@ -119,7 +119,8 @@ export function regenerateVideo(asset, project) {
 }
 
 export function clipVideoHistory(assets, clipId) {
-  return assets.filter(a => a.type === 'video' && a.generated && a.generatedClipId === clipId)
+  if (!clipId) return [];
+  return assets.filter(a => a.type === 'video' && (a.uploadedClipId === clipId || (a.generated && a.generatedClipId === clipId)))
     .sort((a, b) => (b.generatedAt || 0) - (a.generatedAt || 0));
 }
 
@@ -258,6 +259,7 @@ export function normalize(raw, defaultModel) {
       resolution: a.resolution || a.分辨率 ? resolution(a.resolution ?? a.分辨率) : '',
       ...(typeof a.imageVersion === 'string' ? { imageVersion: a.imageVersion } : {}),
       ...(Number.isFinite(a.generatedAt) && { generatedAt: a.generatedAt }),
+      ...(video && typeof a.uploadedClipId === 'string' && { uploadedClipId: a.uploadedClipId }),
       ...(video && a.generated && typeof a.generatedClipId === 'string' && { generatedClipId: a.generatedClipId }),
       ...(a.currentVersion === true && { currentVersion: true }),
       ...(typeof a.versionRootId === 'string' && a.versionRootId && { versionRootId: a.versionRootId,

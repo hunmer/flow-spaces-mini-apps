@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.63.0](manifest.json)。视频队列保存 videoTask.executionId 及 LibTV 画布信息。失败后「回查视频」只提交 queryTask 和 projectUuid，通过 libtv_query_video 获取原结果。查询成功沿用本地落盘，失败时保留原执行 ID。
+当前版本为 [1.64.0](manifest.json)。「历史版本 → 上传成片」在浏览器验证视频后，通过 [clipVideo.js](src/services/clipVideo.js) 分块保存至 `data/storyboards/<项目 ID>/assets/`。上传视频用 uploadedClipId 标记来源，保留 generated=false。写入成功后切换目标片段的 sourceId，撤销切换时保留上传版本。
+
+1.63.0 起，视频队列保存 videoTask.executionId 及 LibTV 画布信息。失败后「回查视频」只提交 queryTask 和 projectUuid，通过 libtv_query_video 获取原结果。查询成功沿用本地落盘，失败时保留原执行 ID。
 
 1.62.0 起，[左侧素材库](src/Panels.jsx) 复用宿主 Masonry，图片和视频按原比例展示。ResizeObserver 测量整张卡片，媒体尺寸更新或片段引用换行时重新排布。
 
@@ -33,6 +35,8 @@
 - LibTV 并发重名问题已在 [工作流模板](../../flow-spaces-workflows/video-generator.json) 和 [本地工作流](../../flow-spaces-workflows/5130958f-a78e-4c36-8f03-1f2f733b87d7/workflow.json) 修复，见工作流仓库 `efdab0f`。若再次出现，先核对实际执行的节点名是否包含执行 ID。
 
 ## 已验证和未验证
+
+- 1.64.0 通过 136 项分镜测试和示例校验。Chromium 隔离验证无效文件拦截、WebM 分块保存、同名上传、预览、撤销及片段隔离。SQLite 重开和导出素材选择由代码测试覆盖。
 
 - 1.62.0 通过 132 项分镜测试。Chromium 隔离加载宿主 Masonry 和素材库，验证 220、332 像素栏宽下的横竖图片与视频、引用换行、多选、预览回调、生成历史切换和素材定位。
 

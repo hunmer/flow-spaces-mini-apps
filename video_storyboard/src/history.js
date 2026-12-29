@@ -31,6 +31,14 @@ export function edit(state, action) {
     }
     return edit(next, { type: 'sync', apply: p => mergeGenerated(p, action.jobs) });
   }
+  if (action.type === 'uploadClipVideo') {
+    const { asset } = action;
+    // 上传素材随项目保留，撤销时只还原片段画面。等待上传期间可能已切换或编辑片段。
+    const next = edit(state, { type: 'sync', apply: p => ({ ...p, assets: [asset, ...p.assets] }) });
+    if (!project.clips.some(c => c.id === asset.uploadedClipId)) return next;
+    const clips = project.clips.map(c => c.id === asset.uploadedClipId ? { ...c, sourceId: asset.id } : c);
+    return edit(next, { type: 'edit', patch: { clips } });
+  }
   if (action.type === 'replaceImage') {
     const { id, image } = action;
     if (!project.assets.some(a => a.id === id && a.type === 'image')) return state;

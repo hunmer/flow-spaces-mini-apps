@@ -1,4 +1,4 @@
-import { end, round, generation, isLocalVideo, isProjectAsset, uid } from './model.js';
+import { end, round, generation, isLocalVideo, isProjectAsset, resolution, uid } from './model.js';
 import { enqueueExport } from './ffmpeg.js';
 import { imageInput } from './images.js';
 import { source } from './sample.js';
@@ -109,6 +109,19 @@ export async function openMedia(asset) {
     if (proxy && proxy !== url) return load(proxy, asset.type);
     if (isLocalVideo(asset.url) || isProjectAsset(asset.url)) throw Error('无法读取本地素材，请检查文件路径 · ' + asset.url);
     throw Error(asset.name + ' · ' + err.message);
+  }
+}
+
+export async function videoFileInfo(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const video = await load(url, 'video');
+    if (!video.videoWidth || !video.videoHeight) throw Error('未检测到视频画面');
+    const info = metadata(video);
+    resolution(info.resolution);
+    return info;
+  } finally {
+    URL.revokeObjectURL(url);
   }
 }
 

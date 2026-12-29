@@ -494,6 +494,60 @@ test('切换普通音频版本保留配乐和其他片段，无选中片段时�
   assert.equal(applied.clips[0].videoPrompt.prompt, '@[new]');
 });
 
+test('上传成片按顺序写入项目 assets，同名上传不覆盖，拒绝越界和无效分块', async t => {
+  const { default: { saveClipVideoChunk } } = await import('../video_storyboard/src/services/clipVideo.js');
+  const { isProjectAsset } = await import('../video_storyboard/src/model.js');
+  const projectDir = mkdtempSync(join(tmpdir(), '分镜上传-'));
+  t.after(() => rmSync(projectDir, { recursive: true, force: true }));
+  const directory = 'storyboards/board/assets';
+  const chunk = { directory, uploadId: 'first', ext: 'mp4', offset: 0, size: 6, data: 'YWJj' };
+  const send = (patch, user = { id: 'alice' }) => saveClipVideoChunk({ ...chunk, ...patch }, { user, projectDir });
+  await assert.rejects(send({}, null), /请先登录/);
+  for (const patch of [{ directory: 'storyboards/../assets' }, { uploadId: '../x' }, { uploadId: undefined }, { ext: 'txt' }]) {
+    await assert.rejects(send(patch), /无效/);
+  }
+  await assert.rejects(send({ size: 2 }), /大小/);
+  assert.equal(await send({}), null);
+  await assert.rejects(send({ offset: 2 }), /顺序/);
+  const first = await send({ offset: 3, data: 'ZGVm' });
+  const second = await send({ size: 3 });
+  assert.equal(first.url, join(projectDir, 'data', directory, first.id + '.mp4'));
+  assert.ok(isProjectAsset(first.url));
+  assert.notEqual(first.url, second.url);
+  assert.equal(readFileSync(first.url, 'utf8'), 'abcdef');
+  assert.equal(readFileSync(second.url, 'utf8'), 'abc');
+});
+
+test('上传成片只切换目标片段，撤销保留版本，重开后按当前成片导出', async t => {
+  const { clipVideoHistory } = await import('../video_storyboard/src/model.js');
+  const { edit, historyFor } = await import('../video_storyboard/src/history.js');
+  const { exportClips } = await import('../video_storyboard/src/media.js');
+  const { batchOptions } = await import('../video_storyboard/src/batch.js');
+  const store = await storageFixture(t);
+  await store.start(false);
+  const board = await store.create({
+    assets: [{ id: 'old', type: 'video', url, generated: true, generatedClipId: 'a', generatedAt: 1 },
+      { id: 'ref', url: 'sample:1' }],
+    clips: [{ id: 'a', duration: 3, sourceId: 'old', videoPrompt: { prompt: '@[ref]', assetIds: ['ref'] } },
+      { id: 'b', duration: 4, sourceId: 'old' }],
+  });
+  const asset = { id: 'video-new', name: '成片.mp4', type: 'video', duration: 7, generated: false,
+    url: join(tmpdir(), 'data', 'storyboards', board.boardId, 'assets', 'video-new.mp4'),
+    uploadedClipId: 'a', generatedAt: 2 };
+  const state = edit(historyFor(board), { type: 'uploadClipVideo', asset });
+  assert.deepEqual(state.project.clips, [{ ...board.clips[0], sourceId: asset.id }, board.clips[1]]);
+  const previous = edit(state, { type: 'undo' });
+  assert.deepEqual(previous.project.clips, board.clips);
+  assert.deepEqual(clipVideoHistory(previous.project.assets, 'a').map(a => a.id), [asset.id, 'old']);
+  await store.save(edit(previous, { type: 'redo' }).project);
+  const reopened = await store.open(board.boardId);
+  assert.deepEqual(clipVideoHistory(reopened.assets, 'a').map(a => a.id), [asset.id, 'old']);
+  assert.deepEqual(clipVideoHistory(reopened.assets, 'b'), []);
+  assert.deepEqual(batchOptions(reopened, []).missing, []);
+  assert.equal(exportClips(reopened)[0].asset.url, asset.url);
+  assert.equal(exportClips(reopened)[0].duration, 3);
+});
+
 test('片段视频历史按来源和生成时间排列，旧队列补齐归属且不覆盖手选画面，重排、重开和删除后保持隔离', async t => {
   const { clipVideoHistory } = await import('../video_storyboard/src/model.js');
   const { exportClips } = await import('../video_storyboard/src/media.js');

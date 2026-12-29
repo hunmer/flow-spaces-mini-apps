@@ -1,4 +1,5 @@
 import { end, normalize, uid } from './model.js';
+import { videoFileInfo } from './media.js';
 import { boardDirectory, previewDirectory } from './filmstrip.js';
 
 export const blank = { title: '新项目', resolution: '1920x1080', assets: [], clips: [] };
@@ -27,6 +28,33 @@ export function projectStore(api, creatorId) {
       '生成队列：' + path('configs/generation-queue.json'),
     ];
     await api.copyText(lines.join('\n'));
+  }
+
+  async function saveClipVideo(boardId, clipId, file) {
+    const ext = file.name.match(/\.(mp4|webm|mov|m4v)$/i)?.[1].toLowerCase();
+    if (!ext || !file.size) throw Error('请选择非空的 MP4、WebM、MOV 或 M4V 视频');
+    const info = await videoFileInfo(file);
+    const directory = boardDirectory(boardId) + '/assets';
+    const uploadId = uid();
+    // 宿主 JSON 请求限制 50 MB，逐块编码以限制内存占用。
+    const chunk = 8 * 1024 * 1024;
+    let saved;
+    try {
+      for (let offset = 0; offset < file.size; offset += chunk) {
+        const data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result.split(',')[1]);
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(file.slice(offset, offset + chunk));
+        });
+        saved = await api.invokeService('saveClipVideoChunk', { directory, uploadId, offset, size: file.size, ext, data });
+      }
+      if (!saved?.url || !saved.id) throw Error('未收到成片保存结果');
+    } catch (e) {
+      await api.deleteDataFile(directory + '/' + uploadId + '.part').catch(() => {});
+      throw e;
+    }
+    return { ...saved, ...info, type: 'video', name: file.name, uploadedClipId: clipId, generatedAt: Date.now(), generated: false };
   }
 
   async function save(project, legacy = false) {
@@ -143,5 +171,5 @@ export function projectStore(api, creatorId) {
     return { rows, creatorId, total: count.total, pages: Math.ceil(count.total / size),
       creators: creators?.map(row => row.createdBy ?? ':unknown') };
   }
-  return { start, create, read, open, save, list, tabs, drafts, copyProjectInfo };
+  return { start, create, read, open, save, list, tabs, drafts, copyProjectInfo, saveClipVideo };
 }

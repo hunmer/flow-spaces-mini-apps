@@ -512,6 +512,15 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     } catch (e) { error(e.message); }
     finally { setUploading(false); }
   }
+  async function uploadClipVideo(clipId, file) {
+    if (uploading || switching) return error('请稍后再上传');
+    setUploading(clipId);
+    try {
+      const asset = await store.saveClipVideo(project.boardId, clipId, file);
+      dispatch({ type: 'uploadClipVideo', asset });
+    } catch (e) { error('上传成片失败 · ' + e.message); }
+    finally { setUploading(false); }
+  }
   async function importAssets(paths) {
     setUploading(true);
     try {
@@ -723,7 +732,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         chooseReference={() => referenceInput.current.click()} hasReference={!!referenceFile}
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
-      <Inspector copyProjectInfo={store.copyProjectInfo} unbindCanvas={() => open('unbindCanvas')} subtitleFocus={subtitleFocus} locateImage={id => locateRef.current(id)} dropReference={dropReference} onMention={openMention}
+      <Inspector uploadClipVideo={uploadClipVideo} uploading={uploading} copyProjectInfo={store.copyProjectInfo} unbindCanvas={() => open('unbindCanvas')} subtitleFocus={subtitleFocus} locateImage={id => locateRef.current(id)} dropReference={dropReference} onMention={openMention}
         upload={(files, slot) => files ? uploadFiles(files, selected.id, false, '', slot) : addFiles(false, selected.id, '', slot)}
         {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, createVideo, select, createImage, createAudio, regenerateAsset, jobs }} busy={videoBusy} />
     </Workspace>
