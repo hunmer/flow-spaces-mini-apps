@@ -241,7 +241,7 @@ export default `
 .vs-app .fields {display:grid;grid-template-columns:2fr 3fr;gap:10px}
 .vs-app .fields>* {min-width:0}
 .vs-app :is(input:not([type=checkbox],[type=radio]),textarea,select,.prompt) {resize:vertical;min-width:0;width:100%;background:var(--bg);border:1px solid #37393f;padding:9px 10px;border-radius:8px;color:#f1f2f4;font-size:13px;margin-top:7px}
-.vs-app .prompt {position:relative;padding:0}
+.vs-app div.prompt {position:relative;padding:0}
 .vs-app .prompt:focus-within {border-color:var(--accent)}
 .vs-app .prompt .tiptap {padding:9px 10px;line-height:1.8;min-height:103px;height:138px;resize:vertical;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;outline:none}
 .vs-app .prompt.expanded .tiptap {height:218px}
@@ -252,7 +252,14 @@ export default `
 .vs-app .prompt [data-type=mention]:hover {border-color:currentColor;background:color-mix(in srgb,currentColor 20%,transparent)}
 .vs-app .prompt [data-pending=true] {border-style:dashed}
 .vs-app .prompt [data-pending=true]:after {content:' · 待生成';font-size:10px}
-.vs-app .mention-add {color:var(--muted);font-size:12px;margin:2px 5px 4px}
+.vs-app .prompt-tools {display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:4px 6px;color:var(--muted);font-size:12px}
+.vs-app .prompt-tools button:enabled:hover:not(.primary) {color:#fff}
+.vs-app.vs-select-dialog.prompt-dialog {width:94vw;height:88vh}
+.vs-app.prompt-dialog .prompt {flex:1;display:flex;flex-direction:column;min-height:0;margin:0;padding:0}
+.vs-app.prompt-dialog .prompt-body {flex:1;min-height:0}
+.vs-app.prompt-dialog .prompt .tiptap {height:100%!important;min-height:0;resize:none;padding:16px 20px;font-size:15px}
+.vs-app.prompt-dialog .prompt-tools {padding:8px 12px}
+.vs-app.prompt-dialog .picker {top:auto;bottom:54px;left:8px;width:min(360px,95%);max-height:min(36vh,280px)}
 .vs-app .picker {left:0;right:0;top:calc(100% + 4px);max-height:164px;overflow:auto}
 .vs-app .picker button {justify-content:start;overflow:hidden}
 .vs-app .picker button span {overflow:hidden;text-overflow:ellipsis}

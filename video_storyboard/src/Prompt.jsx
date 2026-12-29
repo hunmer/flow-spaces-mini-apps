@@ -26,6 +26,8 @@ const extensions = [
 ];
 
 export default function Prompt({ clip, assets, presets, change, onError, onMention, dialog = false, disabled = false }) {
+  const [fullscreen, setFullscreen] = useState(false);
+  const restoreFocus = useRef(false);
   const [menu, setMenu] = useState(null);
   const [index, setIndex] = useState(0);
   const active = useRef(null);
@@ -52,6 +54,7 @@ export default function Prompt({ clip, assets, presets, change, onError, onMenti
     event.preventDefault();
     event.stopPropagation();
     setMenu(null);
+    setFullscreen(false);
     onMention(mentionAction(item, clip));
     return true;
   }
@@ -94,10 +97,25 @@ export default function Prompt({ clip, assets, presets, change, onError, onMenti
       .setMeta('addToHistory', false).run();
   }, [editor, content]);
   useEffect(() => { active.current?.scrollIntoView({ block: 'nearest' }); }, [index, menu]);
-  return <div className={'prompt' + (dialog ? ' expanded' : '')}>
-    <EditorContent editor={editor}/>
-    <button type="button" className="mention-add" onMouseDown={e => e.preventDefault()}
-      onClick={() => editor?.chain().focus().insertContent('@').run()}>@ 引用素材</button>
+  useEffect(() => {
+    if (fullscreen || restoreFocus.current) editor?.commands.focus();
+    restoreFocus.current = false;
+  }, [fullscreen, editor]);
+  function closeEditor() {
+    restoreFocus.current = true;
+    setMenu(null);
+    setFullscreen(false);
+  }
+  // 两种布局只挂载一份 EditorContent，沿用同一份选区和撤销历史。
+  const field = <div className={'prompt' + (dialog ? ' expanded' : '')}>
+    <EditorContent className="prompt-body" editor={editor}/>
+    <div className="prompt-tools">
+      <button type="button" className="mention-add" disabled={disabled} onMouseDown={e => e.preventDefault()}
+        onClick={() => editor?.chain().focus().insertContent('@').run()}>@ 引用素材</button>
+      {fullscreen ? <Button className="primary" onClick={closeEditor}>完成</Button>
+        : <Button icon="expand" title="全屏编辑" aria-haspopup="dialog" disabled={disabled}
+          onClick={() => { setMenu(null); setFullscreen(true); }}/>}
+    </div>
     {menu && <div className="picker">
       {!items.length && <small>暂无匹配的素材</small>}
       {items.map((item, i) => <AssetButton key={item.attrs.id} asset={item.asset} side="left"
@@ -107,6 +125,9 @@ export default function Prompt({ clip, assets, presets, change, onError, onMenti
       </AssetButton>)}
     </div>}
   </div>;
+  return fullscreen ? <SelectDialog className="prompt-dialog" title="编辑视频提示词" close={closeEditor}>
+    {field}
+  </SelectDialog> : field;
 }
 
 export function VideoSettings({ clip, change, hasAudio }) {
