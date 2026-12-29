@@ -4,6 +4,7 @@ import { metadata } from './media.js';
 import { source } from './sample.js';
 
 const paths = {
+  copy: 'M9 9h12v12H9zM5 15H3V3h12v2',
   stats: 'M4 3v17h17M9 15v-4m5 4V5m5 10V8',
   help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4.5 2.6Q12 12.4 12 14M12 17v.2',
   edit: 'M4 16 16 4l4 4L8 20l-5 1zM13 7l4 4',

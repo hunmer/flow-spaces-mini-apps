@@ -294,7 +294,25 @@ function Duration({ value, change }) {
 
 const referenceType = 'application/x-storyboard-reference';
 
-export function Inspector({ unbindCanvas, subtitleFocus, dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
+function CopyProjectInfo({ copy, error }) {
+  const [status, setStatus] = useState('');
+  useEffect(() => {
+    if (status !== 'copied') return;
+    const timer = setTimeout(() => setStatus(''), 1800);
+    return () => clearTimeout(timer);
+  }, [status]);
+  async function handleCopy() {
+    setStatus('copying');
+    try { await copy(); setStatus('copied'); }
+    catch (e) { setStatus(''); error('复制项目信息失败 · ' + e.message); }
+  }
+  return <Button className="secondary" disabled={status === 'copying'} onClick={handleCopy}
+    icon={status === 'copied' ? 'check' : 'copy'} aria-live="polite">
+    {status === 'copied' ? '已复制项目信息' : status === 'copying' ? '正在复制…' : '复制项目信息'}
+  </Button>;
+}
+
+export function Inspector({ copyProjectInfo, unbindCanvas, subtitleFocus, dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
   const subtitleInput = useRef(null);
   useLayoutEffect(() => {
     const input = subtitleInput.current;
@@ -387,6 +405,7 @@ export function Inspector({ unbindCanvas, subtitleFocus, dropReference, locateIm
       <Size value={project.resolution} onChange={resolution => update({ resolution })}/>
       <div className="bar"><small>总时长</small><b>{timecode(end(clips.at(-1)))}</b></div>
       <div className="bar"><small>片段</small><b>{clips.length}</b><small>素材</small><b>{assets.length}</b></div>
+      <CopyProjectInfo copy={() => copyProjectInfo(project)} error={error}/>
       <small>生成工作流 · video_generator</small>
       <div className="bar"><small>LibTV 画布</small>
         <Button className="secondary" onClick={unbindCanvas}>解除绑定</Button>

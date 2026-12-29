@@ -1596,12 +1596,13 @@ test('时间线缩放只重绘缓存帧，按片段时长取样并在素材末�
   assert.deepEqual(sample(124, 62).slice(-5), [119, 120, 121, 121, 121]);
 });
 
-async function storageFixture(t, old = null, creator = 'alice', database) {
+async function storageFixture(t, old = null, creator = 'alice', database, copyText) {
   const { DatabaseSync } = await import('node:sqlite');
   const { projectStore } = await import('../video_storyboard/src/storage.js');
   const db = database || new DatabaseSync(':memory:');
   if (!database) t.after(() => db.close());
   return projectStore({
+    copyText,
     db(name) {
       assert.equal(name, 'storyboards');
       return {
@@ -1614,6 +1615,32 @@ async function storageFixture(t, old = null, creator = 'alice', database) {
     readConfigJson: async name => { assert.equal(name, 'storyboard.json'); return old; },
   }, creator);
 }
+
+test('复制项目信息按当前分镜定位真实数据库，区分草稿，不复制素材地址和提示词', async t => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { mkdirSync } = await import('node:fs');
+  const root = mkdtempSync(join(tmpdir(), '视频 分镜-'));
+  mkdirSync(join(root, 'data', 'db'), { recursive: true });
+  const file = join(root, 'data', 'db', 'storyboards.sqlite');
+  const db = new DatabaseSync(file);
+  t.after(() => { db.close(); rmSync(root, { recursive: true, force: true }); });
+  let text;
+  const store = await storageFixture(t, null, 'alice', db, value => { text = value; });
+  const draft = await store.start();
+  await store.copyProjectInfo(draft);
+  assert.ok(text.includes(draft.boardId));
+  assert.match(text, /临时草稿，尚未入库/);
+  const saved = await store.create({ title: '分镜 A', resolution: '1280x720',
+    assets: [{ id: 'img', url: 'https://example.com/a.png?token=secret' }],
+    clips: [{ duration: 3.5, videoPrompt: { prompt: '私有提示词' } }] });
+  await store.copyProjectInfo(saved);
+  for (const field of [saved.title, saved.boardId, '1280x720', '3.5 秒', '片段：1，素材：1', 'projects', file,
+    join(root, 'data', 'storyboards', saved.boardId, 'previews'), join(root, 'configs', 'generation-queue.json')]) {
+    assert.ok(text.includes(field), field);
+  }
+  assert.ok(!text.includes(draft.boardId));
+  assert.doesNotMatch(text, /草稿|secret|私有提示词/);
+});
 
 test('旧项目升级保留未知归属，按修改日期可查，编辑不补写创建信息', async t => {
   const { DatabaseSync } = await import('node:sqlite');

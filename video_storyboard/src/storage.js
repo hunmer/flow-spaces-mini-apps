@@ -1,4 +1,5 @@
 import { end, normalize, uid } from './model.js';
+import { previewDirectory } from './filmstrip.js';
 
 export const blank = { title: '新项目', resolution: '1920x1080', assets: [], clips: [] };
 
@@ -8,6 +9,24 @@ export function projectStore(api, creatorId) {
   const db = api.db('storyboards');
   const drafts = new Map();
   const decode = row => ({ ...normalize(JSON.parse(row.body)), boardId: row.id });
+
+  async function copyProjectInfo({ boardId, title, resolution, clips, assets }) {
+    // 从当前 SQLite 连接定位宿主数据，兼容安装目录和关联的本地目录。
+    const { file } = await db.get('PRAGMA database_list');
+    const root = file?.match(/^(.*[\\/])data[\\/]db[\\/]storyboards\.sqlite$/i)?.[1] || '';
+    const path = relative => root + relative.replaceAll('/', root.endsWith('\\') ? '\\' : '/');
+    const lines = [
+      '项目标题：' + (title || '未命名项目'),
+      '项目 ID（boardId）：' + boardId,
+      '分辨率：' + resolution + '，总时长：' + end(clips.at(-1)) + ' 秒',
+      '片段：' + clips.length + '，素材：' + assets.length,
+      '本地数据库：' + (file || 'data/db/storyboards.sqlite'),
+      drafts.has(boardId) ? '保存状态：临时草稿，尚未入库' : '数据表：projects（id 为项目 ID，body 为分镜 JSON）',
+      '预览缓存目录：' + path('data/' + previewDirectory(boardId)),
+      '生成队列：' + path('configs/generation-queue.json'),
+    ];
+    await api.copyText(lines.join('\n'));
+  }
 
   async function save(project, legacy = false) {
     const { boardId, title, clips, assets, resolution } = project;
@@ -123,5 +142,5 @@ export function projectStore(api, creatorId) {
     return { rows, creatorId, total: count.total, pages: Math.ceil(count.total / size),
       creators: creators?.map(row => row.createdBy ?? ':unknown') };
   }
-  return { start, create, read, open, save, list, tabs, drafts };
+  return { start, create, read, open, save, list, tabs, drafts, copyProjectInfo };
 }
