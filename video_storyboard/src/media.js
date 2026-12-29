@@ -274,7 +274,7 @@ export function syncReferenceVideo(video, time, playing) {
 }
 
 // 预览和导出共享绘制、补帧及字幕换行规则。
-export async function preview(canvas, asset, offset, subtitle, playing, cache, nextAsset) {
+export async function preview(canvas, asset, offset, subtitle, playing, cache, nextAsset, muted = false) {
   if (!asset) return draw(canvas, null, subtitle);
   if (cache.url !== asset.url) {
     cache.media?.pause?.();
@@ -303,6 +303,7 @@ export async function preview(canvas, asset, offset, subtitle, playing, cache, n
   if (ticket !== cache.ticket || cache.url !== asset.url) return;
   cache.media = media;
   if (asset.type === 'video') {
+    if (media.muted !== muted) media.muted = muted;
     const target = Math.min(offset, Math.max(0, media.duration - .03));
     if (Math.abs(target - media.currentTime) > (playing ? .2 : .015)) media.currentTime = target;
     if (playing && offset < media.duration && media.paused) {

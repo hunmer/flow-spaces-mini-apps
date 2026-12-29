@@ -1,15 +1,25 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { dragReferenceVideo, syncReferenceVideo } from './media.js';
-import { Button, Icon } from './ui.jsx';
+import { ActionMenu, Button, Icon } from './ui.jsx';
+
+export const ReferenceLayer = createContext(null);
 
 export default function ReferenceVideo({ file, time, playing, close }) {
   const video = useRef(null);
-  const layer = useRef(null);
+  const layer = useContext(ReferenceLayer);
   const drag = useRef(null);
   const [position, setPosition] = useState({ x: 100, y: 100 });
   const [ratio, setRatio] = useState(null);
-  const [muted, setMuted] = useState(true);
+  const [volume, setVolume] = useState(0);
+  const lastVolume = useRef(100);
   const [error, setError] = useState('');
+
+  useLayoutEffect(() => {
+    video.current.volume = volume / 100;
+  }, [volume]);
+  function rememberVolume() {
+    if (volume) lastVolume.current = volume;
+  }
 
   useEffect(() => {
     const node = video.current;
@@ -53,7 +63,7 @@ export default function ReferenceVideo({ file, time, playing, close }) {
   }, []);
 
   function start(e) {
-    if (!e.isPrimary || e.button !== 0 || e.target.closest('button')) return;
+    if (!e.isPrimary || e.button !== 0 || e.target.closest('button,[popover=auto]')) return;
     const corner = e.target.dataset.corner;
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, corner, box: e.currentTarget.getBoundingClientRect() };
     (corner ? e.target : e.currentTarget).setPointerCapture(e.pointerId);
@@ -66,16 +76,25 @@ export default function ReferenceVideo({ file, time, playing, close }) {
     setPosition(prev => ({ ...prev, ...next }));
   }
   const { x, y, width } = position;
-  return <div className="reference-layer" ref={layer}>
+  return <div className="reference-layer" ref={layer} data-react-aria-top-layer="">
     <section aria-label="参考视频" className="reference-window"
       style={{ width, '--ratio': ratio || 16 / 9, left: x + '%', top: y + '%', transform: 'translate(-' + x + '%, -' + y + '%)' }}
       onPointerDown={start} onPointerMove={move} onLostPointerCapture={() => { drag.current = null; }}>
       <div className="reference-title">
         <Icon name="video"/><strong>参考视频</strong><small title={file.name}>{file.name}</small>
-        <Button icon={muted ? 'muted' : 'volume'} title={muted ? '取消静音' : '静音'} onClick={() => setMuted(!muted)}/>
+        <ActionMenu icon={volume ? 'volume' : 'muted'} className="volume-trigger" title="参考视频音量" width={50} closeOnClick={false}>
+          <div className="volume-panel">
+            <output>{volume}%</output>
+            <input type="range" min={0} max={100} value={volume} aria-label="参考视频音量" aria-orientation="vertical"
+              onPointerDown={rememberVolume} onKeyDown={rememberVolume}
+              onChange={e => setVolume(e.target.valueAsNumber)}/>
+            <Button icon={volume ? 'volume' : 'muted'} title={volume ? '静音' : '取消静音'}
+              onClick={() => { rememberVolume(); setVolume(volume ? 0 : lastVolume.current); }}/>
+          </div>
+        </ActionMenu>
         <Button icon="close" title="关闭参考视频" onClick={close}/>
       </div>
-      <video ref={video} muted={muted} playsInline preload="auto" hidden={!!error} disablePictureInPicture
+      <video ref={video} muted={!volume} playsInline preload="auto" hidden={!!error} disablePictureInPicture
         onLoadedMetadata={({ currentTarget: node }) => {
           if (node.videoHeight) setRatio(node.videoWidth / node.videoHeight);
           sync();

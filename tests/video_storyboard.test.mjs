@@ -2133,6 +2133,24 @@ test('播放比例自动沿用项目尺寸，手动切换只为预览计算等�
   assert.ok(w > 0 && w <= 1280 && h > 0 && h <= 720 && w * 9 === h * 21);
 });
 
+test('主播放器静音在播放前生效，切换音量不重新加载视频或改变进度', async () => {
+  const { preview } = await import('../video_storyboard/src/media.js');
+  const asset = { type: 'video', url: 'test.webm' };
+  const media = {
+    videoWidth: 16, videoHeight: 9, duration: 5, currentTime: 2, paused: true, muted: false,
+    play() { assert.equal(this.muted, true); this.paused = false; },
+  };
+  const cache = { ticket: 0, url: asset.url, ready: Promise.resolve(media) };
+  const canvas = { width: 16, height: 9, getContext: () => ({ fillRect() {}, drawImage() {} }) };
+  for (const muted of [true, false, true]) {
+    await preview(canvas, asset, 2, '', true, cache, null, muted);
+    assert.equal(cache.media, media);
+    assert.equal(media.muted, muted);
+    assert.equal(media.paused, false);
+    assert.equal(media.currentTime, 2);
+  }
+});
+
 test('连续预览提前加载下一段，等待首帧时保留画面，时间空档仍清屏', async t => {
   const { preview } = await import('../video_storyboard/src/media.js');
   const videos = [], frames = [], cache = { ticket: 0 };

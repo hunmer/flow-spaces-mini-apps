@@ -22,7 +22,7 @@ import { imageTitle } from './images.js';
 import AudioDialog, { AudioPreview } from './AudioDialog.jsx';
 import { audioInput, voicePreset } from './audio.js';
 import Timeline from './Timeline.jsx';
-import ReferenceVideo from './ReferenceVideo.jsx';
+import ReferenceVideo, { ReferenceLayer } from './ReferenceVideo.jsx';
 import Workspace, { layoutFile } from './Workspace.jsx';
 import { AccountButton, Stats } from './Stats.jsx';
 import styles from './styles.js';
@@ -165,6 +165,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const [subtitleFocus, requestSubtitleFocus] = useReducer(n => n + 1, 0);
   const [time, setTime] = useState(initial.clips[0]?.start || 0);
   const [playing, setPlaying] = useState(false);
+  const [mainMuted, setMainMuted] = useState(false);
+  const referenceLayer = useRef(null);
   const [referenceFile, setReferenceFile] = useState(null);
   const referenceInput = useRef(null);
   const defaultModels = { image: queue.defaultModels?.image || '',
@@ -396,9 +398,9 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       state.media?.pause?.();
       state.url = null;
     }
-    preview(screen.current, asset, time - (current?.start || 0), tracks.subtitles && current?.subtitle, playing, state, nextAsset)
+    preview(screen.current, asset, time - (current?.start || 0), tracks.subtitles && current?.subtitle, playing, state, nextAsset, mainMuted)
       .catch(e => { pause(); error(e.message); });
-  }, [time, playing, asset, nextAsset, current, w, h, tracks.subtitles]);
+  }, [time, playing, asset, nextAsset, current, w, h, tracks.subtitles, mainMuted]);
   useEffect(() => () => { cache.current.ticket++; cache.current.media?.pause?.(); }, []);
   useEffect(() => {
     const bg = audio.current;
@@ -598,7 +600,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       finally { agentBusy.current = false; }
     });
   }, [editor]);
-  return <div ref={root} className="vs-app">
+  return <ReferenceLayer.Provider value={referenceLayer}><div ref={root} className="vs-app">
     <style>{styles}</style>
     <input hidden ref={input} type="file" onChange={handleFiles} />
     <input hidden ref={referenceInput} type="file" accept="video/*" onChange={e => {
@@ -606,7 +608,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       if (file) setReferenceFile(file);
       e.target.value = '';
     }}/>
-    {tracks.music && project.music && <audio ref={audio} src={project.music.url} preload="auto" />}
+    {tracks.music && project.music && <audio ref={audio} muted={mainMuted} src={project.music.url} preload="auto" />}
     <header>
       <ProjectTabs {...{ project, tabs, navigate, open }} disabled={switching || uploading || !!preparing.length} />
       <AccountButton {...{ user, open }}/>
@@ -637,6 +639,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
           <Button title="下一片段" icon="next" onClick={() => seek(clips.find(c => c.start > time + .01)?.start ?? total)} />
           <div className="expand">
             <small title="项目分辨率">{project.resolution.replace('x', ' × ')}</small>
+            <Button icon={mainMuted ? 'muted' : 'volume'} title={mainMuted ? '主播放器取消静音' : '主播放器静音'}
+              onClick={() => setMainMuted(!mainMuted)}/>
             <select aria-label="播放比例" title="播放比例 · 自动跟随项目分辨率" value={playbackAspect}
               onChange={e => setPlaybackAspect(e.target.value)}>
               <option value="">自动</option>
@@ -707,7 +711,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       update(id ? assignVoice(project, detail.id, id) : { music: detail });
       closeDetail();
     }}/>}
-  </div>;
+  </div></ReferenceLayer.Provider>;
 }
 
 function ImportDialog({ close, apply }) {

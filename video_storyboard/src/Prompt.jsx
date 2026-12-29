@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, Mention, Placeholder, StarterKit, useEditor } from '@flow-spaces/ui';
 import { aspects, attachPreset, editVideoForm, generationDuration, number, qualities, references, regenerationNote, videoDurations, videoModelGroups } from './model.js';
 import { editPrompt, mentionAction, mentionOptions, promptDocument } from './mentions.js';
 import { Button, Choices, GroupedSelect, Icon, SelectDialog } from './ui.jsx';
 import AssetCard, { AssetButton } from './AssetCard.jsx';
+import { ReferenceLayer } from './ReferenceVideo.jsx';
 
 const extensions = [
   StarterKit.configure({ bold: false, italic: false, underline: false, strike: false, code: false, link: false,
@@ -27,6 +28,15 @@ const extensions = [
 
 export default function Prompt({ clip, assets, presets, change, onError, onMention, dialog = false, disabled = false }) {
   const [fullscreen, setFullscreen] = useState(false);
+  const reference = useContext(ReferenceLayer);
+  // 将现有浮窗放到对话框上方，保留视频节点、播放进度和拖动位置。
+  useLayoutEffect(() => {
+    const layer = reference?.current;
+    if (!fullscreen || !layer) return;
+    layer.popover = 'manual';
+    layer.showPopover();
+    return () => layer.removeAttribute('popover');
+  }, [fullscreen, reference]);
   const restoreFocus = useRef(false);
   const [menu, setMenu] = useState(null);
   const [index, setIndex] = useState(0);
