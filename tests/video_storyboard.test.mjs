@@ -2977,3 +2977,13 @@ test('历史视频只跳转该版本的 LibTV 画布和原执行快照，缺失�
   assert.deepEqual(videoHistoryLinks({ ...asset, uploadedClipId: 'clip', videoTask: task }), {});
   assert.deepEqual(links(undefined), {});
 });
+
+test('跟随播放按镜头覆盖完整段落，保留空行并跳过开头人物说明', async () => {
+  const { playbackBlocks } = await import('../video_storyboard/src/shotTimes.js');
+  const text = '人物说明\n镜头 3｜段内 0–1.5 秒｜原片 10–11.5 秒\n画面：甲\n\n时长：1.5 秒\n镜头4 | 段内1.5-3秒 | 原片11.5—13秒\n画面：乙';
+  assert.deepEqual(playbackBlocks(text), [
+    { start: 0, end: 1.5, first: 2, last: 5 },
+    { start: 1.5, end: 3, first: 6, last: 7 },
+  ]);
+  assert.deepEqual(playbackBlocks('自由提示词\n第二行'), [{ start: 0, end: Infinity, first: 1, last: 2 }]);
+});

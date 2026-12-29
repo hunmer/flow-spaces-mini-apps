@@ -1,11 +1,11 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, HoverCard, HoverCardContent, Mention, Placeholder, StarterKit, useEditor } from '@flow-spaces/ui';
-import { aspects, attachPreset, editVideoForm, generationDuration, number, qualities, references, regenerationNote, videoDurations, videoModelGroups, withClipDuration } from './model.js';
+import { aspects, attachPreset, editVideoForm, generationDuration, number, qualities, references, regenerationNote, round, videoDurations, videoModelGroups, withClipDuration } from './model.js';
 import { editPrompt, mentionAction, mentionOptions, promptDocument } from './mentions.js';
 import { Button, Choices, GroupedSelect, Icon, SelectDialog } from './ui.jsx';
 import AssetCard, { AssetButton, AssetPreview } from './AssetCard.jsx';
 import { PlaybackContext } from './ReferenceVideo.jsx';
-import { highlightShots } from './shotTimes.js';
+import { highlightShots, playbackBlocks } from './shotTimes.js';
 
 const extensions = [
   StarterKit.configure({ bold: false, italic: false, underline: false, strike: false, code: false, link: false,
@@ -67,9 +67,9 @@ function PromptBody({ editor, options, side }) {
 
 export default function Prompt({ clip, clips, clipIndex, select, assets, presets, change, saveDrafts, onError, onMention, dialog = false, disabled = false }) {
   const [fullscreen, setFullscreen] = useState(false);
-  const { layer: reference, playShot, promptEdits, savePrompts, followPrompt, setFollowPrompt, playingIndex } = useContext(PlaybackContext);
+  const { layer: reference, playShot, promptEdits, savePrompts, followPrompt, setFollowPrompt, playingIndex, playingTime } = useContext(PlaybackContext);
   const [saveError, setSaveError] = useState('');
-  const shotPage = useRef(-1);
+  const [shotPage, setShotPage] = useState(null);
   const autoPage = useRef(false);
   const shots = useRef(null);
   // 将现有浮窗放到对话框上方，保留视频节点、播放进度和拖动位置。
@@ -107,7 +107,7 @@ export default function Prompt({ clip, clips, clipIndex, select, assets, presets
       event.stopPropagation();
       setMenu(null);
       const target = playShot(clip, shot);
-      if (fullscreen && followPrompt) shotPage.current = target;
+      if (fullscreen && followPrompt) setShotPage(target);
       return true;
     }
     const node = event.target.closest('[data-type="mention"]');
@@ -180,23 +180,39 @@ export default function Prompt({ clip, clips, clipIndex, select, assets, presets
   }, [editor, content]);
   useEffect(() => { active.current?.scrollIntoView({ block: 'nearest' }); }, [index, menu]);
   useEffect(() => {
-    if (editor && !editor.isDestroyed && !autoPage.current && (fullscreen || restoreFocus.current)) editor.commands.focus();
+    if (editor && !editor.isDestroyed && !autoPage.current && (fullscreen || restoreFocus.current)) {
+      editor.commands.focus(undefined, { scrollIntoView: !(fullscreen && followPrompt && playingIndex >= 0) });
+    }
     restoreFocus.current = false;
     autoPage.current = false;
   }, [fullscreen, editor]);
   useEffect(() => {
     // 点击原片可能跳到其他片段。保留当前页，直到播放跨过这次跳转的目标片段。
     if (!fullscreen || !followPrompt || !clips[clipIndex]) {
-      shotPage.current = -1;
+      if (shotPage) setShotPage(null);
       return;
     }
-    if (playingIndex < 0 || playingIndex === shotPage.current) return;
-    shotPage.current = -1;
+    if (playingIndex < 0 || playingIndex === shotPage?.index) return;
+    if (shotPage) setShotPage(null);
     if (playingIndex === clipIndex || !editor || editor.isDestroyed || editor.view.composing) return;
     setMenu(null);
     autoPage.current = true;
     select(clips[playingIndex], undefined, 'follow');
-  }, [fullscreen, followPrompt, playingIndex, clipIndex, clips, editor, select]);
+  }, [fullscreen, followPrompt, playingIndex, clipIndex, clips, editor, select, shotPage]);
+  const pinned = shotPage && playingIndex === shotPage.index;
+  const following = fullscreen && followPrompt && clipIndex >= 0 && playingIndex >= 0 && (playingIndex === clipIndex || pinned);
+  const text = following ? clip.videoPrompt.prompt : null;
+  const blocks = useMemo(() => text == null ? [] : playbackBlocks(text), [text]);
+  const start = pinned ? shotPage.start : clips[clipIndex]?.start ?? 0;
+  const block = blocks.find(b => playingTime >= round(start + b.start) && playingTime < round(start + b.end));
+  useLayoutEffect(() => {
+    if (!block || !editor || editor.isDestroyed) return;
+    const body = editor.view.dom;
+    const line = body.children[block.first - 1];
+    if (!line) return;
+    // 只滚动编辑区，不移动选区或外层对话框。
+    body.scrollTop += line.getBoundingClientRect().top - body.getBoundingClientRect().top - 16;
+  }, [editor, fullscreen, block?.first]);
   function closeEditor() {
     restoreFocus.current = true;
     setMenu(null);
@@ -212,6 +228,11 @@ export default function Prompt({ clip, clips, clipIndex, select, assets, presets
   }
   // 两种布局只挂载一份 EditorContent，沿用同一份选区和撤销历史。
   const field = <div className={'prompt' + (dialog ? ' expanded' : '')}>
+    {block && <style>{`
+      .vs-app.prompt-dialog .tiptap > p:nth-child(n+${block.first}):nth-child(-n+${block.last}) {
+        background:#c0f4771a; box-shadow:-3px 0 var(--accent);
+      }
+    `}</style>}
     <PromptBody key={clip.id} editor={editor} options={options} side={fullscreen ? 'right' : dialog ? 'bottom' : 'left'}/>
     {saveError && <div className="prompt-error danger" role="alert">{saveError}</div>}
     <div className="prompt-tools">

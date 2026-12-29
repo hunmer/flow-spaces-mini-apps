@@ -9,10 +9,23 @@ export function shotTimes(text) {
     if (!(local < Number(match[4]) && original < Number(match[7]))) continue;
     for (const [kind, i] of [['number', 1], ['local', 2], ['original', 5]]) {
       const [from, to] = match.indices[i];
-      spans.push({ kind, from, to, local, original });
+      spans.push({ kind, from, to, local, localEnd: Number(match[4]), original });
     }
   }
   return spans;
+}
+
+// promptDocument 每行对应一个段落。行号从 1 起，直接用于 CSS 和滚动定位。
+export function playbackBlocks(text) {
+  const lines = text.split('\n');
+  const blocks = [];
+  for (const [i, line] of lines.entries()) {
+    const [shot] = shotTimes(line);
+    if (!shot) continue;
+    if (blocks.length) blocks.at(-1).last = i;
+    blocks.push({ start: shot.local, end: shot.localEnd, first: i + 1, last: lines.length });
+  }
+  return blocks.length ? blocks : [{ start: 0, end: Infinity, first: 1, last: lines.length }];
 }
 
 // 单层花括号标记台词，双层花括号留给素材引用。

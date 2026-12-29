@@ -254,7 +254,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   function playShot(clip, shot) {
     const target = shotPosition(clip.start ?? selected?.start ?? 0, shot, !!referenceFile);
     jump(target.time, true, target.offset);
-    return clipIndexAt(target.time);
+    return { index: clipIndexAt(target.time), start: target.time - shot.local };
   }
   const selection = picked.filter(id => clips.some(c => c.id === id));
   const selectedId = selection.at(-1);
@@ -691,7 +691,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     });
   }, [editor]);
   return <PlaybackContext.Provider value={{ layer: referenceLayer, togglePlay, playShot, promptEdits, savePrompts,
-    followPrompt, setFollowPrompt, playingIndex: playing ? currentIndex : -1 }}><div ref={root} className="vs-app">
+    followPrompt, setFollowPrompt, playingTime: time, playingIndex: playing ? currentIndex : -1 }}><div ref={root} className="vs-app">
     <style>{styles}</style>
     <input hidden ref={input} type="file" onChange={handleFiles} />
     <input hidden ref={referenceInput} type="file" accept="video/*" onChange={e => {
