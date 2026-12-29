@@ -86,7 +86,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
   }
   const [progress, setProgress] = useState('');
   const editing = new Set(jobs.filter(j => j.editId && j.status !== 'paused').map(j => j.editId));
-  const queuedIds = new Set(jobs.flatMap(j => j.refs));
+  const queuedIds = new Set(jobs.filter(j => j.kind === 'image').flatMap(j => j.refs));
   const { media: shown, pending: presets, usedBy, rows } = libraryByType(project, type, {
     status, usage, history, origin, groups, sort, direction,
   });
