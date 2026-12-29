@@ -277,6 +277,19 @@ test('语音任务按固定工作流串行执行，重试、入库、删除与�
   assert.equal(normalize({ ...saved, music: saved.assets[0] }).music.id, 'audio-b');
 });
 
+test('分镜清单授权语音工作流，LibTV Seed Audio 1.5 保留模型与音色 ID', async () => {
+  const manifest = JSON.parse(readFileSync(new URL('../video_storyboard/manifest.json', import.meta.url)));
+  const q = harness();
+  const input = audioInput({ prompt: '试音', model: 'seed-audio-1.5', voiceId: 'voice-test' });
+  assert.throws(() => audioInput({ ...input, plugin: 'minimax' }), /不匹配/);
+  service.enqueueAudio({ id: 'seed15', boardId: 'board', name: '旁白', input }, q.ctx);
+  assert.ok(manifest.enabledPlugins.includes('@flow-spaces/builtin'));
+  assert.ok(manifest.enabledWorkflows.includes(q.calls[0].workflow));
+  assert.deepEqual(q.calls[0].input, { plugin: 'libtv', model: 'seed-audio-1.5', prompt: '试音', voiceId: 'voice-test' });
+  await q.finish('seed15', endStep(['https://example.org/seed15.mp3']));
+  assert.equal(q.read().jobs[0].status, 'completed');
+});
+
 test('语音服务回包兼容多种地址，拒绝空文本、错误分支和无效地址', async () => {
   assert.throws(() => audioInput({ prompt: ' ' }), /语音文本/);
   assert.throws(() => audioInput({ prompt: 'hi', plugin: 'minimax', model: 's1' }), /不匹配/);
