@@ -362,7 +362,47 @@ test('素材库按设定筛选人物、场景和道具，改名、多图和 JSON
   assert.equal(libraryByType(copy, 'image').media.length, 7);
   assert.equal(libraryByType(copy, 'audio').media.length, 1);
   assert.equal(libraryByType(copy, '').media.length, 8);
-  assert.deepEqual(libraryByType({ assets: copy.assets }, 'prop'), { media: [], pending: [] });
+  assert.deepEqual(libraryByType({ assets: copy.assets }, 'prop'), { media: [], pending: [], usedBy: new Map() });
+});
+
+test('素材库默认展示共享设定、音色和独立片段占位，可组合筛选状态、类型与引用', () => {
+  const board = normalize({
+    assetPrompts: [
+      { id: 'c', type: 'character', name: '阿明', prompt: '人像' },
+      { id: 's', type: 'voice', name: '阿明', prompt: '你好' },
+      { id: 'd', type: 'prop', name: '手表', prompt: '旧表' },
+    ],
+    assets: [{ id: 'upload', url: 'sample:1' }, { id: 'result', url: 'sample:2', generated: true }],
+    clips: [
+      { duration: 3, promptIds: ['c'], imagePrompt: '人物', lines: [
+        { speakerId: 's', text: '你好', start: 0, end: 1, onScreen: true, type: '对白' }] },
+      { duration: 3, promptIds: ['c'] },
+      { duration: 3, id: 'still', imagePrompt: '街道空镜' },
+      { duration: 3, imagePrompt: '已有图片', assetIds: ['result'] },
+      { duration: 3, imagePrompt: '首尾帧', videoPrompt: { mode: 'frames2video' } },
+    ],
+  });
+  const ids = (type, filters) => libraryByType(board, type, filters).pending.map(p => p.id || p.clip.id);
+  assert.deepEqual(ids(''), ['c', 's', 'd', 'still']);
+  assert.deepEqual(ids('image', { status: 'pending', usage: 'used' }), ['c', 'still']);
+  assert.deepEqual(ids('audio', { usage: 'used' }), ['s']);
+  assert.deepEqual(ids('', { usage: 'unused' }), ['d']);
+  assert.deepEqual(ids('video'), []);
+  assert.deepEqual(ids('', { status: 'ready' }), []);
+  assert.deepEqual(ids('', { history: true }), []);
+  assert.deepEqual(libraryByType(board, '', { status: 'pending' }).media, []);
+  assert.deepEqual(libraryByType(board, '', { status: 'ready' }).media, board.assets);
+  assert.deepEqual(libraryByType(board, '', { history: true }).media.map(a => a.id), ['result']);
+  const saved = mergeGenerated(board, [
+    { status: 'completed', audio: { type: 'audio', id: 'voice', promptId: 's' } },
+    { status: 'completed', images: [{ type: 'image', id: 'face', promptId: 'c' }] },
+    { status: 'completed', clip: 'still', images: [{ type: 'image', id: 'shot' }] },
+  ]);
+  const { media, pending, usedBy } = libraryByType(saved, '', { usage: 'used' });
+  assert.deepEqual(pending, []);
+  assert.deepEqual(usedBy.get('face'), [0, 1]);
+  assert.deepEqual(media.map(a => a.id).sort(), ['face', 'result', 'shot', 'voice']);
+  assert.deepEqual(libraryByType(saved, '', { status: 'pending' }).pending.map(p => p.id), ['d']);
 });
 
 test('跨段复用同一人物图，场景图晚到仍排在人物前，移除引用不残留说明', () => {

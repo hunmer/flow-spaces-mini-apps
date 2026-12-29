@@ -55,16 +55,48 @@ export function videoForm(value = {}, defaultModel = videoModels[0]) {
 
 export const imagePresetLabels = { character: '人物', scene: '场景', prop: '道具' };
 
-// 类型来自设定，避免改标题后丢失分类。未生成的设定不计入可操作的媒体列表。
-export function libraryByType({ assets, assetPrompts = [] }, type) {
-  if (!Object.hasOwn(imagePresetLabels, type)) {
-    return { media: type ? assets.filter(a => a.type === type) : assets, pending: [] };
+function needsClipImage(clip, hasPreset, hasImage) {
+  return clip.imagePrompt?.trim() && !hasPreset && !hasImage;
+}
+
+// 占位只参与展示和筛选，不能作为素材参与多选、下载、预览或拖放。
+export function libraryByType({ assets, assetPrompts = [], clips = [], music }, type, { status, usage, history } = {}) {
+  const types = new Map(assetPrompts.map(p => [p.id, p.type]));
+  const images = new Set();
+  const ready = new Set();
+  for (const a of assets) {
+    if (a.type === 'image') images.add(a.id);
+    if (a.promptId && a.type === (types.get(a.promptId) === 'voice' ? 'audio' : 'image')) ready.add(a.promptId);
   }
-  const presets = assetPrompts.filter(p => p.type === type);
-  const ids = new Set(presets.map(p => p.id));
-  const media = assets.filter(a => a.type === 'image' && ids.has(a.promptId));
-  const ready = new Set(media.map(a => a.promptId));
-  return { media, pending: presets.filter(p => !ready.has(p.id)) };
+  const usedBy = new Map();
+  const linked = new Set();
+  const stills = [];
+  const matchesUsage = used => !usage || used === (usage === 'used');
+  const showPending = !history && status !== 'ready' && type !== 'video';
+  clips.forEach((clip, i) => {
+    const refs = clip.videoPrompt.assetIds;
+    for (const id of new Set([clip.sourceId, ...refs])) {
+      if (!id) continue;
+      if (!usedBy.has(id)) usedBy.set(id, []);
+      usedBy.get(id).push(i);
+    }
+    if (!showPending || clip.videoPrompt.mode === 'frames2video') return;
+    const keys = presetIds(clip);
+    for (const id of keys) {
+      if (types.get(id) !== 'voice' || hasSpeaker(clip, id)) linked.add(id);
+    }
+    if ((!type || type === 'image') && usage !== 'unused' &&
+      needsClipImage(clip, keys.some(id => types.get(id) !== 'voice'), refs.some(id => images.has(id)))) {
+      stills.push({ clip, name: '片段 ' + number(i), prompt: clip.imagePrompt });
+    }
+  });
+  const media = status === 'pending' ? [] : assets.filter(a =>
+    (!type || type === a.type || (a.type === 'image' && types.get(a.promptId) === type)) &&
+    (!history || a.generated) && matchesUsage(usedBy.has(a.id) || music?.id === a.id));
+  const pending = showPending ? assetPrompts.filter(p =>
+    (!type || type === p.type || type === (p.type === 'voice' ? 'audio' : 'image')) &&
+    !ready.has(p.id) && matchesUsage(linked.has(p.id))) : [];
+  return { media, pending: pending.concat(stills), usedBy };
 }
 
 export function normalize(raw, defaultModel) {
@@ -351,7 +383,7 @@ export function referenceSlots(clip, project, refs, jobs = []) {
       pending: preset, job: jobs.find(j => j.promptId === preset.id),
     });
   }
-  if (clip.imagePrompt?.trim() && !expected.some(p => p.type !== 'voice') && !refs.some(a => a.type === 'image')) {
+  if (needsClipImage(clip, expected.some(p => p.type !== 'voice'), refs.some(a => a.type === 'image'))) {
     slots.unshift({ pending: { name: '片段参考图', prompt: clip.imagePrompt },
       job: jobs.find(j => j.kind === 'image' && j.clip === clip.id) });
   }

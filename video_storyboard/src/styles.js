@@ -59,7 +59,7 @@ export default `
 .vs-app .filters {display:flex;gap:4px;margin:0 14px 8px}
 .vs-app .filters button {flex:1;color:var(--muted);font-size:12px}
 .vs-app button.active {background:#313338;color:#fff}
-.vs-app .asset-filters {display:grid;grid-template-columns:1fr 1fr auto;gap:5px;margin:0 12px 13px}
+.vs-app .asset-filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:0 12px 13px}
 .vs-app .library .asset-filters select {padding:6px 2px;font-size:12px;margin:0;cursor:pointer}
 .vs-app .asset-filters button {font-size:12px;background:var(--soft)}
 .vs-app .asset-filters [aria-pressed=true] {background:#c0f4771a;color:var(--accent)}
