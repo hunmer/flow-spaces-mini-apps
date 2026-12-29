@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { aspects, end, generation, generationDuration, number, qualities, references, referenceSlots, reorderReferences, resize, timecode, videoDurations, videoModels } from './model.js';
+import { aspects, end, generation, generationDuration, imagePresetLabels, libraryByType, number, qualities, references, referenceSlots, reorderReferences, resize, timecode, videoDurations, videoModels } from './model.js';
 import { queueLabels } from './queueView.js';
 import { downloadAssets } from './media.js';
 import Prompt from './Prompt.jsx';
@@ -51,9 +51,11 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
   });
   const editing = new Set(jobs.filter(j => j.editId && j.status !== 'paused').map(j => j.editId));
   const queuedIds = new Set(jobs.flatMap(j => j.refs));
-  const shown = assets.filter(a => {
+  const { media, pending } = libraryByType(project, type);
+  const presets = filter === '全部' && !usage && !picked ? pending : [];
+  const shown = media.filter(a => {
     const used = usedBy.has(a.id) || project.music?.id === a.id;
-    return (!type || type === a.type) && (!usage || used === (usage === 'used'))
+    return (!usage || used === (usage === 'used'))
       && (filter === '全部' || a.generated);
   });
   const [highlight, setHighlight] = useState(null);
@@ -104,6 +106,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
     <div className="asset-filters">
       <select aria-label="素材类型" value={type} onChange={e => changeFilter(setType, e.target.value)}>
         <option value="">全部类型</option><option value="image">图片</option><option value="video">视频</option><option value="audio">音频</option>
+        {Object.entries(imagePresetLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
       <select aria-label="引用状态" value={usage} onChange={e => changeFilter(setUsage, e.target.value)}>
         <option value="">全部引用</option><option value="used">已引用</option><option value="unused">未引用</option>
@@ -140,8 +143,16 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
           <div className="refs">{project.music?.id === a.id ? '音乐轨' : used.length ? used.map(i => <button key={i} title={'定位片段 ' + number(i)}
             onClick={() => select(clips[i])}>#{number(i)}</button>) : '未引用'}</div>
         </div>;
+      })}
+      {presets.map(p => {
+        const job = jobs.find(j => j.promptId === p.id);
+        return <button key={'pending-' + p.id} className="ref-preset" title={p.prompt} disabled={!!job}
+          onClick={() => createImage(null, null, p)}>
+          <small>{job ? queueLabels[job.status] : <><Icon name="spark" size={13}/>生成{imagePresetLabels[p.type]}图</>}</small>
+          <b>{p.name}</b>
+        </button>;
       })}</div>
-      {!shown.length && <p className="empty">{type || usage ? '没有符合条件的素材' : filter === '全部' ? '拖入图片、视频或音频上传' : '生成的素材将保存在这里'}</p>}
+      {!shown.length && !presets.length && <p className="empty">{type || usage ? '没有符合条件的素材' : filter === '全部' ? '拖入图片、视频或音频上传' : '生成的素材将保存在这里'}</p>}
     </div>
     {picked ? <div className="asset-batch">
       <div className="bar"><small aria-live="polite">已选 {chosen.length} / {shown.length}</small><div className="spacer"/>
@@ -201,7 +212,7 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
   const pendingCount = slots.filter(a => a?.pending).length;
   function placeholder({ pending: preset, job }) {
     const audio = preset.type === 'voice';
-    const label = audio ? '音色' : preset.type === 'character' ? '人物' : preset.type === 'scene' ? '场景' : '图片';
+    const label = audio ? '音色' : imagePresetLabels[preset.type] || '图片';
     const action = audio ? '生成音频' : '生成片段参考图';
     return <button key={preset.id ? 'preset-' + preset.id : 'clip-prompt'} className="ref-preset"
       title={label + ' · ' + preset.name + '\n' + preset.prompt}

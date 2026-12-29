@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Modal, Thumb } from './ui.jsx';
 import { imageModels, imageRatios, imageSizes, presetFields } from './images.js';
+import { imagePresetLabels } from './model.js';
 
 export default function ImageDialog({ project, clip, imageId, preset, close, submit, defaultModel }) {
   const [mode, setMode] = useState(imageId ? 'image_to_image' : 'text_to_image');
@@ -61,7 +62,7 @@ export default function ImageDialog({ project, clip, imageId, preset, close, sub
           change(presetFields(presets.find(p => p.id === e.target.value)));
         }}>
           <option value="">自定义图片</option>
-          {presets.map(p => <option key={p.id} value={p.id}>{p.type === 'character' ? '人物' : '场景'} · {p.name}</option>)}
+          {presets.map(p => <option key={p.id} value={p.id}>{imagePresetLabels[p.type]} · {p.name}</option>)}
         </select>
       </label>}
       <label>标题<input name="title" placeholder="留空时自动命名" value={form.title}

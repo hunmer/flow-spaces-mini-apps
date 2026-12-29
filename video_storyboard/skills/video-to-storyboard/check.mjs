@@ -49,4 +49,8 @@ for (const [i, clip] of project.clips.entries()) {
   }
   cursor = end(clip);
 }
+const linked = new Set(project.clips.flatMap(c => c.promptIds || []));
+for (const preset of project.assetPrompts || []) {
+  assert(linked.has(preset.id), '设定未被片段引用 · ' + preset.name + ' (' + preset.id + ')');
+}
 console.log('校验通过', project.clips.length, '段，共', cursor, '秒');

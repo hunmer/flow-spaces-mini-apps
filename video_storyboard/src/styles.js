@@ -69,6 +69,7 @@ export default `
 .vs-app .asset-batch .danger {padding:8px 12px;background:#ff827817}
 .vs-app .library-body {flex:1;overflow:auto;padding:1px 14px}
 .vs-app .asset-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 10px}
+.vs-app .asset-grid .ref-preset {width:100%;height:auto;min-width:0;aspect-ratio:1.46;align-self:start}
 .vs-app .asset {min-width:0;position:relative}
 .vs-app .asset.located {border-radius:8px;background:#c0f47726;box-shadow:0 0 0 3px var(--accent)}
 .vs-app .asset .actions {right:5px;background:#101114c9}

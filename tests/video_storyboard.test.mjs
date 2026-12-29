@@ -6,7 +6,7 @@ import { appendReferences, assignVoice, normalize, generation, mergeGenerated, e
 import { sample } from '../video_storyboard/src/sample.js';
 import { readFileSync } from 'node:fs';
 import { audioInput, audioPresets } from '../video_storyboard/src/audio.js';
-import { referenceSlots } from '../video_storyboard/src/model.js';
+import { libraryByType, referenceSlots } from '../video_storyboard/src/model.js';
 import { imageTitle, presetFields } from '../video_storyboard/src/images.js';
 
 test('项目支持中文字段、时间空档和 JSON 往返', () => {
@@ -319,6 +319,37 @@ test('skill 示例可导入、重开和再导入，保留人物、试音和片�
   assert.match(generation(saved.clips[0], saved.assets).input.prompt, /^\{\{Mixed 1\}\} 是阿岚/);
   const copy = await store.create(JSON.parse(JSON.stringify(saved)));
   assert.deepEqual({ ...copy, boardId: saved.boardId }, saved);
+});
+
+test('素材库按设定筛选人物、场景和道具，改名、多图和 JSON 往返均保留分类', async () => {
+  const raw = JSON.parse(readFileSync(new URL('../video_storyboard/skills/video-to-storyboard/example.json', import.meta.url)));
+  const board = { ...normalize(raw), boardId: 'sample' };
+  const q = harness();
+  for (const [type, id] of [['prop', 'D1'], ['character', 'C1'], ['scene', 'L1']]) {
+    const { media, pending } = libraryByType(board, type);
+    assert.deepEqual(media, []);
+    assert.deepEqual(pending.map(p => p.id), [id]);
+    service.enqueueImage({ id, boardId: board.boardId, promptId: id, promptName: pending[0].name,
+      name: '自定义标题', mode: 'text_to_image', input: { prompt: pending[0].prompt } }, q.ctx);
+    await q.finish(id, endStep(['https://example.org/' + id + '.jpg', 'https://example.org/' + id + '-2.jpg']));
+  }
+  const saved = mergeGenerated(board, q.read().jobs);
+  const copy = normalize(JSON.parse(JSON.stringify({ ...saved, assets: [...saved.assets,
+    { id: 'upload', name: '铜灯座', url: 'sample:1' },
+    { id: 'voice', name: '阿岚', promptId: 'S1', type: 'audio', url: 'https://example.org/a.mp3' }] })));
+  for (const type of ['character', 'scene', 'prop']) {
+    const { media, pending } = libraryByType(copy, type);
+    assert.deepEqual(pending, []);
+    const id = copy.assetPrompts.find(p => p.type === type).id;
+    assert.deepEqual(media.map(a => a.id), ['image-' + id + '-0', 'image-' + id + '-1']);
+  }
+  assert.deepEqual(copy.clips[0].videoPrompt.assetIds, ['image-L1-0', 'image-C1-0', 'image-D1-0']);
+  assert.deepEqual(copy.clips[1].videoPrompt.assetIds, []);
+  assert.match(generation(copy.clips[0], copy.assets).input.prompt, /\{\{Mixed 3\}\} 是铜灯座/);
+  assert.equal(libraryByType(copy, 'image').media.length, 7);
+  assert.equal(libraryByType(copy, 'audio').media.length, 1);
+  assert.equal(libraryByType(copy, '').media.length, 8);
+  assert.deepEqual(libraryByType({ assets: copy.assets }, 'prop'), { media: [], pending: [] });
 });
 
 test('跨段复用同一人物图，场景图晚到仍排在人物前，移除引用不残留说明', () => {

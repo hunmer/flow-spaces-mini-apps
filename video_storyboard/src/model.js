@@ -53,12 +53,26 @@ export function videoForm(value = {}, defaultModel = videoModels[0]) {
   };
 }
 
+export const imagePresetLabels = { character: '人物', scene: '场景', prop: '道具' };
+
+// 类型来自设定，避免改标题后丢失分类。未生成的设定不计入可操作的媒体列表。
+export function libraryByType({ assets, assetPrompts = [] }, type) {
+  if (!Object.hasOwn(imagePresetLabels, type)) {
+    return { media: type ? assets.filter(a => a.type === type) : assets, pending: [] };
+  }
+  const presets = assetPrompts.filter(p => p.type === type);
+  const ids = new Set(presets.map(p => p.id));
+  const media = assets.filter(a => a.type === 'image' && ids.has(a.promptId));
+  const ready = new Set(media.map(a => a.promptId));
+  return { media, pending: presets.filter(p => !ready.has(p.id)) };
+}
+
 export function normalize(raw, defaultModel) {
   const size = resolution(raw.resolution ?? raw.分辨率 ?? '1920x1080');
   // 设定与已生成的媒体分开保存，导入时无需占位 URL。
   const assetPrompts = unique((raw.assetPrompts ?? []).map(({ id, name, type, prompt, description }) => {
-    if (![id, name, prompt].every(s => typeof s === 'string' && s.trim()) || !['character', 'scene', 'voice'].includes(type)) {
-      throw Error('资产提示词需要 ID、名称、类型（character / scene / voice）和提示词');
+    if (![id, name, prompt].every(s => typeof s === 'string' && s.trim()) || ![...Object.keys(imagePresetLabels), 'voice'].includes(type)) {
+      throw Error('资产提示词需要 ID、名称、类型（character / scene / prop / voice）和提示词');
     }
     return { id, name, type, prompt, ...(typeof description === 'string' && { description }) };
   }), '资产提示词');
