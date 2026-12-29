@@ -220,8 +220,8 @@ function coverBusy(state, boardId) {
   return state.jobs.some(j => j.boardId === boardId && j.cover && pending(j));
 }
 
-function refreshCover(state, boardId, jobId) {
-  state.covers = { ...state.covers, [boardId]: jobId ? 'job:' + jobId : 'upload:' + crypto.randomUUID() };
+function refreshCover(state, boardId, version = 'upload:' + crypto.randomUUID()) {
+  state.covers = { ...state.covers, [boardId]: version };
 }
 
 async function uploadCover({ boardId, data }, ctx) {
@@ -231,6 +231,27 @@ async function uploadCover({ boardId, data }, ctx) {
   await saveCover(ctx, boardId, Buffer.from(data, 'base64'));
   const state = read(ctx);
   refreshCover(state, boardId);
+  write(ctx, state);
+  return state;
+}
+
+// 只从本项目已完成的封面任务取原图，不接受客户端传来的文件路径。
+async function selectCover({ boardId, imageId }, ctx) {
+  accountId(ctx);
+  const snapshot = read(ctx);
+  if (coverBusy(snapshot, boardId)) throw Error('封面正在生成，请稍后切换');
+  const job = snapshot.jobs.find(j => j.boardId === boardId && j.cover && j.status === 'completed'
+    && j.images?.some(a => a.id === imageId));
+  const image = job?.images.find(a => a.id === imageId);
+  if (!image || !/^image-[\w-]+$/.test(imageId)) throw Error('未找到该项目的封面版本');
+  const { join, parse } = await import('node:path');
+  const { dir, name } = parse(image.url);
+  if (dir !== join(ctx.projectDir, 'data', 'storyboards', boardId, 'assets') || name !== imageId) {
+    throw Error('封面原图不在当前项目素材目录');
+  }
+  await saveCover(ctx, boardId, image.url);
+  const state = read(ctx);
+  refreshCover(state, boardId, 'image:' + imageId);
   write(ctx, state);
   return state;
 }
@@ -455,7 +476,7 @@ async function run(ctx, job) {
     delete current.input;
     delete current.videoPrompt;
     Object.assign(current, outcome);
-    if (current.cover) refreshCover(state, current.boardId, current.id);
+    if (current.cover) refreshCover(state, current.boardId, 'job:' + current.id);
   }
   write(ctx, state);
   // 同时完成的其他任务可能已从宿主移除，但回调尚未落盘。
@@ -648,6 +669,7 @@ function enqueue(job, ctx) {
 
 export default {
   uploadCover,
+  selectCover,
   getSharedStats,
   setCredits,
   saveSettings,

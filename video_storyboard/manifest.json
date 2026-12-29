@@ -1,7 +1,7 @@
 {
   "id": "video_storyboard",
   "name": "视频分镜",
-  "version": "1.68.0",
+  "version": "1.69.0",
   "requireLogin": true,
   "type": "react",
   "mainFile": "index.jsx",

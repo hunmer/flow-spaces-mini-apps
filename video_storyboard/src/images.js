@@ -29,12 +29,24 @@ export const coverPresets = [{
 除中部两行标题艺术字外，画面内不得出现任何其他文字、字幕、水印、台标或logo。`,
 }];
 
-// 新封面记录对应的任务 ID。旧版本只保存缓存标识，按完成时间找回最近的成功任务。
-export function coverForm(version, records, project) {
-  if (!version || version.startsWith('upload:')) return null;
-  const completed = records.filter(j => j.boardId === project.boardId && j.cover && j.status === 'completed' && j.images?.length);
-  const job = version.startsWith('job:') ? completed.find(j => j.id === version.slice(4))
-    : completed.sort((a, b) => (b.images[0].generatedAt || 0) - (a.images[0].generatedAt || 0))[0];
+// 同一任务可能返回多张封面。旧版只有任务 ID，默认采用该任务的第一张。
+export function coverHistory(version, records, project) {
+  const jobs = records.filter(j => j.boardId === project.boardId && j.cover && j.status === 'completed' && j.images?.length)
+    .sort((a, b) => (b.images[0].generatedAt || 0) - (a.images[0].generatedAt || 0));
+  const deleted = new Set(project.deletedAssetIds);
+  const versions = jobs.flatMap(j => j.images).filter(a => !deleted.has(a.id));
+  let job, currentId;
+  if (version?.startsWith('image:')) {
+    currentId = version.slice(6);
+    job = jobs.find(j => j.images.some(a => a.id === currentId));
+  } else if (version && !version.startsWith('upload:')) {
+    job = version.startsWith('job:') ? jobs.find(j => j.id === version.slice(4)) : jobs[0];
+    currentId = job?.images[0].id;
+  }
+  return { versions, currentId, form: coverForm(job, project) };
+}
+
+function coverForm(job, project) {
   if (!job) return null;
   const saved = job.coverForm;
   return {

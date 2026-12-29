@@ -514,11 +514,12 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     } catch (e) { error(e.message); }
     finally { setUploading(false); }
   }
-  async function uploadCover(file) {
-    if (uploading || switching || coverBusy) return error('请稍后再上传');
+  async function changeCover({ file, imageId }) {
+    if (uploading || switching || coverBusy) return error('请稍后再更换封面');
     setUploading('cover');
     try {
-      const state = await store.uploadCover(project.boardId, file);
+      const state = file ? await store.uploadCover(project.boardId, file)
+        : await window.AgentSpaces.invokeService('selectCover', { boardId: project.boardId, imageId });
       receive(state);
       await persist(latest.current, true);
     } catch (e) { error('保存封面失败 · ' + e.message); }
@@ -750,7 +751,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
       <Inspector showVideoInfo={(asset, label) => open({ type: 'videoInfo', asset, label })}
-        cover={<ProjectCover project={project} records={records} version={queue.covers?.[project.boardId]} upload={uploadCover}
+        cover={<ProjectCover project={project} records={records} version={queue.covers?.[project.boardId]}
+          changeCover={changeCover} onDownload={onDownload}
           onEdit={coverPreset => createImage({ coverPreset })}
           generate={() => open('presets')} generating={coverBusy} uploading={uploading}/>}
         uploadClipVideo={uploadClipVideo} uploading={uploading} copyProjectInfo={store.copyProjectInfo} unbindCanvas={() => open('unbindCanvas')} subtitleFocus={subtitleFocus} locateImage={id => locateRef.current(id)} dropReference={dropReference} onMention={openMention}

@@ -545,7 +545,8 @@ test('图生图封面按人物设定顺序使用当前图，排除旧版、同�
 });
 
 test('编辑封面按当前版本恢复表单，旧项目取最后成功的任务，上传替换后不误用历史', async () => {
-  const { coverForm } = await import('../video_storyboard/src/images.js');
+  const { coverHistory } = await import('../video_storyboard/src/images.js');
+  const coverForm = (...args) => coverHistory(...args).form;
   const project = { boardId: 'board', assets: ['a', 'b'].map(id => ({ id, type: 'image' })) };
   const job = { boardId: 'board', id: 'current', status: 'completed', cover: true, mode: 'image_to_image',
     images: [{ generatedAt: 10, imagePrompt: '海报\n\n请避免：水印' }], refs: ['b', 'deleted', 'a'],
@@ -565,6 +566,43 @@ test('编辑封面按当前版本恢复表单，旧项目取最后成功的任�
   assert.equal(coverForm('upload:new', records, project), null);
   assert.equal(coverForm('job:missing', records, project), null);
   assert.equal(coverForm(undefined, records, project), null);
+});
+
+test('封面历史按完成时间展示项目生成的每张图，选中同一任务的其他图片时沿用对应表单', async () => {
+  const { coverHistory } = await import('../video_storyboard/src/images.js');
+  const project = { boardId: 'board', assets: [], deletedAssetIds: ['deleted'] };
+  const job = { boardId: 'board', id: 'old', status: 'completed', cover: true, mode: 'image_to_image',
+    images: [{ id: 'first', generatedAt: 5 }, { id: 'second', generatedAt: 5 }], coverForm: { prompt: '第一版' } };
+  const records = [job, { ...job, id: 'new', images: [{ id: 'latest', generatedAt: 9 }, { id: 'deleted', generatedAt: 9 }] },
+    { ...job, status: 'failed' }, { ...job, boardId: 'other' }, { ...job, cover: false }];
+  const history = version => coverHistory(version, records, project);
+  assert.deepEqual(history('job:old').versions.map(a => a.id), ['latest', 'first', 'second']);
+  assert.equal(history('job:old').currentId, 'first');
+  assert.equal(history('legacy').currentId, 'latest');
+  assert.equal(history('image:second').currentId, 'second');
+  assert.equal(history('image:second').form.prompt, '第一版');
+  assert.equal(history('upload:file').currentId, undefined);
+  assert.equal(history('upload:file').versions.length, 3);
+});
+
+test('切换封面只接受当前项目已完成的封面原图，失败时原版本不变且不启动生成', async t => {
+  const q = diskQueue(t);
+  const job = { boardId: 'board', status: 'completed', cover: true, images: [{ id: 'image-a', url: join(q.folder, 'image-a.png') }] };
+  const select = (boardId = 'board', imageId = 'image-a') => service.selectCover({ boardId, imageId }, q.ctx);
+  const save = jobs => q.ctx.writeConfig('', { revision: 1, jobs, covers: { board: 'job:previous' } });
+  save([job]);
+  await assert.rejects(select('other'), /未找到/);
+  await assert.rejects(select('board', 'image-missing'), /未找到/);
+  for (const patch of [{ status: 'failed' }, { cover: false }]) {
+    save([{ ...job, ...patch }]);
+    await assert.rejects(select(), /未找到/);
+  }
+  save([job, { ...job, status: 'running' }]);
+  await assert.rejects(select(), /正在生成/);
+  save([{ ...job, images: [{ id: 'image-a', url: join(q.ctx.projectDir, 'image-a.png') }] }]);
+  await assert.rejects(select(), /素材目录/);
+  assert.equal(q.read().covers.board, 'job:previous');
+  assert.equal(q.calls.length, 0);
 });
 
 test('封面生成按项目互斥，失败保留旧版并允许重试，普通生图不改变封面', async () => {

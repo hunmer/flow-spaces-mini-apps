@@ -280,7 +280,7 @@ export default `
 .vs-app .form {padding:18px;display:flex;flex-direction:column;gap:18px;overflow:auto;flex:1}
 .vs-app .form .bar {justify-content:space-between}
 .vs-app .form label,.vs-app .field-title {display:block;color:#c4c6ce;font-size:12px}
-.vs-app .project-cover {display:grid;grid-template-columns:78px 1fr;gap:14px;align-items:center}
+.vs-app .project-cover {display:grid;grid-template-columns:78px minmax(0,1fr);gap:14px;align-items:center}
 .vs-app .cover-thumb {position:relative}
 .vs-app .cover-open,.vs-app .cover-empty {width:100%;height:104px;display:grid;place-items:center;padding:0;overflow:hidden;border:1px solid var(--line);background:var(--bg);border-radius:9px;color:var(--muted)}
 .vs-app .cover-open:hover {border-color:var(--accent)}
@@ -288,7 +288,16 @@ export default `
 .vs-app .cover-edit {position:absolute;top:4px;right:4px;width:25px;height:25px;padding:0;background:#090b10c9;border:1px solid #ffffff30;border-radius:7px;color:white}
 .vs-app .cover-edit:hover {background:#15171b;color:var(--accent)}
 .vs-app .cover-actions {display:grid;gap:7px}
-.vs-app .cover-actions button:last-child {color:var(--accent)}
+.vs-app .cover-tools {display:flex;gap:7px}
+.vs-app .cover-tools button {width:34px;height:34px;padding:0}
+.vs-app .cover-tools button:nth-child(2) {color:var(--accent)}
+.vs-app .cover-history {grid-column:1/-1;display:grid;gap:7px;min-width:0}
+.vs-app .cover-versions {display:grid;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:7px;max-height:178px;overflow:auto}
+.vs-app .cover-versions button {position:relative;width:100%;aspect-ratio:3/4;padding:0;overflow:hidden;border:1px solid var(--line);background:var(--bg)}
+.vs-app .cover-versions img {width:100%;height:100%;object-fit:cover}
+.vs-app .cover-versions button:hover {border-color:var(--accent)}
+.vs-app .cover-versions button[aria-pressed=true] {border:2px solid var(--accent)}
+.vs-app .cover-versions span {position:absolute;right:2px;bottom:2px;display:grid;place-items:center;width:17px;height:17px;border-radius:50%;color:#182109;background:var(--accent)}
 .vs-app .cover-preview img {max-height:72vh;object-fit:contain}
 .vs-app dialog.preset-library {width:540px}
 .vs-app .preset-library .tabs {height:36px}

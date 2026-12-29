@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.68.0",
+  "version": "1.69.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -14,16 +14,16 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "6dff2ea7b24742a3db0c9882f9036df9",
-  "updatedAt": "2026-12-29T11:28:50.077Z",
+  "md5": "0428a8102c46e25b38c90a7350c7f355",
+  "updatedAt": "2026-12-29T11:37:13.761Z",
   "files": [
     {
       "path": "HANDOFF.md",
-      "md5": "62568c1f5bfea65819588630a4edab22"
+      "md5": "dac9f0568ff6c6590dfaaddfb0abe171"
     },
     {
       "path": "README.md",
-      "md5": "63ecedcc3d86c48fc88070562a3ef8ad"
+      "md5": "dc71519b739811217e1063ee7d353e0d"
     },
     {
       "path": "agents.json",
@@ -31,11 +31,11 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "6b0b5489cde08183cb7be9d4d3299d10"
+      "md5": "302468b260cc4431c76d8e73d80744ca"
     },
     {
       "path": "manifest.json",
-      "md5": "9b7853a24e0030c689972e6db4da8b23"
+      "md5": "2d6d064f4eaa369b4073d826feeaf505"
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
@@ -63,7 +63,7 @@
     },
     {
       "path": "src/Cover.jsx",
-      "md5": "1f30c8c450559f76b0339fafeabc7984"
+      "md5": "9609e2ed501faa193d0ca0135f7e2aea"
     },
     {
       "path": "src/Exports.jsx",
@@ -143,11 +143,11 @@
     },
     {
       "path": "src/images.js",
-      "md5": "9ee2cdfc58ce8e691b833548cded1670"
+      "md5": "7dee2440fdef37ebcbe4fa8949789cda"
     },
     {
       "path": "src/index.jsx",
-      "md5": "568c1cf9b96815fdeafff258e8fb3732"
+      "md5": "38de5dcda15331af348c3c7a5210641c"
     },
     {
       "path": "src/libtv.js",
@@ -183,7 +183,7 @@
     },
     {
       "path": "src/services/queue.js",
-      "md5": "7a71b378d5fd743e5ab0e47dd70b668e"
+      "md5": "ccb27bc8f8eb05a1d0966e4e425f6db3"
     },
     {
       "path": "src/shotTimes.js",
@@ -195,7 +195,7 @@
     },
     {
       "path": "src/styles.js",
-      "md5": "d32b351c38b5d5b84b5abd89bbe83af0"
+      "md5": "0247abbf3461c251c127ede0e8daa465"
     },
     {
       "path": "src/timelineScroll.js",

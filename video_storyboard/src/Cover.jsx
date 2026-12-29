@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { Button, Icon, Modal } from './ui.jsx';
-import { coverForm, coverPresets } from './images.js';
+import { AssetButton } from './AssetCard.jsx';
+import { coverHistory, coverPresets } from './images.js';
 import { boardDirectory } from './filmstrip.js';
 
 export function PresetLibrary({ onUse, busy, close }) {
@@ -27,10 +28,10 @@ export function PresetLibrary({ onUse, busy, close }) {
   </Modal>;
 }
 
-export function ProjectCover({ project, records, onEdit, version, upload, generate, generating, uploading }) {
+export function ProjectCover({ project, records, onEdit, version, changeCover, onDownload, generate, generating, uploading }) {
   const input = useRef(null);
   const [preview, setPreview] = useState(false);
-  const form = coverForm(version, records, project);
+  const { versions, currentId, form } = coverHistory(version, records, project);
   const src = version && window.AgentSpaces.dataFileUrl(boardDirectory(project.boardId) + '/cover.webp') + '&v=' + encodeURIComponent(version);
   const busy = !!uploading || generating;
   return <div className="project-cover">
@@ -45,15 +46,29 @@ export function ProjectCover({ project, records, onEdit, version, upload, genera
       <input ref={input} type="file" hidden accept="image/jpeg,image/png,image/webp,image/avif" onChange={e => {
         const file = e.target.files[0];
         e.target.value = '';
-        if (file) upload(file);
+        if (file) changeCover({ file });
       }}/>
-      <Button className="secondary" icon="import" disabled={busy} onClick={() => input.current.click()}>
-        {uploading === 'cover' ? '上传中…' : '上传封面'}
-      </Button>
-      <Button className="secondary" icon="spark" disabled={busy} onClick={generate}>
-        {generating ? '封面生成中…' : '智能生成封面'}
-      </Button>
+      <div className="cover-tools" role="group" aria-label="封面操作">
+        <Button className="secondary" icon="import" title="上传封面" disabled={busy} onClick={() => input.current.click()}/>
+        <Button className="secondary" icon="spark" title="智能生成封面" disabled={busy} onClick={generate}/>
+        <Button className="secondary" icon="download" title="下载封面" disabled={!src || uploading === 'cover'}
+          onClick={() => onDownload({ type: 'image', name: project.title + '-封面', url: src })}/>
+      </div>
+      {(generating || uploading === 'cover') && <small role="status">{generating ? '封面生成中…' : '正在保存封面…'}</small>}
     </div>
+    {!!versions.length && <div className="cover-history" role="group" aria-label="封面历史版本">
+      <div className="field-title">历史版本 <small>{versions.length}</small></div>
+      <div className="cover-versions">
+        {versions.map((asset, i) => {
+          const current = asset.id === currentId;
+          const label = '封面 ' + (versions.length - i) + (current ? ' · 当前' : ' · 设为当前封面');
+          return <AssetButton key={asset.id} asset={asset} side="left" aria-label={label} aria-pressed={current}
+            disabled={busy} onClick={() => { if (!current) changeCover({ imageId: asset.id }); }}>
+            {current && <span><Icon name="check" size={13}/></span>}
+          </AssetButton>;
+        })}
+      </div>
+    </div>}
     {preview && <Modal title="视频封面" className="cover-preview" close={() => setPreview(false)}>
       <img alt="视频封面大图" src={src}/>
     </Modal>}
