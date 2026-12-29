@@ -3,9 +3,9 @@ import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
 import { protectedClipIds, queueSummary } from './queueView.js';
 import { useState, useEffect, useMemo, useRef, useReducer } from 'react';
-import { appendReferences, assetGeneration, assignVoice, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
+import { appendReferences, aspects, assetGeneration, assignVoice, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
 import { presetJob, presetKey } from './batch.js';
-import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, importLocalAssets, prepareImage, prepareVideo, preview, upload } from './media.js';
+import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, importLocalAssets, prepareImage, prepareVideo, preview, previewSize, upload } from './media.js';
 import { completedSince, notifyCompletion } from './notifications.js';
 import { useExports } from './Exports.jsx';
 import { source } from './sample.js';
@@ -215,7 +215,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const current = clips[currentIndex] || (time >= total ? clips.at(-1) : null);
   const asset = tracks.video && assets.find(a => a.id === current?.sourceId);
   const nextAsset = playing && tracks.video && currentIndex >= 0 && assets.find(a => a.id === clips[currentIndex + 1]?.sourceId);
-  const [w, h] = project.resolution.split('x').map(Number);
+  const [playbackAspect, setPlaybackAspect] = useState('');
+  const [w, h] = previewSize(project.resolution, playbackAspect);
   const update = (patch, group) => dispatch({ type: 'edit', patch, group, time: Date.now() });
   function replace(clip, item) {
     if (!lockedClips.has(clip.id) && clip.sourceId !== item.id) update({ clips: clips.map(c => c.id === clip.id ? { ...c, sourceId: item.id } : c) });
@@ -614,10 +615,18 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
           <Button className="play" title={playing ? '暂停' : '播放'} icon={playing ? 'pause' : 'play'} disabled={!total}
             onClick={togglePlay} />
           <Button title="下一片段" icon="next" onClick={() => seek(clips.find(c => c.start > time + .01)?.start ?? total)} />
-          <div className="expand"><small>{w} × {h}</small><Button title="全屏" icon="expand" onClick={e => {
-            if (document.fullscreenElement) document.exitFullscreen();
-            else e.currentTarget.closest('.viewer').requestFullscreen();
-          }} /></div>
+          <div className="expand">
+            <small title="项目分辨率">{project.resolution.replace('x', ' × ')}</small>
+            <select aria-label="播放比例" title="播放比例 · 自动跟随项目分辨率" value={playbackAspect}
+              onChange={e => setPlaybackAspect(e.target.value)}>
+              <option value="">自动</option>
+              {[...aspects, '3:2', '2:3', '21:9'].map(ratio => <option key={ratio}>{ratio}</option>)}
+            </select>
+            <Button title="全屏" icon="expand" onClick={e => {
+              if (document.fullscreenElement) document.exitFullscreen();
+              else e.currentTarget.closest('.viewer').requestFullscreen();
+            }} />
+          </div>
         </div>
       </div>
       <Timeline {...{ togglePlay, mark, range }} clearRange={() => setMarks({})}

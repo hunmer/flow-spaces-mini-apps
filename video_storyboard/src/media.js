@@ -228,6 +228,16 @@ function draw(canvas, media, subtitle, transparent = false) {
   });
 }
 
+// 只调整预览画布。按项目长短边限制像素数，横竖切换时保留清晰度。
+export function previewSize(resolution, aspect) {
+  const [w, h] = resolution.split('x').map(Number);
+  if (!aspect) return [w, h];
+  const [x, y] = aspect.split(':').map(Number);
+  const scale = Math.min(Math.max(w, h) / Math.max(x, y), Math.min(w, h) / Math.min(x, y));
+  const unit = Math.max(1, Math.floor(scale));
+  return [x * unit, y * unit];
+}
+
 // 预览和导出共享绘制、补帧及字幕换行规则。
 export async function preview(canvas, asset, offset, subtitle, playing, cache, nextAsset) {
   if (!asset) return draw(canvas, null, subtitle);

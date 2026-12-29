@@ -124,6 +124,8 @@ export default `
 .vs-app .counter,.vs-app .expand {position:absolute;font-size:12px;font-variant-numeric:tabular-nums}
 .vs-app .counter {left:20px}
 .vs-app .expand {right:15px}
+.vs-app .controls .expand select {width:68px;margin:0;padding:4px 6px;border-radius:6px;font-size:12px;cursor:pointer}
+.vs-app .controls .expand select:hover {border-color:#626571}
 .vs-app .timeline-panel {flex:none}
 .vs-app .timeline {display:flex;flex-direction:column;height:100%;background:#191a1e;user-select:none}
 .vs-app .timeline .hint {display:flex;align-items:center;gap:12px;flex:none;height:37px;padding:0 14px;white-space:nowrap}

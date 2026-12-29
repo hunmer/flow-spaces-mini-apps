@@ -2046,6 +2046,18 @@ test('调用 Miniapp 原生通知，权限不可用时改发通知中心', async
   assert.deepEqual(sent, [['视频生成完毕', '分镜 · 片段 01'], ['issue_completed', '导出完成', '分镜']]);
 });
 
+test('播放比例自动沿用项目尺寸，手动切换只为预览计算等比画布', async () => {
+  const { previewSize } = await import('../video_storyboard/src/media.js');
+  assert.deepEqual(previewSize('854x480', ''), [854, 480]);
+  assert.deepEqual(previewSize('1920x1080', '4:3'), [1440, 1080]);
+  assert.deepEqual(previewSize('1920x1080', '3:4'), [1080, 1440]);
+  assert.deepEqual(previewSize('1080x1920', '16:9'), [1920, 1080]);
+  assert.deepEqual(previewSize('1920x1080', '9:16'), [1080, 1920]);
+  assert.deepEqual(previewSize('1920x1080', '1:1'), [1080, 1080]);
+  const [w, h] = previewSize('1280x720', '21:9');
+  assert.ok(w > 0 && w <= 1280 && h > 0 && h <= 720 && w * 9 === h * 21);
+});
+
 test('连续预览提前加载下一段，等待首帧时保留画面，时间空档仍清屏', async t => {
   const { preview } = await import('../video_storyboard/src/media.js');
   const videos = [], frames = [], cache = { ticket: 0 };
