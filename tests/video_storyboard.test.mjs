@@ -2070,12 +2070,20 @@ test('调用 Miniapp 原生通知，权限不可用时改发通知中心', async
   assert.deepEqual(sent, [['视频生成完毕', '分镜 · 片段 01'], ['issue_completed', '导出完成', '分镜']]);
 });
 
-test('提示词的四类字段分别着色，包含中英文冒号，跳过正文和台词里的同名词', async () => {
+test('提示词的六类字段分别着色，包含中英文冒号，跳过正文和台词里的同名词', async () => {
   const { promptSpans } = await import('../video_storyboard/src/shotTimes.js');
-  const text = '场景：灯塔\n画面: 海面 运镜 ：推近 音效：风声\n切换场景：室内，{画面：别动。}';
+  const text = '场景：灯塔\n画面: 海面 运镜 ：推近 音效：风声\n转场：淡出\n时长: 3 秒\n切换场景：室内，{画面：别动。}';
   assert.deepEqual(promptSpans(text).map(s => [s.kind, text.slice(s.from, s.to)]), [
     ['dialogue', '{画面：别动。}'], ['scene', '场景：'], ['visual', '画面:'], ['camera', '运镜 ：'], ['sound', '音效：'],
+    ['transition', '转场：'], ['duration', '时长:'],
   ]);
+});
+
+test('音效仅高亮字段内的完整尖括号内容，支持多个音效和中间的素材引用', async () => {
+  const { promptSpans } = await import('../video_storyboard/src/shotTimes.js');
+  const text = '画面：<字样> 音效：<雨点敲窗，海风呼啸> \uFFFC <雷声> {<台词>} 转场：<淡出>\n音效: <> <  > <未闭合\n<其他内容>';
+  assert.deepEqual(promptSpans(text).filter(s => s.kind === 'effect').map(s => text.slice(s.from, s.to)),
+    ['<雨点敲窗，海风呼啸>', '<雷声>']);
 });
 
 test('提示词高亮单层花括号台词，跳过素材引用、空白和未闭合内容', async () => {

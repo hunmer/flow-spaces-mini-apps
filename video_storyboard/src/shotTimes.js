@@ -22,15 +22,22 @@ export function dialogueSpans(text) {
   return spans;
 }
 
-const fields = { 场景: 'scene', 画面: 'visual', 运镜: 'camera', 音效: 'sound' };
+const fields = { 场景: 'scene', 画面: 'visual', 运镜: 'camera', 音效: 'sound', 转场: 'transition', 时长: 'duration' };
 
 export function promptSpans(text) {
   const dialogue = dialogueSpans(text);
   const spans = [...shotTimes(text), ...dialogue];
-  for (const match of text.matchAll(/(?<![\p{L}\p{N}])(场景|画面|运镜|音效)[ \t]*[：:]/gu)) {
-    const from = match.index;
+  let field;
+  const tokens = /(?<![\p{L}\p{N}])(场景|画面|运镜|音效|转场|时长)[ \t]*[：:]|<([^<>\r\n]*)>|[\r\n]/gu;
+  for (const match of text.matchAll(tokens)) {
+    const from = match.index, to = from + match[0].length;
     if (dialogue.some(s => from >= s.from && from < s.to)) continue;
-    spans.push({ kind: fields[match[1]], from, to: from + match[0].length });
+    if (match[2] !== undefined) {
+      if (field === 'sound' && match[2].trim()) spans.push({ kind: 'effect', from, to });
+    } else {
+      field = fields[match[1]];
+      if (field) spans.push({ kind: field, from, to });
+    }
   }
   return spans;
 }
@@ -53,10 +60,12 @@ export function highlightShots(editor) {
     clear();
     const { view } = editor;
     view.state.doc.descendants((node, pos) => {
-      if (!node.isText) return;
-      for (const span of promptSpans(node.text)) {
-        const start = view.domAtPos(pos + span.from, 1);
-        const end = view.domAtPos(pos + span.to, -1);
+      if (!node.isTextblock) return;
+      // 按段落识别字段，@ 标签占一个文档位置，标签后的音效仍属于同一字段。
+      const text = node.textBetween(0, node.content.size, '', '\uFFFC');
+      for (const span of promptSpans(text)) {
+        const start = view.domAtPos(pos + 1 + span.from, 1);
+        const end = view.domAtPos(pos + 1 + span.to, -1);
         const range = document.createRange();
         range.setStart(start.node, start.offset);
         range.setEnd(end.node, end.offset);
@@ -67,6 +76,7 @@ export function highlightShots(editor) {
         }
         ranges.push({ ...span, name, range });
       }
+      return false;
     });
   }
   function update({ transaction }) {

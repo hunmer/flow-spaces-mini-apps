@@ -291,6 +291,9 @@ export default `
 .vs-app .tiptap::highlight(vs-shot-visual) {color:#86b3ff;background:#6a9dff1a}
 .vs-app .tiptap::highlight(vs-shot-camera) {color:#ffa0c8;background:#ff78b119}
 .vs-app .tiptap::highlight(vs-shot-sound) {color:#f3dd78;background:#f6d24e17}
+.vs-app .tiptap::highlight(vs-shot-transition) {color:#efa2ff;background:#d677ff1a}
+.vs-app .tiptap::highlight(vs-shot-duration) {color:#ffa494;background:#ff745b1a}
+.vs-app .tiptap::highlight(vs-shot-effect) {color:#83e5ff;background:#40cff51a}
 .vs-app .tiptap::highlight(vs-shot-dialogue) {color:#ffca82;background:#ffaf4517}
 .vs-app .tiptap::highlight(vs-shot-local) {color:#c0f477;background:#c0f47712;text-decoration:underline}
 .vs-app .tiptap::highlight(vs-shot-original) {color:#89ceff;background:#83c8ff13;text-decoration:underline}
