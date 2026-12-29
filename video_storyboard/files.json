@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.49.0",
+  "version": "1.50.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -14,16 +14,16 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "acf966966b82464d0ad6d77ba214cc72",
-  "updatedAt": "2026-12-29T07:47:43.000Z",
+  "md5": "ed5301aee47b40ea529e153b3a2908ab",
+  "updatedAt": "2026-12-29T07:51:23.000Z",
   "files": [
     {
       "path": "HANDOFF.md",
-      "md5": "48c1aec08fb3c2c805966c42274bd70d"
+      "md5": "65a978d237937ac883e22f14d492db0d"
     },
     {
       "path": "README.md",
-      "md5": "db92866bd30c91fcfb3799635655cdd8"
+      "md5": "83d7dc4fe94c43530374f1fe619b713e"
     },
     {
       "path": "agents.json",
@@ -31,11 +31,11 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "aecc7bda774c97b3fd4012077bfdc02f"
+      "md5": "86237a318a0d9a970e85b1ae63e149b6"
     },
     {
       "path": "manifest.json",
-      "md5": "08df513e83cb3d94d72a09db129c9123"
+      "md5": "20ed470e25b9ad2c1eeac616beba0dcf"
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
@@ -91,7 +91,7 @@
     },
     {
       "path": "src/ReferenceVideo.jsx",
-      "md5": "a93b0cfae0e504686f44a0e152454683"
+      "md5": "adfbb2df739e626b8a764966d53a2cec"
     },
     {
       "path": "src/Stats.jsx",
@@ -147,7 +147,7 @@
     },
     {
       "path": "src/media.js",
-      "md5": "b688ebb1df56b686906d58d0fa264f17"
+      "md5": "0d10703bdc4e1fc1edf8b17ce8401689"
     },
     {
       "path": "src/mentions.js",
@@ -179,7 +179,7 @@
     },
     {
       "path": "src/styles.js",
-      "md5": "e75122fd05f94dd77709f81b60054cf3"
+      "md5": "7ef3c4ee4750ac4271375f97db968c52"
     },
     {
       "path": "src/timelineScroll.js",
@@ -191,7 +191,7 @@
     },
     {
       "path": "src/ui.jsx",
-      "md5": "145f93f357909b5f3d2255d2f2a92e04"
+      "md5": "b41489011cd7348520838e2daa4f9ccc"
     }
   ]
 }

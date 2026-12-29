@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { syncReferenceVideo } from './media.js';
+import { dragReferenceVideo, syncReferenceVideo } from './media.js';
 import { Button, Icon } from './ui.jsx';
 
 export default function ReferenceVideo({ file, time, playing, close }) {
@@ -7,12 +7,15 @@ export default function ReferenceVideo({ file, time, playing, close }) {
   const layer = useRef(null);
   const drag = useRef(null);
   const [position, setPosition] = useState({ x: 100, y: 100 });
+  const [ratio, setRatio] = useState(null);
+  const [muted, setMuted] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
     const node = video.current;
     const url = URL.createObjectURL(file);
     setError('');
+    setRatio(null);
     node.src = url;
     return () => {
       node.pause();
@@ -51,33 +54,34 @@ export default function ReferenceVideo({ file, time, playing, close }) {
 
   function start(e) {
     if (!e.isPrimary || e.button !== 0 || e.target.closest('button')) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    drag.current = { id: e.pointerId, x: e.clientX - rect.left, y: e.clientY - rect.top };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    const corner = e.target.dataset.corner;
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, corner, box: e.currentTarget.getBoundingClientRect() };
+    (corner ? e.target : e.currentTarget).setPointerCapture(e.pointerId);
   }
   function move(e) {
     const origin = drag.current;
     if (origin?.id !== e.pointerId) return;
-    const bounds = layer.current.getBoundingClientRect();
-    const box = e.currentTarget.getBoundingClientRect();
-    // 按可移动距离保存百分比，缩放工作区后仍能贴边。
-    const percent = (value, room) => Math.min(100, Math.max(0, value * 100 / Math.max(1, room)));
-    setPosition({
-      x: percent(e.clientX - origin.x - bounds.left, bounds.width - box.width),
-      y: percent(e.clientY - origin.y - bounds.top, bounds.height - box.height),
-    });
+    const next = dragReferenceVideo(origin.box, layer.current.getBoundingClientRect(), origin.corner,
+      ratio, e.clientX - origin.x, e.clientY - origin.y);
+    setPosition(prev => ({ ...prev, ...next }));
   }
-  const { x, y } = position;
+  const { x, y, width } = position;
   return <div className="reference-layer" ref={layer}>
     <section aria-label="参考视频" className="reference-window"
-      style={{ left: x + '%', top: y + '%', transform: 'translate(-' + x + '%, -' + y + '%)' }}
+      style={{ width, '--ratio': ratio || 16 / 9, left: x + '%', top: y + '%', transform: 'translate(-' + x + '%, -' + y + '%)' }}
       onPointerDown={start} onPointerMove={move} onLostPointerCapture={() => { drag.current = null; }}>
       <div className="reference-title">
         <Icon name="video"/><strong>参考视频</strong><small title={file.name}>{file.name}</small>
+        <Button icon={muted ? 'muted' : 'volume'} title={muted ? '取消静音' : '静音'} onClick={() => setMuted(!muted)}/>
         <Button icon="close" title="关闭参考视频" onClick={close}/>
       </div>
-      <video ref={video} muted playsInline preload="auto" hidden={!!error} disablePictureInPicture
-        onLoadedMetadata={sync} onError={() => setError('无法读取参考视频，请更换文件或格式')}/>
+      <video ref={video} muted={muted} playsInline preload="auto" hidden={!!error} disablePictureInPicture
+        onLoadedMetadata={({ currentTarget: node }) => {
+          if (node.videoHeight) setRatio(node.videoWidth / node.videoHeight);
+          sync();
+        }} onError={() => setError('无法读取参考视频，请更换文件或格式')}/>
+      {ratio && !error && ['nw', 'ne', 'sw', 'se'].map(corner =>
+        <span key={corner} className="reference-corner" data-corner={corner} title="拖动调整大小"/>)}
       {error && <div role="alert">{error}</div>}
     </section>
   </div>;

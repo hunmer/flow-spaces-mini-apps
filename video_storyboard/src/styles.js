@@ -126,15 +126,37 @@ export default `
 .vs-app .empty {color:var(--muted);padding:48px 12px;text-align:center}
 .vs-app .middle {container:workarea / inline-size;min-width:0;min-height:0;display:flex;flex-direction:column}
 .vs-app .viewer {display:flex;flex-direction:column;min-height:0;flex:1;background:#101114}
-.vs-app .reference-layer {position:absolute;inset:14px;z-index:8;pointer-events:none}
+.vs-app .reference-layer {position:absolute;inset:14px;z-index:8;pointer-events:none;container-type:size}
 .vs-app .viewer:fullscreen .reference-layer {bottom:65px}
-.vs-app .reference-window {position:absolute;display:flex;flex-direction:column;width:clamp(220px,23%,320px);max-width:100%;max-height:100%;pointer-events:auto;touch-action:none;user-select:none;cursor:grab;overflow:hidden;background:#0c0d10;border:1px solid #484b54;border-radius:12px;box-shadow:0 8px 30px #0009}
+.vs-app .reference-window {
+  --header:36px;position:absolute;display:flex;flex-direction:column;container:reference / inline-size;
+  width:min(clamp(220px,23%,320px),max(168px,calc(36cqh * var(--ratio))));
+  max-width:min(100%,calc((100cqh - var(--header)) * var(--ratio)));max-height:100%;
+  pointer-events:auto;touch-action:none;user-select:none;cursor:grab;overflow:hidden;
+  background:#0c0d10;border-radius:10px;box-shadow:0 0 0 1px #484b54,0 8px 30px #0009
+}
 .vs-app .reference-window:active {cursor:grabbing}
-.vs-app .reference-title {display:flex;align-items:center;gap:7px;padding:4px 6px 4px 11px;background:#222429;flex:none}
+.vs-app .reference-title {display:flex;align-items:center;gap:5px;height:var(--header);padding:0 10px 0 12px;background:#222429;flex:none}
 .vs-app .reference-title>svg,.vs-app .reference-open[aria-pressed=true] {color:var(--accent)}
 .vs-app .reference-title strong {font-size:12px}
 .vs-app .reference-title small {flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.vs-app .reference-window video {pointer-events:none;width:100%;min-height:0;max-height:36vh;object-fit:contain}
+.vs-app .reference-window video {pointer-events:none;width:100%;aspect-ratio:var(--ratio);min-height:0;object-fit:contain}
+.vs-app .reference-corner {position:absolute;width:16px;height:16px;cursor:nwse-resize}
+.vs-app .reference-corner::after {content:'';position:absolute;inset:3px;border:solid #ffffffb3;border-width:2px 0 0 2px;border-radius:7px 0 0;opacity:0}
+.vs-app .reference-window:hover .reference-corner::after {opacity:1}
+.vs-app .reference-corner:hover::after {border-color:var(--accent)}
+.vs-app .reference-corner[data-corner=nw] {top:0;left:0}
+.vs-app .reference-corner[data-corner=ne] {top:0;right:0;rotate:90deg;cursor:nesw-resize}
+.vs-app .reference-corner[data-corner=sw] {bottom:0;left:0;rotate:-90deg;cursor:nesw-resize}
+.vs-app .reference-corner[data-corner=se] {bottom:0;right:0;rotate:180deg}
+@container reference (max-width:205px) {
+  .vs-app .reference-title>svg,.vs-app .reference-title small {display:none}
+  .vs-app .reference-title strong {margin-right:auto}
+}
+@container reference (max-width:145px) {
+  .vs-app .reference-title strong {display:none}
+  .vs-app .reference-title {justify-content:flex-end}
+}
 .vs-app .reference-window [role=alert] {padding:18px 12px;color:#ffaba0;font-size:12px}
 .vs-app .stage {flex:1;min-height:0;display:grid;place-items:center;position:relative;margin:20px 22px 0}
 .vs-app .stage canvas {position:absolute;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}

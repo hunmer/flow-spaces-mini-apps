@@ -238,6 +238,31 @@ export function previewSize(resolution, aspect) {
   return [x * unit, y * unit];
 }
 
+// 四角缩放固定对角，将指针位移投影到视频对角线，标题栏高度不参与缩放。
+export function dragReferenceVideo(box, bounds, corner, ratio, dx, dy) {
+  let { width, height } = box;
+  let left = box.left - bounds.left, top = box.top - bounds.top;
+  if (corner) {
+    const west = corner.endsWith('w'), north = corner.startsWith('n');
+    const header = height - width / ratio;
+    const anchorX = west ? left + width : left;
+    const anchorY = north ? top + height : top;
+    const maxWidth = west ? anchorX : bounds.width - anchorX;
+    const maxHeight = north ? anchorY : bounds.height - anchorY;
+    const delta = ((west ? -dx : dx) + (north ? -dy : dy) / ratio) / (1 + 1 / ratio ** 2);
+    width = Math.min(maxWidth, (maxHeight - header) * ratio, Math.max(168, width + delta));
+    height = header + width / ratio;
+    if (west) left = anchorX - width;
+    if (north) top = anchorY - height;
+  } else {
+    left += dx;
+    top += dy;
+  }
+  const percent = (value, room) => Math.min(100, Math.max(0, value * 100 / Math.max(1, room)));
+  const position = { x: percent(left, bounds.width - width), y: percent(top, bounds.height - height) };
+  return corner ? { ...position, width } : position;
+}
+
 // 参考片按项目绝对时间对齐，连续播放时只校正明显漂移，避免每帧触发解码跳转。
 export function syncReferenceVideo(video, time, playing) {
   const run = playing && time < video.duration;

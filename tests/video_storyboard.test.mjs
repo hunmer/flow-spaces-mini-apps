@@ -2070,6 +2070,30 @@ test('调用 Miniapp 原生通知，权限不可用时改发通知中心', async
   assert.deepEqual(sent, [['视频生成完毕', '分镜 · 片段 01'], ['issue_completed', '导出完成', '分镜']]);
 });
 
+test('参考视频四角等比缩放固定对角，横竖屏都保留标题栏并限制在工作区内', async () => {
+  const { dragReferenceVideo } = await import('../video_storyboard/src/media.js');
+  const bounds = { left: 14, top: 14, width: 1000, height: 900 };
+  for (const ratio of [16 / 9, 9 / 16]) {
+    const box = { left: 314, top: 214, width: 200, height: 36 + 200 / ratio };
+    for (const corner of ['nw', 'ne', 'sw', 'se']) {
+      const west = corner.endsWith('w'), north = corner.startsWith('n');
+      for (const delta of [-500, 40, 2000]) {
+        const { x, y, width } = dragReferenceVideo(box, bounds, corner, ratio,
+          west ? -delta : delta, (north ? -delta : delta) / ratio);
+        const height = 36 + width / ratio;
+        const left = (bounds.width - width) * x / 100;
+        const top = (bounds.height - height) * y / 100;
+        assert.ok(Math.abs((west ? left + width : left) - (west ? 500 : 300)) < 1e-6);
+        assert.ok(Math.abs((north ? top + height : top) - (north ? 200 + box.height : 200)) < 1e-6);
+        assert.ok(left >= 0 && top >= 0 && left + width <= bounds.width && top + height <= bounds.height);
+        if (delta < 0) assert.equal(width, 168);
+        if (delta === 40) assert.equal(width, 240);
+      }
+    }
+    assert.deepEqual(dragReferenceVideo(box, bounds, null, ratio, -800, 900), { x: 0, y: 100 });
+  }
+});
+
 test('参考视频跟随项目时间，播放时校正漂移，暂停后精确定位，越过末尾后可回放', async () => {
   const { syncReferenceVideo } = await import('../video_storyboard/src/media.js');
   const events = [];
