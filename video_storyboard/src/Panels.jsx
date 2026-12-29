@@ -6,7 +6,8 @@ import { downloadAssets } from './media.js';
 import Prompt, { VideoSettings } from './Prompt.jsx';
 import { removeMention } from './mentions.js';
 import { ExportHistory } from './Exports.jsx';
-import { ActionMenu, Button, Icon, Loader, openContextMenu, Size, Thumb } from './ui.jsx';
+import { ActionMenu, Button, Icon, Loader, openContextMenu, Size } from './ui.jsx';
+import AssetCard from './AssetCard.jsx';
 
 const assetType = 'application/x-storyboard-asset';
 
@@ -210,18 +211,24 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
         const { initialPrompt } = assetGeneration(a, project.assetPrompts);
         const key = 'asset-' + a.id;
         const active = picked ? picked.has(key) : selected?.sourceId === a.id;
-        return <div key={key} ref={highlight?.id === a.id ? card : null} onContextMenu={openContextMenu}
-          className={'asset' + (highlight?.id === a.id ? ' located' : '') + (active ? ' used' : '')}>
-          <button className="cover" draggable={!picked} onDragStart={e => {
-            e.dataTransfer.effectAllowed = 'copy';
-            e.dataTransfer.setData(assetType, a.id);
-          }} title={picked ? '切换选择' : audio ? '试听音频' : a.type === 'video' ? '全屏播放视频' : '全屏查看图片'}
-            onClick={() => picked ? toggle(key) : audio ? useAsset(a) : previewMedia(shown, a)}>
-            <Thumb asset={a} onInfo={onInfo} />
-            <span><Icon name={audio ? 'music' : a.type} size={13}/>{a.duration > 0 && a.duration + 's'}</span>
-            {editing.has(a.id) ? <em className="editing" role="status"><Loader/>编辑中</em>
-              : queuedIds.has(a.id) && <em>队列中</em>}
-          </button>
+        return <AssetCard key={key} asset={a} cardRef={highlight?.id === a.id ? card : null} onContextMenu={openContextMenu}
+          className={'asset' + (highlight?.id === a.id ? ' located' : '') + (active ? ' used' : '')}
+          onInfo={onInfo} editing={editing.has(a.id)} queued={queuedIds.has(a.id)}
+          button={{
+            draggable: !picked,
+            onDragStart(e) {
+              e.dataTransfer.effectAllowed = 'copy';
+              e.dataTransfer.setData(assetType, a.id);
+            },
+            'aria-label': (picked ? '切换选择 ' : audio ? '试听音频 ' : a.type === 'video' ? '全屏播放视频 ' : '全屏查看图片 ') + a.name,
+            onClick: () => picked ? toggle(key) : audio ? useAsset(a) : previewMedia(shown, a),
+          }}
+          footer={<>
+            <small>{history && group.count > 1 && (group.current === a.id ? '当前 · ' : '历史 · ')}
+              {audio ? '音频' : a.resolution?.replace('x',' × ') || '读取尺寸中'}</small>
+            <div className="refs">{project.music?.id === a.id ? '音乐轨' : used.length ? used.map(i => <button key={i} title={'定位片段 ' + number(i)}
+              onClick={() => select(clips[i])}>#{number(i)}</button>) : '未引用'}</div>
+          </>}>
           {picked && <input type="checkbox" aria-label={'选择 ' + a.name} checked={active} onChange={() => toggle(key)}/>}
           <ActionMenu title={a.name + ' 素材菜单'} width={144}>
             {initialPrompt.trim() && <Button icon="spark" onClick={() => regenerateAsset(a)}>重新生成</Button>}
@@ -237,12 +244,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
             <Button icon="trash" className="danger" disabled={!!progress}
               onClick={() => confirmDelete([a.id], () => { if (picked?.has(key)) toggle(key); })}>删除</Button>
           </ActionMenu>
-          <b title={a.name}>{a.name}</b>
-          <small>{history && group.count > 1 && (group.current === a.id ? '当前 · ' : '历史 · ')}
-            {audio ? '音频' : a.resolution?.replace('x',' × ') || '读取尺寸中'}</small>
-          <div className="refs">{project.music?.id === a.id ? '音乐轨' : used.length ? used.map(i => <button key={i} title={'定位片段 ' + number(i)}
-            onClick={() => select(clips[i])}>#{number(i)}</button>) : '未引用'}</div>
-        </div>;
+        </AssetCard>;
       })}</div>
       {!shown.length && !presets.length && <p className="empty">{filtered ? '没有符合条件的素材' : filter === '全部' ? '拖入图片、视频或音频上传' : '生成的素材将保存在这里'}</p>}
     </div>
@@ -392,17 +394,18 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
           <div className="ref-list">{slots.map((a, slot) => a?.pending ? placeholder(a) : !a ?
             <button key={'empty-' + slot} {...referenceDrop(slot)} data-frame={slot} title={'上传' + frameNames[slot]}
               onClick={() => upload(null, slot)}><Icon name="plus" />{frameNames[slot]}</button>
-            : <div key={a.id} {...referenceDrop(slot)} title={a.name + (frames ? ' · 拖动互换首尾帧' : refs.length > 1 ? ' · 拖拽排序' : '')}
+            : <AssetCard key={a.id} asset={a} compact {...referenceDrop(slot)}
+              button={{
+                'aria-label': (a.type === 'video' ? '全屏播放 ' : a.type === 'audio' ? '试听 ' : '在素材库定位 ') + a.name,
+                'aria-description': frames ? '拖动互换首尾帧' : refs.length > 1 ? '拖拽排序' : undefined,
+                onClick: () => a.type === 'image' ? locateImage(a.id) : previewMedia(refs, a),
+              }}
               draggable={frames || refs.length > 1}
               onDragStart={e => {
                 e.dataTransfer.effectAllowed = 'move';
                 e.dataTransfer.setData(referenceType, a.id);
               }}
               onDragEnd={() => setDropTarget(null)}>
-            <div className="ref-thumb">
-              <button className="ref-preview"
-                aria-label={(a.type === 'video' ? '全屏播放 ' : a.type === 'audio' ? '试听 ' : '在素材库定位 ') + a.name}
-                onClick={() => a.type === 'image' ? locateImage(a.id) : previewMedia(refs, a)}><Thumb asset={a} /></button>
               {frames && slot < 2 ? <button className="frame-upload" title={'替换' + frameNames[slot]}
                 onClick={() => upload(null, slot)}><Icon name="import" size={11}/>{frameNames[slot]}</button>
                 : <span>Mixed {mixed.indexOf(a) + 1}</span>}
@@ -411,9 +414,7 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
                 assetIds: form.assetIds.filter(id => id !== a.id),
                 prompt: removeMention(selected, a),
               })} />
-            </div>
-            <small title={a.name}>{a.name}</small>
-          </div>)}
+            </AssetCard>)}
             {(!frames || refs.length < 2) && <ActionMenu className="ref-upload" icon="plus" title="上传/新建" label="上传/新建" width={156}>
               <Button icon="import" onClick={() => upload(null, frames ? (form.tailOnly ? 0 : refs.length) : undefined)}>上传素材</Button>
               <Button icon="spark" onClick={() => createImage({ clip: selected, initialPrompt: imageDescription(selected, assets) })}>生成片段参考图</Button>

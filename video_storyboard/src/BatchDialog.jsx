@@ -3,7 +3,8 @@ import { generationDuration, imagePresetLabels, number, uid } from './model.js';
 import { imageModels, imageSizes } from './images.js';
 import { batchOptions, batchPlan, imageDescription, prepareBatch, presetBatch, presetKey } from './batch.js';
 import { libtvVoiceGroups, sampleModel, supportsVoicePrompt, voiceDescription } from './audio.js';
-import { Button, GroupedSelect, ImageModelSelect, SelectDialog, Thumb } from './ui.jsx';
+import { Button, GroupedSelect, ImageModelSelect, SelectDialog } from './ui.jsx';
+import { AssetButton } from './AssetCard.jsx';
 
 export function PresetBatchDialog({ presets, defaultModel, submit, close, ready }) {
   const [batchId] = useState(uid);
@@ -142,12 +143,12 @@ export default function BatchDialog({ project, selection, jobs, ready, submit, c
           const asset = assets.find(a => a.id === clip.sourceId);
           const form = clip.videoPrompt;
           return <div key={id} className="batch-row" data-checked={checked}>
-            <label>
-              <input type="checkbox" checked={checked} disabled={locked} onChange={() => toggle(id)}
+            <div className="batch-choice">
+              <input id={'batch-' + id} type="checkbox" checked={checked} disabled={locked} onChange={() => toggle(id)}
                 aria-label={'选择片段 ' + number(i)}/>
-              {asset && <Thumb asset={asset}/>}
-              <b>{number(i)}</b>
-            </label>
+              {asset && <AssetButton asset={asset} disabled={locked} aria-pressed={checked} onClick={() => toggle(id)}/>}
+              <label htmlFor={'batch-' + id}><b>{number(i)}</b></label>
+            </div>
             <div>
               {image && checked && <textarea rows={2} aria-label={'片段 ' + number(i) + ' 参考图提示词'}
                 placeholder="输入参考图提示词" value={prompts[id]} onChange={e => setPrompts({ ...prompts, [id]: e.target.value })}/>}

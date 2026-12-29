@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Button, Choices, Modal, Thumb } from './ui.jsx';
+import { Button, Choices, SelectDialog } from './ui.jsx';
+import { AssetButton } from './AssetCard.jsx';
 import { imageModels, imageRatios, imageSizes, presetFields } from './images.js';
 import { regenerationNote } from './model.js';
 
@@ -51,7 +52,7 @@ export default function ImageDialog({ project, clip, imageId, preset, initialPro
       close();
     } catch (e) { setError(e.message); setPending(false); }
   }
-  return <Modal title={clip ? '生成片段参考图' : 'AI 生成图片'} close={() => { if (!pending) close(); }}>
+  return <SelectDialog title={clip ? '生成片段参考图' : 'AI 生成图片'} close={close} busy={pending}>
     <div className="image-modes">
       <button disabled={pending} className={!edit ? 'active' : ''} onClick={() => setMode('text_to_image')}>文生图</button>
       <button disabled={pending} className={edit ? 'active' : ''} onClick={() => setMode('image_to_image')}>图生图</button>
@@ -68,10 +69,10 @@ export default function ImageDialog({ project, clip, imageId, preset, initialPro
           {!pictures.length && <small>请先在素材库上传图片</small>}
           {pictures.map(a => {
             const index = form.assetIds.indexOf(a.id);
-            return <button key={a.id} title={a.name} aria-pressed={index >= 0}
+            return <AssetButton key={a.id} asset={a} aria-pressed={index >= 0}
               disabled={index < 0 && form.assetIds.length >= 4} onClick={() => toggle(a.id)}>
-              <Thumb asset={a}/>{index >= 0 && <b>{index + 1}</b>}
-            </button>;
+              {index >= 0 && <b>{index + 1}</b>}
+            </AssetButton>;
           })}
         </div>
         {!preset && !referenceTarget && <label className="replace-original">
@@ -97,5 +98,5 @@ export default function ImageDialog({ project, clip, imageId, preset, initialPro
       disabled={pending || !model || !form.prompt.trim() || (edit && !form.assetIds.length)}>
       {pending ? '提交中，请勿关闭…' : '生成图片'}
     </Button>
-  </Modal>;
+  </SelectDialog>;
 }

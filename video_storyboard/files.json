@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.46.0",
+  "version": "1.47.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -14,16 +14,16 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "431f0132afb5e1f17efb0426042df79a",
-  "updatedAt": "2026-12-29T07:22:53.841Z",
+  "md5": "de4ee5930d70a2c08b3695c414e50a81",
+  "updatedAt": "2026-12-29T07:27:48.000Z",
   "files": [
     {
       "path": "HANDOFF.md",
-      "md5": "3a1336c65b5a726dafa088ae381ad676"
+      "md5": "4496ef3c4cd07ca959f799d9b69b8e16"
     },
     {
       "path": "README.md",
-      "md5": "197d27ed75b52273f733cf2e3714c0f5"
+      "md5": "2f95a3a510c51d909071a34205ffad07"
     },
     {
       "path": "agents.json",
@@ -31,11 +31,11 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "ffe59fb770255bb478e7c173ff4c465b"
+      "md5": "0a1be15f6fd4bf93b55972d4a8a8d5b5"
     },
     {
       "path": "manifest.json",
-      "md5": "7d6648751fb00c238d7181212012efd6"
+      "md5": "268997427c7f0797cbeedcc5b6865307"
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
@@ -50,12 +50,16 @@
       "md5": "d72713b0ead0575a84a80bcb0ab5daf8"
     },
     {
+      "path": "src/AssetCard.jsx",
+      "md5": "8420df185ea29100d3d055263bb0d878"
+    },
+    {
       "path": "src/AudioDialog.jsx",
       "md5": "28024f1b80788b6f4a3d84e680b02e54"
     },
     {
       "path": "src/BatchDialog.jsx",
-      "md5": "70d7b578d89f33de0738652cc7257289"
+      "md5": "73b12182f31fa1ad98ef8c41c93234c8"
     },
     {
       "path": "src/Exports.jsx",
@@ -63,11 +67,11 @@
     },
     {
       "path": "src/ImageDialog.jsx",
-      "md5": "00758650f20df9778cec0542aae51c4c"
+      "md5": "9521ba7ffc2484ab6790f284ab3ca766"
     },
     {
       "path": "src/Panels.jsx",
-      "md5": "a98078a3f75628a9537af006ad5b3fbf"
+      "md5": "cac31cc7016f3bcc541b9461ebf2192f"
     },
     {
       "path": "src/ProjectHistory.jsx",
@@ -79,7 +83,7 @@
     },
     {
       "path": "src/Prompt.jsx",
-      "md5": "0affd6c993a788774e08dbbf4ebf38aa"
+      "md5": "9911c849362845c97e43b1d5f6623be8"
     },
     {
       "path": "src/QueueDialog.jsx",
@@ -171,7 +175,7 @@
     },
     {
       "path": "src/styles.js",
-      "md5": "b93a15e8ba384ae3c736955a3fbf8bd3"
+      "md5": "51622b9c9fe0756e2dcc929daed838fa"
     },
     {
       "path": "src/timelineScroll.js",

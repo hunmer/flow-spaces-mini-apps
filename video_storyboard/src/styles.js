@@ -97,6 +97,16 @@ export default `
 .vs-app .asset-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 10px}
 .vs-app .asset-grid .ref-preset {width:100%;height:auto;min-width:0;aspect-ratio:1.46;align-self:start}
 .vs-app .asset {min-width:0;position:relative}
+.vs-asset-preview {
+  pointer-events:none;box-sizing:border-box;width:min(320px,42vw);padding:8px;border:1px solid #42444b;
+  background:#202126;color:#f2f3f6;border-radius:12px;box-shadow:0 10px 32px #0008;overflow:hidden;
+}
+.vs-asset-preview :is(img,video) {display:block;width:100%;max-height:46vh;object-fit:contain;background:#0d0e11;border-radius:6px}
+.vs-asset-preview .vs-audio-preview {display:grid;place-items:center;height:76px;background:#15171a;color:#c0f477;border-radius:6px}
+.vs-asset-preview progress {display:block;width:100%;height:4px;accent-color:#c0f477;margin-top:6px}
+.vs-preview-info {display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 2px 1px;font-size:12px}
+.vs-preview-info b {font-weight:500;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.vs-preview-info small {flex:none;color:#b9bbc3;font-size:11px}
 .vs-app .asset.located {border-radius:8px;background:#c0f47726;box-shadow:0 0 0 3px var(--accent)}
 .vs-app .asset .actions {right:5px;background:#101114c9}
 .vs-app .asset .shot-menu button {justify-content:flex-start;padding:8px 10px;gap:9px}
@@ -381,6 +391,8 @@ export default `
 .vs-app .batch-row {display:grid;grid-template-columns:124px minmax(0,1fr);gap:12px;align-items:center;padding:10px 12px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
 .vs-app .batch-row[data-checked=true] {background:#c0f47708;border-color:#c0f47754}
 .vs-app .batch-row label {cursor:pointer;font-variant-numeric:tabular-nums}
+.vs-app .batch-choice {display:flex;align-items:center;gap:9px}
+.vs-app .batch-choice button {padding:0}
 .vs-app .batch-row input {width:16px;height:16px;flex:none}
 .vs-app .batch-row input:not([type=checkbox]) {width:100%;height:auto;margin:5px 0 0}
 .vs-app .batch-row>div {min-width:0}

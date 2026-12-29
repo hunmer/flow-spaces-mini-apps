@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, Mention, Placeholder, StarterKit, useEditor } from '@flow-spaces/ui';
 import { aspects, attachPreset, editVideoForm, generationDuration, number, qualities, references, regenerationNote, videoDurations, videoModelGroups } from './model.js';
 import { editPrompt, mentionAction, mentionOptions, promptDocument } from './mentions.js';
-import { Button, Choices, GroupedSelect, Icon, SelectDialog, Thumb } from './ui.jsx';
+import { Button, Choices, GroupedSelect, Icon, SelectDialog } from './ui.jsx';
+import AssetCard, { AssetButton } from './AssetCard.jsx';
 
 const extensions = [
   StarterKit.configure({ bold: false, italic: false, underline: false, strike: false, code: false, link: false,
@@ -99,11 +100,11 @@ export default function Prompt({ clip, assets, presets, change, onError, onMenti
       onClick={() => editor?.chain().focus().insertContent('@').run()}>@ 引用素材</button>
     {menu && <div className="picker">
       {!items.length && <small>暂无匹配的素材</small>}
-      {items.map((item, i) => <button type="button" key={item.attrs.id} ref={i === index ? active : null}
+      {items.map((item, i) => <AssetButton key={item.attrs.id} asset={item.asset} side="left"
         className={i === index ? 'active' : ''} onMouseDown={e => e.preventDefault()} onClick={() => pick(item)}>
-        {item.asset ? <Thumb asset={item.asset}/> : <Icon name={item.attrs.kind}/>}
-        <span>{item.attrs.label}</span>{item.attrs.pending && <small>待生成</small>}
-      </button>)}
+        {!item.asset && <Icon name={item.attrs.kind}/>}
+        <span ref={i === index ? active : null}>{item.attrs.label}</span>{item.attrs.pending && <small>待生成</small>}
+      </AssetButton>)}
     </div>}
   </div>;
 }
@@ -158,7 +159,15 @@ export function VideoDialog({ clip, index, assets, presets, initialPrompt, refer
     <fieldset className="image-form" disabled={pending}>
       <div><div className="field-title">视频提示词</div><Prompt dialog disabled={pending} clip={draft} assets={assets}
         presets={presets} onMention={onMention} onError={setError} change={patch => setDraft({ ...draft, ...patch })}/></div>
-      {!!refs.length && <small>参考素材 · {refs.map(a => a.name).join('、')}</small>}
+      {!!refs.length && <div>
+        <div className="field-title">参考素材 <small>{refs.length}</small></div>
+        <div className="ref-list">{refs.map((asset, i) =>
+          <AssetCard key={asset.id} asset={asset} compact button={{
+            'aria-label': '预览 ' + asset.name, onClick: () => onMention(mentionAction({ asset }, draft)),
+          }}>
+            <span>{form.mode === 'frames2video' ? (i || form.tailOnly ? '尾帧' : '首帧') : 'Mixed ' + (i + 1)}</span>
+          </AssetCard>)}</div>
+      </div>}
       <VideoSettings clip={draft} change={change} hasAudio={refs.some(a => a.type === 'audio')}/>
     </fieldset>
     {error && <div role="alert" className="danger">{error}</div>}
