@@ -84,7 +84,14 @@ export default `
 .vs-app .asset-batch .primary {flex:1;padding:8px 5px}
 .vs-app .asset-batch .shot-menu button {justify-content:flex-start;padding:9px 12px;gap:10px}
 .vs-app .asset-batch .secondary {align-self:stretch;padding-inline:16px}
-.vs-app .asset-batch .danger {padding:8px 12px;background:#ff827817}
+.vs-app .asset-batch[data-manage] {display:flex;flex-wrap:wrap;justify-content:space-between}
+.vs-app .asset-batch .selection-count {flex:1 0 auto}
+.vs-app .asset-batch .selection-count small {white-space:nowrap}
+.vs-app .asset-batch[data-manage] .bar:last-child {margin-left:auto}
+.vs-app .asset-batch :is(.batch-download,.danger) {padding:9px}
+.vs-app .asset-batch .batch-download {background:#c0f47716;color:var(--accent)}
+.vs-app .asset-batch .danger {background:#ff827817}
+.vs-app .asset-batch :is(.batch-download,.danger):enabled:hover {background:#ffffff1a}
 .vs-app .library-body {flex:1;overflow:auto;padding:1px 14px}
 .vs-app .asset-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 10px}
 .vs-app .asset-grid .ref-preset {width:100%;height:auto;min-width:0;aspect-ratio:1.46;align-self:start}

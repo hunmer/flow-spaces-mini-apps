@@ -66,7 +66,13 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
   useEffect(() => {
     if (origin && !groups.get(origin)?.hasHistory) setOrigin('');
   }, [origin, groups]);
-  const [picked, setPicked] = useState(null);
+  const [selection, setSelection] = useState(null);
+  const picked = selection?.ids;
+  const generating = selection?.mode === 'generate';
+  const managing = selection?.mode === 'manage';
+  function setPicked(ids) {
+    setSelection({ ...selection, ids });
+  }
   const [progress, setProgress] = useState('');
   const editing = new Set(jobs.filter(j => j.editId && j.status !== 'paused').map(j => j.editId));
   const queuedIds = new Set(jobs.flatMap(j => j.refs));
@@ -85,7 +91,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
     setType(''); setUsage(''); setStatus(''); setOrigin('');
   }
   function resetFilters() {
-    clearFilters(); setFilter('全部'); setPicked(null);
+    clearFilters(); setFilter('全部'); setSelection(null);
   }
   const [highlight, setHighlight] = useState(null);
   const card = useRef(null);
@@ -110,10 +116,10 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
     return () => clearTimeout(timer);
   }, [highlight]);
   const available = presets.filter(p => !presetJob(p, jobs));
-  const chosen = picked ? shown.filter(a => picked.has('asset-' + a.id)) : [];
-  const toGenerate = picked ? available.filter(p => picked.has(presetKey(p))) : [];
+  const chosen = managing ? shown.filter(a => picked.has('asset-' + a.id)) : [];
+  const toGenerate = generating ? available.filter(p => picked.has(presetKey(p))) : [];
   const count = chosen.length + toGenerate.length;
-  const total = shown.length + available.length;
+  const total = generating ? available.length : shown.length;
   const all = count > 0 && count === total;
   function toggle(id) {
     const next = new Set(picked);
@@ -123,7 +129,8 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
   }
   function changeFilter(set, value) {
     set(value);
-    if (picked) setPicked(new Set());
+    if (generating && (set === setStatus || (set === setFilter && value === '生成历史'))) setSelection(null);
+    else if (picked) setPicked(new Set());
   }
   async function archive() {
     try { await downloadAssets(chosen, setProgress, project.title); }
@@ -136,16 +143,16 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
     const key = presetKey(p);
     const action = audio ? '生成音色' : '生成' + (imagePresetLabels[p.type] || '参考') + '图';
     return <div className="preset-card" key={key}>
-      <button className="ref-preset" title={p.prompt} disabled={!!job} aria-busy={job?.status === 'running'}
+      <button className="ref-preset" title={p.prompt} disabled={!!job || managing} aria-busy={job?.status === 'running'}
         aria-label={(job ? queueLabels[job.status] : action) + ' · ' + p.name}
-        aria-pressed={picked ? picked.has(key) : undefined}
-        onClick={() => picked ? toggle(key) : audio ? createAudio(p)
+        aria-pressed={generating ? picked.has(key) : undefined}
+        onClick={() => generating ? toggle(key) : audio ? createAudio(p)
           : createImage({ clip: p.clip, preset: p.clip ? undefined : p, initialPrompt: p.prompt })}>
         {job?.status === 'running' && <Loader/>}
         <small>{job ? queueLabels[job.status] : <><Icon name={audio ? 'music' : 'spark'} size={13}/>{action}</>}</small>
         <b>{p.name}</b>
       </button>
-      {picked && !job && <input type="checkbox" aria-label={'选择' + action.slice(2) + ' · ' + p.name}
+      {generating && !job && <input type="checkbox" aria-label={'选择' + action.slice(2) + ' · ' + p.name}
         checked={picked.has(key)} onChange={() => toggle(key)}/>}
     </div>;
   }
@@ -165,7 +172,8 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
           <b>筛选素材</b>
           <Button disabled={!filtered} onClick={() => {
             clearFilters();
-            if (picked) setPicked(new Set());
+            if (generating) setSelection(null);
+            else if (picked) setPicked(new Set());
           }}>清空筛选</Button>
         </div>
         <RadioList label="素材类型" value={type} change={v => changeFilter(setType, v)}
@@ -225,31 +233,32 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
       })}</div>
       {!shown.length && !presets.length && <p className="empty">{filtered ? '没有符合条件的素材' : filter === '全部' ? '拖入图片、视频或音频上传' : '生成的素材将保存在这里'}</p>}
     </div>
-    <div className="asset-batch">
-      {picked ? <div className="bar">
-        <small aria-live="polite">已选 {count} / {total}</small>
-        <Button disabled={!total} onClick={() => setPicked(new Set(all ? [] : [
-          ...shown.map(a => 'asset-' + a.id), ...available.map(presetKey),
-        ]))}>{all ? '取消全选' : '全选'}</Button>
+    <div className="asset-batch" data-manage={managing || undefined}>
+      {picked ? <div className="bar selection-count">
+        <small aria-live="polite">{progress || <>已选 {count} / {total}</>}</small>
+        <Button disabled={!total} onClick={() => setPicked(new Set(all ? [] : generating
+          ? available.map(presetKey) : shown.map(a => 'asset-' + a.id)))}>{all ? '取消全选' : '全选'}</Button>
       </div> : <small>{presets.length && !shown.length ? '点击占位卡片填写生成参数' : '拖到片段或参考区添加引用'}</small>}
-      {picked && !!shown.length && <div className="bar">
-        <Button className="primary" icon="download" disabled={!chosen.length || !!progress} onClick={archive}>{progress || '批量下载'}</Button>
-        <Button className="danger" disabled={!chosen.length || !!progress}
-          onClick={() => confirmDelete(chosen.map(a => a.id), () => setPicked(new Set()))}>删除{chosen.length ? ' (' + chosen.length + ')' : ''}</Button>
-      </div>}
       <div className="bar">
-        {picked ? <Button className="primary" icon="spark" disabled={!!progress || !toGenerate.length}
-          onClick={() => generatePresets(toGenerate, () => { setPicked(null); setStatus(''); })}>
+        {generating ? <Button className="primary" icon="spark" disabled={!!progress || !toGenerate.length}
+          onClick={() => generatePresets(toGenerate, () => { setSelection(null); setStatus(''); })}>
           批量生成 ({toGenerate.length})
-        </Button> : <ActionMenu icon="spark" className="primary" title="AI 生成" label={<>AI 生成<Icon name="up"/></>} width={164}>
+        </Button> : managing ? <>
+          <Button className="batch-download" icon="download" title="批量下载" disabled={!chosen.length || !!progress} onClick={archive}/>
+          <Button className="danger" icon="trash" title="删除" disabled={!chosen.length || !!progress}
+            onClick={() => confirmDelete(chosen.map(a => a.id), () => setPicked(new Set()))}/>
+        </> : <ActionMenu icon="spark" className="primary" title="AI 生成" label={<>AI 生成<Icon name="up"/></>} width={164}>
           <Button icon="image" onClick={() => { resetFilters(); createImage(); }}>AI生图</Button>
           <Button icon="video" disabled={!selected || busy} title={selected ? '为当前片段生成视频' : '请先选择片段'}
             aria-label="AI生视频" onClick={() => createVideo(selected)}>AI生视频</Button>
           <Button icon="music" onClick={() => { resetFilters(); createAudio(); }}>AI生音频</Button>
-          <Button icon="spark" disabled={!available.length} onClick={() => { setStatus('pending'); setPicked(new Set()); }}>AI批量生成</Button>
+          <Button icon="spark" disabled={!available.length} onClick={() => { setStatus('pending'); setSelection({ mode: 'generate', ids: new Set() }); }}>AI批量生成</Button>
         </ActionMenu>}
         <Button className="secondary" aria-pressed={!!picked} disabled={!picked && !total}
-          onClick={() => setPicked(picked ? null : new Set())}>{picked ? '取消' : '多选'}</Button>
+          onClick={() => {
+            if (generating) setStatus('');
+            setSelection(picked ? null : { mode: 'manage', ids: new Set() });
+          }}>{picked ? '取消' : '多选'}</Button>
       </div>
     </div>
   </aside>;

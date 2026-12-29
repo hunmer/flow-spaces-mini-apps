@@ -16,6 +16,7 @@ const paths = {
   board: 'M3 10h18v10H3z M3 10 2 5l18-3 1 5z M6 5l4 4m2-5 4 4',
   plus: 'M12 4v16M4 12h16', minus: 'M4 12h16', close: 'M6 6l12 12M6 18 18 6',
   import: 'M5 3h10l4 4v5M5 3v18h14v-3M11 15h10m-6-4-4 4 4 4',
+  trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
   download: 'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5',
   export: 'M4 15v5h16v-5M12 15V3M7 8l5-5 5 5',
   play: 'M7 4v16l13-8Z', pause: 'M7 4h3v16H7zM15 4h3v16h-3z',
