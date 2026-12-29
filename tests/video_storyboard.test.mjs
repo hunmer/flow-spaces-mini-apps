@@ -2070,6 +2070,33 @@ test('调用 Miniapp 原生通知，权限不可用时改发通知中心', async
   assert.deepEqual(sent, [['视频生成完毕', '分镜 · 片段 01'], ['issue_completed', '导出完成', '分镜']]);
 });
 
+test('参考视频跟随项目时间，播放时校正漂移，暂停后精确定位，越过末尾后可回放', async () => {
+  const { syncReferenceVideo } = await import('../video_storyboard/src/media.js');
+  const events = [];
+  const video = {
+    duration: 6, currentTime: 0, paused: true,
+    play() { events.push('play'); this.paused = false; },
+    pause() { events.push('pause'); this.paused = true; },
+  };
+  syncReferenceVideo(video, 4, false);
+  assert.equal(video.currentTime, 4);
+  syncReferenceVideo(video, 4, true);
+  syncReferenceVideo(video, 4.03, true);
+  assert.equal(video.currentTime, 4);
+  syncReferenceVideo(video, 4.5, true);
+  assert.equal(video.currentTime, 4.5);
+  syncReferenceVideo(video, 4.53, false);
+  assert.equal(video.currentTime, 4.53);
+  syncReferenceVideo(video, 5, true);
+  syncReferenceVideo(video, 6, true);
+  syncReferenceVideo(video, 9, true);
+  assert.equal(video.currentTime, 6);
+  assert.equal(video.paused, true);
+  syncReferenceVideo(video, 0, true);
+  assert.equal(video.currentTime, 0);
+  assert.deepEqual(events, ['play', 'pause', 'play', 'pause', 'play']);
+});
+
 test('播放比例自动沿用项目尺寸，手动切换只为预览计算等比画布', async () => {
   const { previewSize } = await import('../video_storyboard/src/media.js');
   assert.deepEqual(previewSize('854x480', ''), [854, 480]);

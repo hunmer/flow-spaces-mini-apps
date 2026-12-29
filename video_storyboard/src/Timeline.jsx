@@ -142,7 +142,7 @@ function VideoStrip({ boardId, asset, duration, load, children }) {
   return strip ? <canvas ref={canvas} className="shot-filmstrip" aria-hidden="true"/> : children;
 }
 
-export default function Timeline({ togglePlay, mark, range, clearRange, project, status, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, select, time, seek, music, pause, dropReference, records, preparing, onDownload }) {
+export default function Timeline({ togglePlay, mark, range, clearRange, project, status, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, chooseReference, hasReference, select, time, seek, music, pause, dropReference, records, preparing, onDownload }) {
   const { assets, clips, tracks } = project;
   const byId = useMemo(() => new Map(assets.map(a => [a.id, a])), [assets]);
   const loadStrip = useMemo(() => filmstripStore(window.AgentSpaces), []);
@@ -242,6 +242,8 @@ export default function Timeline({ togglePlay, mark, range, clearRange, project,
       <Button title="设置终点 (O)" icon="markOut" disabled={!total || time <= 0} onClick={() => mark('o')} />
       <Button title="取消选区 (Esc)" icon="clearRange" disabled={!range} onClick={clearRange} />
       <Button icon="spark" className="batch-open" disabled={!clips.length} onClick={batch}>批量生成</Button>
+      <Button icon="video" className="reference-open" title="参考视频" aria-pressed={hasReference}
+        onClick={chooseReference}>参考视频</Button>
       <div className="spacer" />
       <Button title="缩小" icon="minus" disabled={zoom <= 1} onClick={() => changeZoom(zoom / 2)} />
       <button className="zoom" onClick={() => changeZoom(1)} title="适应时间线 · Ctrl + 滚轮或双指缩放">{zoomLabel}</button>

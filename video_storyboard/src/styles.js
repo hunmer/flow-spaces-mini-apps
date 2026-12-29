@@ -126,6 +126,16 @@ export default `
 .vs-app .empty {color:var(--muted);padding:48px 12px;text-align:center}
 .vs-app .middle {container:workarea / inline-size;min-width:0;min-height:0;display:flex;flex-direction:column}
 .vs-app .viewer {display:flex;flex-direction:column;min-height:0;flex:1;background:#101114}
+.vs-app .reference-layer {position:absolute;inset:14px;z-index:8;pointer-events:none}
+.vs-app .viewer:fullscreen .reference-layer {bottom:65px}
+.vs-app .reference-window {position:absolute;display:flex;flex-direction:column;width:clamp(220px,23%,320px);max-width:100%;max-height:100%;pointer-events:auto;touch-action:none;user-select:none;cursor:grab;overflow:hidden;background:#0c0d10;border:1px solid #484b54;border-radius:12px;box-shadow:0 8px 30px #0009}
+.vs-app .reference-window:active {cursor:grabbing}
+.vs-app .reference-title {display:flex;align-items:center;gap:7px;padding:4px 6px 4px 11px;background:#222429;flex:none}
+.vs-app .reference-title>svg,.vs-app .reference-open[aria-pressed=true] {color:var(--accent)}
+.vs-app .reference-title strong {font-size:12px}
+.vs-app .reference-title small {flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.vs-app .reference-window video {pointer-events:none;width:100%;min-height:0;max-height:36vh;object-fit:contain}
+.vs-app .reference-window [role=alert] {padding:18px 12px;color:#ffaba0;font-size:12px}
 .vs-app .stage {flex:1;min-height:0;display:grid;place-items:center;position:relative;margin:20px 22px 0}
 .vs-app .stage canvas {position:absolute;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
 .vs-app .stage span {position:absolute;color:#c9cbd1;font-size:12px}
@@ -432,16 +442,18 @@ export default `
   .vs-app header .secondary {padding:6px 8px}
   .vs-app .form {padding:14px}
 }
+@container workarea (max-width:720px) {
+  .vs-app .timeline .bar {padding:0 8px;gap:2px}
+  .vs-app .timeline .bar .secondary,.vs-app .timeline .batch-open {padding:6px;margin:0}
+}
 @container workarea (max-width:620px) {
   .vs-app .expand small {display:none}
   .vs-app .tracknames {padding:0 6px 6px 10px}
-  .vs-app .timeline .bar {padding:0 8px;gap:2px}
-  .vs-app .timeline .bar strong svg {display:none}
-  .vs-app .timeline .bar .secondary,.vs-app .timeline .batch-open {padding:6px;margin:0}
+  .vs-app .timeline .bar strong {display:none}
 }
 @container workarea (max-width:520px) {
-  .vs-app .timeline .bar strong {display:none}
   .vs-app .timeline .bar>button:not(.zoom) {padding-inline:3px}
+  .vs-app .timeline .bar :is(.batch-open,.reference-open,.secondary) svg {display:none}
 }
 @container workarea (max-width:440px) {
   .vs-app .timeline .hint {gap:5px;padding:0 6px}

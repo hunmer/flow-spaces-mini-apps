@@ -238,6 +238,16 @@ export function previewSize(resolution, aspect) {
   return [x * unit, y * unit];
 }
 
+// 参考片按项目绝对时间对齐，连续播放时只校正明显漂移，避免每帧触发解码跳转。
+export function syncReferenceVideo(video, time, playing) {
+  const run = playing && time < video.duration;
+  const target = Math.min(time, video.duration);
+  const tolerance = run && !video.paused ? .1 : .001;
+  if (!run && !video.paused) video.pause();
+  if (Math.abs(target - video.currentTime) > tolerance) video.currentTime = target;
+  if (run && video.paused) return video.play();
+}
+
 // 预览和导出共享绘制、补帧及字幕换行规则。
 export async function preview(canvas, asset, offset, subtitle, playing, cache, nextAsset) {
   if (!asset) return draw(canvas, null, subtitle);

@@ -22,6 +22,7 @@ import { imageTitle } from './images.js';
 import AudioDialog, { AudioPreview } from './AudioDialog.jsx';
 import { audioInput, voicePreset } from './audio.js';
 import Timeline from './Timeline.jsx';
+import ReferenceVideo from './ReferenceVideo.jsx';
 import Workspace, { layoutFile } from './Workspace.jsx';
 import { AccountButton, Stats } from './Stats.jsx';
 import styles from './styles.js';
@@ -164,6 +165,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const [subtitleFocus, requestSubtitleFocus] = useReducer(n => n + 1, 0);
   const [time, setTime] = useState(initial.clips[0]?.start || 0);
   const [playing, setPlaying] = useState(false);
+  const [referenceFile, setReferenceFile] = useState(null);
+  const referenceInput = useRef(null);
   const defaultModels = { image: queue.defaultModels?.image || '',
     video: videoModels.includes(queue.defaultModels?.video) ? queue.defaultModels.video : videoModels[0] };
   const [preparing, setPreparing] = useState([]);
@@ -598,6 +601,11 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   return <div ref={root} className="vs-app">
     <style>{styles}</style>
     <input hidden ref={input} type="file" onChange={handleFiles} />
+    <input hidden ref={referenceInput} type="file" accept="video/*" onChange={e => {
+      const file = e.target.files[0];
+      if (file) setReferenceFile(file);
+      e.target.value = '';
+    }}/>
     {tracks.music && project.music && <audio ref={audio} src={project.music.url} preload="auto" />}
     <header>
       <ProjectTabs {...{ project, tabs, navigate, open }} disabled={switching || uploading || !!preparing.length} />
@@ -640,8 +648,10 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
             }} />
           </div>
         </div>
+        {referenceFile && <ReferenceVideo file={referenceFile} time={time} playing={playing} close={() => setReferenceFile(null)}/>}
       </div>
       <Timeline {...{ togglePlay, mark, range }} clearRange={() => setMarks({})}
+        chooseReference={() => referenceInput.current.click()} hasReference={!!referenceFile}
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
       <Inspector subtitleFocus={subtitleFocus} locateImage={id => locateRef.current(id)} dropReference={dropReference} onMention={openMention}
