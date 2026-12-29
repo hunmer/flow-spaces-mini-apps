@@ -1,7 +1,7 @@
 import { runTool } from './agent.js';
 import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
-import { protectedClipIds, queueSummary } from './queueView.js';
+import { projectJobs, protectedClipIds, queueSummary } from './queueView.js';
 import { useState, useEffect, useEffectEvent, useMemo, useRef, useReducer } from 'react';
 import { appendReferences, aspects, assetGeneration, assignVoice, editVideoForm, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
 import { presetJob, presetKey } from './batch.js';
@@ -177,12 +177,12 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const defaultModels = { image: queue.defaultModels?.image || '',
     video: videoModels.includes(queue.defaultModels?.video) ? queue.defaultModels.video : videoModels[0] };
   const [preparing, setPreparing] = useState([]);
-  const records = useMemo(() => queue.jobs.filter(job => job.boardId === project.boardId).map(job => {
+  const records = useMemo(() => projectJobs(queue.jobs, project).map(job => {
     // 时间线排序后按片段 ID 更新显示编号，后台任务仍绑定原片段。
     if (!job.clip || (job.kind === 'image' && !job.batchId) || !job.name.startsWith('片段 ')) return job;
     const index = project.clips.findIndex(c => c.id === job.clip);
     return index < 0 ? job : { ...job, name: job.name.replace(/^片段 \d+/, '片段 ' + number(index)) };
-  }), [queue.jobs, project.boardId, project.clips]);
+  }), [queue.jobs, project.boardId, project.clips, project.assets]);
   const summary = useMemo(() => queueSummary(records), [records]);
   const failures = records.filter(job => job.status === 'failed');
   const jobs = [...records.filter(job => ['running', 'queued', 'paused', 'pausing'].includes(job.status)),

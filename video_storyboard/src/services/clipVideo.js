@@ -24,6 +24,6 @@ export default {
     const id = 'video-' + crypto.randomUUID();
     const url = join(folder, id + '.' + ext);
     await rename(temp, url);
-    return { id, url };
+    return { id, url, generatedAt: Date.now() };
   },
 };

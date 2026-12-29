@@ -13,6 +13,21 @@ export function progressOf(steps) {
   return complete ? 100 : Math.min(99, Math.floor(100 * sum / steps.length));
 }
 
+// 成片上传前的片段失败记录保留在后台，不再参与时间线提示和批量重试。
+// 旧版任务没有失败时间，按早于上传处理。重试后再次失败会写入新的时间。
+export function projectJobs(jobs, { boardId, assets }) {
+  const records = jobs.filter(job => job.boardId === boardId);
+  const uploaded = new Map();
+  for (const { uploadedClipId, generatedAt } of assets) {
+    if (uploadedClipId) uploaded.set(uploadedClipId, Math.max(uploaded.get(uploadedClipId) || 0, generatedAt || 0));
+  }
+  if (!uploaded.size) return records;
+  const resolved = new Set(records.filter(job => job.status === 'failed' && uploaded.has(job.clip)
+    && uploaded.get(job.clip) >= (job.failedAt || 0))
+    .map(job => job.id));
+  return records.filter(job => !resolved.has(job.id) && !(job.status === 'skipped' && resolved.has(job.dependsOn)));
+}
+
 export function queueRows(records) {
   const groups = new Map();
   for (const job of records) {

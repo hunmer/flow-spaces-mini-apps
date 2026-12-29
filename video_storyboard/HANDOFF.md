@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.64.0](manifest.json)。「历史版本 → 上传成片」在浏览器验证视频后，通过 [clipVideo.js](src/services/clipVideo.js) 分块保存至 `data/storyboards/<项目 ID>/assets/`。上传视频用 uploadedClipId 标记来源，保留 generated=false。写入成功后切换目标片段的 sourceId，撤销切换时保留上传版本。
+当前版本为 [1.64.1](manifest.json)。[projectJobs](src/queueView.js) 按片段最近一次上传时间排除此前的失败任务及其跳过步骤，时间线、队列和批量重试共用。服务端记录 failedAt 和上传时间，旧版无时间的失败视为早于上传。原始队列记录保留。
+
+1.64.0 起，「历史版本 → 上传成片」在浏览器验证视频后，通过 [clipVideo.js](src/services/clipVideo.js) 分块保存至 `data/storyboards/<项目 ID>/assets/`。上传视频用 uploadedClipId 标记来源，保留 generated=false。写入成功后切换目标片段的 sourceId，撤销切换时保留上传版本。
 
 1.63.0 起，视频队列保存 videoTask.executionId 及 LibTV 画布信息。失败后「回查视频」只提交 queryTask 和 projectUuid，通过 libtv_query_video 获取原结果。查询成功沿用本地落盘，失败时保留原执行 ID。
 
@@ -35,6 +37,8 @@
 - LibTV 并发重名问题已在 [工作流模板](../../flow-spaces-workflows/video-generator.json) 和 [本地工作流](../../flow-spaces-workflows/5130958f-a78e-4c36-8f03-1f2f733b87d7/workflow.json) 修复，见工作流仓库 `efdab0f`。若再次出现，先核对实际执行的节点名是否包含执行 ID。
 
 ## 已验证和未验证
+
+- 1.64.1 通过 137 项分镜测试和示例校验。Chromium 隔离验证上传失败保留原状态，上传成功清除旧失败，其他片段和后续失败正常显示。
 
 - 1.64.0 通过 136 项分镜测试和示例校验。Chromium 隔离验证无效文件拦截、WebM 分块保存、同名上传、预览、撤销及片段隔离。SQLite 重开和导出素材选择由代码测试覆盖。
 

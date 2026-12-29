@@ -1,7 +1,7 @@
 import service from '../video_storyboard/src/services/queue.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { protectedClipIds, queueRows, queueSummary, timelineJobs } from '../video_storyboard/src/queueView.js';
+import { projectJobs, protectedClipIds, queueRows, queueSummary, timelineJobs } from '../video_storyboard/src/queueView.js';
 import { appendReferences, assignVoice, normalize, generation, mergeGenerated, end, insert, remove, removeAssets, reorderClips, reorderReferences, boundary } from '../video_storyboard/src/model.js';
 import { sample } from '../video_storyboard/src/sample.js';
 import { edgeScroller, followTime } from '../video_storyboard/src/timelineScroll.js';
@@ -513,9 +513,43 @@ test('上传成片按顺序写入项目 assets，同名上传不覆盖，拒绝�
   const second = await send({ size: 3 });
   assert.equal(first.url, join(projectDir, 'data', directory, first.id + '.mp4'));
   assert.ok(isProjectAsset(first.url));
+  assert.ok(first.generatedAt > 0);
   assert.notEqual(first.url, second.url);
   assert.equal(readFileSync(first.url, 'utf8'), 'abcdef');
   assert.equal(readFileSync(second.url, 'utf8'), 'abc');
+});
+
+test('上传成片清除该片段的旧失败和连带跳过状态，重开后不再批量重试，新失败仍显示', async t => {
+  const { edit, historyFor } = await import('../video_storyboard/src/history.js');
+  const store = await storageFixture(t);
+  await store.start(false);
+  const project = await store.create({ clips: [{ id: 'a', duration: 3 }, { id: 'b', duration: 4 }] });
+  const job = { boardId: project.boardId, kind: 'video', clip: 'a', status: 'failed', name: '片段 01' };
+  const records = [
+    { ...job, id: 'legacy' },
+    { ...job, id: 'video', failedAt: 5 },
+    { ...job, id: 'image', kind: 'image', failedAt: 7 },
+    { ...job, id: 'skipped', dependsOn: 'image', status: 'skipped' },
+    { ...job, id: 'other', clip: 'b' },
+    { ...job, id: 'another', boardId: 'another' },
+    { ...job, id: 'preset', kind: 'image', clip: undefined },
+  ];
+  assert.equal(timelineJobs(projectJobs(records, project)).get('a').status, 'failed');
+  const asset = { id: 'uploaded', name: '成片', url, type: 'video', uploadedClipId: 'a', generatedAt: 10 };
+  const next = edit(historyFor(project), { type: 'uploadClipVideo', asset }).project;
+  await store.save(next);
+  for (const board of [next, await store.open(project.boardId)]) {
+    const visible = projectJobs(records, board);
+    assert.deepEqual(visible.map(j => j.id), ['other', 'preset']);
+    assert.equal(timelineJobs(visible).has('a'), false);
+    assert.equal(timelineJobs(visible).get('b').status, 'failed');
+    assert.equal(queueSummary(visible).counts.failed, 2);
+    const later = status => timelineJobs(projectJobs([...records, { ...job, id: 'later', status, failedAt: 11 }], board));
+    assert.equal(later('running').get('a').status, 'running');
+    assert.equal(later('failed').get('a').id, 'later');
+  }
+  assert.equal(records[0].status, 'failed');
+  assert.deepEqual(projectJobs(records, { ...next, boardId: 'another', assets: [] }).map(j => j.id), ['another']);
 });
 
 test('上传成片只切换目标片段，撤销保留版本，重开后按当前成片导出', async t => {
@@ -1171,6 +1205,7 @@ test('失败不会阻塞后续任务，服务器重启后不重发在途付费�
   for (const id of ['a','b','c']) enqueue(id);
   await finish('a', { output: { error: '错误的提供商' } });
   assert.equal(read().jobs[0].error, '错误的提供商');
+  assert.ok(read().jobs[0].failedAt > 0);
   restart();
   assert.deepEqual(service.videoQueue(null, ctx).jobs.map(j => j.status), ['failed','failed','running']);
   assert.deepEqual(calls.map(c => c.id), ['a','b','c']);

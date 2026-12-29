@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.64.0",
+  "version": "1.64.1",
   "tags": [
     "图像生成",
     "视频生成",
@@ -14,16 +14,16 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "51cb9ec38d4426892e97fd4f3fa814b9",
-  "updatedAt": "2026-12-29T10:05:07.124Z",
+  "md5": "c16be5f6bfb6ab7b5b377623ee239cae",
+  "updatedAt": "2026-12-29T10:26:23.710Z",
   "files": [
     {
       "path": "HANDOFF.md",
-      "md5": "2c3011b611d3acdc0c26f355ac231ec5"
+      "md5": "c399fe7d1f3c93e66948fb0574495845"
     },
     {
       "path": "README.md",
-      "md5": "c2511c2bc686e54255845328c68fb0a5"
+      "md5": "3152655cf2fdbabf9f2e425b0b45254e"
     },
     {
       "path": "agents.json",
@@ -31,11 +31,11 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "ac8ed6bdfa0c2810698fbaafc1521a27"
+      "md5": "b947640289815741c9ed561415bc44f0"
     },
     {
       "path": "manifest.json",
-      "md5": "c21b7766c4deaa7df80d5b7bd7d8584c"
+      "md5": "5d618370ef54157b663ea0f6b44a9d02"
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
@@ -143,7 +143,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "7fcb0369e8bd1bb9f56a008bdb622d3d"
+      "md5": "51e9a47999b872969d5702a6cb0203dc"
     },
     {
       "path": "src/libtv.js",
@@ -167,7 +167,7 @@
     },
     {
       "path": "src/queueView.js",
-      "md5": "8cce5f5d73fcc9bbe7dd23ba89d38f8b"
+      "md5": "82550fa3eb3545a90632b8782a4f4049"
     },
     {
       "path": "src/sample.js",
@@ -175,11 +175,11 @@
     },
     {
       "path": "src/services/clipVideo.js",
-      "md5": "d483f6f2db7f9325b57b0dd052967fa7"
+      "md5": "804189c260de1b53c88ee69f7a77b4bc"
     },
     {
       "path": "src/services/queue.js",
-      "md5": "03cc94a98e4a916e3a28181c14c614b6"
+      "md5": "6156db491075fc843291f7b96c5d8a9d"
     },
     {
       "path": "src/shotTimes.js",
@@ -187,7 +187,7 @@
     },
     {
       "path": "src/storage.js",
-      "md5": "ac2ac426a78f3c1f8a23e25995ca7fa0"
+      "md5": "09eaeb8d601dc1d54a4f24f26f66f98f"
     },
     {
       "path": "src/styles.js",

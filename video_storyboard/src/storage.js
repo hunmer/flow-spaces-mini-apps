@@ -54,7 +54,7 @@ export function projectStore(api, creatorId) {
       await api.deleteDataFile(directory + '/' + uploadId + '.part').catch(() => {});
       throw e;
     }
-    return { ...saved, ...info, type: 'video', name: file.name, uploadedClipId: clipId, generatedAt: Date.now(), generated: false };
+    return { ...saved, ...info, type: 'video', name: file.name, uploadedClipId: clipId, generatedAt: saved.generatedAt ?? Date.now(), generated: false };
   }
 
   async function save(project, legacy = false) {

@@ -221,6 +221,7 @@ const executing = job => job.suspended || ['running', 'pausing'].includes(job.st
 
 function fail(state, job, error) {
   job.status = 'failed';
+  job.failedAt = Date.now();
   job.error = error;
   delete job.suspended;
   const child = state.jobs.find(j => j.dependsOn === job.id && pending(j));
