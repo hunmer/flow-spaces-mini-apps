@@ -1,6 +1,23 @@
 export const uid = () => crypto.randomUUID?.() ?? Date.now() + '-' + Math.random().toString(36).slice(2);
 export const round = n => Math.round(n * 1000) / 1000;
 export const end = clip => clip ? round(clip.start + clip.duration) : 0;
+
+// 片段按时间排列且互不重叠。落在空档时返回下一段的位置，越过末尾时返回长度。
+export function firstUnfinished(clips, time) {
+  let lo = 0, hi = clips.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (end(clips[mid]) <= time) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+export function clipIndexAt(clips, time) {
+  const i = firstUnfinished(clips, time);
+  return clips[i]?.start <= time ? i : -1;
+}
+
 export const number = i => String(i + 1).padStart(2, '0');
 export function timecode(t) {
   const ms = Math.round(t * 100);
@@ -312,6 +329,13 @@ export function normalize(raw, defaultModel) {
   }
   const list = raw.clips ?? raw.segments ?? raw.片段列表;
   if (!Array.isArray(list)) throw Error('缺少片段列表 clips');
+  // 兼容旧项目按名称引用，ID 优先，同名素材沿用第一份。
+  const byId = new Map(), byName = new Map();
+  for (const a of assets) {
+    byId.set(a.id, a);
+    if (!byName.has(a.name)) byName.set(a.name, a);
+  }
+  const isAudio = id => byId.get(id)?.type === 'audio';
   let cursor = 0;
   const clips = unique(list.map((c, i) => {
     const start = round(Number(c.start ?? c.startTime ?? c.开始时间 ?? cursor));
@@ -320,25 +344,24 @@ export function normalize(raw, defaultModel) {
     cursor = round(start + duration);
     function resolve(ref) {
       const key = String(ref?.id ?? ref);
-      const a = assets.find(a => a.id === key) || assets.find(a => a.name === key);
+      const a = byId.get(key) || byName.get(key);
       if (!a) throw Error('片段 ' + number(i) + ' 找不到素材 ' + key);
       return a.id;
     }
     const form = videoForm(c.videoPrompt ?? c.prompt ?? c.视频提示词, defaultModel);
     const refs = [...new Set([...form.assetIds, ...(c.assetIds ?? c.references ?? c.assets ?? c.materials ?? c.引用的素材列表 ?? [])].map(resolve))];
-    const mixed = references({ assetIds: refs }, assets);
+    const mixed = refs.map(id => byId.get(id)).sort(compareMedia);
     const prompt = form.prompt
       .replace(/\{\{Mixed (\d+)\}\}/g, (_, n) => '@[' + resolve(mixed[n - 1]) + ']')
       .replace(/@\[([^\]]+)\]/g, (_, id) => {
         // 保留编辑中尚未匹配到素材的手写标记，生成前再校验。
-        if (!assets.some(a => a.id === id || a.name === id)) return _;
+        if (!byId.has(id) && !byName.has(id)) return _;
         const key = resolve(id);
         if (!refs.includes(key)) refs.push(key);
         return '@[' + key + ']';
       });
     if (refs.length !== 1) delete form.tailOnly;
     const source = c.sourceId ?? c.画面素材;
-    const isAudio = id => assets.some(a => a.id === id && a.type === 'audio');
     const sourceId = source == null ? refs.find(id => !isAudio(id)) || '' : source === '' ? '' : resolve(source);
     if (isAudio(sourceId)) throw Error('片段 ' + number(i) + ' 不能将音频用作画面');
     if (refs.some(isAudio)) {
@@ -456,9 +479,10 @@ export function reorderReferences(ids, id, targetId) {
 
 // 对齐 LibTV 的 --left 顺序，同类素材保留用户排序。
 const mediaOrder = { image: 0, video: 1, audio: 2 };
+const compareMedia = (a, b) => mediaOrder[a.type] - mediaOrder[b.type];
 export function references(clip, assets) {
-  return (clip.videoPrompt ?? clip).assetIds.map(id => assets.find(a => a.id === id))
-    .sort((a, b) => mediaOrder[a.type] - mediaOrder[b.type]);
+  const ids = (clip.videoPrompt ?? clip).assetIds;
+  return ids.map(id => assets instanceof Map ? assets.get(id) : assets.find(a => a.id === id)).sort(compareMedia);
 }
 
 // 文字引用与拖入的参考素材共用 assetIds。编辑文字时只移除消失的显式引用。

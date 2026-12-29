@@ -1,10 +1,10 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { dragReferenceVideo, loadReferenceVolume, loadReferenceWindow, saveReferenceVolume, saveReferenceWindow, syncReferenceVideo } from './media.js';
 import { ActionMenu, Button, Icon } from './ui.jsx';
 
 export const PlaybackContext = createContext({});
 
-export default function ReferenceVideo({ file, time, playing, onDuration, close }) {
+export default function ReferenceVideo({ file, clock, offset, playing, onDuration, close }) {
   const video = useRef(null);
   const { layer, togglePlay } = useContext(PlaybackContext);
   const drag = useRef(null);
@@ -43,6 +43,7 @@ export default function ReferenceVideo({ file, time, playing, onDuration, close 
 
   function sync() {
     const node = video.current;
+    const time = clock.getTime() + offset;
     if (error || !node.readyState) return;
     if (!node.videoWidth) return setError('请选择含画面的视频文件');
     const url = node.src;
@@ -50,7 +51,11 @@ export default function ReferenceVideo({ file, time, playing, onDuration, close 
       if (e.name !== 'AbortError' && node.src === url) setError('参考视频播放失败');
     });
   }
-  useEffect(sync, [time, playing]);
+  const tick = useEffectEvent(sync);
+  useEffect(() => {
+    tick();
+    return clock.subscribe(tick);
+  }, [clock, offset, playing]);
 
   // 小窗口下工作区可整体滚动，浮窗仍相对可见区域定位。
   useLayoutEffect(() => {

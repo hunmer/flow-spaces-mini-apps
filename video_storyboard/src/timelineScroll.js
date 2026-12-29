@@ -1,3 +1,37 @@
+import { firstUnfinished } from './model.js';
+
+// 每个工作区一份播放时间。播放、跳转和拖动共用，只有依赖时间的组件订阅。
+export function playbackClock(time) {
+  const listeners = new Set();
+  return {
+    getTime: () => time,
+    setTime(next) {
+      if (time === next) return;
+      time = next;
+      for (const notify of listeners) notify();
+    },
+    subscribe(notify) {
+      listeners.add(notify);
+      return () => listeners.delete(notify);
+    },
+  };
+}
+
+// 视口按半屏分段，向两侧预留滚动空间。拖动中的节点必须保留，避免丢失指针捕获和 dragend。
+export function timelineWindow(clips, width, scale, page, pinned) {
+  const left = Math.max(0, (page - 1) * width / 2);
+  const right = (page + 4) * width / 2;
+  const indices = [];
+  for (let i = firstUnfinished(clips, left / scale); i < clips.length && clips[i].start * scale < right; i++) {
+    indices.push(i);
+  }
+  if (pinned != null && clips[pinned]) {
+    if (!indices.length || pinned < indices[0]) indices.unshift(pinned);
+    else if (pinned > indices.at(-1)) indices.push(pinned);
+  }
+  return { indices, left, right };
+}
+
 // 仅在时间变化时跟随，暂停后可以自由滚动和缩放时间线。
 export function followTime(view, x) {
   const { left, width } = view.getBoundingClientRect();

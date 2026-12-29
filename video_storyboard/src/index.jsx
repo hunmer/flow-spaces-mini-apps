@@ -2,8 +2,8 @@ import { runTool } from './agent.js';
 import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
 import { projectJobs, protectedClipIds, queueSummary } from './queueView.js';
-import { useState, useEffect, useEffectEvent, useMemo, useRef, useReducer } from 'react';
-import { appendReferences, aspects, assetGeneration, assignVoice, editVideoForm, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
+import { useState, useEffect, useEffectEvent, useMemo, useRef, useReducer, useSyncExternalStore } from 'react';
+import { appendReferences, aspects, assetGeneration, assignVoice, clipIndexAt, editVideoForm, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
 import { presetJob, presetKey } from './batch.js';
 import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, importLocalAssets, prepareImage, prepareVideo, preview, previewSize, upload } from './media.js';
 import { completedSince, notifyCompletion } from './notifications.js';
@@ -24,6 +24,7 @@ import { imageTitle } from './images.js';
 import AudioDialog, { AudioPreview } from './AudioDialog.jsx';
 import { audioInput, voicePreset } from './audio.js';
 import { retimePrompts, shotPosition } from './shotTimes.js';
+import { playbackClock } from './timelineScroll.js';
 import Timeline from './Timeline.jsx';
 import ReferenceVideo, { PlaybackContext } from './ReferenceVideo.jsx';
 import Workspace, { layoutFile } from './Workspace.jsx';
@@ -152,6 +153,33 @@ function EmptyProjects({ user, store, switchTo, defaultModel }) {
   </div>;
 }
 
+function Counter({ clock, total }) {
+  const time = useSyncExternalStore(clock.subscribe, clock.getTime);
+  return <div className="counter">{timecode(time)}<small> / {timecode(total)}</small></div>;
+}
+
+function Stage({ clock, clips, byId, tracks, total, canApply, w, h, playing, mainMuted, pause, error }) {
+  const screen = useRef(null);
+  const cache = useRef({ ticket: 0 });
+  const time = useSyncExternalStore(clock.subscribe, clock.getTime);
+  const index = clipIndexAt(clips, time);
+  const current = clips[index] || (time >= total ? clips.at(-1) : null);
+  const asset = tracks.video && byId.get(current?.sourceId);
+  const next = playing && tracks.video && index >= 0 && byId.get(clips[index + 1]?.sourceId);
+  // 静帧与空档只在画面、字幕或尺寸变化时重绘。
+  const offset = asset?.type === 'video' ? time - current.start : 0;
+  const subtitle = tracks.subtitles && current?.subtitle;
+  useEffect(() => {
+    preview(screen.current, asset, offset, subtitle, playing, cache.current, next, mainMuted)
+      .catch(e => { pause(); error(e.message); });
+  }, [offset, playing, asset, next, w, h, subtitle, mainMuted]);
+  useEffect(() => () => { cache.current.ticket++; cache.current.media?.pause?.(); }, []);
+  return <div className="stage">
+    <canvas ref={screen} width={w} height={h} style={{ aspectRatio: w + '/' + h }} />
+    {tracks.video && !asset && <span>{current && canApply ? '从素材菜单设置画面，或生成视频' : '暂无画面'}</span>}
+  </div>;
+}
+
 function Studio({ user, queue, receive, exports, initial, layout, store, switchTo, tabs, changeTabs, histories, switching, setSwitching }) {
   const [history, dispatch] = useReducer(edit, initial, p => {
     const cached = histories.get(p.boardId);
@@ -166,7 +194,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const [picked, setPicked] = useState(() => initial.clips.slice(0, 1).map(c => c.id));
   const [tab, setTab] = useState(initial.clips.length ? 1 : 0);
   const [subtitleFocus, requestSubtitleFocus] = useReducer(n => n + 1, 0);
-  const [time, setTime] = useState(initial.clips[0]?.start || 0);
+  const [clock] = useState(() => playbackClock(initial.clips[0]?.start || 0));
+  const { getTime, setTime } = clock;
   const [playing, setPlaying] = useState(false);
   const [followPrompt, setFollowPrompt] = useState(false);
   const [playbackRevision, restartClock] = useReducer(n => n + 1, 0);
@@ -179,12 +208,13 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const defaultModels = { image: queue.defaultModels?.image || '',
     video: videoModels.includes(queue.defaultModels?.video) ? queue.defaultModels.video : videoModels[0] };
   const [preparing, setPreparing] = useState([]);
+  const clipIndices = useMemo(() => new Map(project.clips.map((clip, i) => [clip.id, i])), [project.clips]);
   const records = useMemo(() => projectJobs(queue.jobs, project).map(job => {
     // 时间线排序后按片段 ID 更新显示编号，后台任务仍绑定原片段。
     if (!job.clip || (job.kind === 'image' && !job.batchId) || !job.name.startsWith('片段 ')) return job;
-    const index = project.clips.findIndex(c => c.id === job.clip);
-    return index < 0 ? job : { ...job, name: job.name.replace(/^片段 \d+/, '片段 ' + number(index)) };
-  }), [queue.jobs, project.boardId, project.clips, project.assets]);
+    const index = clipIndices.get(job.clip);
+    return index == null ? job : { ...job, name: job.name.replace(/^片段 \d+/, '片段 ' + number(index)) };
+  }), [queue.jobs, project.boardId, clipIndices, project.assets]);
   const summary = useMemo(() => queueSummary(records), [records]);
   const failures = records.filter(job => job.status === 'failed');
   const jobs = [...records.filter(job => ['running', 'queued', 'paused', 'pausing'].includes(job.status)),
@@ -196,9 +226,9 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const latest = useRef(initial);
   const savedProject = useRef(initial);
   const saveQueue = useRef(Promise.resolve());
-  const input = useRef(null), audio = useRef(null), screen = useRef(null);
+  const input = useRef(null), audio = useRef(null);
   const locateRef = useRef(null);
-  const cache = useRef({ ticket: 0 });
+  const byId = useMemo(() => new Map(project.assets.map(a => [a.id, a])), [project.assets]);
   const { assets, clips, tracks } = project;
   const [referenceDuration, setReferenceDuration] = useState(0);
   const duration = end(clips.at(-1));
@@ -218,13 +248,13 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   }, [duration]);
   function mark(key) {
     if (!duration) return;
-    const t = round(time);
+    const t = round(getTime());
     if (key === 'i' && t < total) setMarks({ start: t, stop: t < stop ? marks.stop : undefined });
     if (key === 'o' && t > 0) setMarks({ start: t > start ? marks.start : undefined, stop: t });
   }
   function togglePlay() {
     if (!total) return;
-    if (time >= total) { setTime(0); setReferenceOffset(0); }
+    if (getTime() >= total) { setTime(0); setReferenceOffset(0); }
     setPlaying(value => !value);
   }
   function jump(t, play, offset = referenceOffset) {
@@ -234,7 +264,6 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     setReferenceOffset(offset);
     restartClock();
   }
-  const clipIndexAt = t => clips.findIndex(c => t >= c.start && t < end(c));
   // 正文实时保存，时间线只在显式保存时重排。翻页、切换面板时保留首次编辑前的文本。
   const promptEdits = useRef(new Map());
   function savePrompts(drafts) {
@@ -255,18 +284,14 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   function playShot(clip, shot) {
     const target = shotPosition(clip.start ?? selected?.start ?? 0, shot, !!referenceFile);
     jump(target.time, true, target.offset);
-    return { index: clipIndexAt(target.time), start: target.time - shot.local };
+    return { index: clipIndexAt(clips, target.time), start: target.time - shot.local };
   }
-  const selection = picked.filter(id => clips.some(c => c.id === id));
+  const selection = useMemo(() => picked.filter(id => clipIndices.has(id)), [picked, clipIndices]);
   const selectedId = selection.at(-1);
-  const selected = clips.find(c => c.id === selectedId);
+  const selected = clips[clipIndices.get(selectedId)];
   const videoBusy = queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId);
   const lockedClips = protectedClipIds(project, jobs, records);
   const canApply = !!selected && !lockedClips.has(selectedId);
-  const currentIndex = clipIndexAt(time);
-  const current = clips[currentIndex] || (time >= total ? clips.at(-1) : null);
-  const asset = tracks.video && assets.find(a => a.id === current?.sourceId);
-  const nextAsset = playing && tracks.video && currentIndex >= 0 && assets.find(a => a.id === clips[currentIndex + 1]?.sourceId);
   const [playbackAspect, setPlaybackAspect] = useState('');
   const [w, h] = previewSize(project.resolution, playbackAspect);
   const update = (patch, group) => dispatch({ type: 'edit', patch, group, time: Date.now() });
@@ -294,7 +319,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     event.stopPropagation();
     if (key === ' ') {
       if (!event.repeat) togglePlay();
-    } else jump(time + (key === 'ArrowLeft' ? -1 : 1), playing);
+    } else jump(getTime() + (key === 'ArrowLeft' ? -1 : 1), playing);
   });
   useEffect(() => {
     function onKey(event) { playbackKey(event); }
@@ -448,7 +473,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   }, []);
 
   useEffect(() => {
-    if (time > total) seek(total);
+    const time = getTime();
+    if (time > total) { seek(total); return; }
     if (!playing) return;
     const start = performance.now() - time * 1000;
     const timer = setInterval(() => {
@@ -459,21 +485,10 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     return () => clearInterval(timer);
   }, [playing, total, playbackRevision]);
   useEffect(() => {
-    const state = cache.current;
-    if (!asset) {
-      state.ticket++;
-      state.media?.pause?.();
-      state.url = null;
-    }
-    preview(screen.current, asset, time - (current?.start || 0), tracks.subtitles && current?.subtitle, playing, state, nextAsset, mainMuted)
-      .catch(e => { pause(); error(e.message); });
-  }, [time, playing, asset, nextAsset, current, w, h, tracks.subtitles, mainMuted]);
-  useEffect(() => () => { cache.current.ticket++; cache.current.media?.pause?.(); }, []);
-  useEffect(() => {
     const bg = audio.current;
     if (!bg) return;
     if (playing) {
-      bg.currentTime = time;
+      bg.currentTime = getTime();
       bg.play().catch(e => { pause(); error(e.message); });
     } else bg.pause();
     return () => bg.pause();
@@ -544,7 +559,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       return items;
     } finally { setUploading(false); }
   }
-  function onInfo({ id, url }, info) {
+  function onInfo({ id, url, resolution, duration }, info) {
+    if (info.resolution === resolution && info.duration === duration) return;
     sync(p => {
       const match = p.assets.find(a => a.id === id);
       if (!match || match.url !== url || (!info.resolution && match.type !== 'audio') || (info.resolution === match.resolution && info.duration === match.duration)) return p;
@@ -671,7 +687,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       if (!root.current || latest.current !== project) throw Error('项目已变化，请重新读取分镜');
       return submit(...args);
     };
-    agentContext.current = { editor, exports, project, store, records, jobs, defaultModels, selection, time, range,
+    agentContext.current = { editor, exports, project, store, records, jobs, defaultModels, selection, get time() { return getTime(); }, range,
       listProjects, importProject, importAssets, chooseProject, update, pause, select, seek, setMarks, move, control,
       submitAudio: submitCurrent(submitAudio), submitImage: submitCurrent(submitImage), submitBatch: submitCurrent(submitBatch),
       blocked: !!modal || switching || uploading || preparing.length > 0 || queue.revision < 0 };
@@ -692,7 +708,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     });
   }, [editor]);
   return <PlaybackContext.Provider value={{ layer: referenceLayer, togglePlay, playShot, promptEdits, savePrompts,
-    followPrompt, setFollowPrompt, playingTime: time, playingIndex: playing ? currentIndex : -1 }}><div ref={root} className="vs-app">
+    followPrompt, setFollowPrompt, clock, playing }}><div ref={root} className="vs-app">
     <style>{styles}</style>
     <input hidden ref={input} type="file" onChange={handleFiles} />
     <input hidden ref={referenceInput} type="file" accept="video/*" onChange={e => {
@@ -721,16 +737,13 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         upload={files => files ? uploadFiles(files) : addFiles(false)}
         useAsset={a => a.type === 'audio' ? open(a) : replace(selected, a)} />
       <div className="viewer">
-        <div className="stage">
-          <canvas ref={screen} width={w} height={h} style={{ aspectRatio: w + '/' + h }} />
-          {tracks.video && !asset && <span>{current && canApply ? '从素材菜单设置画面，或生成视频' : '暂无画面'}</span>}
-        </div>
+        <Stage {...{ clock, clips, byId, tracks, total, canApply, w, h, playing, mainMuted, pause, error }}/>
         <div className="controls">
-          <div className="counter">{timecode(time)}<small> / {timecode(total)}</small></div>
-          <Button title="上一片段" icon="back" onClick={() => seek(clips.findLast(c => c.start < time - .05)?.start || 0)} />
+          <Counter clock={clock} total={total}/>
+          <Button title="上一片段" icon="back" onClick={() => seek(clips.findLast(c => c.start < getTime() - .05)?.start || 0)} />
           <Button className="play" title={playing ? '暂停' : '播放'} icon={playing ? 'pause' : 'play'} disabled={!total}
             onClick={togglePlay} />
-          <Button title="下一片段" icon="next" onClick={() => seek(clips.find(c => c.start > time + .01)?.start ?? total)} />
+          <Button title="下一片段" icon="next" onClick={() => seek(clips.find(c => c.start > getTime() + .01)?.start ?? total)} />
           <div className="expand">
             <small title="项目分辨率">{project.resolution.replace('x', ' × ')}</small>
             <Button icon={mainMuted ? 'muted' : 'volume'} title={mainMuted ? '主播放器取消静音' : '主播放器静音'}
@@ -746,13 +759,13 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
             }} />
           </div>
         </div>
-        {referenceFile && <ReferenceVideo file={referenceFile} time={time + referenceOffset} playing={playing} onDuration={setReferenceDuration} close={() => changeReference(null)}/>}
+        {referenceFile && <ReferenceVideo file={referenceFile} clock={clock} offset={referenceOffset} playing={playing} onDuration={setReferenceDuration} close={() => changeReference(null)}/>}
       </div>
       <Timeline {...{ mark, range, total }} clearRange={() => setMarks({})}
         chooseReference={() => referenceInput.current.click()} reference={reference}
         toggleReference={() => setReference({ ...reference, enabled: !reference.enabled })} clearReference={() => changeReference(null)}
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
-        move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
+        move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, byId, update, clock, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
       <Inspector showVideoInfo={(asset, label) => open({ type: 'videoInfo', asset, label })}
         cover={<ProjectCover project={project} records={records} version={queue.covers?.[project.boardId]}
           changeCover={changeCover} onDownload={onDownload}

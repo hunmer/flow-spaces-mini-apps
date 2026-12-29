@@ -47,15 +47,17 @@ function aspectFor(clip) {
 // 先校验全部片段，再准备上传，最后一次性提交到后台。
 export function batchPlan(project, selected, { action, mode, model, resolution, prompts }) {
   const rows = [];
+  const picked = new Set(selected);
+  const byId = new Map(project.assets.map(a => [a.id, a]));
   project.clips.forEach((clip, i) => {
-    if (!selected.includes(clip.id)) return;
+    if (!picked.has(clip.id)) return;
     const name = '片段 ' + number(i);
     const row = { clip, name };
     if (action !== 'video') {
       const prompt = prompts[clip.id]?.trim();
       if (!prompt) throw Error(name + ' 缺少参考图提示词');
       const refs = mode === 'image_to_image' ? clip.videoPrompt.assetIds
-        .filter(id => project.assets.some(a => a.id === id && a.type === 'image')) : [];
+        .filter(id => byId.get(id)?.type === 'image') : [];
       if (mode === 'image_to_image' && (!refs.length || refs.length > 4)) {
         throw Error(name + ' 图生图需 1 至 4 张参考图片，请调整素材或改用文生图');
       }
@@ -64,7 +66,7 @@ export function batchPlan(project, selected, { action, mode, model, resolution, 
     if (action !== 'image') {
       if (row.form && clip.videoPrompt.mode === 'frames2video') throw Error(name + ' 已使用首尾帧，请选择「仅生成视频」');
       if (!clip.videoPrompt.prompt.trim()) throw Error(name + ' 缺少视频提示词');
-      try { generation(clip, project.assets); }
+      try { generation(clip, byId); }
       catch (e) { throw Error(name + ' · ' + e.message); }
       row.video = true;
     }
@@ -76,12 +78,13 @@ export function batchPlan(project, selected, { action, mode, model, resolution, 
 
 export async function prepareBatch(rows, assets, progress) {
   const items = [];
+  const byId = new Map(assets.map(a => [a.id, a]));
   for (const { clip, name, form, video } of rows) {
     progress(name);
     const item = { clip: clip.id, sourceId: clip.sourceId, name };
     try {
       if (form) item.image = { mode: form.mode, refs: form.assetIds, input: await prepareImage(form, assets) };
-      if (video) item.video = { refs: clip.videoPrompt.assetIds, videoPrompt: clip.videoPrompt, input: await prepareVideo(clip, assets) };
+      if (video) item.video = { refs: clip.videoPrompt.assetIds, videoPrompt: clip.videoPrompt, input: await prepareVideo(clip, byId) };
     } catch (e) { throw Error(name + ' · ' + e.message); }
     items.push(item);
   }

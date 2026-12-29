@@ -12,9 +12,12 @@ export function edit(state, action) {
   if (action.type === 'redo') return future.length
     ? { project: future.at(-1), past: [...past, project], future: future.slice(0, -1) } : state;
   // 已生成的素材属于项目，撤销剪辑时保留异步到达的结果。
-  if (action.type === 'sync') return {
-    ...state, project: action.apply(project), past: past.map(action.apply), future: future.map(action.apply),
-  };
+  if (action.type === 'sync') {
+    const current = action.apply(project);
+    const before = past.map(action.apply), after = future.map(action.apply);
+    if (project === current && before.every((p, i) => p === past[i]) && after.every((p, i) => p === future[i])) return state;
+    return { ...state, project: current, past: before, future: after };
+  }
   if (action.type === 'generated') {
     let next = state;
     for (const job of action.jobs) {
@@ -29,7 +32,14 @@ export function edit(state, action) {
       next = edit(next, { type: 'sync', apply: p => ({ ...p, deletedAssetIds: [...(p.deletedAssetIds || []), image.id] }) });
       next = edit(next, { type: 'replaceImage', id: target.id, image });
     }
-    return edit(next, { type: 'sync', apply: p => mergeGenerated(p, action.jobs) });
+    // 进度更新通常没有新素材。共用同一素材库和删除记录的撤销快照只需核对一次。
+    const current = next.project;
+    const merged = mergeGenerated(current, action.jobs);
+    return edit(next, { type: 'sync', apply: p => {
+      if (p === current) return merged;
+      if (merged === current && p.assets === current.assets && p.deletedAssetIds === current.deletedAssetIds) return p;
+      return mergeGenerated(p, action.jobs);
+    } });
   }
   if (action.type === 'uploadClipVideo') {
     const { asset } = action;

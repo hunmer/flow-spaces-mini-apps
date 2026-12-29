@@ -1,4 +1,4 @@
-import { end, round, generation, isLocalVideo, isProjectAsset, resolution, uid } from './model.js';
+import { clipIndexAt, end, round, generation, isLocalVideo, isProjectAsset, resolution, uid } from './model.js';
 import { enqueueExport } from './ffmpeg.js';
 import { imageInput } from './images.js';
 import { source } from './sample.js';
@@ -209,6 +209,22 @@ export async function prepareVideo(clip, assets) {
   return { ...input, images: paths('image'), videos: paths('video'), ...(audios.length && { audios }) };
 }
 
+// 每块画布只保留最近一次的换行结果，视频连续帧和录制复用同一排版。
+const captions = new WeakMap();
+function captionLines(canvas, ctx, subtitle) {
+  const { width, height } = canvas;
+  const cached = captions.get(canvas);
+  if (cached?.subtitle === subtitle && cached.width === width && cached.height === height) return cached.lines;
+  const lines = [''];
+  for (const ch of subtitle) {
+    if (ch === '\n' || ctx.measureText(lines.at(-1) + ch).width > width * .87) lines.push('');
+    if (ch !== '\n') lines[lines.length - 1] += ch;
+  }
+  lines.reverse();
+  captions.set(canvas, { width, height, subtitle, lines });
+  return lines;
+}
+
 function draw(canvas, media, subtitle, transparent = false) {
   const ctx = canvas.getContext('2d');
   const { width: w, height: h } = canvas;
@@ -230,12 +246,7 @@ function draw(canvas, media, subtitle, transparent = false) {
   ctx.strokeStyle = '#0009';
   ctx.lineWidth = size * .1;
   ctx.lineJoin = 'round';
-  const lines = [''];
-  for (const ch of subtitle) {
-    if (ch === '\n' || ctx.measureText(lines.at(-1) + ch).width > w * .87) lines.push('');
-    if (ch !== '\n') lines[lines.length - 1] += ch;
-  }
-  lines.reverse().forEach((line, i) => {
+  captionLines(canvas, ctx, subtitle).forEach((line, i) => {
     const y = h * .91 - i * size * 1.35;
     ctx.strokeText(line, w / 2, y);
     ctx.fillText(line, w / 2, y);
@@ -326,7 +337,12 @@ export function syncReferenceVideo(video, time, playing) {
 
 // 预览和导出共享绘制、补帧及字幕换行规则。
 export async function preview(canvas, asset, offset, subtitle, playing, cache, nextAsset, muted = false) {
-  if (!asset) return draw(canvas, null, subtitle);
+  if (!asset) {
+    cache.ticket++;
+    cache.media?.pause?.();
+    cache.url = cache.media = cache.ready = null;
+    return draw(canvas, null, subtitle);
+  }
   if (cache.url !== asset.url) {
     cache.media?.pause?.();
     if (!playing) draw(canvas, null, '');
@@ -358,7 +374,8 @@ export async function preview(canvas, asset, offset, subtitle, playing, cache, n
     const target = Math.min(offset, Math.max(0, media.duration - .03));
     if (Math.abs(target - media.currentTime) > (playing ? .2 : .015)) media.currentTime = target;
     if (playing && offset < media.duration && media.paused) {
-      await media.play();
+      try { await media.play(); }
+      catch (error) { if (ticket === cache.ticket) throw error; }
       if (ticket !== cache.ticket) return;
     }
     if (!playing || offset >= media.duration) media.pause();
@@ -375,11 +392,12 @@ export async function preview(canvas, asset, offset, subtitle, playing, cache, n
 export function exportClips(project, range, subtitles) {
   const { start = 0, stop = end(project.clips.at(-1)) } = range || {};
   const clips = [];
+  const byId = new Map(project.assets.map(a => [a.id, a]));
   for (const [i, clip] of project.clips.entries()) {
     const from = Math.max(start, clip.start);
     const to = Math.min(stop, end(clip));
     if (to <= from) continue;
-    const asset = project.tracks.video && project.assets.find(a => a.id === clip.sourceId);
+    const asset = project.tracks.video && byId.get(clip.sourceId);
     if (project.tracks.video && !asset) throw Error('请先为片段 ' + (i + 1) + ' 指定画面或生成视频');
     clips.push({ start: round(from - start), duration: round(to - from), offset: round(from - clip.start),
       asset, subtitle: subtitles ? clip.subtitle : '' });
@@ -444,7 +462,7 @@ export async function exportMovie(project, { subtitles, music, ffmpeg, range, jo
     const chunks = [];
     recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
     await new Promise((resolve, reject) => {
-      let active, frame;
+      let active, frame, percent;
       const stop = error => {
         cancelAnimationFrame(frame);
         if (error) reject(error);
@@ -460,14 +478,18 @@ export async function exportMovie(project, { subtitles, music, ffmpeg, range, jo
         try {
           const t = (performance.now() - start) / 1000;
           if (t >= total) return stop();
-          const clip = clips.find(c => t >= c.start && t < end(c));
+          const clip = clips[clipIndexAt(clips, t)];
           if (clip !== active) {
             active?.media?.pause?.();
             clip?.media?.play?.().catch(stop);
             active = clip;
           }
           draw(canvas, clip?.media, clip?.subtitle);
-          progress(Math.floor(t / total * 100));
+          const next = Math.floor(t / total * 100);
+          if (next !== percent) {
+            percent = next;
+            progress(percent);
+          }
           frame = requestAnimationFrame(tick);
         } catch (error) { stop(error); }
       }

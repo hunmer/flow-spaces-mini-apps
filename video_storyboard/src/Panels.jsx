@@ -1,4 +1,4 @@
-import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, memo, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Masonry } from '@flow-spaces/ui';
 import { assetGeneration, clipVideoHistory, editVideoForm, end, generationDuration, imagePresetLabels, isLocalVideo, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode, versionGroups, versionRoot } from './model.js';
 import { videoHistoryLinks } from './libtv.js';
@@ -63,7 +63,24 @@ function RadioList({ label, options, value, change }) {
 
 const cardKey = ({ asset, preset }) => asset ? 'asset-' + asset.id : presetKey(preset);
 
+// 宿主瀑布流会为所有位置调用 renderItem。布局只依赖顺序、比例和实测高度，
+// 用上下文让已挂载的卡片拿到最新内容及操作，输入字幕、拖动调时时无需重建整列。
+const CardContext = createContext(null);
+
+function CardContent({ index, id, cardRef }) {
+  const { cards, renderCard } = useContext(CardContext);
+  const row = cards[index];
+  return row && cardKey(row) === id ? renderCard(row, cardRef) : null;
+}
+
 function LibraryMasonry({ cards, highlight, renderCard }) {
+  const layout = useMemo(() => cards.map(row => ({ key: cardKey(row), aspect: row.asset?.resolution })), [cards]);
+  return <CardContext.Provider value={{ cards, renderCard }}>
+    <CardLayout layout={layout} highlight={highlight}/>
+  </CardContext.Provider>;
+}
+
+const CardLayout = memo(function CardLayout({ layout, highlight }) {
   const [heights, setHeights] = useState(() => new Map());
   const card = useRef(null);
   // 除了媒体比例，片段引用换行和占位卡的多选状态也会改变整卡高度。
@@ -81,18 +98,24 @@ function LibraryMasonry({ cards, highlight, renderCard }) {
     };
   }, []);
   useEffect(() => {
-    if (highlight) card.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const node = card.current;
+    if (!highlight || !node) return;
+    // 远距离定位直接跳过中间素材，避免沿途的懒加载反复改变卡片高度、重启滚动。
+    const view = node.closest('.library-body').getBoundingClientRect();
+    const distance = node.getBoundingClientRect().top - view.top;
+    const far = distance < -view.height || distance > 2 * view.height;
+    node.scrollIntoView({ behavior: far ? 'instant' : 'smooth', block: 'center' });
   }, [highlight, heights]);
-  return <Masonry className="asset-grid" data={cards} columns={2} gap={10} getKey={cardKey}
+  const located = highlight && 'asset-' + highlight.id;
+  return <Masonry className="asset-grid" data={layout} columns={2} gap={10} getKey={row => row.key}
     enterAnimation={false} exitAnimation={false} layoutTransition={false}
-    getMeta={row => ({ height: heights.get(cardKey(row)), aspect: row.asset?.resolution })}
-    renderItem={row => {
-      const key = cardKey(row);
-      return <div ref={measure} data-card-key={key} style={{ visibility: heights.has(key) ? undefined : 'hidden' }}>
-        {renderCard(row, highlight && row.asset?.id === highlight.id ? card : null)}
-      </div>;
-    }}/>;
-}
+    getMeta={({ key, aspect }) => ({ height: heights.get(key), aspect, lazy: key !== located })}
+    renderItem={({ key }, index) => <div ref={measure} data-card-key={key} style={{ visibility: heights.has(key) ? undefined : 'hidden' }}>
+      <CardContent index={index} id={key} cardRef={key === located ? card : null}/>
+    </div>}/>;
+}, (prev, next) => prev.highlight === next.highlight && prev.layout.length === next.layout.length &&
+  (prev.layout === next.layout || prev.layout.every(({ key, aspect }, i) =>
+    key === next.layout[i].key && aspect === next.layout[i].aspect)));
 
 export function Library({ locateRef, replaceImage, project, selected, canApply, jobs, openQueue, upload, useAsset, applyVersion, previewMedia, onInfo, select, createImage, createAudio, createVideo, regenerateAsset, busy, generatePresets, onDownload, confirmDelete, error }) {
   const [filter, setFilter] = useState('全部');
@@ -124,10 +147,11 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
   const editing = new Set(jobs.filter(j => j.editId && j.status !== 'paused').map(j => j.editId));
   const regenerating = regeneratingAssetIds(jobs);
   const queuedIds = new Set(jobs.filter(j => j.kind === 'image').flatMap(j => j.refs));
-  const { media: shown, pending: presets, usedBy, rows } = libraryByType(project, type, {
+  const { media: shown, pending: presets, usedBy, rows } = useMemo(() => libraryByType(project, type, {
     status, usage, history, origin, groups, sort, direction,
-  });
-  const cards = rows ?? shown.map(asset => ({ asset })).concat(presets.map(preset => ({ preset })));
+  }), [project, type, status, usage, history, origin, groups, sort, direction]);
+  const cards = useMemo(() => rows ?? shown.map(asset => ({ asset })).concat(presets.map(preset => ({ preset }))),
+    [rows, shown, presets]);
   if (history) {
     const ids = new Set(selected ? [selected.sourceId, ...selected.videoPrompt.assetIds] : []);
     for (const a of project.assets) {

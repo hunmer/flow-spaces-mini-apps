@@ -1,10 +1,10 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { boundary, insert, number, remove, reorderClips, timecode } from './model.js';
 import { ActionMenu, Button, Icon, Loader, Thumb } from './ui.jsx';
 import { fillEmptySubtitles } from './shotTimes.js';
 import { progressOf, timelineJobs } from './queueView.js';
 import { drawFilmstrip, filmstripStore } from './filmstrip.js';
-import { edgeScroller, followTime, trackX } from './timelineScroll.js';
+import { edgeScroller, followTime, timelineWindow, trackX } from './timelineScroll.js';
 
 const projectBadges = {
   draft: ['clock', '添加片段后保存'],
@@ -126,7 +126,7 @@ function VideoStrip({ boardId, asset, duration, load, children }) {
   const [strip, setStrip] = useState(null);
   useEffect(() => {
     let live = true;
-    load(boardId, asset).then(result => { if (live) setStrip(result); })
+    load(boardId, asset, () => live).then(result => { if (live) setStrip(result); })
       .catch(() => { if (live) setStrip(false); });
     return () => { live = false; };
   }, [boardId, asset.url, load]);
@@ -136,30 +136,54 @@ function VideoStrip({ boardId, asset, duration, load, children }) {
     const paint = () => drawFilmstrip(el, strip, duration);
     const observer = new ResizeObserver(paint);
     observer.observe(el);
-    paint();
     return () => observer.disconnect();
   }, [strip, duration]);
   if (strip === false) return <Thumb asset={asset}/>;
   return strip ? <canvas ref={canvas} className="shot-filmstrip" aria-hidden="true"/> : children;
 }
 
-export default function Timeline({ mark, range, total, clearRange, project, status, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, chooseReference, reference, toggleReference, clearReference, select, time, seek, music, pause, dropReference, records, preparing, onDownload }) {
-  const { assets, clips, tracks } = project;
+function Playhead({ clock, scale, viewport, scrubbing, scrubTime, drag, pinch }) {
+  const time = useSyncExternalStore(clock.subscribe, clock.getTime, clock.getTime);
+  useEffect(() => {
+    // 最后一帧的 seek 可能在松手后才渲染，保留指针落点，避免再次补滚。
+    if (scrubbing.current) return;
+    if (time !== scrubTime.current && !drag && !pinch.current) followTime(viewport.current, time * scale);
+    scrubTime.current = null;
+  }, [time]);
+  return <div className="playhead" style={{ transform: 'translateX(' + time * scale + 'px)' }}/>;
+}
+
+function RangeButtons({ clock, mark, total, disabled }) {
+  const edge = () => clock.getTime() <= 0 ? -1 : clock.getTime() >= total ? 1 : 0;
+  const position = useSyncExternalStore(clock.subscribe, edge, edge);
+  return <>
+    <Button title="设置起点 (I)" icon="markIn" disabled={disabled || position === 1} onClick={() => mark('i')} />
+    <Button title="设置终点 (O)" icon="markOut" disabled={disabled || position === -1} onClick={() => mark('o')} />
+  </>;
+}
+
+export default function Timeline({ mark, range, total, clearRange, project, byId, status, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, chooseReference, reference, toggleReference, clearReference, select, clock, seek, music, pause, dropReference, records, preparing, onDownload }) {
+  const { clips, tracks } = project;
   const subtitled = useMemo(() => fillEmptySubtitles(clips), [clips]);
-  const byId = useMemo(() => new Map(assets.map(a => [a.id, a])), [assets]);
+  const chosen = useMemo(() => new Set(selection), [selection]);
   const loadStrip = useMemo(() => filmstripStore(window.AgentSpaces), []);
   const [statusIcon, statusText] = projectBadges[status] || [];
-  const deleted = new Set(project.deletedAssetIds);
-  const jobs = timelineJobs(records.filter(job => !deleted.has(job.video?.id)
-    && !job.images?.every(image => deleted.has(image.id))), preparing);
+  const jobs = useMemo(() => {
+    const deleted = new Set(project.deletedAssetIds);
+    return timelineJobs(records.filter(job => !deleted.has(job.video?.id)
+      && !job.images?.every(image => deleted.has(image.id))), preparing);
+  }, [project.deletedAssetIds, records, preparing]);
   const [ratio, setRatio] = useState(null);
   const [target, setTarget] = useState(null);
   const [slot, setSlot] = useState(null);
   const clipType = 'application/x-storyboard-clip';
   const assetType = 'application/x-storyboard-asset';
   const [width, setWidth] = useState(500);
+  const [page, setPage] = useState(0);
+  const [reordering, setReordering] = useState(null);
   const timeline = useRef(null);
   const [drag, setDrag] = useState(null);
+  const lastDelta = useRef(0);
   const viewport = useRef(null);
   const scroller = useMemo(() => edgeScroller(), []);
   const scrubbing = useRef(false);
@@ -168,6 +192,7 @@ export default function Timeline({ mark, range, total, clearRange, project, stat
     scroller.stop();
     scrubbing.current = false;
     setDrag(null);
+    setReordering(null);
     setSlot(null);
   }
   const { zoom, changeZoom, pinch } = useTimelineZoom(timeline, viewport, cancelDrag);
@@ -179,20 +204,22 @@ export default function Timeline({ mark, range, total, clearRange, project, stat
     };
   }, []);
   useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(1, entry.contentRect.width)));
     observer.observe(viewport.current);
     return () => observer.disconnect();
   }, []);
   const zoomLabel = Math.round(zoom * 100) + '%';
   const scale = drag?.scale ?? Math.max(width / (total || 15), 12) * zoom;
-  useLayoutEffect(() => {
-    // 最后一帧的 seek 可能在松手后才渲染，保留指针落点，避免再次补滚。
-    if (scrubbing.current) return;
-    if (time !== scrubTime.current && !drag && !pinch.current) followTime(viewport.current, time * scale);
-    scrubTime.current = null;
-  }, [time]);
   const length = Math.max(width, total * scale);
-  const interval = Math.max([0.5, 1, 2, 5, 10].find(n => n * scale > 47), Math.floor(total / 1000));
+  function updatePage() {
+    setPage(Math.floor(viewport.current.scrollLeft * 2 / width));
+  }
+  useLayoutEffect(updatePage, [width, length]);
+  const { indices, left, right } = timelineWindow(clips, width, scale, page, drag?.i ?? reordering);
+  const interval = [0.5, 1, 2, 5, 10].find(n => n * scale > 47);
+  const tick = interval * scale;
+  const firstTick = Math.floor(left / tick);
+  const tickCount = Math.max(0, Math.ceil(Math.min(length, right) / tick) - firstTick);
   const position = c => ({ left: c.start * scale, width: c.duration * scale });
   function add(index) {
     const next = insert(project, index, defaultModel);
@@ -239,8 +266,7 @@ export default function Timeline({ mark, range, total, clearRange, project, stat
       <strong><Icon name="timeline" />时间线</strong>
       <Button title="撤销时间线操作 (⌘/Ctrl+Z)" icon="undo" disabled={!canUndo} onClick={() => move('undo')} />
       <Button title="重做时间线操作 (⌘/Ctrl+Shift+Z)" icon="redo" disabled={!canRedo} onClick={() => move('redo')} />
-      <Button title="设置起点 (I)" icon="markIn" disabled={!clips.length || time >= total} onClick={() => mark('i')} />
-      <Button title="设置终点 (O)" icon="markOut" disabled={!clips.length || time <= 0} onClick={() => mark('o')} />
+      <RangeButtons {...{ clock, mark, total }} disabled={!clips.length}/>
       <Button title="取消选区 (Esc)" icon="clearRange" disabled={!range} onClick={clearRange} />
       <Button icon="spark" className="batch-open" disabled={!clips.length} onClick={batch}>批量生成</Button>
       <Button icon="video" className="reference-open" title={reference ? '替换参考视频 · ' + reference.file.name : '参考视频'}
@@ -269,7 +295,10 @@ export default function Timeline({ mark, range, total, clearRange, project, stat
               onClick={() => update({ clips: subtitled })}/>}
           </div>)}
       </div>
-      <div className="viewport" ref={viewport} onScroll={e => e.currentTarget.querySelector('.shot-menu:popover-open')?.hidePopover()}>
+      <div className="viewport" ref={viewport} onScroll={e => {
+        e.currentTarget.querySelector('.shot-menu:popover-open')?.hidePopover();
+        updatePage();
+      }}>
         <div style={{ width: length, position: 'relative' }} onClick={e => {
           if (e.target === e.currentTarget || e.target.classList.contains('track')) select(null);
         }}>
@@ -284,11 +313,14 @@ export default function Timeline({ mark, range, total, clearRange, project, stat
               scroller.drag(viewport.current, e.clientX, scrub);
             }
           }} onLostPointerCapture={cancelDrag}>
-            {Array.from({ length: Math.ceil(length / scale / interval) }, (_, i) =>
-              <span key={i} style={{ left: i * interval * scale }}>{timecode(i * interval).slice(0, interval < 1 ? 7 : 5)}</span>)}
+            {Array.from({ length: tickCount }, (_, i) =>
+              <span key={firstTick + i} style={{ left: (firstTick + i) * tick }}>{timecode((firstTick + i) * interval).slice(0, interval < 1 ? 7 : 5)}</span>)}
           </div>
-          <div className="track caption" data-muted={!tracks.subtitles}>{clips.map(c => <button key={c.id} style={position(c)} title={c.subtitle || undefined} onClick={e => select(c, e, 'subtitle')}>
-            {c.subtitle || '＋ 字幕'}</button>)}</div>
+          <div className="track caption" data-muted={!tracks.subtitles}>{indices.map(i => {
+            const c = clips[i];
+            return <button key={c.id} style={position(c)} title={c.subtitle || undefined} onClick={e => select(c, e, 'subtitle')}>
+              {c.subtitle || '＋ 字幕'}</button>;
+          })}</div>
           <div className="track film" data-muted={!tracks.video}
             onDragEnter={dragClip} onDragOver={dragClip}
             onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) endReorder(); }}
@@ -301,7 +333,8 @@ export default function Timeline({ mark, range, total, clearRange, project, stat
               if (next === clips) return;
               update({ clips: next });
               select(next.find(c => c.id === id));
-            }}>{clips.map((c, i) => {
+            }}>{indices.map(i => {
+            const c = clips[i];
             const full = c.videoPrompt.mode === 'frames2video' && c.videoPrompt.assetIds.length >= 2;
             const asset = byId.get(c.sourceId);
             const references = <ReferenceStrip clip={c} byId={byId} asset={asset}/>;
@@ -309,7 +342,7 @@ export default function Timeline({ mark, range, total, clearRange, project, stat
             const next = clips[i + 1];
             const paired = next && ratio === c.id;
             const adjusting = paired ? null : next && selected === next.id ? next.id : c.id;
-            return <div className={'shot' + (selection.includes(c.id) ? ' chosen' : '') + (!full && target === c.id ? ' dropping' : '')}
+            return <div className={'shot' + (chosen.has(c.id) ? ' chosen' : '') + (!full && target === c.id ? ' dropping' : '')}
               key={c.id} style={position(c)} onDragOver={e => {
                 if (full || !e.dataTransfer.types.includes(assetType)) return;
                 e.preventDefault();
@@ -320,7 +353,7 @@ export default function Timeline({ mark, range, total, clearRange, project, stat
                 setTarget(null);
                 if (full || !e.dataTransfer.types.includes(assetType)) return;
                 e.preventDefault();
-                const picked = assets.find(a => a.id === e.dataTransfer.getData(assetType));
+                const picked = byId.get(e.dataTransfer.getData(assetType));
                 if (picked) { setRatio(null); if (dropReference(c, picked)) select(c); }
               }}>
               <button className="shot-body" data-status={status} aria-busy={status === 'running'}
@@ -328,7 +361,8 @@ export default function Timeline({ mark, range, total, clearRange, project, stat
                 pause();
                 e.dataTransfer.effectAllowed = 'move';
                 e.dataTransfer.setData(clipType, c.id);
-              }} onDragEnd={endReorder} title={'片段 ' + number(i) + ' · ' + title} aria-pressed={selection.includes(c.id)}
+                setReordering(i);
+              }} onDragEnd={() => { setReordering(null); endReorder(); }} title={'片段 ' + number(i) + ' · ' + title} aria-pressed={chosen.has(c.id)}
                 onClick={e => select(selected === c.id && selection.length === 1 && !e.shiftKey ? null : c, e)}>
                 {asset?.type === 'video'
                   ? <VideoStrip key={asset.url} boardId={project.boardId} asset={asset} duration={c.duration} load={loadStrip}>
@@ -357,6 +391,7 @@ export default function Timeline({ mark, range, total, clearRange, project, stat
                   e.currentTarget.setPointerCapture(e.pointerId);
                   pause();
                   const view = viewport.current;
+                  lastDelta.current = 0;
                   // 固定原滚动上限，避免拖长末段时滚动范围随之无限增长。
                   setDrag({ clips, scale, x: e.clientX + view.scrollLeft, limit: view.scrollWidth - view.clientWidth, i, group: Symbol() });
                 }}
@@ -366,6 +401,8 @@ export default function Timeline({ mark, range, total, clearRange, project, stat
                   scroller.drag(view, x, () => {
                     // 手柄允许越过视口继续拉长末段，计算时计入滚动量。
                     const delta = Math.round((x + view.scrollLeft - drag.x) / drag.scale * 10) / 10;
+                    if (delta === lastDelta.current) return;
+                    lastDelta.current = delta;
                     update({ clips: boundary(drag.clips, i, adjusting, delta) }, drag.group);
                   }, drag.limit);
                 }}
@@ -385,7 +422,7 @@ export default function Timeline({ mark, range, total, clearRange, project, stat
           </div>
           {range && range.start > 0 && <div className="range-mask before" style={{ left: 0, width: range.start * scale }} />}
           {range && range.stop < total && <div className="range-mask after" style={{ left: range.stop * scale, right: 0 }} />}
-          <div className="playhead" style={{ left: time * scale }} />
+          <Playhead {...{ clock, scale, viewport, scrubbing, scrubTime, drag, pinch }}/>
         </div>
       </div>
     </div>

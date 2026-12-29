@@ -161,17 +161,22 @@ export function filmstripStore(api) {
     await db.run('INSERT OR REPLACE INTO filmstrips (path, frames, width) VALUES (?, ?, ?)', [path, result.frames, result.width]);
     return result;
   }
-  return (boardId, asset) => {
+  return (boardId, asset, active = () => true) => {
     const path = cachePath(boardId, asset.url);
     if (!pending.has(path)) {
       // 同源片段合并请求，不同视频串行抽帧。跨窗口拿到锁后先重新检查磁盘缓存。
-      const load = () => read(path, asset);
-      const run = () => globalThis.navigator?.locks?.request('video_storyboard:' + path, load) ?? load();
+      // 快速滚过的片段可能还在排队，所有引用都离开视口后跳过。
+      const subscribers = [];
+      const needed = () => subscribers.some(live => live());
+      const load = () => needed() ? read(path, asset) : null;
+      const run = () => needed() && (globalThis.navigator?.locks?.request('video_storyboard:' + path, load) ?? load());
       const task = queue.then(run).finally(() => pending.delete(path));
       queue = task.catch(() => {});
-      pending.set(path, task);
+      pending.set(path, { task, subscribers });
     }
-    return pending.get(path);
+    const { task, subscribers } = pending.get(path);
+    subscribers.push(active);
+    return task;
   };
 }
 

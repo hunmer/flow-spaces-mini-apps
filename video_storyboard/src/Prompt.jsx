@@ -1,6 +1,6 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { EditorContent, HoverCard, HoverCardContent, Mention, Placeholder, StarterKit, useEditor } from '@flow-spaces/ui';
-import { aspects, attachPreset, editVideoForm, generationDuration, number, qualities, references, regenerationNote, round, videoDurations, videoModelGroups, withClipDuration } from './model.js';
+import { aspects, attachPreset, clipIndexAt, editVideoForm, generationDuration, number, qualities, references, regenerationNote, round, videoDurations, videoModelGroups, withClipDuration } from './model.js';
 import { editPrompt, mentionAction, mentionOptions, promptDocument } from './mentions.js';
 import { Button, Choices, GroupedSelect, Icon, SelectDialog } from './ui.jsx';
 import AssetCard, { AssetButton, AssetPreview } from './AssetCard.jsx';
@@ -67,7 +67,9 @@ function PromptBody({ editor, options, side }) {
 
 export default function Prompt({ clip, clips, clipIndex, select, assets, presets, change, saveDrafts, onError, onMention, dialog = false, disabled = false }) {
   const [fullscreen, setFullscreen] = useState(false);
-  const { layer: reference, playShot, promptEdits, savePrompts, followPrompt, setFollowPrompt, playingIndex, playingTime } = useContext(PlaybackContext);
+  const { layer: reference, playShot, promptEdits, savePrompts, followPrompt, setFollowPrompt, clock, playing } = useContext(PlaybackContext);
+  const playingIndex = useSyncExternalStore(clock.subscribe,
+    () => fullscreen && followPrompt && playing ? clipIndexAt(clips, clock.getTime()) : -1);
   const [saveError, setSaveError] = useState('');
   const [shotPage, setShotPage] = useState(null);
   const autoPage = useRef(false);
@@ -204,7 +206,10 @@ export default function Prompt({ clip, clips, clipIndex, select, assets, presets
   const text = following ? clip.videoPrompt.prompt : null;
   const blocks = useMemo(() => text == null ? [] : playbackBlocks(text), [text]);
   const start = pinned ? shotPage.start : clips[clipIndex]?.start ?? 0;
-  const block = blocks.find(b => playingTime >= round(start + b.start) && playingTime < round(start + b.end));
+  const block = useSyncExternalStore(clock.subscribe, () => {
+    const time = clock.getTime();
+    return blocks.find(b => time >= round(start + b.start) && time < round(start + b.end));
+  });
   useLayoutEffect(() => {
     if (!block || !editor || editor.isDestroyed) return;
     centerPlaybackBlock(editor.view.dom, block);

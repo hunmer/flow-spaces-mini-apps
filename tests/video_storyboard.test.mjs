@@ -3131,3 +3131,108 @@ test('新版 FFmpeg 直读项目视频和音频，只暂存字幕及静帧，旧
   await submit();
   assert.deepEqual(reads, [asset.url, music.url, asset.url, music.url]);
 });
+
+test('播放器只通知时间变更，暂停定位和退出项目后释放订阅', async () => {
+  const { playbackClock } = await import('../video_storyboard/src/timelineScroll.js');
+  const clock = playbackClock(3);
+  const events = [];
+  const unsubscribe = clock.subscribe(() => events.push(clock.getTime()));
+  clock.setTime(3);
+  clock.setTime(4);
+  clock.setTime(0);
+  unsubscribe();
+  clock.setTime(2);
+  assert.deepEqual(events, [4, 0]);
+  assert.equal(clock.getTime(), 2);
+});
+
+test('播放定位与线性查找结果一致，覆盖空档、相邻边界和片尾', async () => {
+  const { clipIndexAt } = await import('../video_storyboard/src/model.js');
+  const clips = [{ start: .1, duration: .2 }, { start: .3, duration: .2 }, { start: 2, duration: 3 }];
+  for (const t of [0, .1, .2999, .3, .5, .9, 2, 4.999, 5, 6]) {
+    assert.equal(clipIndexAt(clips, t), clips.findIndex(c => t >= c.start && t < end(c)));
+  }
+  assert.equal(clipIndexAt([], 0), -1);
+});
+
+test('万段时间线只渲染窗口及缓冲区，保留拖动片段和跨窗长片段', async () => {
+  const { timelineWindow } = await import('../video_storyboard/src/timelineScroll.js');
+  const clips = Array.from({ length: 10000 }, (_, i) => ({ start: i * 5, duration: 5 }));
+  for (const page of [0, 1, 250, 1998]) {
+    const { indices, left, right } = timelineWindow(clips, 600, 12, page, 10);
+    assert(indices.length <= 26);
+    assert(indices.includes(10));
+    const wanted = clips.map((_, i) => i).filter(i => i === 10 || (i + 1) * 60 > left && i * 60 < right);
+    assert.deepEqual(indices, wanted);
+  }
+  const gap = [{ start: 0, duration: 90 }, { start: 300, duration: 10 }];
+  assert.deepEqual(timelineWindow(gap, 600, 12, 4).indices, [0]);
+  assert.deepEqual(timelineWindow(gap, 600, 12, 6).indices, []);
+  assert.deepEqual(timelineWindow(gap, 600, 12, 2, 1).indices, [0, 1]);
+});
+
+test('素材索引保持 ID 优先、同名取首份和混合引用排序', () => {
+  const project = normalize({
+    assets: [{ id: 'bg', name: '海', url: 'sample:1' }, { id: 'b', name: '海', url: 'sample:2' },
+      { id: '海', name: '原片', url }, { id: 'c', name: '云', url: 'sample:0' }, { id: 'd', name: '云', url: 'sample:3' }],
+    clips: [{ duration: 5, sourceId: '海', assetIds: ['原片', '云'], prompt: '{{Mixed 1}} {{Mixed 2}} @[云] @[未知]' }],
+  });
+  assert.equal(project.clips[0].sourceId, '海');
+  assert.deepEqual(project.clips[0].videoPrompt.assetIds, ['海', 'c']);
+  assert.equal(project.clips[0].videoPrompt.prompt, '@[c] @[海] @[c] @[未知]');
+});
+
+test('滚出时间线后跳过未开始的抽帧，共享同一视频的可见片段仍能加载', async () => {
+  const { filmstripStore } = await import('../video_storyboard/src/filmstrip.js');
+  let reads = 0;
+  const load = filmstripStore({ db: () => {
+    reads++;
+    throw Error('进入缓存读取');
+  } });
+  const asset = { type: 'video', url };
+  let live = true;
+  const pending = load('board', asset, () => live);
+  live = false;
+  await pending;
+  assert.equal(reads, 0);
+  const a = load('board', asset, () => false);
+  const b = load('board', asset, () => true);
+  assert.equal(a, b);
+  await assert.rejects(b, /进入缓存读取/);
+  assert.equal(reads, 1);
+});
+
+test('预览同一句字幕复用换行，字幕内容或画布尺寸变化才重新测量', async () => {
+  const { preview } = await import('../video_storyboard/src/media.js');
+  const cache = { ticket: 0 };
+  let measures = 0, frames = 0;
+  const ctx = {
+    fillRect() { frames++; }, strokeText() {}, fillText() {},
+    measureText(text) { measures++; return { width: text.length * 10 }; },
+  };
+  const canvas = { width: 100, height: 50, getContext: () => ctx };
+  const render = text => preview(canvas, null, 0, text, true, cache);
+  await render('初稿');
+  await render('初稿');
+  assert.equal(measures, 2);
+  await render('修改');
+  canvas.height = 75;
+  await render('修改');
+  canvas.width = 75;
+  await render('修改');
+  assert.equal(measures, 8);
+  assert.equal(frames, 5);
+});
+
+test('队列进度不重建撤销历史，素材库不同的历史快照仍会收到生成结果', async () => {
+  const { edit, historyFor } = await import('../video_storyboard/src/history.js');
+  const project = { ...normalize(sample), boardId: 'board' };
+  let state = edit(historyFor(project), { type: 'edit', patch: { clips: project.clips.slice(0, 2) } });
+  const job = { boardId: 'board', status: 'running', clip: 'shot0', sourceId: 'coast0' };
+  assert.equal(edit(state, { type: 'generated', jobs: [job] }), state);
+  const video = { id: 'v', url, type: 'video', generated: true, generatedClipId: 'shot0' };
+  state = edit(state, { type: 'edit', patch: { assets: [...project.assets, video] } });
+  const updated = edit(state, { type: 'generated', jobs: [{ ...job, video, status: 'completed' }] });
+  assert.equal(updated.project, state.project);
+  assert(updated.past.every(p => p.assets.some(a => a.id === video.id) && p.clips[0].sourceId === video.id));
+});

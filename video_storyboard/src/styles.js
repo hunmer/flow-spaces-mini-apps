@@ -278,7 +278,7 @@ export default `
 .vs-app .range-mask {position:absolute;inset-block:0;background:#05060ab0;pointer-events:none;z-index:3}
 .vs-app .range-mask.before {border-right:2px solid var(--accent)}
 .vs-app .range-mask.after {border-left:2px solid var(--accent)}
-.vs-app .playhead {position:absolute;top:16px;bottom:-3px;width:1.5px;background:var(--accent);pointer-events:none;z-index:3}
+.vs-app .playhead {position:absolute;left:0;top:16px;bottom:-3px;width:1.5px;background:var(--accent);pointer-events:none;z-index:3}
 .vs-app .playhead::before {content:'';display:block;background:var(--accent);width:11px;height:12px;transform:translateX(-5px);clip-path:polygon(0 0,100% 0,100% 55%,50% 100%,0 55%)}
 .vs-app .shot-menu:popover-open,.vs-app .picker {position:absolute;z-index:8;display:grid;padding:5px;border-radius:10px;background:#2b2d32;border:1px solid #454850;box-shadow:0 8px 28px #0008}
 .vs-app .shot-menu:popover-open {position:fixed;inset:auto;margin:0;color:inherit}

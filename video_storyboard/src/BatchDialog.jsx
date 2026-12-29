@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { generationDuration, imagePresetLabels, number, uid } from './model.js';
 import { imageModels } from './images.js';
 import { batchOptions, batchPlan, prepareBatch, presetBatch, presetKey } from './batch.js';
@@ -71,14 +71,16 @@ export function PresetBatchDialog({ presets, defaultModel, submit, close, ready 
 export default function BatchDialog({ project, selection, jobs, ready, submit, close }) {
   const { clips, assets } = project;
   const [batchId] = useState(uid);
-  const { busy, available, missing } = batchOptions(project, jobs);
+  const { busy, available, missing } = useMemo(() => batchOptions(project, jobs), [project, jobs]);
+  const byId = useMemo(() => new Map(assets.map(a => [a.id, a])), [assets]);
   const [error, setError] = useState('');
   const [pending, setPending] = useState('');
   const [picked, setPicked] = useState(null);
-  const selected = available.filter(id => (picked ?? missing).includes(id));
+  const checkedIds = new Set(picked ?? missing);
+  const selected = available.filter(id => checkedIds.has(id));
   function toggle(id) {
     setError('');
-    setPicked(selected.includes(id) ? selected.filter(v => v !== id) : [...selected, id]);
+    setPicked(checkedIds.has(id) ? selected.filter(v => v !== id) : [...selected, id]);
   }
   async function start() {
     setError('');
@@ -102,8 +104,8 @@ export default function BatchDialog({ project, selection, jobs, ready, submit, c
       </div>
       <div className="batch-rows">
         {clips.map((clip, i) => {
-          const id = clip.id, checked = selected.includes(id), locked = busy.has(id);
-          const asset = assets.find(a => a.id === clip.sourceId);
+          const id = clip.id, locked = busy.has(id), checked = !locked && checkedIds.has(id);
+          const asset = byId.get(clip.sourceId);
           const form = clip.videoPrompt;
           return <div key={id} className="batch-row" data-checked={checked}>
             <div className="batch-choice">
