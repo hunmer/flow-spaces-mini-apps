@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { generationDuration, round, videoModelGroups } from './model.js';
 import { queueLabels, progressOf } from './queueView.js';
 import { source } from './sample.js';
@@ -18,8 +18,10 @@ export function MarkDialog({ clip, save, close }) {
   </Modal>;
 }
 
-export function VideoEditDialog({ clip, asset, submit, close, busy }) {
+export function VideoEditDialog({ clip, asset, filmstrip, submit, close, busy }) {
   const player = useRef(null);
+  const cursor = useRef(null);
+  const [looping, setLooping] = useState(false);
   const [start, setStart] = useState(0);
   const [stop, setStop] = useState(clip.duration);
   const [note, setNote] = useState('');
@@ -28,12 +30,51 @@ export function VideoEditDialog({ clip, asset, submit, close, busy }) {
   const [sending, setSending] = useState(false);
   const duration = round(stop - start);
   const seconds = generationDuration({ duration, videoPrompt: { model } });
+  function showTime(t) {
+    cursor.current.style.left = Math.min(100, t / clip.duration * 100) + '%';
+  }
   function seek(t) {
     const video = player.current;
+    setLooping(false);
     video.pause();
-    video.currentTime = Math.min(t, video.duration || t);
+    video.currentTime = Math.min(t, Math.max(0, (video.duration || clip.duration) - .001));
+    showTime(t);
   }
+  function preview() {
+    const video = player.current;
+    if (looping) return seek(video.currentTime);
+    if (start >= video.duration) return setError('选区起点已超出视频时长');
+    setError('');
+    setLooping(true);
+    video.currentTime = start;
+    video.play().catch(e => {
+      if (e.name !== 'AbortError') { setLooping(false); setError(e.message); }
+    });
+  }
+  // timeupdate 的间隔可达数百毫秒，短选区需要逐帧检查终点。
+  useEffect(() => {
+    if (!looping) return;
+    const video = player.current;
+    let frame;
+    function tick() {
+      if (!video.seeking && video.currentTime >= stop && !video.ended) video.currentTime = start;
+      showTime(video.currentTime);
+      frame = requestAnimationFrame(tick);
+    }
+    // 后台标签页会暂停动画帧，避免音频继续播放到选区外。
+    function onVisibility() {
+      if (document.hidden) { video.pause(); setLooping(false); }
+    }
+    document.addEventListener('visibilitychange', onVisibility);
+    frame = requestAnimationFrame(tick);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      cancelAnimationFrame(frame);
+    };
+  }, [looping, start, stop]);
   async function send() {
+    player.current.pause();
+    setLooping(false);
     setSending(true);
     try {
       await submit({ start, stop, note: note.trim(), model, duration: clip.duration });
@@ -42,22 +83,38 @@ export function VideoEditDialog({ clip, asset, submit, close, busy }) {
   }
   const step = Math.min(.01, clip.duration);
   return <SelectDialog className="clip-editor" title="视频编辑" close={close} busy={sending}>
-    <video controls playsInline ref={player} src={source(asset.url)}
+    <video className="edit-player" controls={!looping} playsInline ref={player} src={source(asset.url)}
       onPlay={e => {
         const v = e.currentTarget;
         if (v.currentTime < start || v.currentTime >= stop) v.currentTime = start;
       }} onTimeUpdate={e => {
         const v = e.currentTarget;
-        if (!v.paused && v.currentTime >= stop) seek(stop);
+        if (!looping) {
+          showTime(v.currentTime);
+          if (!v.paused && v.currentTime >= stop) seek(stop);
+        }
+      }} onEnded={e => {
+        if (looping) {
+          e.currentTarget.currentTime = start;
+          e.currentTarget.play().catch(() => setLooping(false));
+        }
       }}/>
     <div>
-      <div className="bar"><strong>{start} s — {stop} s</strong><small>选区 {duration} 秒 · 模型生成 {seconds} 秒</small></div>
+      <div className="bar"><strong>{start} s — {stop} s</strong><small>选区 {duration} 秒 · 模型生成 {seconds} 秒</small>
+        <Button className="secondary" icon={looping ? 'pause' : 'play'} disabled={sending} onClick={preview}>
+          {looping ? '停止预览' : '预览选区'}
+        </Button>
+      </div>
       <div className="edit-range">
-        <i style={{ left: start / clip.duration * 100 + '%', right: (1 - stop / clip.duration) * 100 + '%' }}/>
+        <div className="edit-strip">
+          {filmstrip}
+          <i style={{ left: start / clip.duration * 100 + '%', right: (1 - stop / clip.duration) * 100 + '%' }}/>
+          <span ref={cursor}/>
+        </div>
         <input type="range" min="0" max={clip.duration} step="any" value={start} aria-label="修改起点"
           onChange={e => { const t = round(Math.min(stop - step, +e.target.value)); setStart(t); seek(t); }}/>
         <input type="range" min="0" max={clip.duration} step="any" value={stop} aria-label="修改终点"
-          onChange={e => { const t = round(Math.max(start + step, +e.target.value)); setStop(t); seek(t); }}/>
+          onChange={e => { const t = round(Math.max(start + step, +e.target.value)); setStop(t); seek(t - .001); }}/>
       </div>
       <small>拖动两端选择修改区间。FFmpeg 裁剪后只提交选区视频，应用时拼入生成视频的前 {duration} 秒。</small>
     </div>

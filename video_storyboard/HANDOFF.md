@@ -1,6 +1,6 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.76.2](manifest.json)。视频编辑使用 SelectDialog 和 GroupedSelect，模型分组与片段信息共用 videoModelGroups。[时间线](src/Timeline.jsx) 选中片段按 M，未选中时取播放头所在片段。每段一个可编辑的彩色 Mark。右键和三点共用菜单，有视频的片段可进入[视频编辑](src/ClipEdit.jsx)。提交使用 LibTV mixed2video，提交前由 [prepareEditVideo](src/media.js) 调用 FFmpeg 裁出选区，仅上传该视频作为参考，提示词从 0 秒开始。FFmpeg 不可用或裁剪失败时不提交。旧任务无 edit.cropped 标记时禁止直接重放整片，重新生成时先裁剪。修改任务在 generation-queue.json 保存 edit，完成后不自动切换。片段信息里可预览、取消、重试、删除。删除隐藏该条记录，保留计费信息和本地文件。重试已完成任务沿用提交时的原片，创建新版本。应用按[选区](src/clipEdit.js)拼接原片前段、生成视频开头等长区间和原片后段，优先用 FFmpeg，未启用时走浏览器实时录制。成片复用分块写入，editSourceId 关联原片，撤销保留历史。
+当前版本为 [1.76.3](manifest.json)。视频编辑调节栏与时间线共用 VideoStrip 和 filmstripStore，拖动手柄暂停并定位到对应帧，右端取终点前 1 毫秒。「预览选区」只循环当前区间，切到后台自动暂停。视频编辑使用 SelectDialog 和 GroupedSelect，模型分组与片段信息共用 videoModelGroups。[时间线](src/Timeline.jsx) 选中片段按 M，未选中时取播放头所在片段。每段一个可编辑的彩色 Mark。右键和三点共用菜单，有视频的片段可进入[视频编辑](src/ClipEdit.jsx)。提交使用 LibTV mixed2video，提交前由 [prepareEditVideo](src/media.js) 调用 FFmpeg 裁出选区，仅上传该视频作为参考，提示词从 0 秒开始。FFmpeg 不可用或裁剪失败时不提交。旧任务无 edit.cropped 标记时禁止直接重放整片，重新生成时先裁剪。修改任务在 generation-queue.json 保存 edit，完成后不自动切换。片段信息里可预览、取消、重试、删除。删除隐藏该条记录，保留计费信息和本地文件。重试已完成任务沿用提交时的原片，创建新版本。应用按[选区](src/clipEdit.js)拼接原片前段、生成视频开头等长区间和原片后段，优先用 FFmpeg，未启用时走浏览器实时录制。成片复用分块写入，editSourceId 关联原片，撤销保留历史。
 
 1.75.0 起，播放时钟和按需渲染见下方「时间线预览」。FFmpeg 1.3.0（插件仓库 7cbc9ef）支持直接读取当前项目的视频和音频。旧插件及外部本地文件继续暂存。Electron 端「项目信息 → 打开项目文件夹」通过 ensureStoryboardDirectory 创建当前分镜目录，再调用宿主 revealAbsolutePath 打开。分镜初稿逐句写入字幕，导入时从单层花括号台词补齐空字幕。重开项目不自动填充，已有项目可从字幕轨手动补齐。时间线选取参考视频后可切换启用状态或清空引用。停用保留文件，暂停并卸载浮窗，原片跳转和时长按无参考视频处理。参考视频浮窗在拖动或缩放结束时保存相对位置与自定义宽度，播放跟随按整段镜头高度居中。参考视频音量和静音状态保存在浏览器 localStorage，首次使用默认静音。全屏跟随播放按段内时间滚动并高亮当前镜头的全部段落，无镜头标记时高亮全文。[左侧素材库](src/Panels.jsx) 通过 [regeneratingAssetIds](src/queueView.js) 按排队和运行中任务的 referenceTarget.assetId 或 regenerateId 标记原素材，点击「正在重新生成」打开队列管理。
 
@@ -56,6 +56,7 @@
 
 ## 已验证和未验证
 
+- 1.76.3 通过 167 项分镜测试。隔离 Chromium 使用宿主弹窗和三秒红蓝红 WebM，验证缩略图像素、拖动左右手柄、短选区循环、片尾循环、停止和拖动中断。未提交生成任务。
 - 1.76.2 通过 167 项分镜测试。Chromium 加载宿主真实 Dialog 和 Select，验证六组模型、切换万相和提交回调。未提交付费生成。
 - 1.76.1 通过 167 项分镜测试。真实 FFmpeg 从 3 秒红蓝红视频裁出中间 1 秒，模拟上传收到 1 秒蓝色视频，模型入参仅此一项。用红色结果应用后恢复为 3 秒全红，音视频等长。未提交付费生成。
 - 1.76.0 通过 165 项分镜测试。隔离 Chromium 加载构建产物，模拟宿主和视频生成，验证 M、右键、双端拖动、提交、取消、预览回调、重试、删除和浏览器合并。真实 FFmpeg 插件合并 3 秒测试视频，替换中间 1 秒，逐秒采样红、蓝、红，H.264 和 AAC 均为 3 秒。未提交付费任务。

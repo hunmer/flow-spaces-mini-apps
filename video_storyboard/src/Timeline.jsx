@@ -3,7 +3,7 @@ import { boundary, insert, number, remove, reorderClips, timecode } from './mode
 import { ActionMenu, openContextMenu, Button, Icon, Loader, Thumb } from './ui.jsx';
 import { fillEmptySubtitles } from './shotTimes.js';
 import { progressOf, timelineJobs } from './queueView.js';
-import { drawFilmstrip, filmstripStore } from './filmstrip.js';
+import { drawFilmstrip } from './filmstrip.js';
 import { edgeScroller, followTime, timelineWindow, trackX } from './timelineScroll.js';
 
 const projectBadges = {
@@ -123,7 +123,7 @@ function ReferenceStrip({ clip, byId, asset }) {
   </span>;
 }
 
-function VideoStrip({ boardId, asset, duration, load, children }) {
+export function VideoStrip({ boardId, asset, duration, load, children }) {
   const canvas = useRef(null);
   const [strip, setStrip] = useState(null);
   useEffect(() => {
@@ -164,11 +164,10 @@ function RangeButtons({ clock, mark, total, disabled }) {
   </>;
 }
 
-export default function Timeline({ editClip, mark, range, total, clearRange, project, byId, status, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, chooseReference, reference, toggleReference, clearReference, select, clock, seek, music, pause, dropReference, records, preparing, onDownload }) {
+export default function Timeline({ loadStrip, editClip, mark, range, total, clearRange, project, byId, status, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, chooseReference, reference, toggleReference, clearReference, select, clock, seek, music, pause, dropReference, records, preparing, onDownload }) {
   const { clips, tracks } = project;
   const subtitled = useMemo(() => fillEmptySubtitles(clips), [clips]);
   const chosen = useMemo(() => new Set(selection), [selection]);
-  const loadStrip = useMemo(() => filmstripStore(window.AgentSpaces), []);
   const [statusIcon, statusText] = projectBadges[status] || [];
   const jobs = useMemo(() => {
     const deleted = new Set(project.deletedAssetIds);

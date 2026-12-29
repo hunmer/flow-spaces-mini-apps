@@ -27,7 +27,8 @@ import { retimePrompts, shotPosition } from './shotTimes.js';
 import { playbackClock } from './timelineScroll.js';
 import { MarkDialog, VideoEditDialog, EditQueue } from './ClipEdit.jsx';
 import { editRequest, editSegments } from './clipEdit.js';
-import Timeline from './Timeline.jsx';
+import Timeline, { VideoStrip } from './Timeline.jsx';
+import { filmstripStore } from './filmstrip.js';
 import ReferenceVideo, { PlaybackContext } from './ReferenceVideo.jsx';
 import Workspace, { layoutFile } from './Workspace.jsx';
 import { AccountButton, Stats } from './Stats.jsx';
@@ -190,6 +191,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     return edit({ ...cached, project: p }, { type: 'edit', patch: { title, notes, resolution } });
   });
   const { project, past, future } = history;
+  const loadStrip = useMemo(() => filmstripStore(window.AgentSpaces), []);
   const root = useRef(null);
   const sync = apply => dispatch({ type: 'sync', apply });
   const [saveStatus, setSaveStatus] = useState('');
@@ -813,7 +815,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         </div>
         {referenceFile && <ReferenceVideo file={referenceFile} clock={clock} offset={referenceOffset} playing={playing} onDuration={setReferenceDuration} close={() => changeReference(null)}/>}
       </div>
-      <Timeline {...{ editClip, mark, range, total }} clearRange={() => setMarks({})}
+      <Timeline {...{ loadStrip, editClip, mark, range, total }} clearRange={() => setMarks({})}
         chooseReference={() => referenceInput.current.click()} reference={reference}
         toggleReference={() => setReference({ ...reference, enabled: !reference.enabled })} clearReference={() => changeReference(null)}
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
@@ -836,6 +838,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       setModal(null);
     }}/>}
     {modal?.type === 'videoEdit' && <VideoEditDialog clip={modal.clip} asset={byId.get(modal.clip.sourceId)}
+      filmstrip={<VideoStrip boardId={project.boardId} asset={byId.get(modal.clip.sourceId)} duration={modal.clip.duration} load={loadStrip}/>}
       busy={videoBusy} submit={edit => submitEdit(modal.clip, edit)} close={() => setModal(null)}/>}
     {modal?.type === 'merging' && <Modal title={mergeProgress === 100 ? '正在保存成片' : '正在合并视频 · ' + mergeProgress + '%'}
       close={() => { if (mergeProgress < 100) modal.controller.abort(); }}>

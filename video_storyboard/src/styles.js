@@ -226,16 +226,18 @@ export default `
 .vs-app .clip-mark {position:absolute;top:4px;left:32px;max-width:calc(100% - 62px);display:block;overflow:hidden;text-overflow:ellipsis;border-left:7px solid;border-radius:3px;background:#121317ed;padding:2px 6px;font-size:11px}
 .vs-app .clip-mark:hover {background:#25262b}
 .vs-app.vs-select-dialog.clip-editor {width:680px}
-.vs-app.clip-editor video {width:100%;height:min(40vh,360px);background:#0b0c0e;border-radius:9px;flex:none}
+.vs-app.clip-editor .edit-player {width:100%;height:min(40vh,360px);background:#0b0c0e;border-radius:9px;flex:none}
 .vs-app.vs-select-dialog.clip-editor label,.vs-app dialog.mark-dialog label {white-space:nowrap}
 .vs-app dialog input[type=color] {width:54px;height:34px;padding:3px;cursor:pointer;margin:0}
-.vs-app .edit-range {position:relative;height:34px;margin:4px 9px}
-.vs-app .edit-range:before,.vs-app .edit-range i {content:'';position:absolute;inset:13px 0;background:#40434b;border-radius:5px}
-.vs-app .edit-range i {background:var(--accent)}
+.vs-app .edit-range {position:relative;height:56px;margin:9px 17px}
+.vs-app .edit-strip {position:absolute;inset:0;overflow:hidden;background:var(--bg);pointer-events:none}
+.vs-app .edit-strip video {width:100%;height:100%;object-fit:cover}
+.vs-app .edit-strip i {position:absolute;inset:0;border-block:3px solid var(--accent);box-shadow:0 0 0 100vw #07080ac4}
+.vs-app .edit-strip span {position:absolute;inset:0 auto 0 0;width:2px;background:white;box-shadow:0 0 3px #000}
 .vs-app .edit-range input[type=range] {position:absolute;inset:0 -9px;appearance:none;pointer-events:none;width:calc(100% + 18px);margin:0;padding:0;background:none;border:0}
 .vs-app .edit-range input:first-of-type {transform:translateX(-8px)}
 .vs-app .edit-range input:last-of-type {transform:translateX(8px)}
-.vs-app .edit-range input::-webkit-slider-thumb {appearance:none;pointer-events:auto;width:18px;height:26px;border-radius:5px;border:2px solid #23252a;background:var(--accent);cursor:ew-resize}
+.vs-app .edit-range input::-webkit-slider-thumb {appearance:none;pointer-events:auto;width:18px;height:56px;border-radius:5px;border:0;background:linear-gradient(#384927,#384927) center/3px 18px no-repeat var(--accent);cursor:ew-resize}
 .vs-app .edit-queue {display:grid;gap:8px;max-height:280px;overflow:auto;flex:none}
 .vs-app .edit-queue>div {display:grid;gap:6px;padding:10px;background:var(--soft);border-radius:9px;overflow-wrap:anywhere;min-width:0}
 .vs-app .edit-queue .bar {flex-wrap:wrap;gap:3px}
