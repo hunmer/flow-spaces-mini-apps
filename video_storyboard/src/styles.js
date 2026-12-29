@@ -39,8 +39,8 @@ export default `
 .vs-app .project-tab button[role=tab] {display:block;min-width:0;max-width:135px;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .vs-app .project-tab svg {width:14px;height:14px}
 .vs-app .project-edit {display:grid;gap:14px}
-.vs-app dialog .project-edit label {display:block}
-.vs-app dialog .project-edit textarea {font:inherit}
+.vs-app .project-edit label {display:block}
+.vs-app .project-edit textarea {font:inherit}
 .vs-app .export-history {border-top:1px solid var(--line);padding-top:12px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr);scroll-margin-top:12px;overflow-wrap:anywhere}
 .vs-app .export-history>.bar button {font-size:12px;color:var(--muted)}
 .vs-app .export-row {display:grid;grid-template-columns:minmax(0,1fr);gap:7px;background:var(--bg);padding:12px;border-radius:10px}
@@ -264,11 +264,14 @@ export default `
 .vs-app .generation-duration button[aria-pressed=true] {color:var(--accent);background:#c0f4771a}
 .vs-app .generation-duration input[type=range] {padding:0;border:0;cursor:pointer;accent-color:var(--accent);margin:10px 0 0}
 .vs-app .video-settings summary {cursor:pointer;padding:10px 0}
-.vs-app :is(.video-model,.generation-choices) {margin:10px 0 14px;min-width:0}
-.vs-app .video-model [data-slot=select-label] {margin-bottom:5px;color:var(--muted);font:inherit}
-.vs-app .video-model [data-slot=select-trigger] {width:100%;justify-content:space-between;background:var(--bg);border:1px solid #37393f;padding:8px 10px;color:#f1f2f4}
-.vs-app .video-model [data-slot=select-trigger]:hover {border-color:#626571}
-.vs-video-model-group::before {content:attr(aria-label);display:block;padding:6px 8px;color:var(--color-text-primary);opacity:.7;font-size:12px;font-weight:600}
+.vs-app .video-settings .grouped-select,.vs-app .generation-choices {margin:10px 0 14px;min-width:0}
+.vs-app .grouped-select {min-width:0}
+.vs-app .grouped-select [data-slot=select-label] {margin-bottom:7px;font:inherit;color:inherit}
+.vs-app .video-settings [data-slot=select-label] {margin-bottom:5px;color:var(--muted)}
+.vs-app :is(.form,.batch-settings) .grouped-select {font-size:12px;color:#c4c6ce}
+.vs-app .grouped-select [data-slot=select-trigger] {width:100%;font-size:13px;min-height:39px;justify-content:space-between;background:var(--bg);border:1px solid #37393f;padding:8px 10px;color:#f1f2f4}
+.vs-app .grouped-select [data-slot=select-trigger]:hover {border-color:#626571}
+.vs-select-group::before {content:attr(aria-label);display:block;padding:6px 8px;color:var(--color-text-primary);opacity:.7;font-size:12px;font-weight:600}
 .vs-app .generation-choices [role=group] {display:flex;flex-wrap:wrap;gap:5px;max-height:154px;overflow:auto;margin-top:5px}
 .vs-app .generation-choices button {font-size:12px;background:var(--soft);white-space:normal;overflow-wrap:anywhere;text-align:left}
 .vs-app .generation-choices button[aria-pressed=true] {color:var(--accent);background:#c0f47719}
@@ -276,15 +279,15 @@ export default `
 .vs-app .generate {padding:14px 18px 18px;border-top:1px solid var(--line);display:grid;gap:10px}
 .vs-app .generate .primary {padding:11px}
 .vs-app .notice {position:absolute;z-index:9;bottom:30px;left:50%;transform:translateX(-50%);padding:10px 12px 10px 18px;display:flex;align-items:center;border:1px solid #814745;background:#422928;border-radius:12px;overflow-wrap:anywhere}
-.vs-app dialog,.vs-app.vs-video-dialog {margin:auto;width:460px;max-width:95vw;max-height:90vh;overflow:auto;padding:20px;background:var(--panel);border:1px solid #41434a;border-radius:16px;color:inherit;box-shadow:0 18px 80px #0008}
-.vs-app dialog[open],.vs-app.vs-video-dialog {display:flex;flex-direction:column;gap:16px}
-.vs-app.vs-video-dialog {height:auto;color:#f2f3f6}
-.vs-app.vs-video-dialog [data-slot=dialog-title] {color:inherit;font-size:14px;font-weight:600}
+.vs-app dialog,.vs-app.vs-select-dialog {margin:auto;width:460px;max-width:95vw;max-height:90vh;overflow:auto;padding:20px;background:var(--panel);border:1px solid #41434a;border-radius:16px;color:inherit;box-shadow:0 18px 80px #0008}
+.vs-app dialog[open],.vs-app.vs-select-dialog {display:flex;flex-direction:column;gap:16px}
+.vs-app.vs-select-dialog {height:auto;color:#f2f3f6}
+.vs-app.vs-select-dialog [data-slot=dialog-title] {color:inherit;font-size:14px;font-weight:600}
 .vs-app dialog::backdrop {background:#050608aa}
-.vs-app dialog .bar,.vs-video-dialog .bar {justify-content:space-between}
+.vs-app dialog .bar,.vs-select-dialog .bar {justify-content:space-between}
 .vs-app dialog textarea {font:12px/1.6 monospace}
-.vs-app dialog label {display:flex;align-items:center;gap:9px}
-.vs-app dialog :is(progress,input) {accent-color:var(--accent)}
+.vs-app dialog label,.vs-select-dialog label {display:flex;align-items:center;gap:9px}
+.vs-app dialog :is(progress,input),.vs-select-dialog input {accent-color:var(--accent)}
 .vs-app dialog progress {width:100%}
 .vs-app .batch-open {color:var(--accent);background:#c0f47714;font-size:12px;padding:6px 9px}
 .vs-app .timeline .batch-open {margin-left:5px}
@@ -313,12 +316,13 @@ export default `
 .vs-app .project-list :is(strong,small) {display:block;overflow:hidden;text-overflow:ellipsis}
 .vs-app .project-list small {margin-top:5px}
 .vs-app .model-defaults {display:grid;gap:10px}
-.vs-app .model-defaults label {display:grid;grid-template-columns:95px minmax(0,1fr)}
-.vs-app .model-defaults label select {margin:0}
-.vs-app .queue-settings .queue-limit {padding:12px 14px;background:var(--bg);border-radius:10px;gap:12px}
-.vs-app .queue-settings label svg {color:var(--accent)}
-.vs-app .queue-settings label small {display:block;margin-top:3px}
-.vs-app .queue-settings label input[type=number] {margin:0 0 0 auto;width:78px;background:var(--soft);text-align:center}
+.vs-app .model-defaults .grouped-select {display:grid;grid-template-columns:95px minmax(0,1fr);align-items:center;gap:9px}
+.vs-app.batch .model-defaults .grouped-select {grid-template-columns:140px minmax(0,1fr)}
+.vs-app .model-defaults [data-slot=select-label] {margin:0}
+.vs-app.queue-settings .queue-limit {padding:12px 14px;background:var(--bg);border-radius:10px;gap:12px}
+.vs-app.queue-settings label svg {color:var(--accent)}
+.vs-app.queue-settings label small {display:block;margin-top:3px}
+.vs-app.queue-settings label input[type=number] {margin:0 0 0 auto;width:78px;background:var(--soft);text-align:center}
 .vs-app dialog.queue-manager {width:744px;gap:13px}
 .vs-app .queue-filters {display:flex;gap:4px;flex-wrap:wrap}
 .vs-app .queue-filters button {flex:1;color:var(--muted);font-size:12px}
@@ -343,10 +347,10 @@ export default `
 .vs-app .queue-steps :is([data-status=running],[data-status=completed]) {color:var(--accent)}
 .vs-app .queue-steps :is([data-status=pausing],[data-status=paused]) {color:#efd18e}
 .vs-app .queue-steps [data-status=failed] {color:#ffa298}
-.vs-app dialog.batch {width:640px;max-height:92vh;gap:12px}
-.vs-app .batch fieldset {display:flex;flex-direction:column;gap:12px;border:0;padding:0;margin:0;min-height:0;min-width:0}
-.vs-app .batch .batch-settings {display:grid;grid-template-columns:1fr 2.5fr .85fr;gap:12px}
-.vs-app .batch .batch-settings label {display:block;min-width:0;font-size:12px;color:#c4c6ce}
+.vs-app.vs-select-dialog.batch {width:640px;max-height:92vh;gap:12px}
+.vs-app.batch fieldset {display:flex;flex-direction:column;gap:12px;border:0;padding:0;margin:0;min-height:0;min-width:0}
+.vs-app.batch .batch-settings {display:grid;grid-template-columns:1fr 2.5fr .85fr;gap:12px}
+.vs-app.batch .batch-settings label {display:block;min-width:0;font-size:12px;color:#c4c6ce}
 .vs-app .batch-rows {overflow:auto;min-height:110px;max-height:40vh;display:grid;gap:8px;padding-right:3px}
 .vs-app .batch-row {display:grid;grid-template-columns:124px minmax(0,1fr);gap:12px;align-items:center;padding:10px 12px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
 .vs-app .batch-row[data-checked=true] {background:#c0f47708;border-color:#c0f47754}

@@ -1,7 +1,8 @@
 // text_to_voice 按 plugin 分流。千音只使用 speakerId。
 const speech = ['speech-2.8-hd', 'speech-2.8-turbo', 'speech-2.6-hd', 'speech-2.6-turbo', 'speech-02-hd', 'speech-02-turbo'];
+export const libtvVoiceGroups = { 'Seed Audio': ['seed-audio-1.0', 'seed-audio-1.5'], Speech: speech };
 export const audioModels = {
-  libtv: ['seed-audio-1.0', 'seed-audio-1.5', ...speech],
+  libtv: Object.values(libtvVoiceGroups).flat(),
   minimax: speech,
   'fish-audio': ['s2-pro', 's1'],
   qianyin: [''],

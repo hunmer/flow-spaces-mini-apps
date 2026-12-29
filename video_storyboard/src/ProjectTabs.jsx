@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActionMenu, Button, Modal, Size } from './ui.jsx';
+import { ActionMenu, Button, SelectDialog, Size } from './ui.jsx';
 
 export function ProjectActions({ navigate, open, disabled }) {
   return <>
@@ -48,14 +48,14 @@ export function ProjectEditor({ project, save, close }) {
     try { await save({ title: title.trim(), notes, resolution: size }); close(); }
     catch (e) { setError(e.message); setBusy(false); }
   }
-  return <Modal title="编辑项目" close={() => { if (!busy) close(); }}>
+  return <SelectDialog title="编辑项目" close={close} busy={busy}>
     <form className="project-edit" onSubmit={submit}>
       <label>项目标题<input autoFocus value={title} onChange={e => setTitle(e.target.value)} /></label>
       <label>注释<textarea rows={4} value={notes} onChange={e => setNotes(e.target.value)} /></label>
-      <label>导出分辨率<Size value={size} onChange={setSize} /></label>
+      <Size value={size} onChange={setSize}/>
       {error && <small role="alert" className="danger">{error}</small>}
       <div className="bar"><Button disabled={busy} onClick={close}>取消</Button>
         <button type="submit" className="primary" disabled={busy || !title.trim()}>保存</button></div>
     </form>
-  </Modal>;
+  </SelectDialog>;
 }

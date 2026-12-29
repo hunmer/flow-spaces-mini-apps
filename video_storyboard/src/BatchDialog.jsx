@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { generationDuration, imagePresetLabels, number, uid } from './model.js';
 import { imageModels, imageSizes } from './images.js';
 import { batchOptions, batchPlan, imageDescription, prepareBatch, presetBatch, presetKey } from './batch.js';
-import { audioModels, sampleModel, supportsVoicePrompt, voiceDescription } from './audio.js';
-import { Button, Modal, Thumb } from './ui.jsx';
+import { libtvVoiceGroups, sampleModel, supportsVoicePrompt, voiceDescription } from './audio.js';
+import { Button, GroupedSelect, ImageModelSelect, SelectDialog, Thumb } from './ui.jsx';
 
 export function PresetBatchDialog({ presets, defaultModel, submit, close, ready }) {
   const [batchId] = useState(uid);
@@ -31,16 +31,13 @@ export function PresetBatchDialog({ presets, defaultModel, submit, close, ready 
       close();
     } catch (e) { setError(e.message); setPending(false); }
   }
-  return <Modal className="batch" title="批量生成素材" close={() => { if (!pending) close(); }}>
+  return <SelectDialog className="batch" title="批量生成素材" close={close} busy={!!pending}>
     <fieldset disabled={pending}>
       <div className="model-defaults">
-        {!!images && <label>文生图模型<select value={model || ''} onChange={e => setChoice(e.target.value)}>
-          {!model && <option value="">{error ? '加载失败' : '读取模型中…'}</option>}
-          {models.map(m => <option key={m}>{m}</option>)}
-        </select></label>}
-        {!!voices && <label>LibTV 音色样本 · 2 秒<select value={voiceModel} onChange={e => setVoiceModel(e.target.value)}>
-          {audioModels.libtv.map(m => <option key={m}>{m}</option>)}
-        </select></label>}
+        {!!images && <ImageModelSelect label="文生图模型" models={models} value={model} onChange={setChoice}
+          disabled={pending} placeholder={error ? '加载失败' : '读取模型中…'}/>}
+        {!!voices && <GroupedSelect label="LibTV 音色样本 · 2 秒" groups={libtvVoiceGroups}
+          value={voiceModel} onChange={setVoiceModel} disabled={pending}/>}
       </div>
       <div className="batch-rows">
         {presets.map(p => <div key={presetKey(p)} className="batch-row">
@@ -67,7 +64,7 @@ export function PresetBatchDialog({ presets, defaultModel, submit, close, ready 
       <Button className="primary" icon="spark" disabled={!ready || pending || !presets.length || (!!images && !model)}
         onClick={start}>{pending ? '正在提交…' : '加入后台队列'}</Button>
     </div>
-  </Modal>;
+  </SelectDialog>;
 }
 
 export default function BatchDialog({ project, selection, jobs, ready, submit, close, defaultModel }) {
@@ -113,7 +110,7 @@ export default function BatchDialog({ project, selection, jobs, ready, submit, c
       close();
     } catch (e) { setError(e.message); setPending(''); }
   }
-  return <Modal className="batch" title="批量生成分镜" close={() => { if (!pending) close(); }}>
+  return <SelectDialog className="batch" title="批量生成分镜" close={close} busy={!!pending}>
     <fieldset disabled={!!pending}>
       <div className="image-modes">
         {[['both', '参考图 → 视频'], ['image', '仅生成参考图'], ['video', '仅生成视频']].map(([key, label]) =>
@@ -124,10 +121,8 @@ export default function BatchDialog({ project, selection, jobs, ready, submit, c
         <label>生图方式<select value={mode} onChange={e => { setMode(e.target.value); setError(''); }}>
           <option value="text_to_image">文生图</option><option value="image_to_image">图生图</option>
         </select></label>
-        <label>图片模型<select value={model || ''} onChange={e => setChoice(e.target.value)}>
-          {!model && <option value="">{error ? '加载失败' : '读取模型中…'}</option>}
-          {models.map(v => <option key={v}>{v}</option>)}
-        </select></label>
+        <ImageModelSelect label="图片模型" models={models} value={model} onChange={setChoice}
+          disabled={!!pending} placeholder={error ? '加载失败' : '读取模型中…'}/>
         <label>分辨率<select value={resolution} onChange={e => setSize(e.target.value)}>
           {sizes.map(v => <option key={v}>{v}</option>)}
         </select></label>
@@ -172,5 +167,5 @@ export default function BatchDialog({ project, selection, jobs, ready, submit, c
       <Button icon="spark" className="primary" disabled={!ready || !!pending || !selected.length || (image && !model)}
         onClick={start}>{pending || '加入后台队列'}</Button>
     </div>
-  </Modal>;
+  </SelectDialog>;
 }

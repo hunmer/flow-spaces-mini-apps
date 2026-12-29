@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { imageModels } from './images.js';
-import { videoModels } from './model.js';
-import { Button, Icon, Modal } from './ui.jsx';
+import { videoModelGroups } from './model.js';
+import { Button, GroupedSelect, Icon, ImageModelSelect, Modal, SelectDialog } from './ui.jsx';
 import { queueLabels } from './queueView.js';
 
 const filters = { all: '全部', running: '生成中', queued: '排队中', paused: '已暂停', failed: '失败', completed: '已完成', cancelled: '已取消' };
@@ -27,21 +27,14 @@ export function QueueSettings({ concurrency, defaultModels, notifications, save,
     try { await save({ concurrency: value, defaultModels: models, notifications: alerts }); }
     catch (e) { setError(e.message); setPending(false); }
   }
-  return <Modal title="设置" className="queue-settings" close={() => { if (!pending) close(); }}>
+  return <SelectDialog title="设置" className="queue-settings" close={close} busy={pending}>
     <div className="bar"><strong>默认模型</strong><small>所有项目共用</small></div>
     <div className="model-defaults">
-      <label>默认图片模型
-        <select disabled={pending || !images?.length} value={models.image} onChange={e => setModels({ ...models, image: e.target.value })}>
-          <option value="">{images === null ? '正在加载…' : images.length ? '自动（按工作流）' : '未读取到图片模型'}</option>
-          {models.image && !images?.includes(models.image) && <option value={models.image}>{models.image}</option>}
-          {images?.map(m => <option key={m}>{m}</option>)}
-        </select>
-      </label>
-      <label>默认视频模型
-        <select disabled={pending} value={models.video} onChange={e => setModels({ ...models, video: e.target.value })}>
-          {videoModels.map(m => <option key={m}>{m}</option>)}
-        </select>
-      </label>
+      <ImageModelSelect label="默认图片模型" models={images} value={models.image} disabled={pending}
+        automatic={images === null ? '正在加载…' : images.length ? '自动（按工作流）' : '未读取到图片模型'}
+        onChange={image => setModels({ ...models, image })}/>
+      <GroupedSelect label="默认视频模型" groups={videoModelGroups} value={models.video} disabled={pending}
+        onChange={video => setModels({ ...models, video })}/>
     </div>
     <small>图片模型不可用时自动选择可用模型。视频模型用于新片段及导入时未指定模型的片段。</small>
     <div className="bar"><strong>完成通知</strong>
@@ -67,7 +60,7 @@ export function QueueSettings({ concurrency, defaultModels, notifications, save,
       <Button disabled={pending} onClick={close}>取消</Button>
       <Button className="primary" disabled={pending || !valid} onClick={() => apply(parallel ? limits : null)}>{pending ? '保存中…' : '保存'}</Button>
     </div>
-  </Modal>;
+  </SelectDialog>;
 }
 
 export function QueueDialog({ summary, control, retry, retryAll, reorder, dismiss, close }) {

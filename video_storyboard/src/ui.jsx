@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
+import { Dialog, DialogContent, DialogTitle, Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@flow-spaces/ui';
 import { metadata } from './media.js';
 import { source } from './sample.js';
 
@@ -116,14 +117,47 @@ const videoSizes = {
   '3:4': ['480x640', '720x960', '1080x1440'],
 };
 
-export function Size({ value, onChange }) {
+export function GroupedSelect({ label, groups, value, onChange, disabled, format = v => v, placeholder, children }) {
+  return <Select className="grouped-select" value={value} onValueChange={onChange} disabled={disabled}>
+    <SelectLabel>{label}</SelectLabel>
+    <SelectTrigger size="sm"><SelectValue placeholder={placeholder}/></SelectTrigger>
+    <SelectContent>
+      {children}
+      {Object.entries(groups).map(([name, options]) =>
+        <SelectGroup key={name} aria-label={name} className="vs-select-group">
+          {options.map(option => <SelectItem key={option} value={option}>{format(option)}</SelectItem>)}
+        </SelectGroup>)}
+    </SelectContent>
+  </Select>;
+}
+
+export function Size({ label = '导出分辨率', value, onChange }) {
   const preset = Object.values(videoSizes).some(sizes => sizes.includes(value));
-  return <select value={value} onChange={e => onChange(e.target.value)}>
-    {!preset && <option value={value}>{value.replace('x', ' × ')}</option>}
-    {Object.entries(videoSizes).map(([ratio, sizes]) => <optgroup key={ratio} label={ratio}>
-      {sizes.map(size => <option key={size} value={size}>{size.replace('x', ' × ')}</option>)}
-    </optgroup>)}
-  </select>;
+  const format = size => size.replace('x', ' × ');
+  return <GroupedSelect label={label} groups={videoSizes} value={value} format={format} onChange={onChange}>
+    {!preset && <SelectItem value={value}>{format(value)}</SelectItem>}
+  </GroupedSelect>;
+}
+
+export function ImageModelSelect({ models, value, automatic, disabled, ...props }) {
+  const groups = Object.groupBy(models || [], model => model.split('+')[0]);
+  return <GroupedSelect {...props} groups={groups} value={value} disabled={disabled || !models?.length}>
+    {automatic && <SelectItem value="">{automatic}</SelectItem>}
+    {value && !models?.includes(value) && <SelectItem value={value}>{value}</SelectItem>}
+  </GroupedSelect>;
+}
+
+// 分组菜单挂在页面根节点，原生 showModal 会阻止菜单接收点击和键盘焦点。
+export function SelectDialog({ title, close, children, className = '', busy }) {
+  return <Dialog open onOpenChange={open => { if (!open && !busy) close(); }}>
+    <DialogContent className={'vs-app vs-select-dialog ' + className} showCloseButton={false} bottomStickOnMobile={false}>
+      <div className="bar">
+        <DialogTitle>{title}</DialogTitle>
+        <Button title="关闭" icon="close" disabled={busy} onClick={close}/>
+      </div>
+      {children}
+    </DialogContent>
+  </Dialog>;
 }
 export function Modal({ title, close, children, className }) {
   const dialog = useRef(null);
