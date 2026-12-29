@@ -1,21 +1,40 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.15.3](manifest.json)，应用代码基线为 `b7f84e1`。本轮已完成 CV00–CV06 本地成片接入，没有待执行的生成或导入请求。下一轮先确认用户要继续修改应用、转换分镜，还是排查某个项目。
+当前版本为 [1.36.0](manifest.json)，应用代码基线为 `a263a0f`。最近完成时间线参考图、视频抽帧和项目级预览缓存。当前没有待执行的生成、重试或导入请求。
 
 ## 从哪里接手
 
-- 操作和数据格式见 [README](README.md)。从 [入口](src/index.jsx) 追踪项目切换和导入，从 [项目存储](src/storage.js) 区分历史项目和新导入副本。
-- [交付目录](../../cv00_cv09_cutscenes/) 中的 [CV00–CV06 压缩包](../../cv00_cv09_cutscenes/cv00_cv06_storyboards.zip) 包含 7 份主项目和 CV05 的 3 份分段文件。CV05 两个战后结局互斥。CV07–CV09 保持之前的首尾帧版本。
+- 代码在 `E:\flow-spaces-mini-apps\video_storyboard`，与宿主 `E:\flow_spaces` 分属不同 Git 仓库。操作和数据格式见 [README](README.md)。[应用入口](src/index.jsx) 管理导入、项目标签和选择状态。最后一个标签可关闭，空白页提供新建和导入入口。
+- [项目存储](src/storage.js) 按 `boardId` 保存到 `data/db/storyboards.sqlite`。每次导入 JSON 都会创建独立副本，修改磁盘 JSON 不会更新已导入项目。排查时先确认项目 ID，再核对素材 ID、片段画面 `sourceId` 和参考列表 `videoPrompt.assetIds`。
+- [后台队列](src/services/queue.js) 保存在 `configs/generation-queue.json`。右上角徽标统计当前项目运行中和排队中的任务。校验和调试优先用隔离数据库与模拟任务，避免重复提交付费请求。
+
+## 时间线预览
+
+- [Timeline.jsx](src/Timeline.jsx) 在没有成片时横向展示静帧和参考素材，跳过音频。有视频后，[filmstrip.js](src/filmstrip.js) 优先调用 `workflow.ffmpeg` 的 `ffmpeg_probe` 和 `ffmpeg_custom`，失败时通过 [浏览器媒体读取](src/media.js) 抽帧。两种方式都从第 0 秒开始，每 0.5 秒取一帧。
+- 同一项目内按视频地址复用缓存。每 120 帧拼成一页 JPEG，保存在 `data/storyboards/<boardId>/previews/`。SQLite 的 `filmstrips` 表记录路径、帧数和单帧宽度。缩放和调整时长只重绘缓存，超出视频时长的部分停在末帧。重开项目会补齐损坏或缺失的页。
+- 已知限制是同路径覆盖本地视频不会改变缓存键。若仍显示旧画面，核对项目和原片后，只清理对应视频的预览页再重开。预览图不参与导出。
+
+## 素材版本、音色与生成
+
+- [素材库与片段面板](src/Panels.jsx) 支持占位、多选、批量生成、重新生成和查看历史。默认最新生成在前。「按片段顺序」将占位和已生成素材按首次引用混排，未引用和仅配乐项置底。图、音、视频弹窗按入口预填提示词。
+- [版本与引用逻辑](src/model.js) 重点看 `mergeGenerated`、`setCurrentVersion`、`repairSharedVersions`。「全部」只显示当前版本，「生成历史」按来源筛选。重新生成或设为当前版本时，人物、场景、道具按同一素材来源跨片段同步，角色音色按发音人同步。普通图片、音频和视频只替换所选片段的对应引用。保留手动移除的引用、独立候选图和配乐。旧项目打开时会修复同源设定的分叉引用。
+- [角色试音](src/AudioDialog.jsx) 用于 LibTV 图像与音色双参考，实际台词由视频提示词决定。默认 Seed Audio 1.5，也支持 1.0。试音句和音频提示词分开传入，`audioPurpose=voiceSample` 由 [text_to_voice 工作流](../../flow-spaces-workflows/820bf3b7-9d50-4f6d-966d-8e442960a233/workflow.json) 传给 [LibTV 插件](../../flow-spaces-plugins/libtv/actions.js)。跨仓库基线分别为 `66e5886` 和 `2e05746`。LibTV 样本经 FFmpeg 处理为 2 秒单声道 WAV，裁切无法消除已有背景声。其他语音服务保留原始时长。
+
+## 历史项目与外部依赖
+
+- CV00–CV06 旧交付记录为 7 份主项目和 CV05 的 3 份分段文件。CV05 两个战后结局互斥。CV07–CV09 保持之前的首尾帧版本。本次核对未在旧位置 `E:\cv00_cv09_cutscenes\cv00_cv06_storyboards.zip` 找到压缩包，恢复交付前需核实实际位置。
 - 用户选择以绝对路径引用本地 MP4。压缩包不包含视频文件。换机或移动目录后，先检查宿主能否访问原片。没有采用大 JSON 分块保存方案。排查时区分 [视频读取](src/sample.js)、[生成引用](src/model.js) 和 [导出暂存](src/ffmpeg.js)，不要把带鉴权信息的运行时地址写回 JSON。
 - LibTV 并发重名问题已在 [工作流模板](../../flow-spaces-workflows/video-generator.json) 和 [本地工作流](../../flow-spaces-workflows/5130958f-a78e-4c36-8f03-1f2f733b87d7/workflow.json) 修复，见工作流仓库 `efdab0f`。若再次出现，先核对实际执行的节点名是否包含执行 ID。
 
 ## 已验证和未验证
 
-- 在 Miniapp 仓库根目录运行 `node --test "tests/video_storyboard.test.mjs"`，39 项通过。改动源码后的构建入口见 [宿主构建脚本](../../flow_spaces/scripts/build-mini-app.mjs) 和 [商店索引说明](../README.md)。
-- 10 份 JSON 已在隔离数据库中实际导入并重开。逐段核对了 55 个视频路径和 110 张首尾帧，原提示词、字幕和时间轴未变。浏览器测试使用宿主本地文件接口，验证了播放、跳转、原文件下载及 CV05 结局 B 的 14 秒带音轨 FFmpeg 导出。
-- 未向用户正式项目库写入副本。先查看已有历史项目，旧项目不会随磁盘 JSON 更新。LibTV 仅做模拟并发验证，未发起付费重试。
+- 本次在 Miniapp 仓库根目录运行 `node --test "tests/video_storyboard*.test.mjs"`，96 项通过。运行 `node video_storyboard/skills/video-to-storyboard/check.mjs video_storyboard/skills/video-to-storyboard/example.json` 校验通过，示例为 3 秒和 5 秒两段。
+- 1.36.0 已用真实 FFmpeg 插件和 Chromium 验证。3 秒换色视频取到 6 帧，重复引用、缩放和重新挂载均复用缓存。60.8 秒竖屏素材得到 122 帧、两页拼图，移除第二页后仅重建缺页。未发起真实付费生成。
+- 历史验证覆盖 10 份 CV 项目的隔离导入与重开、55 个视频路径、110 张首尾帧、播放、跳转、下载和 CV05 结局 B 的 14 秒带音轨 FFmpeg 导出。本次未重跑该批项目，也未改写用户正式项目库。
+- 修改源码后在 Miniapp 仓库根目录运行 `node ../flow_spaces/scripts/build-mini-app.mjs video_storyboard`。参见[构建脚本](../../flow_spaces/scripts/build-mini-app.mjs)和[商店索引说明](../README.md)。提交时核对 `dist/index.cjs`、`files.json`、根目录索引和校验值，避免夹带其他应用的变化或运行时数据。
 
 ## Suggested skills（建议技能）
 
+- 参考视频转分镜使用本应用的 [video-to-storyboard](skills/video-to-storyboard/SKILL.md) 和[示例 JSON](skills/video-to-storyboard/example.json)。每段 2–30 秒，默认输出到 `data/storyboards/`。通过 `assetPrompts[].type` 区分人物、场景、道具、音色，用 `promptIds` 和 `lines[].speakerId` 关联片段。
 - 转换新分镜或补齐成片时，使用 [anime-cutscene-pipeline](../../Tactics/.agents/skills/anime-cutscene-pipeline/SKILL.md) 的「分镜交接」章节和[转换脚本](../../Tactics/.agents/skills/anime-cutscene-pipeline/scripts/storyboard.mjs)，对应 Tactics 仓库 `a6d8b8aa`。
 - 继续交接时使用 [handoff](../../flow_spaces/packages/templates/skills/handoff/SKILL.md)，更新验证范围和未决事项。本文链接按本机各仓库同级放置的目录结构编写。
