@@ -26,9 +26,20 @@ export async function exportQueue(operation = 'list', params = {}) {
 // Canvas 只负责静帧、透明字幕。入队后暂存文件归插件管理，关闭页面无需等待编码。
 export async function enqueueExport(project, clips, music, frame, status, signal, musicOffset = 0, id = uid()) {
   const api = window.AgentSpaces;
-  if ((music && musicOffset) || clips.some(c => (c.asset?.type === 'video' && c.offset) || c.duration < .1)) {
+  const needsRange = (music && musicOffset) || clips.some(c => (c.asset?.type === 'video' && c.offset) || c.duration < .1);
+  const local = new Map();
+  function collect(asset) {
+    if (!asset || !isProjectAsset(asset.url)) return;
+    const path = asset.url.replaceAll('\\', '/');
+    const relative = path.slice(path.lastIndexOf('/storyboards/') + 1);
+    if (relative.startsWith('storyboards/' + project.boardId + '/assets/' + asset.type + '-')) local.set(asset.url, relative);
+  }
+  for (const { asset } of clips) if (asset?.type === 'video') collect(asset);
+  if (music) collect(music);
+  if (needsRange || local.size) {
     const result = await api.executePluginTool(plugin, 'ffmpeg_export_queue', { operation: 'list' });
-    if (!result?.supportsRange) throw Error('请更新 FFmpeg 插件至 1.2.0 并重启服务端，或勾选浏览器实时录制');
+    if (!result?.supportsProjectAssets) local.clear();
+    if (needsRange && !result?.supportsRange) throw Error('请更新 FFmpeg 插件至 1.2.0 并重启服务端，或勾选浏览器实时录制');
   }
   const files = [], paths = new Map();
   async function stage(blob, ext) {
@@ -40,6 +51,7 @@ export async function enqueueExport(project, clips, music, frame, status, signal
   }
   async function mediaPath(asset) {
     const url = asset.url;
+    if (local.has(url)) return local.get(url);
     if (/^https?:\/\//i.test(url) || url.startsWith('/static/uploads/')) return url;
     if (!url.startsWith('data:') && !isLocalVideo(url) && !isProjectAsset(url)) throw Error('不支持的媒体地址');
     if (!paths.has(url)) {

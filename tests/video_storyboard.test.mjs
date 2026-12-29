@@ -3091,3 +3091,43 @@ test('跟随播放按镜头覆盖完整段落，保留空行并跳过开头人�
   ]);
   assert.deepEqual(playbackBlocks('自由提示词\n第二行'), [{ start: 0, end: Infinity, first: 1, last: 2 }]);
 });
+
+
+test('新版 FFmpeg 直读项目视频和音频，只暂存字幕及静帧，旧版仍按文件去重暂存', async t => {
+  const { enqueueExport } = await import('../video_storyboard/src/ffmpeg.js');
+  const prev = globalThis.window;
+  t.after(() => { if (prev === undefined) delete globalThis.window; else globalThis.window = prev; });
+  const project = { title: '测试', boardId: 'a', resolution: '320x180' };
+  const asset = { type: 'video', url: 'E:\\项目\\data\\storyboards\\a\\assets\\video-1.mp4' };
+  const music = { type: 'audio', url: '/项目/data/storyboards/a/assets/audio-1.wav' };
+  const clips = [{ start: 0, duration: 1, asset, offset: .2, subtitle: '字幕' },
+    { start: 1, duration: 1, asset }, { start: 2, duration: 1 }];
+  const saved = [], reads = [];
+  let direct = true, task, lists = 0;
+  globalThis.window = { AgentSpaces: {
+    localFileUrl(url) { reads.push(url); return 'data:application/octet-stream;base64,QUJD'; },
+    async saveDataFile(name) { saved.push(name); },
+    async executePluginTool(plugin, tool, args) {
+      if (args.operation === 'list') { lists++; return { supportsRange: true, supportsProjectAssets: direct }; }
+      task = args;
+      return { success: true, jobs: [] };
+    },
+  } };
+  const submit = () => enqueueExport(project, clips, music, async () => new Blob(), () => {}, new AbortController().signal);
+  await submit();
+  assert.equal(lists, 1);
+  assert.deepEqual(reads, []);
+  assert.deepEqual(saved, [task.clips[0].overlay, task.clips[2].path].map(name => 'video-output/' + name));
+  assert.equal(task.clips[0].path, 'storyboards/a/assets/video-1.mp4');
+  assert.equal(task.clips[0].offset, .2);
+  assert.equal(task.music, 'storyboards/a/assets/audio-1.wav');
+  direct = false;
+  await submit();
+  assert.deepEqual(reads, [asset.url, music.url]);
+  assert.match(task.clips[0].path, /^tmp-.*\.media$/);
+  assert.equal(task.clips[0].path, task.clips[1].path);
+  direct = true;
+  project.boardId = 'other';
+  await submit();
+  assert.deepEqual(reads, [asset.url, music.url, asset.url, music.url]);
+});
