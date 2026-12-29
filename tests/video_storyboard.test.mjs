@@ -6,6 +6,8 @@ import { appendReferences, assignVoice, normalize, generation, mergeGenerated, e
 import { sample } from '../video_storyboard/src/sample.js';
 import { readFileSync } from 'node:fs';
 import { audioInput, audioPresets } from '../video_storyboard/src/audio.js';
+import { referenceSlots } from '../video_storyboard/src/model.js';
+import { imageTitle, presetFields } from '../video_storyboard/src/images.js';
 
 test('项目支持中文字段、时间空档和 JSON 往返', () => {
   const project = normalize({ 项目标题: '短片', 注释: '测试', 分辨率: '1080×1920',
@@ -106,6 +108,59 @@ function serialHarness() {
 
 const url = 'https://example.org/out.mp4';
 const endStep = result => ({ nodeId: 'node_1782272191524_rvv1lk', output: { result } });
+
+test('参考占位按设定顺序补齐，跨段显示队列状态，生成后替换占位且自定义标题不改变角色名', async () => {
+  const person = { id: 'C', name: '林晚', type: 'character', prompt: '人物三视图' };
+  const scene = { id: 'L', name: '门厅', type: 'scene', prompt: '空镜设定图' };
+  const raw = { assetPrompts: [person, scene], clips: [
+    { duration: 6, promptIds: ['L', 'C'], imagePrompt: '片段静帧', prompt: '推镜' },
+    { duration: 5, promptIds: ['C'], prompt: '回头' },
+  ] };
+  const boardId = 'board';
+  const board = { ...normalize(raw), boardId };
+  const slots = (project, i, jobs = []) => {
+    const clip = project.clips[i];
+    const refs = clip.videoPrompt.assetIds.map(id => project.assets.find(a => a.id === id));
+    return referenceSlots(clip, project, refs, jobs);
+  };
+  assert.deepEqual(slots(board, 0).map(s => s.pending), [scene, person]);
+  assert.equal(generation(board.clips[0], board.assets).input.mode, 'text2video');
+  const fields = presetFields(person);
+  assert.deepEqual(fields, { promptId: 'C', title: '林晚', prompt: '人物三视图', ratio: '9:16', resolution: '1k' });
+  assert.equal(presetFields(scene).ratio, '4:3');
+  assert.equal(imageTitle({ title: '  ', prompt: '空镜' }), 'AI · 空镜');
+  const q = harness();
+  const name = imageTitle({ ...fields, title: ' 林晚 · 服装稿 ' }, person);
+  service.enqueueImage({ id: 'portrait', boardId, name, promptName: person.name, promptId: fields.promptId,
+    mode: 'text_to_image', input: { prompt: fields.prompt } }, q.ctx);
+  assert.equal(slots(board, 0, q.read().jobs)[1].job.status, 'running');
+  assert.equal(slots(board, 1, q.read().jobs)[0].job.id, 'portrait');
+  await q.finish('portrait', endStep(['https://example.org/portrait.png']));
+  const saved = normalize(JSON.parse(JSON.stringify(mergeGenerated(board, q.read().jobs))));
+  assert.equal(slots(saved, 0)[0].pending.id, scene.id);
+  assert.equal(slots(saved, 0)[1].name, '林晚 · 服装稿');
+  assert.deepEqual(slots(saved, 1), saved.assets);
+  assert.equal(generation(saved.clips[0], saved.assets).input.prompt, '{{Mixed 1}} 是林晚。\n推镜');
+  const removed = { ...saved, ...removeAssets(saved, [saved.assets[0].id]) };
+  assert.equal(slots(removed, 1)[0].pending.id, 'C');
+});
+
+test('片段静帧和音色占位适配旧项目及画外音，首尾帧保持两格', () => {
+  const voices = ['甲', '乙'].map(id => ({ id, name: id, type: 'voice', prompt: '样句' }));
+  const p = normalize({ assetPrompts: voices, clips: [
+    { duration: 4, imagePrompt: '海上灯塔' },
+    { duration: 4, imagePrompt: '门厅', videoPrompt: { mode: 'frames2video' } },
+    { duration: 4, promptIds: ['甲'], lines: [{ speakerId: '乙', type: '画外音', onScreen: false, text: '你好', start: 8, end: 9 }] },
+    { duration: 4, prompt: '视频提示词' },
+  ] });
+  const slots = (i, refs = []) => referenceSlots(p.clips[i], p, refs);
+  assert.equal(slots(0)[0].pending.prompt, '海上灯塔');
+  const image = { id: 'img', type: 'image' };
+  assert.deepEqual(slots(0, [image]), [image]);
+  assert.deepEqual(slots(1), [undefined, undefined]);
+  assert.deepEqual(slots(2).map(s => s.pending.id), ['乙']);
+  assert.deepEqual(slots(3), []);
+});
 
 test('角色音色只关联发声片段，图音双参考可重开、替换和删除，保留配乐和用户选择', async t => {
   const { prepareVideo, archiveAssets } = await import('../video_storyboard/src/media.js');

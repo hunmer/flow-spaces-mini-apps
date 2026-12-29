@@ -10,6 +10,15 @@ export function imageSizes(model) {
   return model === 'imgapi+seedream-5.0-pro' ? ['1k', '2k'] : ['1k', '2k', '4k'];
 }
 
+export function presetFields(preset) {
+  return { promptId: preset?.id, title: preset?.name || '', prompt: preset?.prompt || '',
+    resolution: '1k', ratio: preset?.type === 'character' ? '9:16' : '4:3' };
+}
+
+export function imageTitle(form, preset) {
+  return form.title?.trim() || preset?.name || 'AI · ' + form.prompt.trim().slice(0, 18);
+}
+
 export function imageRatios(mode, model) {
   const ratios = ['16:9', '9:16', '1:1', '4:3', '3:4'];
   if (mode === 'text_to_image') {

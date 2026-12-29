@@ -16,6 +16,7 @@ import { Inspector, Library } from './Panels.jsx';
 import { QueueDialog, QueueSettings } from './QueueDialog.jsx';
 import BatchDialog from './BatchDialog.jsx';
 import ImageDialog from './ImageDialog.jsx';
+import { imageTitle } from './images.js';
 import AudioDialog, { AudioPreview } from './AudioDialog.jsx';
 import { audioInput, voicePreset } from './audio.js';
 import Timeline from './Timeline.jsx';
@@ -118,7 +119,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
   const [preparing, setPreparing] = useState([]);
   const records = queue.jobs.filter(job => job.boardId === project.boardId).map(job => {
     // 时间线排序后按片段 ID 更新显示编号，后台任务仍绑定原片段。
-    if (!job.clip || !job.name.startsWith('片段 ')) return job;
+    if (!job.clip || (job.kind === 'image' && !job.batchId) || !job.name.startsWith('片段 ')) return job;
     const index = project.clips.findIndex(c => c.id === job.clip);
     return index < 0 ? job : { ...job, name: job.name.replace(/^片段 \d+/, '片段 ' + number(index)) };
   });
@@ -396,7 +397,8 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       return { ...p, assets: p.assets.map(a => a.id === id ? { ...a, ...info } : a) };
     });
   }
-  function createImage(clip, imageId) { open({ type: 'createImage', clip, imageId }); }
+  function createImage(clip, imageId, preset) { open({ type: 'createImage', clip, imageId, preset }); }
+  function createAudio(speakerId) { open({ type: 'createAudio', speakerId }); }
   function submitAudio(form) {
     const input = audioInput(form);
     const voice = voicePreset(project, form.speakerId);
@@ -406,9 +408,9 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
   }
   function submitImage(form, clip) {
     const preset = !form.replace && project.assetPrompts?.find(p => p.id === form.promptId && p.type !== 'voice');
-    const job = { id: uid(), boardId: project.boardId, kind: 'image', mode: form.mode, clip: clip?.id,
+    const job = { id: uid(), boardId: project.boardId, kind: 'image', mode: form.mode, clip: preset ? undefined : clip?.id,
       editId: form.editId, replace: form.replace, imageVersion: assets.find(a => a.id === form.editId)?.imageVersion,
-      promptId: preset?.id, name: preset?.name || 'AI · ' + form.prompt.trim().slice(0, 18), refs: form.assetIds, status: 'preparing' };
+      promptId: preset?.id, promptName: preset?.name, name: imageTitle(form, preset), refs: form.assetIds, status: 'preparing' };
     return enqueue(job, prepareImage(form, assets));
   }
   async function submit(clip, i) {
@@ -526,7 +528,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       <Button className="primary" disabled={!clips.length && !assets.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
     <Workspace initial={layout} error={error}>
-      <Library createAudio={() => open('createAudio')} replaceImage={id => addFiles(false, '', id)} {...{ locateRef, project, selected, canApply, jobs, previewMedia, onInfo, select, createImage, onDownload, error }}
+      <Library replaceImage={id => addFiles(false, '', id)} {...{ locateRef, project, selected, canApply, jobs, previewMedia, onInfo, select, createImage, createAudio, onDownload, error }}
         confirmDelete={(ids, done) => open({ type: 'deleteAssets', ids, done })}
         upload={files => files ? uploadFiles(files) : addFiles(false)}
         useAsset={a => a.type === 'audio' ? open(a) : replace(selected, a)} />
@@ -552,7 +554,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
       <Inspector locateImage={id => locateRef.current(id)} dropReference={dropReference}
         upload={(files, slot) => files ? uploadFiles(files, selected.id, false, '', slot) : addFiles(false, selected.id, '', slot)}
-        {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, submit, select, createImage }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
+        {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, submit, select, createImage, createAudio, jobs }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
     {modal === 'settings' && <QueueSettings notifications={queue.notifications} concurrency={queue.concurrency} defaultModels={defaultModels} save={saveSettings} close={() => setModal(null)} />}
@@ -562,8 +564,8 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     {modal?.type === 'project-edit' && <ProjectEditor project={modal.project} save={editInfo} close={() => setModal(null)} />}
     {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
-    {modal === 'createAudio' && <AudioDialog project={project} clip={selected} submit={submitAudio} close={() => setModal(null)}/>}
-    {modal?.type === 'createImage' && <ImageDialog imageId={modal.imageId} defaultModel={defaultModels.image} project={project} clip={modal.clip} submit={submitImage} close={() => setModal(null)}/>}
+    {modal?.type === 'createAudio' && <AudioDialog project={project} clip={selected} speakerId={modal.speakerId} submit={submitAudio} close={() => setModal(null)}/>}
+    {modal?.type === 'createImage' && <ImageDialog imageId={modal.imageId} preset={modal.preset} defaultModel={defaultModels.image} project={project} clip={modal.clip} submit={submitImage} close={() => setModal(null)}/>}
     {modal === 'export' && <ExportDialog notify={queue.notifications?.export !== false} range={range} project={project} exports={exports} close={() => setModal(null)}
       queued={jobs => {
         exports.receive(jobs);

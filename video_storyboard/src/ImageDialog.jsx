@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Button, Modal, Thumb } from './ui.jsx';
-import { imageModels, imageRatios, imageSizes } from './images.js';
+import { imageModels, imageRatios, imageSizes, presetFields } from './images.js';
 
-export default function ImageDialog({ project, clip, imageId, close, submit, defaultModel }) {
+export default function ImageDialog({ project, clip, imageId, preset, close, submit, defaultModel }) {
   const [mode, setMode] = useState(imageId ? 'image_to_image' : 'text_to_image');
   const [replaceOriginal, setReplaceOriginal] = useState(false);
   const [models, setModels] = useState([]);
@@ -14,9 +14,10 @@ export default function ImageDialog({ project, clip, imageId, close, submit, def
   if (imageId) pictures.sort((a, b) => Number(b.id === imageId) - Number(a.id === imageId));
   const [width, height] = (clip || project).resolution.split('x').map(Number);
   const [form, setForm] = useState(() => ({
-    prompt: clip?.imagePrompt || '', negativePrompt: '', model: defaultModel, resolution: '2k',
+    title: '', prompt: clip?.imagePrompt || '', negativePrompt: '', model: defaultModel, resolution: '2k',
     ratio: clip?.videoPrompt.aspect || (width === height ? '1:1' : width > height ? '16:9' : '9:16'),
     assetIds: imageId ? [imageId] : (clip?.videoPrompt.assetIds || []).filter(id => pictures.some(a => a.id === id)).slice(0, 4),
+    ...(preset && presetFields(preset)),
   }));
   const change = patch => setForm(prev => ({ ...prev, ...patch }));
   useEffect(() => {
@@ -57,14 +58,14 @@ export default function ImageDialog({ project, clip, imageId, close, submit, def
     <fieldset className="image-form" disabled={pending}>
       {!!presets.length && <label>资产提示词
         <select value={form.promptId || ''} onChange={e => {
-          const preset = presets.find(p => p.id === e.target.value);
-          change({ promptId: preset?.id, prompt: preset?.prompt || '', resolution: '1k',
-            ratio: preset?.type === 'character' ? '9:16' : '4:3' });
+          change(presetFields(presets.find(p => p.id === e.target.value)));
         }}>
           <option value="">自定义图片</option>
           {presets.map(p => <option key={p.id} value={p.id}>{p.type === 'character' ? '人物' : '场景'} · {p.name}</option>)}
         </select>
       </label>}
+      <label>标题<input name="title" placeholder="留空时自动命名" value={form.title}
+        onChange={e => change({ title: e.target.value })}/></label>
       {form.promptId && !replace && <small>首次生成将为关联片段添加参考图，跳过首尾帧模式。再次生成只存入素材库。</small>}
       <label>模型<select value={model} onChange={e => change({ model: e.target.value })}>
         {!model && <option>{error ? '加载失败' : '正在读取工作流模型…'}</option>}
@@ -82,10 +83,10 @@ export default function ImageDialog({ project, clip, imageId, close, submit, def
             </button>;
           })}
         </div>
-        <label className="replace-original">
+        {!preset && <label className="replace-original">
           <input type="checkbox" disabled={!target} checked={replace} onChange={e => setReplaceOriginal(e.target.checked)} />
           替换原图{target ? ' · ' + target.name : imageId ? '（请选中原图）' : '（请先选择参考图）'}
-        </label>
+        </label>}
         <small>提交时，所选参考图片将转存到公网供模型读取。</small>
       </div>}
       <label>图片提示词<textarea rows={4} placeholder="描述主体、构图、风格和光线…" value={form.prompt}

@@ -65,6 +65,7 @@ function imageResults(run, job) {
     id: 'image-' + job.id + '-' + i, name: job.name + (urls.length > 1 ? ' · ' + (i + 1) : ''),
     type: 'image', url, generated: true, duration: 0, resolution: '',
     ...(job.promptId && { promptId: job.promptId }),
+    ...(job.promptName && { promptName: job.promptName }),
   }));
 }
 

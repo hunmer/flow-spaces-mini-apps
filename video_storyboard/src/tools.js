@@ -38,7 +38,7 @@ export default [
   tool('generate_audio', '用 text_to_voice 朗读 prompt。传 speakerId（assetPrompts 的 voice 设定 ID）时可省略 prompt 使用试音句，并自动关联该发音人的片段。voiceId 是服务商音色 ID。默认 libtv / seed-audio-1.0。可能计费。',
     { prompt: text, speakerId: text, plugin: choice('libtv', 'minimax', 'fish-audio', 'qianyin'), model: text, voiceId: text }),
   tool('generate_image', '提交一次生图任务。可指定 clipId 自动关联参考图。assetIds 为 1 至 4 张图片时走图生图，否则文生图。可能计费。',
-    { prompt: text, clipId: text, assetIds: ids, model: text, ratio: text, resolution: text, negativePrompt: text }, ['prompt']),
+    { title: text, prompt: text, clipId: text, assetIds: ids, model: text, ratio: text, resolution: text, negativePrompt: text }, ['prompt']),
   tool('generate_video', '按片段已有提示词和引用生成一个或多个视频。先用 edit_timeline 编辑。先出图再生视频时设 withImages=true。可能计费。',
     { clipIds: { ...ids, minItems: 1 }, withImages: { type: 'boolean' }, imageModel: text }, ['clipIds']),
   tool('export_video', '异步导出当前项目。默认导出时间线选区，没有选区则导出全部。scope=all 强制全片。默认沿用字幕与配乐轨设置。返回 jobId，使用 get_export_status 查询，勿重复提交。浏览器录制需保持页面在前台。',

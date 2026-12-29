@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { Button, Modal } from './ui.jsx';
 import { audioModels, audioPresets } from './audio.js';
 
-export default function AudioDialog({ project, clip, close, submit }) {
+export default function AudioDialog({ project, clip, speakerId, close, submit }) {
   const presets = audioPresets(project, clip);
-  const [choice, setChoice] = useState('');
-  const [prompt, setPrompt] = useState('');
+  const initial = presets.findIndex(p => p.type === 'voice' && p.id === speakerId);
+  const [choice, setChoice] = useState(initial < 0 ? '' : String(initial));
+  const [prompt, setPrompt] = useState(presets[initial]?.prompt || '');
   const [plugin, setPlugin] = useState('libtv');
   const [model, setModel] = useState(audioModels.libtv[0]);
   const [voiceId, setVoiceId] = useState('');
-  const [bind, setBind] = useState(false);
+  const [bind, setBind] = useState(initial >= 0);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   async function generate() {

@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { aspects, end, generation, generationDuration, number, qualities, references, reorderReferences, resize, timecode, videoDurations, videoModels } from './model.js';
+import { aspects, end, generation, generationDuration, number, qualities, references, referenceSlots, reorderReferences, resize, timecode, videoDurations, videoModels } from './model.js';
+import { queueLabels } from './queueView.js';
 import { downloadAssets } from './media.js';
 import Prompt from './Prompt.jsx';
 import { ExportHistory } from './Exports.jsx';
@@ -165,7 +166,7 @@ function Duration({ value, change }) {
 
 const referenceType = 'application/x-storyboard-reference';
 
-export function Inspector({ dropReference, locateImage, upload, project, exports, previewMedia, selected, tab, setTab, update, sync, error, submit, busy, select, createImage }) {
+export function Inspector({ dropReference, locateImage, upload, project, exports, previewMedia, selected, tab, setTab, update, sync, error, submit, busy, select, createImage, createAudio, jobs }) {
   const { clips, assets } = project;
   const visuals = assets.filter(a => a.type !== 'audio');
   const drop = useFileDrop(upload, (id, slot) => {
@@ -196,7 +197,20 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
   const [dropTarget, setDropTarget] = useState(null);
   const mixed = selected ? references(selected, assets) : [];
   const refs = form ? form.assetIds.map(id => mixed.find(a => a.id === id)) : [];
-  const slots = frames ? (form.tailOnly ? [null, refs[0]] : [refs[0], refs[1], ...refs.slice(2)]) : refs;
+  const slots = selected ? referenceSlots(selected, project, refs, jobs) : [];
+  const pendingCount = slots.filter(a => a?.pending).length;
+  function placeholder({ pending: preset, job }) {
+    const audio = preset.type === 'voice';
+    const label = audio ? '音色' : preset.type === 'character' ? '人物' : preset.type === 'scene' ? '场景' : '图片';
+    const action = audio ? '生成音频' : '生成片段参考图';
+    return <button key={preset.id ? 'preset-' + preset.id : 'clip-prompt'} className="ref-preset"
+      title={label + ' · ' + preset.name + '\n' + preset.prompt}
+      aria-label={action + ' · ' + label + ' · ' + preset.name} disabled={!!job}
+      onClick={() => audio ? createAudio(preset.id) : createImage(selected, null, preset.id ? preset : undefined)}>
+      <small>{job ? queueLabels[job.status] : <><Icon name={audio ? 'music' : 'spark'} size={12}/>{label}</>}</small>
+      <b>{preset.name}</b>
+    </button>;
+  }
   const frameNames = ['首帧', '尾帧'];
   function referenceDrop(slot) {
     const target = slots[slot];
@@ -245,9 +259,8 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
           <label>分辨率<Size value={selected.resolution} onChange={resolution => change({ resolution })} /></label>
         </div>
         <div><div className="field-title">视频提示词</div><Prompt clip={form} assets={assets} change={changeForm} /></div>
-        <div {...drop}><div className="bar"><span className="field-title">参考素材 <small>{refs.length}</small></span>
-          <Button icon="spark" className="ai-link" onClick={() => createImage(selected)}>生成参考图</Button></div>
-          <div className="ref-list">{slots.map((a, slot) => !a ?
+        <div {...drop}><div className="field-title">参考素材 <small>{refs.length}{pendingCount > 0 && ' · 待生成 ' + pendingCount}</small></div>
+          <div className="ref-list">{slots.map((a, slot) => a?.pending ? placeholder(a) : !a ?
             <button key={'empty-' + slot} {...referenceDrop(slot)} data-frame={slot} title={'上传' + frameNames[slot]}
               onClick={() => upload(null, slot)}><Icon name="plus" />{frameNames[slot]}</button>
             : <div key={a.id} {...referenceDrop(slot)} title={a.name + (frames ? ' · 拖动互换首尾帧' : refs.length > 1 ? ' · 拖拽排序' : '')}
@@ -268,10 +281,11 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
               prompt: form.prompt.replaceAll('@[' + a.id + ']', ''),
             })} />
           </div>)}
-            {!frames && <button className="ref-upload" title="点击或拖入图片、视频、音频" onClick={() => upload()}>
-              <Icon name="plus" />上传
-            </button>}
-            {!frames && !refs.length && <small>拖入文件或输入 @ 选择素材</small>}
+            {(!frames || refs.length < 2) && <ActionMenu className="ref-upload" icon="plus" title="上传/新建" label="上传/新建" width={156}>
+              <Button icon="import" onClick={() => upload(null, frames ? (form.tailOnly ? 0 : refs.length) : undefined)}>上传素材</Button>
+              <Button icon="spark" onClick={() => createImage(selected)}>生成片段参考图</Button>
+            </ActionMenu>}
+            {!frames && !slots.length && <small>拖入文件或输入 @ 选择素材</small>}
           </div>
           {mixed.some(a => a.type === 'audio') && <small>原声已开启 · {mixed.map((a, i) => a.type === 'audio'
             ? 'Mixed ' + (i + 1) + ' ' + (a.speakerName || a.name) : null).filter(Boolean).join('、')}</small>}
