@@ -1,7 +1,7 @@
 {
   "id": "video_storyboard",
   "name": "视频分镜",
-  "version": "1.54.1",
+  "version": "1.55.0",
   "requireLogin": true,
   "type": "react",
   "mainFile": "index.jsx",
@@ -28,7 +28,7 @@
       }
     }
   ],
-  "enabledPlugins": ["@flow-spaces/builtin", "workflow.ffmpeg"],
+  "enabledPlugins": ["@flow-spaces/builtin", "workflow.ffmpeg", "workflow.libtv"],
   "enabledWorkflows": [
     "820bf3b7-9d50-4f6d-966d-8e442960a233",
     "5130958f-a78e-4c36-8f03-1f2f733b87d7",

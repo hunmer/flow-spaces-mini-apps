@@ -294,7 +294,7 @@ function Duration({ value, change }) {
 
 const referenceType = 'application/x-storyboard-reference';
 
-export function Inspector({ subtitleFocus, dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
+export function Inspector({ unbindCanvas, subtitleFocus, dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
   const subtitleInput = useRef(null);
   useLayoutEffect(() => {
     const input = subtitleInput.current;
@@ -388,6 +388,9 @@ export function Inspector({ subtitleFocus, dropReference, locateImage, upload, p
       <div className="bar"><small>总时长</small><b>{timecode(end(clips.at(-1)))}</b></div>
       <div className="bar"><small>片段</small><b>{clips.length}</b><small>素材</small><b>{assets.length}</b></div>
       <small>生成工作流 · video_generator</small>
+      <div className="bar"><small>LibTV 画布</small>
+        <Button className="secondary" onClick={unbindCanvas}>解除绑定</Button>
+      </div>
       <ExportHistory exports={exports} boardId={project.boardId} />
     </div> : !selected ? <div className="empty">在时间线上选择片段{clips.length > 0 && <button onClick={() => select(clips[0])}>选择第一个片段</button>}</div>
       : <><div className="form">

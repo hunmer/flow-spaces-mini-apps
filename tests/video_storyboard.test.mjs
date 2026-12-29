@@ -745,6 +745,20 @@ test('语音任务按固定工作流串行执行，重试、入库、删除与�
   assert.equal(normalize({ ...saved, music: saved.assets[0] }).music.id, 'audio-b');
 });
 
+test('LibTV 解绑只调用已授权的插件动作，提示旧版插件和命令失败', async () => {
+  const { unbindLibTVCanvas } = await import('../video_storyboard/src/libtv.js');
+  const manifest = JSON.parse(readFileSync(new URL('../video_storyboard/manifest.json', import.meta.url)));
+  const calls = [];
+  await unbindLibTVCanvas({ executePluginTool: async (...args) => { calls.push(args); return { success: true }; } });
+  assert.deepEqual(calls, [['workflow.libtv', 'libtv_project_unuse', {}]]);
+  assert.ok(manifest.enabledPlugins.includes(calls[0][0]));
+  for (const [result, error] of [
+    [{ success: false, message: 'Unknown tool: libtv_project_unuse' }, /1\.3\.0/],
+    [{ error: 'Plugin "workflow.libtv" is not enabled in this mini-app' }, /启用 LibTV/],
+    [{ success: false, message: '工作目录只读' }, /工作目录只读/],
+  ]) await assert.rejects(unbindLibTVCanvas({ executePluginTool: async () => result }), error);
+});
+
 test('分镜清单授权语音工作流，LibTV Seed Audio 1.5 保留模型与音色 ID', async () => {
   const manifest = JSON.parse(readFileSync(new URL('../video_storyboard/manifest.json', import.meta.url)));
   const q = harness();

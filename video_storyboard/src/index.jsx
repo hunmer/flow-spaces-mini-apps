@@ -9,6 +9,7 @@ import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, im
 import { completedSince, notifyCompletion } from './notifications.js';
 import { useExports } from './Exports.jsx';
 import { source } from './sample.js';
+import { unbindLibTVCanvas } from './libtv.js';
 import { blank, projectStore } from './storage.js';
 import ProjectHistory from './ProjectHistory.jsx';
 import { ProjectActions, ProjectTabs, ProjectEditor } from './ProjectTabs.jsx';
@@ -698,11 +699,12 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         chooseReference={() => referenceInput.current.click()} hasReference={!!referenceFile}
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
-      <Inspector subtitleFocus={subtitleFocus} locateImage={id => locateRef.current(id)} dropReference={dropReference} onMention={openMention}
+      <Inspector unbindCanvas={() => open('unbindCanvas')} subtitleFocus={subtitleFocus} locateImage={id => locateRef.current(id)} dropReference={dropReference} onMention={openMention}
         upload={(files, slot) => files ? uploadFiles(files, selected.id, false, '', slot) : addFiles(false, selected.id, '', slot)}
         {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, createVideo, select, createImage, createAudio, regenerateAsset, jobs }} busy={videoBusy} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
+    {modal === 'unbindCanvas' && <UnbindCanvasDialog close={() => setModal(null)}/>}
     {modal === 'stats' && <Stats user={user} lastGeneratedAt={queue.lastGeneratedAt} close={() => setModal(null)}/>}
     {modal === 'settings' && <QueueSettings notifications={queue.notifications} concurrency={queue.concurrency} defaultModels={defaultModels} save={saveSettings} close={() => setModal(null)} />}
     {modal === 'queue' && <QueueDialog {...{ summary, control, retry, retryAll, reorder, dismiss }} close={() => setModal(null)} />}
@@ -753,6 +755,31 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       closeDetail();
     }}/>}
   </div></PlaybackContext.Provider>;
+}
+
+function UnbindCanvasDialog({ close }) {
+  const [pending, setPending] = useState(false);
+  const [done, setDone] = useState(false);
+  const [failure, setFailure] = useState('');
+  async function unbind() {
+    setPending(true);
+    setFailure('');
+    try { await unbindLibTVCanvas(); setDone(true); }
+    catch (e) { setFailure(e.message); }
+    finally { setPending(false); }
+  }
+  return <Modal title="解除 LibTV 画布绑定" close={() => { if (!pending) close(); }}>
+    {done ? <div role="status">已解除绑定。下次生成时，LibTV 会用当前账号新建画布。可以手动重试失败的片段。</div>
+      : <>
+        <div>共用此插件工作目录的所有项目都会解除本地画布、工作区和分组绑定。云端画布和已生成的素材会保留。</div>
+        <small>下次生成将使用当前 LibTV 账号新建画布。解绑不会自动重试或扣费。</small>
+        {failure && <div className="danger" role="alert">{failure}</div>}
+      </>}
+    <div className="bar">
+      <Button className="secondary" disabled={pending} onClick={close}>{done ? '完成' : '取消'}</Button>
+      {!done && <Button className="primary" disabled={pending} onClick={unbind}>{pending ? '解绑中…' : '确认解绑'}</Button>}
+    </div>
+  </Modal>;
 }
 
 function ImportDialog({ close, apply }) {
