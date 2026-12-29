@@ -14,8 +14,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "5ca9b8b95cc0d9bd93ebc723545e8b3d",
-  "updatedAt": "2026-12-29T02:15:08.254Z",
+  "md5": "c3afe156fef43a516bee9bc9779ffab0",
+  "updatedAt": "2026-12-29T02:15:39.358Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -47,7 +47,7 @@
     },
     {
       "path": "skills/video-to-storyboard/example.json",
-      "md5": "b569c595f755cf44895b29bae2156760"
+      "md5": "ac3dc5fdb9ae047e770c395dc43c9689"
     },
     {
       "path": "src/AudioDialog.jsx",

@@ -318,7 +318,8 @@ test('skill 示例可导入、重开和再导入，保留人物、试音和片�
   assert.deepEqual(project.assetPrompts, raw.assetPrompts);
   assert.deepEqual(project.clips[1].lines, raw.clips[1].lines);
   assert.deepEqual(audioPresets(project, project.clips[1]).map(p => p.prompt), ['看见了。', '这到底是怎么一回事？']);
-  assert.deepEqual(project.clips.map(c => generation(c, []).input.duration), ['29', '5']);
+  assert.deepEqual(project.clips.map(c => generation(c, []).input.duration), ['3', '5']);
+  assert.equal(end(project.clips.at(-1)), 8);
   assert.throws(() => normalize({ ...raw, assetPrompts: [] }), /引用无效/);
   const q = harness();
   const job = { boardId: project.boardId, promptId: 'C1', name: '阿岚', mode: 'text_to_image', input: { prompt: '设定图' } };
