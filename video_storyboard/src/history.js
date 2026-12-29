@@ -34,9 +34,13 @@ export function edit(state, action) {
   if (action.type === 'replaceImage') {
     const { id, image } = action;
     if (!project.assets.some(a => a.id === id && a.type === 'image')) return state;
-    const assets = project.assets.map(a => a.id === id
-      ? { ...a, url: image.url, imageVersion: image.id, resolution: '',
-        ...(image.imagePrompt && { imagePrompt: image.imagePrompt }) } : a);
+    const assets = project.assets.map(a => {
+      if (a.id !== id) return a;
+      const next = { ...a, url: image.url, imageVersion: image.id, resolution: '' };
+      if (image.imagePrompt) next.imagePrompt = image.imagePrompt;
+      else delete next.imagePrompt;
+      return next;
+    });
     return edit(state, { type: 'edit', patch: { assets } });
   }
   const { patch, group, time } = action;

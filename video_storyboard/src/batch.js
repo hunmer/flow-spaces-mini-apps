@@ -80,7 +80,7 @@ export async function prepareBatch(rows, assets, progress) {
     const item = { clip: clip.id, sourceId: clip.sourceId, name };
     try {
       if (form) item.image = { mode: form.mode, refs: form.assetIds, input: await prepareImage(form, assets) };
-      if (video) item.video = { refs: clip.videoPrompt.assetIds, input: await prepareVideo(clip, assets) };
+      if (video) item.video = { refs: clip.videoPrompt.assetIds, videoPrompt: clip.videoPrompt, input: await prepareVideo(clip, assets) };
     } catch (e) { throw Error(name + ' · ' + e.message); }
     items.push(item);
   }

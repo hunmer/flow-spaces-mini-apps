@@ -55,6 +55,27 @@ export function videoForm(value = {}, defaultModel = videoModels[0]) {
 
 export const imagePresetLabels = { character: '人物', scene: '场景', prop: '道具' };
 
+export function assetGeneration(asset, presets = []) {
+  const preset = asset.promptId && presets.find(p => p.id === asset.promptId &&
+    (p.type === 'voice' ? asset.type === 'audio' : asset.type === 'image'));
+  const text = asset.type === 'video' ? asset.videoPrompt?.prompt
+    : asset.type === 'audio' ? asset.audioPrompt : asset.imagePrompt;
+  return { preset, initialPrompt: text?.trim() ? text : preset?.prompt || '' };
+}
+
+export function regenerateVideo(asset, project) {
+  const form = asset.videoPrompt;
+  const available = new Set(project.assets.map(a => a.id));
+  const assetIds = form.assetIds.filter(id => available.has(id));
+  const prompt = form.prompt.replace(/@\[([^\]]+)\]/g, (token, id) => {
+    if (!available.has(id)) return '';
+    if (!assetIds.includes(id)) assetIds.push(id);
+    return token;
+  });
+  return { regenerateId: asset.id, duration: asset.duration, resolution: project.resolution,
+    videoPrompt: editVideoForm(form, { prompt, assetIds }, project.assets) };
+}
+
 function needsClipImage(clip, hasPreset, hasImage) {
   return clip.imagePrompt?.trim() && !hasPreset && !hasImage;
 }
@@ -116,13 +137,17 @@ export function normalize(raw, defaultModel) {
     if (!id || /[\]\r\n]/.test(id)) throw Error('素材 ID 不能为空或含有 ] 和换行符');
     const video = /^(video|视频)/i.test(a.type ?? a.类型) || /\.(mp4|webm|mov|m4v)(\?|#|$)|^data:video/i.test(url);
     const audio = /^(audio|音频)/i.test(a.type ?? a.类型) || /\.(mp3|wav|m4a|aac|ogg|opus|flac)(\?|#|$)|^data:audio/i.test(url);
+    const prompt = (audio ? a.audioPrompt : video ? a.videoPrompt : a.imagePrompt) ?? a.prompt;
+    const videoPrompt = !audio && video && prompt != null ? videoForm(prompt, defaultModel) : null;
+    if (videoPrompt && !Array.isArray(videoPrompt.assetIds)) throw Error('视频素材参考列表应为数组');
     return { id, url, type: audio ? 'audio' : video ? 'video' : 'image', name: String(a.name ?? a.名称 ?? '素材 ' + number(i)),
       resolution: a.resolution || a.分辨率 ? resolution(a.resolution ?? a.分辨率) : '',
       ...(typeof a.imageVersion === 'string' ? { imageVersion: a.imageVersion } : {}),
       ...(typeof a.promptId === 'string' ? { promptId: a.promptId } : {}),
       ...(typeof a.promptName === 'string' && { promptName: a.promptName }),
       ...(audio && typeof a.speakerName === 'string' && { speakerName: a.speakerName }),
-      ...(typeof a.imagePrompt === 'string' ? { imagePrompt: a.imagePrompt } : {}),
+      ...(videoPrompt && { videoPrompt }),
+      ...(!videoPrompt && typeof prompt === 'string' && { [audio ? 'audioPrompt' : 'imagePrompt']: prompt }),
       duration: Number(a.duration ?? a.时长) || 0, generated: !!a.generated };
   }), '素材');
   let music = null;

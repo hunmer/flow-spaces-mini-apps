@@ -448,8 +448,10 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     return enqueue(job, prepareImage(form, assets));
   }
   async function submitVideo(clip, i) {
-    const job = { id: uid(), boardId: project.boardId, clip: clip.id, sourceId: clip.sourceId,
-      name: '片段 ' + number(i), refs: clip.videoPrompt.assetIds, status: 'preparing' };
+    const job = { id: uid(), boardId: project.boardId, videoPrompt: clip.videoPrompt,
+      ...(clip.regenerateId ? { regenerateId: clip.regenerateId, name: '重新生成视频' }
+        : { clip: clip.id, sourceId: clip.sourceId, name: '片段 ' + number(i) }),
+      refs: clip.videoPrompt.assetIds, status: 'preparing' };
     return enqueue(job, prepareVideo(clip, assets));
   }
   async function enqueue(job, preparation) {
@@ -495,7 +497,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     const images = (records.find(j => j.id === job.dependsOn)?.images || []).filter(image => assets.some(a => a.id === image.id));
     const refs = [...new Set([...clip.videoPrompt.assetIds, ...images.map(a => a.id)])];
     const input = await prepareVideo({ ...clip, videoPrompt: { ...clip.videoPrompt, assetIds: refs } }, assets);
-    return control('retry', [job.id], { input, refs, sourceId: clip.sourceId });
+    return control('retry', [job.id], { input, refs, videoPrompt: clip.videoPrompt, sourceId: clip.sourceId });
   }
   async function retryAll() {
     const failed = failures.filter(j => j.clip);

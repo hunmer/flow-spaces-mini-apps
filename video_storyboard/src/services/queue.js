@@ -41,6 +41,7 @@ function audioResult(response, job) {
   const url = typeof item === 'string' ? item : item?.audioUrl || item?.httpPath || item?.fileUrl || item?.url;
   if (typeof url !== 'string' || !/^(https?:\/\/|\/static\/uploads\/|data:audio\/)/i.test(url)) throw Error('工作流未返回有效音频');
   return { id: 'audio-' + job.id, name: job.name, type: 'audio', url, generated: true, duration: 0, resolution: '',
+    audioPrompt: job.input.prompt,
     ...(job.promptId && { promptId: job.promptId, speakerName: job.speakerName }) };
 }
 
@@ -206,8 +207,13 @@ async function run(ctx, job) {
       outcome = { status: 'completed', images: imageResults(result, job) };
     } else {
       const url = resultUrl(await ctx.runWorkflow(job.id, workflowId, job.input, paused, progress));
+      // 工作流文本已包含 Mixed 编号和音色声明。素材保留可编辑原文和最终参考列表。
+      const { aspect, duration, quality, model, enableSound } = job.input;
+      const prompt = job.videoPrompt?.prompt ?? (!job.input.prompt.includes('{{Mixed ') ? job.input.prompt : '');
       const video = { id: 'video-' + job.id, name: job.name + ' · ' + new Date().toTimeString().slice(0, 8),
-        url, generated: true, type: 'video', duration: +job.input.duration, resolution: '' };
+        url, generated: true, type: 'video', duration: +duration, resolution: '',
+        ...(prompt && { videoPrompt: { prompt, assetIds: job.refs || [], aspect, duration, quality, model, enableSound,
+          ...(job.videoPrompt?.mode === 'frames2video' && { mode: 'frames2video' }) } }) };
       outcome = { status: 'completed', video };
     }
   } catch (error) {
@@ -221,6 +227,7 @@ async function run(ctx, job) {
   else {
     delete current.progress;
     delete current.input;
+    delete current.videoPrompt;
     Object.assign(current, outcome);
   }
   write(ctx, state);
@@ -267,6 +274,7 @@ function controlQueue({ boardId, ids, action, replacement }, ctx) {
       const child = jobs.find(j => j.dependsOn === job.id && j.status === 'skipped');
       if (!job.input && job.kind !== 'image' && ids.length === 1 && replacement?.input?.prompt?.trim()) {
         job.input = replacement.input;
+        job.videoPrompt = replacement.videoPrompt;
         job.refs = replacement.refs;
         job.sourceId = replacement.sourceId;
         job.attached = true;
@@ -354,7 +362,7 @@ function enqueueBatch({ batchId, boardId, items }, ctx) {
     if (video) {
       if (!video.input?.prompt?.trim() || !Array.isArray(video.input.images)) throw Error(name + ' 缺少视频参数');
       jobs.push({ ...base, id: key + '-video', name: name + ' · 视频', kind: 'video', sourceId,
-        input: video.input, refs: video.refs || [], dependsOn: image ? key + '-image' : undefined });
+        input: video.input, videoPrompt: video.videoPrompt, refs: video.refs || [], dependsOn: image ? key + '-image' : undefined });
     }
   }
   state.jobs.push(...jobs);
@@ -368,13 +376,13 @@ function enqueue(job, ctx) {
   if (!job?.id || !job.boardId || !job.input?.prompt?.trim()) throw Error('缺少生成参数');
   const video = job.kind === 'video';
   if (job.kind === 'image' && !Object.hasOwn(imageWorkflows, job.mode)) throw Error('无效的图片生成模式');
-  if (video && !job.clip) throw Error('请选择片段');
+  if (video && !job.clip && !job.regenerateId) throw Error('请选择片段');
   const state = read(ctx);
   if (state.jobs.some(j => j.id === job.id)) return state;
-  if (video && state.jobs.some(j => j.kind !== 'image' && j.boardId === job.boardId && j.clip === job.clip && pending(j))) {
+  if (video && job.clip && state.jobs.some(j => j.kind !== 'image' && j.boardId === job.boardId && j.clip === job.clip && pending(j))) {
     throw Error('该片段已在生成队列中');
   }
-  if (video) state.jobs = state.jobs.filter(j => !(j.kind !== 'image' && j.status === 'failed' && j.clip === job.clip && j.boardId === job.boardId));
+  if (video && job.clip) state.jobs = state.jobs.filter(j => !(j.kind !== 'image' && j.status === 'failed' && j.clip === job.clip && j.boardId === job.boardId));
   state.jobs.push({ ...job, status: 'queued' });
   write(ctx, state);
   advance(ctx, state);

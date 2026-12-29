@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { editVideoForm, end, generationDuration, imagePresetLabels, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode } from './model.js';
+import { assetGeneration, editVideoForm, end, generationDuration, imagePresetLabels, libraryByType, number, references, referenceSlots, regenerateVideo, reorderReferences, resize, timecode } from './model.js';
 import { queueLabels } from './queueView.js';
 import { imageDescription, presetJob, presetKey } from './batch.js';
 import { clipAudioPrompts } from './audio.js';
@@ -126,7 +126,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
       <div className="asset-grid">{shown.map(a => {
         const used = usedBy.get(a.id) || [];
         const audio = a.type === 'audio';
-        const preset = a.promptId && project.assetPrompts?.find(p => p.id === a.promptId);
+        const { preset, initialPrompt } = assetGeneration(a, project.assetPrompts);
         const key = 'asset-' + a.id;
         const active = picked ? picked.has(key) : selected?.sourceId === a.id;
         return <div key={key} ref={highlight?.id === a.id ? card : null} className={'asset' + (highlight?.id === a.id ? ' located' : '') + (active ? ' used' : '')}>
@@ -142,13 +142,15 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
           </button>
           {picked && <input type="checkbox" aria-label={'选择 ' + a.name} checked={active} onChange={() => toggle(key)}/>}
           <ActionMenu title={a.name + ' 素材菜单'} width={144}>
-            {audio && preset?.type === 'voice' && <Button icon="music" onClick={() => createAudio(preset.prompt, preset, true)}>重新生成音色</Button>}
+            {initialPrompt.trim() && <Button icon="spark" onClick={() => {
+              if (audio) createAudio(initialPrompt, preset, !!preset);
+              else if (a.type === 'video') createVideo(regenerateVideo(a, project));
+              else createImage({ preset, initialPrompt });
+            }}>重新生成</Button>}
             {!audio && canApply && !picked && <Button icon={a.type} onClick={() => useAsset(a)}>用作片段画面</Button>}
             {a.type === 'image' && <>
               <Button icon="import" onClick={() => replaceImage(a.id)}>替换图片</Button>
-              <Button icon="edit" onClick={() => createImage({ imageId: a.id, initialPrompt: a.imagePrompt || preset?.prompt || '' })}>编辑图片</Button>
-              {preset && preset.type !== 'voice' && <Button icon="spark"
-                onClick={() => createImage({ preset, initialPrompt: preset.prompt })}>重新生成设定图</Button>}
+              <Button icon="edit" onClick={() => createImage({ imageId: a.id, initialPrompt })}>编辑图片</Button>
             </>}
             <Button icon="download" onClick={() => onDownload(a)}>下载</Button>
           </ActionMenu>

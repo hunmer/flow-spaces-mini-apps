@@ -91,14 +91,14 @@ export function VideoDialog({ clip, index, assets, initialPrompt, submit, close 
     try { await submit(draft, index); close(); }
     catch (e) { setError(e.message); setPending(false); }
   }
-  return <Modal title={'AI 生成视频 · 片段 ' + number(index)} close={() => { if (!pending) close(); }}>
+  return <Modal title={clip.regenerateId ? '重新生成视频' : 'AI 生成视频 · 片段 ' + number(index)} close={() => { if (!pending) close(); }}>
     <fieldset className="image-form" disabled={pending}>
       <div><div className="field-title">视频提示词</div><Prompt dialog clip={form} assets={assets} change={change}/></div>
       {!!refs.length && <small>参考素材 · {refs.map(a => a.name).join('、')}</small>}
       <VideoSettings clip={draft} change={change} hasAudio={refs.some(a => a.type === 'audio')}/>
     </fieldset>
     {error && <div role="alert" className="danger">{error}</div>}
-    <small>本次修改仅用于这次生成，片段原提示词和参数会保留。提交可能产生费用。</small>
+    <small>{clip.regenerateId ? '新视频将加入素材库，原素材和片段画面会保留。' : '本次修改仅用于这次生成，片段原提示词和参数会保留。'}提交可能产生费用。</small>
     <Button className="primary" icon="spark" disabled={pending || !form.prompt.trim()} onClick={generate}>
       {pending ? '提交中，请勿关闭…' : '生成视频 · ' + generationDuration(draft) + ' 秒'}
     </Button>

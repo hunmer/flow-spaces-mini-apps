@@ -6,7 +6,7 @@ import { appendReferences, assignVoice, normalize, generation, mergeGenerated, e
 import { sample } from '../video_storyboard/src/sample.js';
 import { readFileSync } from 'node:fs';
 import { audioInput, clipAudioPrompts } from '../video_storyboard/src/audio.js';
-import { editVideoForm, libraryByType, referenceSlots } from '../video_storyboard/src/model.js';
+import { assetGeneration, editVideoForm, libraryByType, referenceSlots, regenerateVideo } from '../video_storyboard/src/model.js';
 import { imageTitle, presetFields } from '../video_storyboard/src/images.js';
 
 test('项目支持中文字段、时间空档和 JSON 往返', () => {
@@ -126,6 +126,40 @@ function serialHarness() {
 
 const url = 'https://example.org/out.mp4';
 const endStep = result => ({ nodeId: 'node_1782272191524_rvv1lk', output: { result } });
+
+test('单素材重新生成优先使用实际提示词，仅回退至同类型设定，空白和普通上传无入口', () => {
+  const presets = [{ id: 'a', type: 'voice', prompt: '试音' }, { id: 'b', type: 'scene', prompt: '街道' }];
+  const text = a => assetGeneration(a, presets).initialPrompt;
+  assert.equal(text({ type: 'image', promptId: 'b', imagePrompt: '夜景' }), '夜景');
+  assert.equal(text({ type: 'image', promptId: 'b', imagePrompt: ' ' }), '街道');
+  assert.equal(text({ type: 'audio', promptId: 'a' }), '试音');
+  assert.equal(text({ type: 'audio', promptId: 'b' }), '');
+  assert.equal(text({ type: 'audio', audioPrompt: '\n ' }), '');
+  assert.equal(text({ type: 'image' }), '');
+  assert.equal(text({ type: 'video', generated: true }), '');
+});
+
+test('音频、视频重开后保留原文，素材库重新生成不占用片段或覆盖画面', async () => {
+  const q = harness(), boardId = 'board';
+  const project = { ...normalize({ assets: [{ id: 'i', url: 'https://example.org/i.png' }],
+    clips: [{ duration: 3, sourceId: 'i', prompt: '推进@[i]' }] }), boardId };
+  const clip = project.clips[0];
+  service.enqueueAudio({ id: 'a', boardId, name: '旁白', input: audioInput({ prompt: '清晨' }) }, q.ctx);
+  await q.finish('a', endStep(['https://example.org/a.mp3']));
+  const input = generation(clip, project.assets).input;
+  service.enqueueVideo({ id: 'v', boardId, name: '视频', regenerateId: 'old', refs: ['i'],
+    videoPrompt: clip.videoPrompt, input }, q.ctx);
+  await q.finish('v', endStep(url));
+  const saved = normalize(JSON.parse(JSON.stringify(mergeGenerated(project, q.read().jobs))));
+  const [video, audio] = saved.assets;
+  assert.equal(assetGeneration(audio).initialPrompt, '清晨');
+  assert.equal(assetGeneration(video).initialPrompt, '推进@[i]');
+  assert.equal(saved.clips[0].sourceId, 'i');
+  assert.deepEqual(generation(regenerateVideo(video, saved), saved.assets).input, input);
+  const missing = regenerateVideo(video, { ...saved, assets: [video, audio] });
+  assert.equal(missing.videoPrompt.prompt, '推进');
+  assert.deepEqual(missing.videoPrompt.assetIds, []);
+});
 
 test('参考占位按设定顺序补齐，跨段显示队列状态，生成后替换占位且自定义标题不改变角色名', async () => {
   const person = { id: 'C', name: '林晚', type: 'character', prompt: '人物三视图' };
@@ -682,6 +716,7 @@ test('调整并发立即补位，降额和恢复串行不会中断执行或重�
 test('批量任务按时间线顺序执行，参考图回填本段并调整视频引用序号，重试不重复入队', async () => {
   const { ctx, calls, finish, read } = serialHarness();
   const first = batchItem('shot0'), second = batchItem('shot1');
+  first.video.videoPrompt = { prompt: '@[coast0] 跟随 @[v]' };
   second.video.refs = [];
   second.video.input = { prompt: '推镜', images: [], videos: [], duration: '5', mode: 'text2video' };
   const batch = { boardId: 'board', batchId: 'batch', items: [first, second] };
@@ -701,6 +736,8 @@ test('批量任务按时间线顺序执行，参考图回填本段并调整视�
   assert.deepEqual(calls[3].input.images, [other]);
   await finish(calls[3].id, endStep(url));
   const { jobs } = read();
+  assert.equal(jobs[1].video.videoPrompt.prompt, first.video.videoPrompt.prompt);
+  assert.deepEqual(jobs[1].video.videoPrompt.assetIds, ['coast0', 'v', jobs[0].images[0].id]);
   const project = mergeGenerated({ ...normalize(sample), boardId: 'board' }, jobs);
   assert.deepEqual(project.clips[0].videoPrompt.assetIds, ['coast0',jobs[0].images[0].id]);
   assert.deepEqual(project.clips[1].videoPrompt.assetIds, ['coast1',jobs[2].images[0].id]);
@@ -755,6 +792,7 @@ test('批量生成仅处理选中的分镜，文生图使用独立提示词，�
   assert.deepEqual(items.map(i => i.image.input.prompt), ['远山','林间']);
   assert.equal(items[1].image.input.aspect, '9:16');
   assert.equal(items[1].video.input.prompt, '走近');
+  assert.deepEqual(items[1].video.videoPrompt, c.videoPrompt);
   assert.equal(items[1].video.input.quality, '720');
   assert.throws(() => batchPlan(project, [b.id], { action: 'video' }), /片段 02 缺少视频提示词/);
   assert.throws(() => batchPlan(project, [a.id], { ...params, mode:'image_to_image' }), /1 至 4/);
@@ -1348,6 +1386,8 @@ test('替换图片保留名称和全部片段引用，支持撤销和重做', as
     clips: [{ duration: 2, sourceId: 'a' }, { duration: 3, videoPrompt: { prompt: '@[a]', assetIds: ['a'] } }] });
   const image = { id: 'new', name: 'b.png', url: 'https://example.org/b.png', type: 'image' };
   const state = edit(historyFor(project), { type: 'replaceImage', id: 'a', image });
+  const generated = { ...project, assets: [{ ...project.assets[0], imagePrompt: '旧图' }] };
+  assert.equal(edit(historyFor(generated), { type: 'replaceImage', id: 'a', image }).project.assets[0].imagePrompt, undefined);
   assert.deepEqual(state.project.assets, [{ ...project.assets[0], url: image.url, imageVersion: image.id, resolution: '' }]);
   assert.equal(state.project.clips, project.clips);
   const undone = edit(state, { type: 'undo' });
