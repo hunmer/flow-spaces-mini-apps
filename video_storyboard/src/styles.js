@@ -276,10 +276,12 @@ export default `
 .vs-app .generate {padding:14px 18px 18px;border-top:1px solid var(--line);display:grid;gap:10px}
 .vs-app .generate .primary {padding:11px}
 .vs-app .notice {position:absolute;z-index:9;bottom:30px;left:50%;transform:translateX(-50%);padding:10px 12px 10px 18px;display:flex;align-items:center;border:1px solid #814745;background:#422928;border-radius:12px;overflow-wrap:anywhere}
-.vs-app dialog {margin:auto;width:460px;max-width:95vw;max-height:90vh;overflow:auto;padding:20px;background:var(--panel);border:1px solid #41434a;border-radius:16px;color:inherit;box-shadow:0 18px 80px #0008}
-.vs-app dialog[open] {display:flex;flex-direction:column;gap:16px}
+.vs-app dialog,.vs-app.vs-video-dialog {margin:auto;width:460px;max-width:95vw;max-height:90vh;overflow:auto;padding:20px;background:var(--panel);border:1px solid #41434a;border-radius:16px;color:inherit;box-shadow:0 18px 80px #0008}
+.vs-app dialog[open],.vs-app.vs-video-dialog {display:flex;flex-direction:column;gap:16px}
+.vs-app.vs-video-dialog {height:auto;color:#f2f3f6}
+.vs-app.vs-video-dialog [data-slot=dialog-title] {color:inherit;font-size:14px;font-weight:600}
 .vs-app dialog::backdrop {background:#050608aa}
-.vs-app dialog .bar {justify-content:space-between}
+.vs-app dialog .bar,.vs-video-dialog .bar {justify-content:space-between}
 .vs-app dialog textarea {font:12px/1.6 monospace}
 .vs-app dialog label {display:flex;align-items:center;gap:9px}
 .vs-app dialog :is(progress,input) {accent-color:var(--accent)}

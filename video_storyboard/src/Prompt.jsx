@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@flow-spaces/ui';
-import { aspects, editVideoForm, generationDuration, number, qualities, references, regenerationNote, videoDurations, videoModelGroups, videoModels } from './model.js';
-import { Button, Choices, Modal, Thumb } from './ui.jsx';
+import { Dialog, DialogContent, DialogTitle, Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@flow-spaces/ui';
+import { aspects, editVideoForm, generationDuration, number, qualities, references, regenerationNote, videoDurations, videoModelGroups } from './model.js';
+import { Button, Choices, Thumb } from './ui.jsx';
 
 export default function Prompt({ clip, assets, change, dialog = false }) {
   const input = useRef(null);
@@ -56,21 +56,20 @@ export default function Prompt({ clip, assets, change, dialog = false }) {
   </div>;
 }
 
-export function VideoSettings({ clip, change, hasAudio, dialog = false }) {
+export function VideoSettings({ clip, change, hasAudio }) {
   const form = clip.videoPrompt;
   return <details className="video-settings">
     <summary>视频生成参数 · {form.model}</summary>
-    {dialog ? <Choices label="LibTV 模型" values={videoModels} value={form.model} change={model => change({ model })}/>
-      : <Select className="video-model" value={form.model} onValueChange={model => change({ model })}>
-        <SelectLabel>LibTV 模型</SelectLabel>
-        <SelectTrigger size="sm"><SelectValue/></SelectTrigger>
-        <SelectContent>
-          {Object.entries(videoModelGroups).map(([name, models]) =>
-            <SelectGroup key={name} aria-label={name} className="vs-video-model-group">
-              {models.map(model => <SelectItem key={model} value={model}>{model}</SelectItem>)}
-            </SelectGroup>)}
-        </SelectContent>
-      </Select>}
+    <Select className="video-model" value={form.model} onValueChange={model => change({ model })}>
+      <SelectLabel>LibTV 模型</SelectLabel>
+      <SelectTrigger size="sm"><SelectValue/></SelectTrigger>
+      <SelectContent>
+        {Object.entries(videoModelGroups).map(([name, models]) =>
+          <SelectGroup key={name} aria-label={name} className="vs-video-model-group">
+            {models.map(model => <SelectItem key={model} value={model}>{model}</SelectItem>)}
+          </SelectGroup>)}
+      </SelectContent>
+    </Select>
     <Choices label="参考模式" values={['', 'frames2video']} labels={{ frames2video: '首尾帧（按引用顺序）' }}
       value={form.mode || ''} change={mode => change({ mode })}/>
     <Choices label="比例" values={['', ...aspects]} value={form.aspect} change={aspect => change({ aspect })}/>
@@ -102,16 +101,23 @@ export function VideoDialog({ clip, index, assets, initialPrompt, referenceTarge
     try { await submit(draft, index, referenceTarget); close(); }
     catch (e) { setError(e.message); setPending(false); }
   }
-  return <Modal title={clip.regenerateId ? '重新生成视频' : 'AI 生成视频 · 片段 ' + number(index)} close={() => { if (!pending) close(); }}>
-    <fieldset className="image-form" disabled={pending}>
-      <div><div className="field-title">视频提示词</div><Prompt dialog clip={form} assets={assets} change={change}/></div>
-      {!!refs.length && <small>参考素材 · {refs.map(a => a.name).join('、')}</small>}
-      <VideoSettings dialog clip={draft} change={change} hasAudio={refs.some(a => a.type === 'audio')}/>
-    </fieldset>
-    {error && <div role="alert" className="danger">{error}</div>}
-    <small>{referenceTarget ? regenerationNote(referenceTarget) : '本次修改仅用于这次生成，片段原提示词和参数会保留。'}提交可能产生费用。</small>
-    <Button className="primary" icon="spark" disabled={pending || !form.prompt.trim()} onClick={generate}>
-      {pending ? '提交中，请勿关闭…' : '生成视频 · ' + generationDuration(draft) + ' 秒'}
-    </Button>
-  </Modal>;
+  // 模型菜单挂在页面根节点，原生 showModal 会阻止菜单接收点击和键盘焦点。
+  return <Dialog open onOpenChange={open => { if (!open && !pending) close(); }}>
+    <DialogContent className="vs-app vs-video-dialog" showCloseButton={false} bottomStickOnMobile={false}>
+      <div className="bar">
+        <DialogTitle>{clip.regenerateId ? '重新生成视频' : 'AI 生成视频 · 片段 ' + number(index)}</DialogTitle>
+        <Button title="关闭" icon="close" disabled={pending} onClick={close}/>
+      </div>
+      <fieldset className="image-form" disabled={pending}>
+        <div><div className="field-title">视频提示词</div><Prompt dialog clip={form} assets={assets} change={change}/></div>
+        {!!refs.length && <small>参考素材 · {refs.map(a => a.name).join('、')}</small>}
+        <VideoSettings clip={draft} change={change} hasAudio={refs.some(a => a.type === 'audio')}/>
+      </fieldset>
+      {error && <div role="alert" className="danger">{error}</div>}
+      <small>{referenceTarget ? regenerationNote(referenceTarget) : '本次修改仅用于这次生成，片段原提示词和参数会保留。'}提交可能产生费用。</small>
+      <Button className="primary" icon="spark" disabled={pending || !form.prompt.trim()} onClick={generate}>
+        {pending ? '提交中，请勿关闭…' : '生成视频 · ' + generationDuration(draft) + ' 秒'}
+      </Button>
+    </DialogContent>
+  </Dialog>;
 }
