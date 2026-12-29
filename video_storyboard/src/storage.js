@@ -91,12 +91,16 @@ export function projectStore(api, creatorId) {
     const fields = 'id, title, resolution, clipCount, assetCount, duration, updatedAt, createdBy, createdAt';
     const order = 'ORDER BY updatedAt DESC, opened DESC, id';
     if (!query) return db.all(`SELECT ${fields} FROM projects ${order}`);
-    const { creator, from, to, modified, page = 1 } = query;
+    const { creator = ':me', title = '', from, to, modified, page = 1 } = query;
     const conditions = [], params = [];
     if (creator === ':unknown') conditions.push('createdBy IS NULL');
-    else if (creator) {
+    else if (creator && creator !== ':all') {
       conditions.push('createdBy = ?');
-      params.push(creator);
+      params.push(creator === ':me' ? creatorId || null : creator);
+    }
+    if (title.trim()) {
+      conditions.push('instr(lower(title), lower(?)) > 0');
+      params.push(title.trim());
     }
     const date = modified ? 'updatedAt' : 'createdAt';
     if (from && to && from > to) throw Error('开始日期不能晚于结束日期');
@@ -116,7 +120,7 @@ export function projectStore(api, creatorId) {
       db.get(`SELECT COUNT(*) AS total FROM projects ${where}`, params),
       query.loadCreators ? db.all('SELECT DISTINCT createdBy FROM projects ORDER BY createdBy') : undefined,
     ]);
-    return { rows, total: count.total, pages: Math.ceil(count.total / size),
+    return { rows, creatorId, total: count.total, pages: Math.ceil(count.total / size),
       creators: creators?.map(row => row.createdBy ?? ':unknown') };
   }
   return { start, create, read, open, save, list, tabs, drafts };

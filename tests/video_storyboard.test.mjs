@@ -1621,6 +1621,30 @@ test('旧项目升级保留未知归属，按修改日期可查，编辑不补�
   assert.equal((await store.start()).title, '编辑后');
 });
 
+test('历史默认只看本人，名称按字面搜索并在分页前与日期、账号组合', async t => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const alice = await storageFixture(t, null, 'alice', db);
+  const bob = await storageFixture(t, null, 'bob', db);
+  await alice.start(false);
+  const item = { ...sample, title: '海边 Cut_100% 终版' };
+  for (let i = 0; i < 11; i++) await alice.create(item);
+  await alice.create({ ...sample, title: '海边 cut-1000' });
+  const other = await bob.create(item);
+  assert.equal((await alice.list({})).total, 12);
+  assert.deepEqual((await bob.list({ creator: ':me' })).rows.map(row => row.id), [other.boardId]);
+  const query = { title: '  边 cut_100%  ', from: '2000-01-01', to: '2100-01-01' };
+  const second = await alice.list({ ...query, page: 2 });
+  assert.equal(second.total, 11);
+  assert.equal(second.rows.length, 1);
+  assert.equal(second.rows[0].createdBy, 'alice');
+  assert.equal((await alice.list({ ...query, creator: ':all' })).total, 12);
+  assert.equal((await alice.list({ ...query, creator: 'bob' })).total, 1);
+  assert.equal((await alice.list({ ...query, to: '2000-01-01' })).total, 0);
+  assert.equal((await alice.list({ title: '   ' })).total, 12);
+});
+
 test('历史按账号和本地日期组合分页，重名同时间项目不重不漏，只恢复指定标签', async t => {
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(':memory:');
