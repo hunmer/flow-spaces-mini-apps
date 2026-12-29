@@ -442,7 +442,7 @@ export function Inspector({ unbindCanvas, subtitleFocus, dropReference, locateIm
         </select></label>
       </div>
       <div className="generate">
-        <small>LibTV · {form.model}　/　{generationDuration(selected)} 秒</small>
+        <small>LibTV · {form.model}　/　剪辑 {selected.duration} 秒 · 生成 {generationDuration(selected)} 秒</small>
         <Button className="primary" icon="spark" disabled={busy} onClick={() => createVideo(selected)}>{busy ? '生成队列中' : '生成视频'}</Button>
       </div></>}
   </aside>;

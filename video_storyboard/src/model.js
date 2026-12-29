@@ -43,7 +43,32 @@ export const videoModelGroups = {
 export const videoModels = Object.values(videoModelGroups).flat();
 export const aspects = ['16:9', '9:16', '1:1', '4:3', '3:4'];
 export const videoDurations = Array.from({ length: 45 - 2 + 1 }, (_, i) => String(i + 2));
-export const generationDuration = clip => clip.videoPrompt?.duration || (clip.duration <= 5 ? '5' : '10');
+
+// 与 LibTV 的模型时长范围一致。剪辑保留毫秒，自动生成按整数秒向上取整。
+const durationRanges = {
+  'wanx3.0': [2, 30], 'wanx3.0-prime': [2, 30],
+  'star-video2.5': [4, 30], 'star-video2.5-draft': [4, 30], 'star-video2.5-flash': [4, 30],
+  'star-video2': [4, 15], 'star-video2-fast': [4, 15], 'star-video2-mini': [4, 15],
+  'kling-v4-5': [3, 45], 'kling-v4': [3, 30], 'kling-v4-flash': [3, 20],
+  'MiniMax-Hailuo-H3': [5, 15], 'MiniMax-Hailuo-H3-Max': [5, 15], 'minimax-h3-hs': [4, 15],
+  'magi-2': [4, 30], 'vidu-q4': [3, 16],
+};
+function automaticDuration(duration, model) {
+  const [min, max] = durationRanges[model] || [2, 45];
+  return String(Math.max(min, Math.min(max, Math.ceil(duration))));
+}
+
+export const generationDuration = clip => clip.videoPrompt?.duration || automaticDuration(clip.duration, clip.videoPrompt?.model);
+
+// 调整剪辑长度后恢复自动生成，单纯移动片段不清除用户选定的秒数。
+export function withClipDuration(clip, duration) {
+  if (duration === clip.duration) return clip;
+  if (!clip.videoPrompt?.duration) return { ...clip, duration };
+  const videoPrompt = { ...clip.videoPrompt, duration: '' };
+  delete videoPrompt.manualDuration;
+  return { ...clip, duration, videoPrompt };
+}
+
 export const qualities = ['480', '720', '1080', '512', '768'];
 
 export function videoForm(value = {}, defaultModel = videoModels[0]) {
@@ -57,6 +82,7 @@ export function videoForm(value = {}, defaultModel = videoModels[0]) {
     prompt: String(form.prompt ?? form.text ?? ''), assetIds: form.assetIds ?? form.references ?? form.assets ?? [],
     model: option('model', videoModels, defaultModel), enableSound: [true, 'on'].includes(form.enableSound) ? 'on' : 'off',
     aspect: option('aspect', aspects), quality: option('quality', qualities), duration: option('duration', videoDurations),
+    ...(form.duration && form.manualDuration && { manualDuration: true }),
     ...(form.mode === 'frames2video' ? { mode: 'frames2video', ...(form.tailOnly && { tailOnly: true }) } : {}),
   };
 }
@@ -287,6 +313,9 @@ export function normalize(raw, defaultModel) {
         promptIds = promptIds.filter(id => presetTypes.get(id) !== 'voice' || speakers.has(id)).concat([...speakers]);
       }
     }
+    // 旧分镜导入时固化了生成秒数，提示词调时后可能仍是原长度。
+    if (form.duration && !form.manualDuration && form.duration !== automaticDuration(duration, form.model) &&
+      /(?:^|\n)[ \t]*镜头\s*\d+\s*[｜|]\s*段内/.test(prompt)) form.duration = '';
     return { id: String(c.id || uid()), start, duration, resolution: resolution(c.resolution ?? c.分辨率 ?? size),
       ...(promptIds.length && { promptIds: [...new Set(promptIds)] }),
       ...(typeof c.imagePrompt === 'string' ? { imagePrompt: c.imagePrompt } : {}),
@@ -330,7 +359,7 @@ function shift(clips, from, delta) {
 export function resize(clips, index, value) {
   const duration = Math.max(0.1, round(value));
   const next = shift(clips, index + 1, duration - clips[index].duration);
-  next[index] = { ...clips[index], duration };
+  next[index] = withClipDuration(clips[index], duration);
   return next;
 }
 
@@ -340,8 +369,8 @@ export function boundary(clips, index, selected, delta) {
   if (right.id === selected) return resize(clips, index + 1, right.duration - delta);
   const change = Math.max(0.1 - left.duration, Math.min(delta, right.duration - 0.1));
   return clips.map((c, i) => {
-    if (i === index) return { ...c, duration: round(c.duration + change) };
-    if (i === index + 1) return { ...c, start: round(c.start + change), duration: round(c.duration - change) };
+    if (i === index) return withClipDuration(c, round(c.duration + change));
+    if (i === index + 1) return { ...withClipDuration(c, round(c.duration - change)), start: round(c.start + change) };
     return c;
   });
 }
@@ -392,6 +421,10 @@ export function references(clip, assets) {
 // 文字引用与拖入的参考素材共用 assetIds。编辑文字时只移除消失的显式引用。
 export function editVideoForm(form, patch, assets) {
   const next = { ...form, ...patch };
+  if ('duration' in patch) {
+    if (patch.duration) next.manualDuration = true;
+    else delete next.manualDuration;
+  }
   if ('prompt' in patch && !patch.assetIds) {
     const mentions = text => new Set([...text.matchAll(/@\[([^\]]+)\]/g)].map(m => m[1]));
     const old = mentions(form.prompt), current = mentions(next.prompt);

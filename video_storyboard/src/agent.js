@@ -48,6 +48,7 @@ export function editClips(project, edits, busy, defaultModel) {
     if (next.sourceId) visual(project.assets, next.sourceId);
     if (edit.videoPrompt) {
       const form = videoForm({ ...next.videoPrompt, ...edit.videoPrompt }, defaultModel);
+      if (edit.videoPrompt.duration) form.manualDuration = true;
       check(Array.isArray(form.assetIds), '参考素材需为 ID 数组');
       form.assetIds = [...new Set(form.assetIds)];
       for (const match of form.prompt.matchAll(/@\[([^\]]+)\]/g)) {

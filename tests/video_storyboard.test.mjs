@@ -89,7 +89,7 @@ test('Mixed 序号跟随 LibTV 的实际素材顺序，重复引用保持相同�
     duration: 5.1, resolution: '720x1280' }, assets);
   assert.deepEqual(refs.map(a => a.id), ['i','v']);
   assert.equal(input.prompt, '{{Mixed 2}} 和 {{Mixed 1}}、{{Mixed 2}}');
-  assert.equal(input.duration, '10');
+  assert.equal(input.duration, '6');
   assert.equal(input.aspect, '9:16');
   assert.equal(input.mode, 'mixed2video');
 });
@@ -2359,13 +2359,57 @@ test('拖到片段只追加引用，首尾帧支持先放尾帧、补首帧和�
   assert.equal(replaced[0].videoPrompt.prompt, '@[' + c.id + '] 到 @[' + b.id + ']');
 });
 
+test('片段从 21 秒改为 10.5 秒，面板、单条和批量请求均使用 11 秒，剪辑保留小数', async () => {
+  const { generationDuration, resize } = await import('../video_storyboard/src/model.js');
+  const { prepareVideo } = await import('../video_storyboard/src/media.js');
+  const { batchPlan, prepareBatch } = await import('../video_storyboard/src/batch.js');
+  const { retimePrompts } = await import('../video_storyboard/src/shotTimes.js');
+  const prompt = '镜头 6｜段内 0–21 秒｜原片 144.8–165.8 秒\n时长：21 秒。';
+  const project = normalize({ clips: [
+    { id: 'c6', start: 144.8, duration: 21, videoPrompt: { model: 'wanx3.0', duration: '21', prompt } },
+    { id: 'c7', duration: 5, videoPrompt: { duration: '8', prompt: '远景' } },
+  ] });
+  const edited = structuredClone(project.clips);
+  edited[0].videoPrompt.prompt = prompt.replace('时长：21', '时长：10.5');
+  const retimed = retimePrompts(edited, new Map([['c6', prompt]]));
+  for (const clips of [resize(project.clips, 0, 10.5), boundary(project.clips, 0, 'c6', -10.5), retimed]) {
+    const [clip, next] = clips;
+    assert.equal(clip.duration, 10.5);
+    assert.equal(next.start, 155.3);
+    assert.equal(generationDuration(next), '8');
+    assert.equal(generationDuration(clip), '11');
+    assert.equal((await prepareVideo(clip, [])).duration, '11');
+    const rows = batchPlan({ ...project, clips }, ['c6'], { action: 'video' });
+    const items = await prepareBatch(rows, [], () => {});
+    assert.equal(items[0].video.input.duration, '11');
+  }
+  const both = boundary(project.clips, 0, null, -10.5);
+  assert.deepEqual(both.map(generationDuration), ['11', '16']);
+});
+
+test('重开旧分镜修复残留秒数，重新手动设置后可保留，恢复自动按剪辑时长取整', async () => {
+  const { generationDuration } = await import('../video_storyboard/src/model.js');
+  const raw = { clips: [{ duration: 10.5, videoPrompt: {
+    model: 'wanx3.0', duration: '21', prompt: '镜头 6｜段内 0–10.5 秒｜原片 144.8–155.3 秒\n时长：10.5 秒。' } }] };
+  const project = normalize(raw);
+  const clip = project.clips[0];
+  assert.equal(generationDuration(clip), '11');
+  clip.videoPrompt = editVideoForm(clip.videoPrompt, { duration: '15' }, []);
+  const reopened = normalize(JSON.parse(JSON.stringify(project))).clips[0];
+  assert.equal(generationDuration(reopened), '15');
+  reopened.videoPrompt = editVideoForm(reopened.videoPrompt, { duration: '' }, []);
+  assert.equal(generationDuration(reopened), '11');
+  assert.equal(generationDuration({ ...reopened, duration: 0.5 }), '2');
+  assert.equal(generationDuration({ ...reopened, duration: 31 }), '30');
+});
+
 test('生成时长支持 2 到 45 秒的整数，重开后按原值提交且不改变剪辑时长', () => {
   const board = duration => normalize({ clips: [{ duration: 6, videoPrompt: { duration, model: 'wanx3.0' } }] });
   for (const duration of [2, 3, 11, 30, 45, '']) {
     const project = normalize(JSON.parse(JSON.stringify(board(duration))));
     const clip = project.clips[0];
     assert.equal(clip.duration, 6);
-    assert.equal(generation(clip, []).input.duration, String(duration || 10));
+    assert.equal(generation(clip, []).input.duration, String(duration || 6));
   }
   for (const duration of [1, 2.5, 46]) assert.throws(() => board(duration), /duration/);
 });

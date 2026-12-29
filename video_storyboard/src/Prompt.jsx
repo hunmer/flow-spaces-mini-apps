@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, HoverCard, HoverCardContent, Mention, Placeholder, StarterKit, useEditor } from '@flow-spaces/ui';
-import { aspects, attachPreset, editVideoForm, generationDuration, number, qualities, references, regenerationNote, videoDurations, videoModelGroups } from './model.js';
+import { aspects, attachPreset, editVideoForm, generationDuration, number, qualities, references, regenerationNote, videoDurations, videoModelGroups, withClipDuration } from './model.js';
 import { editPrompt, mentionAction, mentionOptions, promptDocument } from './mentions.js';
 import { Button, Choices, GroupedSelect, Icon, SelectDialog } from './ui.jsx';
 import AssetCard, { AssetButton, AssetPreview } from './AssetCard.jsx';
@@ -274,7 +274,7 @@ export function VideoDialog({ clip, clips, index, select, busy, assets, presets,
     const next = savePrompts(drafts);
     setDrafts(drafts.map(d => {
       const { start, duration, videoPrompt } = next.find(c => c.id === d.id);
-      return { ...d, start, duration, videoPrompt: { ...d.videoPrompt, prompt: videoPrompt.prompt } };
+      return withClipDuration({ ...d, start, videoPrompt: { ...d.videoPrompt, prompt: videoPrompt.prompt } }, duration);
     }));
   }
   const draft = drafts.find(c => c.id === clip.id);

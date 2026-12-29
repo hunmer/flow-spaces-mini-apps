@@ -1,4 +1,4 @@
-import { number, round } from './model.js';
+import { number, round, withClipDuration } from './model.js';
 
 const header = /(镜头\s*\d+)\s*[｜|]\s*(段内\s*(\d+(?:\.\d+)?)\s*[–—-]\s*(\d+(?:\.\d+)?)\s*秒)\s*[｜|]\s*(原片\s*(\d+(?:\.\d+)?)\s*[–—-]\s*(\d+(?:\.\d+)?)\s*秒)/gd;
 
@@ -119,7 +119,7 @@ export function retimePrompts(clips, before) {
     for (const { from, to, value } of replacements.sort((a, b) => b.from - a.from)) {
       prompt = prompt.slice(0, from) + value + prompt.slice(to);
     }
-    return { ...clip, start, duration, videoPrompt: { ...clip.videoPrompt, prompt } };
+    return withClipDuration({ ...clip, start, videoPrompt: { ...clip.videoPrompt, prompt } }, duration);
   });
   return result.some((c, i) => c !== clips[i]) ? result : clips;
 }
