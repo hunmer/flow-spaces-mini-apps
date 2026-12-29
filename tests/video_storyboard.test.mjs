@@ -406,6 +406,55 @@ test('素材库默认展示共享设定、音色和独立片段占位，可组�
   assert.deepEqual(libraryByType(saved, '', { status: 'pending' }).pending.map(p => p.id), ['d']);
 });
 
+test('素材批量生成一次入队，四类设定及独立参考图乱序完成，重开项目按片段回填', async t => {
+  const { presetBatch, presetJob } = await import('../video_storyboard/src/batch.js');
+  const store = await storageFixture(t);
+  await store.start();
+  const board = await store.create(JSON.parse(readFileSync(new URL('../video_storyboard/skills/video-to-storyboard/example.json', import.meta.url))));
+  const presets = libraryByType(board, '').pending;
+  const items = presetBatch(presets, { model: 'imgapi+gpt-image-2.6', voiceModel: 'seed-audio-1.5', voiceIds: new Map([['S1', 'vendor']]) });
+  const batch = { batchId: 'library', boardId: board.boardId, items };
+  const q = harness();
+  service.enqueueBatch(batch, q.ctx);
+  service.enqueueBatch(batch, q.ctx);
+  assert.equal(q.calls.length, 5);
+  assert.deepEqual(q.calls.map(c => c.input.aspect), ['9:16','4:3','4:3',undefined,'4:3']);
+  assert.deepEqual(q.calls[3].input, { plugin: 'libtv', model: 'seed-audio-1.5', prompt: '这到底是怎么一回事？', voiceId: 'vendor' });
+  assert.equal(q.calls[3].workflow, '820bf3b7-9d50-4f6d-966d-8e442960a233');
+  assert.ok(presets.every(p => presetJob(p, q.read().jobs)));
+  assert.throws(() => service.enqueueBatch({ ...batch, batchId: 'duplicate' }, q.ctx), /已在队列/);
+  let saved = board;
+  for (const i of [3, 4, 2, 0, 1]) {
+    await q.finish(q.calls[i].id, endStep(['https://example.org/' + i + (i === 3 ? '.mp3' : '.jpg')]));
+    saved = mergeGenerated(saved, q.read().jobs);
+  }
+  await store.save(saved);
+  const loaded = await store.open(board.boardId);
+  assert.deepEqual(libraryByType(loaded, '').pending, []);
+  assert.equal(loaded.assets.length, 5);
+  assert.deepEqual(loaded.clips[0].videoPrompt.assetIds.map(id => loaded.assets.find(a => a.id === id).promptId), ['L1','C1','D1','S1']);
+  assert.deepEqual(loaded.clips[1].videoPrompt.assetIds.map(id => loaded.assets.find(a => a.id === id).url).sort(),
+    ['https://example.org/3.mp3', 'https://example.org/4.jpg']);
+  assert.equal(mergeGenerated(loaded, q.read().jobs), loaded);
+});
+
+test('素材整批校验失败不部分提交，同名音色按独立设定串行生成', async () => {
+  const { presetBatch } = await import('../video_storyboard/src/batch.js');
+  const q = harness();
+  const items = presetBatch(['S1','S2'].map(id => ({ id, type: 'voice', name: '旁白', prompt: '试音' })), { voiceIds: new Map() });
+  const submit = items => service.enqueueBatch({ boardId: 'board', batchId: 'voices', items }, q.ctx);
+  assert.throws(() => submit([items[0], items[0]]), /已在队列/);
+  assert.throws(() => submit([items[0], { ...items[1], audio: {} }]), /语音服务/);
+  assert.equal(q.read(), undefined);
+  assert.equal(q.calls.length, 0);
+  submit(items);
+  assert.equal(q.calls.length, 1);
+  await q.finish(q.calls[0].id, endStep(['https://example.org/a.mp3']));
+  assert.equal(q.calls.length, 2);
+  await q.finish(q.calls[1].id, endStep(['https://example.org/b.mp3']));
+  assert.deepEqual(q.read().jobs.map(j => j.audio.promptId), ['S1','S2']);
+});
+
 test('跨段复用同一人物图，场景图晚到仍排在人物前，移除引用不残留说明', () => {
   const project = { ...normalize({
     assetPrompts: [{ id: 'C1', name: '甲', type: 'character', prompt: '人物' }, { id: 'L1', name: '门厅', type: 'scene', prompt: '空镜' }],
@@ -868,6 +917,17 @@ test('应用数据库按项目 ID 保存，同名重复导入互不覆盖，启�
   await assert.rejects(store.open('missing'), /未找到/);
   await assert.rejects(store.create({ clips: [{ duration: 0 }] }), /时间无效/);
   assert.deepEqual(await store.start(), b);
+});
+
+test('关闭全部标签后启动只初始化项目库，不新建草稿，历史仍可打开', async t => {
+  const store = await storageFixture(t);
+  assert.equal(await store.start(false), null);
+  assert.deepEqual(await store.list(), []);
+  const board = await store.create(sample);
+  assert.equal(await store.start(false), null);
+  assert.equal(store.drafts.size, 0);
+  assert.deepEqual((await store.list()).map(p => p.id), [board.boardId]);
+  assert.deepEqual(await store.open(board.boardId), board);
 });
 
 test('迁移旧配置只执行一次，保留队列 ID 与已生成素材，后续保存不覆盖别的分镜', async t => {

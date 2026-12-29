@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { aspects, end, generation, generationDuration, imagePresetLabels, libraryByType, number, qualities, references, referenceSlots, reorderReferences, resize, timecode, videoDurations, videoModels } from './model.js';
 import { queueLabels } from './queueView.js';
+import { presetJob, presetKey } from './batch.js';
 import { downloadAssets } from './media.js';
 import Prompt from './Prompt.jsx';
 import { ExportHistory } from './Exports.jsx';
@@ -35,7 +36,7 @@ function useFileDrop(upload, dropAsset) {
   };
 }
 
-export function Library({ locateRef, replaceImage, project, selected, canApply, jobs, upload, useAsset, previewMedia, onInfo, select, createImage, createAudio, onDownload, confirmDelete, error }) {
+export function Library({ locateRef, replaceImage, project, selected, canApply, jobs, upload, useAsset, previewMedia, onInfo, select, createImage, createAudio, generatePresets, onDownload, confirmDelete, error }) {
   const [filter, setFilter] = useState('全部');
   const { clips } = project;
   const [type, setType] = useState('');
@@ -46,7 +47,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
   const editing = new Set(jobs.filter(j => j.editId && j.status !== 'paused').map(j => j.editId));
   const queuedIds = new Set(jobs.flatMap(j => j.refs));
   const { media: shown, pending: presets, usedBy } = libraryByType(project, type, {
-    status: picked ? 'ready' : status, usage, history: filter === '生成历史',
+    status, usage, history: filter === '生成历史',
   });
   function resetFilters() {
     setFilter('全部'); setType(''); setUsage(''); setStatus(''); setPicked(null);
@@ -63,8 +64,12 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
     const timer = setTimeout(() => setHighlight(null), 1600);
     return () => clearTimeout(timer);
   }, [highlight]);
-  const chosen = picked ? shown.filter(a => picked.has(a.id)) : [];
-  const all = chosen.length > 0 && chosen.length === shown.length;
+  const available = presets.filter(p => !presetJob(p, jobs));
+  const chosen = picked ? shown.filter(a => picked.has('asset-' + a.id)) : [];
+  const toGenerate = picked ? available.filter(p => picked.has(presetKey(p))) : [];
+  const count = chosen.length + toGenerate.length;
+  const total = shown.length + available.length;
+  const all = count > 0 && count === total;
   function toggle(id) {
     const next = new Set(picked);
     if (next.has(id)) next.delete(id);
@@ -89,6 +94,9 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
         <Button key={label} icon={icon} className="image-create" onClick={() => {
           resetFilters(); create();
         }}>{label}</Button>)}
+      {!picked && !!available.length && <Button icon="spark" className="image-create" onClick={() => {
+        setStatus('pending'); setPicked(new Set());
+      }}>批量生成</Button>}
     </div>
     <div className="filters">{['全部', '生成历史'].map(label => <button key={label} className={filter === label ? 'active' : ''}
       onClick={() => {
@@ -104,31 +112,31 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
         <option value="">全部引用</option><option value="used">已引用</option><option value="unused">未引用</option>
       </select>
       <select aria-label="生成状态" value={status} onChange={e => {
-        if (e.target.value === 'pending') { setFilter('全部'); setPicked(null); }
-        else if (picked) setPicked(new Set());
-        setStatus(e.target.value);
+        if (e.target.value === 'pending') setFilter('全部');
+        changeFilter(setStatus, e.target.value);
       }}>
         <option value="">全部状态</option><option value="pending">未生成</option><option value="ready">已有素材</option>
       </select>
-      <Button aria-pressed={!!picked} disabled={!picked && !shown.length} onClick={() => setPicked(picked ? null : new Set())}>{picked ? '取消' : '多选'}</Button>
+      <Button aria-pressed={!!picked} disabled={!picked && !total} onClick={() => setPicked(picked ? null : new Set())}>{picked ? '取消' : '多选'}</Button>
     </div>
     <div className="library-body" onScroll={e => e.currentTarget.querySelector('.shot-menu:popover-open')?.hidePopover()}>
       <div className="asset-grid">{shown.map(a => {
         const used = usedBy.get(a.id) || [];
         const audio = a.type === 'audio';
-        const active = picked ? picked.has(a.id) : selected?.sourceId === a.id;
-        return <div key={a.id} ref={highlight?.id === a.id ? card : null} className={'asset' + (highlight?.id === a.id ? ' located' : '') + (active ? ' used' : '')}>
+        const key = 'asset-' + a.id;
+        const active = picked ? picked.has(key) : selected?.sourceId === a.id;
+        return <div key={key} ref={highlight?.id === a.id ? card : null} className={'asset' + (highlight?.id === a.id ? ' located' : '') + (active ? ' used' : '')}>
           <button className="cover" draggable={!picked} onDragStart={e => {
             e.dataTransfer.effectAllowed = 'copy';
             e.dataTransfer.setData(assetType, a.id);
           }} title={picked ? '切换选择' : audio ? '试听音频' : a.type === 'video' ? '全屏播放视频' : '全屏查看图片'}
-            onClick={() => picked ? toggle(a.id) : audio ? useAsset(a) : previewMedia(shown, a)}>
+            onClick={() => picked ? toggle(key) : audio ? useAsset(a) : previewMedia(shown, a)}>
             <Thumb asset={a} onInfo={onInfo} />
             <span><Icon name={audio ? 'music' : a.type} size={13}/>{a.duration > 0 && a.duration + 's'}</span>
             {editing.has(a.id) ? <em className="editing" role="status"><i className="shot-loader" />编辑中</em>
               : queuedIds.has(a.id) && <em>队列中</em>}
           </button>
-          {picked && <input type="checkbox" aria-label={'选择 ' + a.name} checked={active} onChange={() => toggle(a.id)}/>}
+          {picked && <input type="checkbox" aria-label={'选择 ' + a.name} checked={active} onChange={() => toggle(key)}/>}
           <ActionMenu title={a.name + ' 素材菜单'} width={144}>
             {!audio && canApply && !picked && <Button icon={a.type} onClick={() => useAsset(a)}>用作片段画面</Button>}
             {a.type === 'image' && <>
@@ -145,26 +153,37 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
       })}
       {presets.map(p => {
         const audio = p.type === 'voice';
-        const job = jobs.find(j => p.clip ? j.kind === 'image' && j.clip === p.clip.id : j.promptId === p.id);
+        const job = presetJob(p, jobs);
+        const key = presetKey(p);
         const action = audio ? '生成音色' : '生成' + (imagePresetLabels[p.type] || '参考') + '图';
-        return <button key={p.clip ? 'clip-' + p.clip.id : 'pending-' + p.id} className="ref-preset"
-          title={p.prompt} disabled={!!job} aria-label={action + ' · ' + p.name}
-          onClick={() => audio ? createAudio(p.id) : createImage(p.clip || null, null, p.clip ? undefined : p)}>
-          <small>{job ? queueLabels[job.status] : <><Icon name={audio ? 'music' : 'spark'} size={13}/>{action}</>}</small>
-          <b>{p.name}</b>
-        </button>;
+        return <div className="preset-card" key={key}>
+          <button className="ref-preset" title={p.prompt} disabled={!!job} aria-label={action + ' · ' + p.name}
+            aria-pressed={picked ? picked.has(key) : undefined}
+            onClick={() => picked ? toggle(key) : audio ? createAudio(p.id) : createImage(p.clip || null, null, p.clip ? undefined : p)}>
+            <small>{job ? queueLabels[job.status] : <><Icon name={audio ? 'music' : 'spark'} size={13}/>{action}</>}</small>
+            <b>{p.name}</b>
+          </button>
+          {picked && !job && <input type="checkbox" aria-label={'选择' + action.slice(2) + ' · ' + p.name}
+            checked={picked.has(key)} onChange={() => toggle(key)}/>}
+        </div>;
       })}</div>
       {!shown.length && !presets.length && <p className="empty">{type || usage || status ? '没有符合条件的素材' : filter === '全部' ? '拖入图片、视频或音频上传' : '生成的素材将保存在这里'}</p>}
     </div>
     {picked ? <div className="asset-batch">
-      <div className="bar"><small aria-live="polite">已选 {chosen.length} / {shown.length}</small><div className="spacer"/>
-        <Button disabled={!shown.length} onClick={() => setPicked(new Set(all ? [] : shown.map(a => a.id)))}>{all ? '取消全选' : '全选'}</Button>
+      <div className="bar"><small aria-live="polite">已选 {count} / {total}</small><div className="spacer"/>
+        <Button disabled={!total} onClick={() => setPicked(new Set(all ? [] : [
+          ...shown.map(a => 'asset-' + a.id), ...available.map(presetKey),
+        ]))}>{all ? '取消全选' : '全选'}</Button>
       </div>
-      <div className="bar">
+      {!!presets.length && <div className="bar">
+        <Button className="primary" icon="spark" disabled={!toGenerate.length || !!progress}
+          onClick={() => generatePresets(toGenerate, () => { setPicked(null); setStatus(''); })}>批量生成 ({toGenerate.length})</Button>
+      </div>}
+      {!!shown.length && <div className="bar">
         <Button className="primary" icon="download" disabled={!chosen.length || !!progress} onClick={archive}>{progress || '批量下载'}</Button>
         <Button className="danger" disabled={!chosen.length || !!progress}
-          onClick={() => confirmDelete(chosen.map(a => a.id), () => setPicked(new Set()))}>删除</Button>
-      </div>
+          onClick={() => confirmDelete(chosen.map(a => a.id), () => setPicked(new Set()))}>删除{chosen.length ? ' (' + chosen.length + ')' : ''}</Button>
+      </div>}
     </div> : <div className="hint">{presets.length && !shown.length ? '点击占位卡片填写生成参数' : '拖到时间线片段或右侧参考素材区添加引用'}</div>}
   </aside>;
 }

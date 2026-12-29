@@ -3,18 +3,19 @@ import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
 import { protectedClipIds } from './queueView.js';
 import { useState, useEffect, useRef, useReducer } from 'react';
-import { appendReferences, assignVoice, end, round, number, removeAssets, timecode, uid, videoModels } from './model.js';
+import { appendReferences, assignVoice, end, libraryByType, round, number, removeAssets, timecode, uid, videoModels } from './model.js';
+import { presetJob, presetKey } from './batch.js';
 import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, importLocalAssets, prepareImage, prepareVideo, preview, upload } from './media.js';
 import { completedSince, notifyCompletion } from './notifications.js';
 import { useExports } from './Exports.jsx';
 import { source } from './sample.js';
 import { blank, projectStore } from './storage.js';
 import ProjectHistory from './ProjectHistory.jsx';
-import { ProjectTabs, ProjectEditor } from './ProjectTabs.jsx';
+import { ProjectActions, ProjectTabs, ProjectEditor } from './ProjectTabs.jsx';
 import { Button, Modal } from './ui.jsx';
 import { Inspector, Library } from './Panels.jsx';
 import { QueueDialog, QueueSettings } from './QueueDialog.jsx';
-import BatchDialog from './BatchDialog.jsx';
+import BatchDialog, { PresetBatchDialog } from './BatchDialog.jsx';
 import ImageDialog from './ImageDialog.jsx';
 import { imageTitle } from './images.js';
 import AudioDialog, { AudioPreview } from './AudioDialog.jsx';
@@ -34,6 +35,9 @@ export default function App() {
     if (snapshot) setQueue(prev => snapshot.revision > prev.revision ? snapshot : prev);
   }
   const previous = useRef({});
+  useEffect(() => window.AgentSpaces?.onConfigChanged?.((path, snapshot) => {
+    if (path === 'generation-queue.json') receive(snapshot);
+  }), []);
   useEffect(() => {
     if (queue.revision < 0) return;
     for (const [kind, jobs] of [['video', queue.jobs], ['export', exports.ready !== null && exports.jobs]]) {
@@ -54,14 +58,15 @@ export default function App() {
     async function load() {
       try {
         const store = projectStore(window.AgentSpaces);
-        const [project, layout, ids] = await Promise.all([
-          store.start(),
+        const [layout, ids] = await Promise.all([
           Promise.resolve(window.AgentSpaces?.readConfigJson(layoutFile)).catch(() => null),
           Promise.resolve(window.AgentSpaces?.readConfigJson(tabsFile)).catch(() => null),
         ]);
+        const project = await store.start(!Array.isArray(ids) || ids.length > 0);
+        if (!project) window.AgentSpaces.invokeService('videoQueue').then(receive).catch(() => {});
         const list = await store.list();
         const opened = Array.isArray(ids) ? ids.map(id => list.find(row => row.id === id)).filter(Boolean) : [];
-        if (!opened.some(tab => tab.id === project.boardId)) opened.push({ id: project.boardId, title: project.title });
+        if (project && !opened.some(tab => tab.id === project.boardId)) opened.push({ id: project.boardId, title: project.title });
         if (live) {
           setTabs(opened);
           setInitial({ project, layout, store });
@@ -72,10 +77,10 @@ export default function App() {
     return () => { live = false; };
   }, []);
   if (!initial) return <p>{failure ? '无法读取项目，请刷新后重试 · ' + failure : '正在载入分镜…'}</p>;
-  async function changeTabs(next, firstSave = false) {
+  async function changeTabs(next, force = false) {
     const savedIds = list => list.map(tab => tab.id).filter(id => !initial.store.drafts.has(id));
     const ids = savedIds(next);
-    if (firstSave || JSON.stringify(ids) !== JSON.stringify(savedIds(tabs))) {
+    if (force || JSON.stringify(ids) !== JSON.stringify(savedIds(tabs))) {
       await window.AgentSpaces.writeConfigJson(tabsFile, ids);
     }
     setTabs(next);
@@ -85,18 +90,42 @@ export default function App() {
     const rows = await initial.store.list();
     const ids = new Set(tabs.map(t => t.id));
     ids.delete(closing);
-    ids.add(project.boardId);
+    if (project) ids.add(project.boardId);
     const next = [...ids].map(id => {
       const draft = initial.store.drafts.get(id);
       return draft ? { id, title: draft.title } : rows.find(r => r.id === id);
     }).filter(Boolean);
-    await changeTabs(next);
+    await changeTabs(next, !project);
     if (closing) { histories.current.delete(closing); initial.store.drafts.delete(closing); }
-    else histories.current.set(history.project.boardId, history);
+    else if (history) histories.current.set(history.project.boardId, history);
     setInitial({ ...initial, project, layout });
   }
+  if (!initial.project) return <EmptyProjects store={initial.store} switchTo={switchTo} defaultModel={queue.defaultModels?.video}/>;
   return <Studio {...{ queue, receive, exports, tabs, switching, setSwitching, changeTabs, switchTo }} histories={histories.current}
     key={initial.project.boardId} initial={initial.project} layout={initial.layout} store={initial.store} />;
+}
+
+function EmptyProjects({ store, switchTo, defaultModel }) {
+  const [modal, open] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState('');
+  const close = () => open(null);
+  const choose = async id => switchTo(id ? await store.open(id) : await store.create(blank));
+  async function create() {
+    setBusy(true);
+    try { await choose(); }
+    catch (e) { setFailure(e.message); setBusy(false); }
+  }
+  return <div className="vs-app">
+    <style>{styles}</style>
+    <section className="empty-projects">
+      <strong>暂无打开的项目</strong>
+      <div><ProjectActions navigate={create} open={open} disabled={busy}/></div>
+      {failure && <small role="alert" className="danger">{failure}</small>}
+    </section>
+    {modal === 'history' && <ProjectHistory list={store.list} choose={choose} close={close}/>}
+    {modal === 'import' && <ImportDialog close={close} apply={async raw => switchTo(await store.create(raw, defaultModel))}/>}
+  </div>;
 }
 
 function Studio({ queue, receive, exports, initial, layout, store, switchTo, tabs, changeTabs, histories, switching, setSwitching }) {
@@ -228,7 +257,8 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
   async function chooseProject(id, closing) {
     pause();
     await persist(latest.current);
-    await switchTo(id ? await store.open(id) : await store.create(blank), history, closing);
+    const next = id ? await store.open(id) : closing ? null : await store.create(blank);
+    await switchTo(next, history, closing);
   }
   async function navigate(id, action) {
     if (switching) return;
@@ -267,12 +297,9 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     catch (e) { error('读取后台队列失败 · ' + e.message); }
   }
   useEffect(() => {
-    const off = window.AgentSpaces?.onConfigChanged?.((path, snapshot) => {
-      if (path === 'generation-queue.json') receive(snapshot);
-    });
     refreshQueue();
     window.addEventListener('focus', refreshQueue);
-    return () => { off?.(); window.removeEventListener('focus', refreshQueue); };
+    return () => window.removeEventListener('focus', refreshQueue);
   }, []);
   useEffect(() => {
     if (!hasActiveJobs) return;
@@ -434,11 +461,11 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       setPreparing(prev => prev.filter(j => j.id !== job.id));
     }
   }
-  async function submitBatch(batchId, items) {
+  async function submitBatch(batchId, items, selectClips = true) {
     await persist(project);
     try {
       receive(await window.AgentSpaces.invokeService('enqueueBatch', { batchId, boardId: project.boardId, items }));
-      setPicked(items.map(item => item.clip));
+      if (selectClips) setPicked(items.map(item => item.clip));
     } catch (e) {
       refreshQueue();
       throw e;
@@ -529,6 +556,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     </header>
     <Workspace initial={layout} error={error}>
       <Library replaceImage={id => addFiles(false, '', id)} {...{ locateRef, project, selected, canApply, jobs, previewMedia, onInfo, select, createImage, createAudio, onDownload, error }}
+        generatePresets={(presets, done) => open({ type: 'preset-batch', presets, done })}
         confirmDelete={(ids, done) => open({ type: 'deleteAssets', ids, done })}
         upload={files => files ? uploadFiles(files) : addFiles(false)}
         useAsset={a => a.type === 'audio' ? open(a) : replace(selected, a)} />
@@ -561,6 +589,15 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     {modal === 'queue' && <QueueDialog {...{ records, control, retry, retryAll, reorder, dismiss }} close={() => setModal(null)} />}
     {modal === 'batch' && <BatchDialog defaultModel={defaultModels.image} {...{ project, selection, jobs }} ready={queue.revision >= 0}
       submit={submitBatch} close={() => setModal(null)} />}
+    {modal?.type === 'preset-batch' && <PresetBatchDialog presets={modal.presets} defaultModel={defaultModels.image}
+      ready={queue.revision >= 0} close={() => setModal(null)} submit={async (id, items) => {
+        const remaining = new Set(libraryByType(project, '', { status: 'pending' }).pending.map(presetKey));
+        if (modal.presets.some(p => !remaining.has(presetKey(p)) || presetJob(p, jobs))) {
+          throw Error('部分素材已生成或已入队，请关闭后重新选择');
+        }
+        await submitBatch(id, items, false);
+        modal.done();
+      }}/>}
     {modal?.type === 'project-edit' && <ProjectEditor project={modal.project} save={editInfo} close={() => setModal(null)} />}
     {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}

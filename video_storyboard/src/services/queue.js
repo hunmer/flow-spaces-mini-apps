@@ -307,21 +307,45 @@ function controlQueue({ boardId, ids, action, replacement }, ctx) {
   return state;
 }
 
-// 整批校验后一次落盘。每个视频只能依赖同一片段在本批次内生成的参考图。
+function audioParams(input) {
+  const { plugin, model, prompt, voiceId } = input || {};
+  if (!['libtv', 'minimax', 'qianyin', 'fish-audio'].includes(plugin) || (plugin !== 'qianyin' && !model?.trim())) throw Error('请选择语音服务与模型');
+  if (!prompt?.trim()) throw Error('请输入语音文本');
+  return { plugin, model, prompt, voiceId };
+}
+
+// 整批校验后一次落盘。共享设定按 promptId 排重，独立片段按 clip 排重。
 function enqueueBatch({ batchId, boardId, items }, ctx) {
   if (!ctx.runWorkflow) throw Error('请更新并重启 Flow Spaces 服务端以启用后台生成');
   if (!batchId || !boardId || !Array.isArray(items) || !items.length) throw Error('请选择片段');
   const state = read(ctx);
   if (state.jobs.some(j => j.batchId === batchId && j.boardId === boardId)) return state;
-  const busy = new Set(state.jobs.filter(j => j.boardId === boardId && pending(j)).map(j => j.clip));
+  const active = state.jobs.filter(j => j.boardId === boardId && pending(j));
+  const busy = new Set(active.map(j => j.clip));
+  const presets = new Set(active.map(j => j.promptId));
   const jobs = [];
   for (const [i, item] of items.entries()) {
-    const { clip, name, sourceId, image, video } = item;
+    const { clip, name, sourceId, image, video, promptId, audio } = item;
+    const key = batchId + '-' + i;
+    if (promptId) {
+      if (typeof promptId !== 'string' || !name?.trim() || clip || video || !!audio === !!image) throw Error('设定生成参数无效');
+      if (presets.has(promptId)) throw Error(name + ' 已在队列中，请取消勾选');
+      presets.add(promptId);
+      const base = { batchId, boardId, promptId, refs: [], status: 'queued' };
+      if (audio) {
+        jobs.push({ ...base, id: key + '-audio', kind: 'audio', name: '音色基准 · ' + name,
+          speakerName: name, input: audioParams(audio) });
+      } else {
+        if (image.mode !== 'text_to_image' || !image.input?.prompt?.trim() || !image.input.model?.trim()) throw Error(name + ' 缺少生图参数');
+        jobs.push({ ...base, id: key + '-image', kind: 'image', name, promptName: name, mode: image.mode, input: image.input });
+      }
+      continue;
+    }
+    if (audio) throw Error('缺少发音人设定');
     if (!clip || (!image && !video)) throw Error('缺少片段生成参数');
     if (busy.has(clip)) throw Error(name + ' 已在队列中，请取消勾选');
     busy.add(clip);
     const base = { batchId, boardId, clip, status: 'queued' };
-    const key = batchId + '-' + i;
     if (image) {
       if (!Object.hasOwn(imageWorkflows, image.mode) || !image.input?.prompt?.trim()) throw Error(name + ' 缺少生图参数');
       jobs.push({ ...base, id: key + '-image', name: name + ' · 参考图', kind: 'image',
@@ -371,9 +395,7 @@ export default {
   enqueueVideo: (job, ctx) => enqueue({ ...job, kind: 'video' }, ctx),
   enqueueImage: (job, ctx) => enqueue({ ...job, kind: 'image' }, ctx),
   enqueueAudio({ id, boardId, name, input, promptId, speakerName }, ctx) {
-    const { plugin, model, prompt, voiceId } = input || {};
-    if (!['libtv', 'minimax', 'qianyin', 'fish-audio'].includes(plugin) || (plugin !== 'qianyin' && !model?.trim())) throw Error('请选择语音服务与模型');
-    return enqueue({ id, boardId, name, promptId, speakerName, kind: 'audio', refs: [], input: { plugin, model, prompt, voiceId } }, ctx);
+    return enqueue({ id, boardId, name, promptId, speakerName, kind: 'audio', refs: [], input: audioParams(input) }, ctx);
   },
   dismissVideoError({ id }, ctx) {
     const state = read(ctx);

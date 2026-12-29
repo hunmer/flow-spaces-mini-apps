@@ -1,8 +1,68 @@
 import { useEffect, useState } from 'react';
-import { generationDuration, number, uid } from './model.js';
+import { generationDuration, imagePresetLabels, number, uid } from './model.js';
 import { imageModels, imageSizes } from './images.js';
-import { batchOptions, batchPlan, imageDescription, prepareBatch } from './batch.js';
+import { batchOptions, batchPlan, imageDescription, prepareBatch, presetBatch, presetKey } from './batch.js';
+import { audioModels } from './audio.js';
 import { Button, Modal, Thumb } from './ui.jsx';
+
+export function PresetBatchDialog({ presets, defaultModel, submit, close, ready }) {
+  const [batchId] = useState(uid);
+  const [models, setModels] = useState([]);
+  const [choice, setChoice] = useState(defaultModel);
+  const [voiceModel, setVoiceModel] = useState(audioModels.libtv[0]);
+  const [voiceIds, setVoiceIds] = useState(new Map());
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+  const voices = presets.filter(p => p.type === 'voice').length;
+  const images = presets.length - voices;
+  const model = models.includes(choice) ? choice : models[0];
+  useEffect(() => {
+    if (!images) return;
+    let live = true;
+    imageModels('text_to_image').then(list => { if (live) setModels(list); })
+      .catch(e => { if (live) setError(e.message); });
+    return () => { live = false; };
+  }, [images]);
+  async function start() {
+    setPending(true);
+    try {
+      await submit(batchId, presetBatch(presets, { model, voiceModel, voiceIds }));
+      close();
+    } catch (e) { setError(e.message); setPending(false); }
+  }
+  return <Modal className="batch" title="批量生成素材" close={() => { if (!pending) close(); }}>
+    <fieldset disabled={pending}>
+      <div className="model-defaults">
+        {!!images && <label>文生图模型<select value={model || ''} onChange={e => setChoice(e.target.value)}>
+          {!model && <option value="">{error ? '加载失败' : '读取模型中…'}</option>}
+          {models.map(m => <option key={m}>{m}</option>)}
+        </select></label>}
+        {!!voices && <label>LibTV 音色模型<select value={voiceModel} onChange={e => setVoiceModel(e.target.value)}>
+          {audioModels.libtv.map(m => <option key={m}>{m}</option>)}
+        </select></label>}
+      </div>
+      <div className="batch-rows">
+        {presets.map(p => <div key={presetKey(p)} className="batch-row">
+          <div><small>{p.type === 'voice' ? '音色' : imagePresetLabels[p.type] || '参考图'}</small><p title={p.name}>{p.name}</p></div>
+          <div><p title={p.prompt}>{p.prompt}</p>
+            {p.type === 'voice' && <>
+              {p.description && <small>{p.description}</small>}
+              <input aria-label={p.name + '音色 ID'} placeholder="音色 ID，留空用模型默认音色"
+                value={voiceIds.get(p.id) || ''} onChange={e => setVoiceIds(new Map(voiceIds).set(p.id, e.target.value))}/>
+            </>}
+          </div>
+        </div>)}
+      </div>
+    </fieldset>
+    <small>完成后自动关联对应片段，跳过首尾帧和已有同一设定的引用。提交可能产生费用。</small>
+    {error && <div role="alert" className="danger">{error}</div>}
+    <div className="bar">
+      <span>{images} 个图片任务 · {voices} 个音色任务</span>
+      <Button className="primary" icon="spark" disabled={!ready || pending || !presets.length || (!!images && !model)}
+        onClick={start}>{pending ? '正在提交…' : '加入后台队列'}</Button>
+    </div>
+  </Modal>;
+}
 
 export default function BatchDialog({ project, selection, jobs, ready, submit, close, defaultModel }) {
   const { clips, assets } = project;

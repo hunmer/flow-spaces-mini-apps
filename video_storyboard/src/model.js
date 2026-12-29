@@ -59,7 +59,7 @@ function needsClipImage(clip, hasPreset, hasImage) {
   return clip.imagePrompt?.trim() && !hasPreset && !hasImage;
 }
 
-// 占位只参与展示和筛选，不能作为素材参与多选、下载、预览或拖放。
+// 占位独立于已有媒体，可勾选生成，不参与下载、删除、预览或拖放。
 export function libraryByType({ assets, assetPrompts = [], clips = [], music }, type, { status, usage, history } = {}) {
   const types = new Map(assetPrompts.map(p => [p.id, p.type]));
   const images = new Set();

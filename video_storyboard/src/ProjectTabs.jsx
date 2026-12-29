@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActionMenu, Button, Modal, Size } from './ui.jsx';
 
+export function ProjectActions({ navigate, open, disabled }) {
+  return <>
+    <Button icon="plus" disabled={disabled} onClick={() => navigate()}>新建项目</Button>
+    <Button icon="import" disabled={disabled} onClick={() => open('import')}>从 JSON 导入</Button>
+    <Button icon="board" disabled={disabled} onClick={() => open('history')}>打开历史项目</Button>
+  </>;
+}
+
 export function ProjectTabs({ project, tabs, disabled, navigate, open }) {
   const current = useRef(null);
   useEffect(() => {
@@ -23,9 +31,7 @@ export function ProjectTabs({ project, tabs, disabled, navigate, open }) {
       })}
     </div>
     <ActionMenu icon="plus" className="project-menu" title="添加项目" disabled={disabled} width={144}>
-      <Button icon="plus" onClick={() => navigate()}>新建项目</Button>
-      <Button icon="import" onClick={() => open('import')}>从 JSON 导入</Button>
-      <Button icon="board" onClick={() => open('history')}>打开历史项目</Button>
+      <ProjectActions {...{ navigate, open, disabled }}/>
     </ActionMenu>
   </div>;
 }

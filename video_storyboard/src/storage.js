@@ -26,12 +26,13 @@ export function projectStore(api) {
     drafts.delete(boardId);
   }
 
-  async function start() {
+  async function start(restore = true) {
     await db.exec(`CREATE TABLE IF NOT EXISTS projects (
       id TEXT PRIMARY KEY, title TEXT NOT NULL, resolution TEXT NOT NULL, clipCount INTEGER NOT NULL,
       assetCount INTEGER NOT NULL, duration REAL NOT NULL, updatedAt INTEGER NOT NULL,
       body TEXT NOT NULL, opened INTEGER NOT NULL
     )`);
+    if (!restore) return null;
     const row = await db.get('SELECT id, body FROM projects ORDER BY opened DESC LIMIT 1');
     if (row) return decode(row);
     const old = await api.readConfigJson('storyboard.json');
@@ -63,7 +64,7 @@ export function projectStore(api) {
   }
 
   // 列表不传输可能含有多张内嵌图片的分镜正文。
-  function list() {
+  async function list() {
     return db.all(`SELECT id, title, resolution, clipCount, assetCount, duration, updatedAt
       FROM projects ORDER BY updatedAt DESC, opened DESC`);
   }

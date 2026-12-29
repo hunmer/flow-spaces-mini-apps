@@ -23,6 +23,12 @@ export default `
 .vs-app strong {font-size:14px;font-weight:600;white-space:nowrap}
 .vs-app header {height:60px;background:var(--panel);border-bottom:1px solid var(--line);padding:0 18px;gap:12px}
 .vs-app .project-tabs {display:flex;align-items:center;min-width:0;flex:1;gap:5px}
+.vs-app .empty-projects {min-height:100%;display:grid;place-content:center;justify-items:center;gap:20px;padding:24px}
+.vs-app .empty-projects strong {font-size:18px}
+.vs-app .empty-projects>div {display:grid;gap:8px;width:240px}
+.vs-app .empty-projects button {justify-content:flex-start;gap:12px;padding:13px 18px;background:var(--soft)}
+.vs-app .empty-projects button:first-child {color:var(--accent)}
+.vs-app .empty-projects button:hover {background:#363940}
 .vs-app .tab-strip {display:flex;overflow-x:auto;scrollbar-width:thin;min-width:0;gap:5px}
 .vs-app .project-tab {display:flex;align-items:center;flex:none;max-width:200px;padding:4px 5px 4px 8px;border:1px solid transparent;border-radius:8px;color:var(--muted);background:var(--bg)}
 .vs-app .project-tab[data-active=true] {color:var(--accent);border-color:#c0f4775c;background:#c0f47710}
@@ -63,7 +69,10 @@ export default `
 .vs-app .library .asset-filters select {padding:6px 2px;font-size:12px;margin:0;cursor:pointer}
 .vs-app .asset-filters button {font-size:12px;background:var(--soft)}
 .vs-app .asset-filters [aria-pressed=true] {background:#c0f4771a;color:var(--accent)}
-.vs-app .asset input[type=checkbox] {position:absolute;left:6px;top:6px;width:17px;height:17px;cursor:pointer;accent-color:var(--accent);box-shadow:0 1px 5px #0007}
+.vs-app :is(.asset,.preset-card) input[type=checkbox] {position:absolute;left:6px;top:6px;width:17px;height:17px;cursor:pointer;accent-color:var(--accent);box-shadow:0 1px 5px #0007}
+.vs-app .preset-card {position:relative;min-width:0}
+.vs-app .preset-card .ref-preset[aria-pressed] {padding-top:23px;min-height:74px}
+.vs-app .preset-card .ref-preset[aria-pressed=true] {border:1px solid var(--accent);background:#c0f47719}
 .vs-app .asset-batch {border-top:1px solid var(--line);padding:4px 14px 12px}
 .vs-app .asset-batch .primary {flex:1;padding:8px 5px}
 .vs-app .asset-batch .danger {padding:8px 12px;background:#ff827817}
@@ -290,6 +299,8 @@ export default `
 .vs-app .batch-row[data-checked=true] {background:#c0f47708;border-color:#c0f47754}
 .vs-app .batch-row label {cursor:pointer;font-variant-numeric:tabular-nums}
 .vs-app .batch-row input {width:16px;height:16px;flex:none}
+.vs-app .batch-row input:not([type=checkbox]) {width:100%;height:auto;margin:5px 0 0}
+.vs-app .batch-row>div {min-width:0}
 .vs-app .batch-row :is(img,video) {width:72px;height:46px;object-fit:cover;border-radius:6px}
 .vs-app .batch-row p {margin:0 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vs-app .batch-row textarea {margin:0;padding:6px 9px;font:inherit;line-height:1.45;resize:vertical}

@@ -1,5 +1,24 @@
 import { aspects, generation, number } from './model.js';
 import { prepareImage, prepareVideo } from './media.js';
+import { imageInput, presetFields } from './images.js';
+import { audioInput } from './audio.js';
+
+export const presetKey = p => p.clip ? 'clip-' + p.clip.id : 'preset-' + p.id;
+export const presetJob = (p, jobs) => jobs.find(j => p.clip ? j.clip === p.clip.id : j.promptId === p.id);
+
+export function presetBatch(presets, { model, voiceModel, voiceIds }) {
+  return presets.map(p => {
+    if (p.type === 'voice') {
+      return { promptId: p.id, name: p.name, audio: audioInput({
+        prompt: p.prompt, model: voiceModel, voiceId: voiceIds.get(p.id),
+      }) };
+    }
+    const fields = presetFields(p);
+    if (p.clip) fields.ratio = aspectFor(p.clip);
+    return { promptId: p.id, clip: p.clip?.id, name: p.name,
+      image: { mode: 'text_to_image', input: imageInput({ ...fields, model }) } };
+  });
+}
 
 export function batchOptions({ clips, assets }, jobs) {
   const busy = new Set(jobs.map(job => job.clip));
