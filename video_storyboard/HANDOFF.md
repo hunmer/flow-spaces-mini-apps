@@ -1,6 +1,6 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.36.0](manifest.json)，应用代码基线为 `a263a0f`。最近完成时间线参考图、视频抽帧和项目级预览缓存。当前没有待执行的生成、重试或导入请求。
+当前版本为 [1.37.0](manifest.json)。素材库的筛选和排序已移到标签右侧的图标菜单，底部「AI 生成」整合生图、生视频、生音频和批量生成。当前没有待执行的生成、重试或导入请求。
 
 ## 从哪里接手
 
@@ -16,7 +16,7 @@
 
 ## 素材版本、音色与生成
 
-- [素材库与片段面板](src/Panels.jsx) 支持占位、多选、批量生成、重新生成和查看历史。默认最新生成在前。「按片段顺序」将占位和已生成素材按首次引用混排，未引用和仅配乐项置底。图、音、视频弹窗按入口预填提示词。
+- [素材库与片段面板](src/Panels.jsx) 支持占位、多选、批量生成、重新生成和查看历史。生成时间、名称、片段顺序均可递增或递减，默认按生成时间递减。「片段顺序」将占位和已生成素材按首次引用混排，未引用和仅配乐项置底。图、音、视频弹窗按入口预填提示词。
 - [版本与引用逻辑](src/model.js) 重点看 `mergeGenerated`、`setCurrentVersion`、`repairSharedVersions`。「全部」只显示当前版本，「生成历史」按来源筛选。重新生成或设为当前版本时，人物、场景、道具按同一素材来源跨片段同步，角色音色按发音人同步。普通图片、音频和视频只替换所选片段的对应引用。保留手动移除的引用、独立候选图和配乐。旧项目打开时会修复同源设定的分叉引用。
 - [角色试音](src/AudioDialog.jsx) 用于 LibTV 图像与音色双参考，实际台词由视频提示词决定。默认 Seed Audio 1.5，也支持 1.0。试音句和音频提示词分开传入，`audioPurpose=voiceSample` 由 [text_to_voice 工作流](../../flow-spaces-workflows/820bf3b7-9d50-4f6d-966d-8e442960a233/workflow.json) 传给 [LibTV 插件](../../flow-spaces-plugins/libtv/actions.js)。跨仓库基线分别为 `66e5886` 和 `2e05746`。LibTV 样本经 FFmpeg 处理为 2 秒单声道 WAV，裁切无法消除已有背景声。其他语音服务保留原始时长。
 
@@ -29,6 +29,7 @@
 ## 已验证和未验证
 
 - 本次在 Miniapp 仓库根目录运行 `node --test "tests/video_storyboard*.test.mjs"`，96 项通过。运行 `node video_storyboard/skills/video-to-storyboard/check.mjs video_storyboard/skills/video-to-storyboard/example.json` 校验通过，示例为 3 秒和 5 秒两段。
+- 1.37.0 用 Chromium 和隔离样例验证了组合筛选、历史来源、排序方向、键盘操作、220 像素窄栏和四个 AI 菜单项。生成回调使用模拟实现，未提交真实任务。
 - 1.36.0 已用真实 FFmpeg 插件和 Chromium 验证。3 秒换色视频取到 6 帧，重复引用、缩放和重新挂载均复用缓存。60.8 秒竖屏素材得到 122 帧、两页拼图，移除第二页后仅重建缺页。未发起真实付费生成。
 - 历史验证覆盖 10 份 CV 项目的隔离导入与重开、55 个视频路径、110 张首尾帧、播放、跳转、下载和 CV05 结局 B 的 14 秒带音轨 FFmpeg 导出。本次未重跑该批项目，也未改写用户正式项目库。
 - 修改源码后在 Miniapp 仓库根目录运行 `node ../flow_spaces/scripts/build-mini-app.mjs video_storyboard`。参见[构建脚本](../../flow_spaces/scripts/build-mini-app.mjs)和[商店索引说明](../README.md)。提交时核对 `dist/index.cjs`、`files.json`、根目录索引和校验值，避免夹带其他应用的变化或运行时数据。

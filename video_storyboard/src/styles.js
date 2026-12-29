@@ -60,14 +60,18 @@ export default `
 .vs-app .resizer:is(:hover,:focus-visible,:active) {background:#c0f47725}
 .vs-app .resizer:is(:hover,:focus-visible,:active)::after {background:var(--accent)}
 .vs-app .library>.bar {padding:15px 16px 12px}
-.vs-app .creation {display:flex;flex-wrap:wrap;gap:6px;margin:0 14px 12px}
-.vs-app .image-create {flex:1;color:var(--accent);background:#c0f47712;border:1px solid #c0f47738;padding:8px 5px;font-size:12px}
-.vs-app .image-create:hover {background:#c0f47724}
-.vs-app .filters {display:flex;gap:4px;margin:0 14px 8px}
-.vs-app .filters button {flex:1;color:var(--muted);font-size:12px}
+.vs-app .filters {display:flex;gap:4px;margin:0 14px 12px}
+.vs-app .filters>button {color:var(--muted);font-size:12px}
+.vs-app .filters>button:not([popovertarget]) {flex:1}
+.vs-app .filters>button:is(.filtered,:has(+ :popover-open)) {color:var(--accent);background:#c0f47712}
 .vs-app button.active {background:#313338;color:#fff}
-.vs-app .asset-filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:0 12px 13px}
-.vs-app .library .asset-filters select {min-width:0;text-overflow:ellipsis;padding:6px 2px;font-size:12px;margin:0;cursor:pointer}
+.vs-app .filters .shot-menu {overflow:auto;overscroll-behavior:contain}
+.vs-app .asset-options+.asset-options {border-top:1px solid #454850;margin-top:4px;padding-top:4px}
+.vs-app .asset-options small {display:block;padding:4px 9px}
+.vs-app .asset-options label {display:flex;align-items:center;gap:9px;padding:5px 9px;cursor:pointer;border-radius:6px;overflow-wrap:anywhere}
+.vs-app .asset-options label:hover {background:#ffffff10}
+.vs-app .asset-options label:has(:checked) {color:var(--accent)}
+.vs-app .asset-options input {flex:none;accent-color:var(--accent);cursor:pointer}
 .vs-app :is(.asset,.preset-card) input[type=checkbox] {position:absolute;left:6px;top:6px;width:17px;height:17px;cursor:pointer;accent-color:var(--accent);box-shadow:0 1px 5px #0007}
 .vs-app .preset-card {position:relative;min-width:0}
 .vs-app .preset-card .ref-preset[aria-pressed] {padding-top:23px;min-height:74px}
@@ -76,6 +80,7 @@ export default `
 .vs-app .asset-batch .bar {gap:6px}
 .vs-app .asset-batch small {flex:1;font-size:11px}
 .vs-app .asset-batch .primary {flex:1;padding:8px 5px}
+.vs-app .asset-batch .shot-menu button {justify-content:flex-start;padding:9px 12px;gap:10px}
 .vs-app .asset-batch .secondary {align-self:stretch;padding-inline:16px}
 .vs-app .asset-batch .danger {padding:8px 12px;background:#ff827817}
 .vs-app .library-body {flex:1;overflow:auto;padding:1px 14px}
@@ -212,7 +217,7 @@ export default `
 .vs-app .form label,.vs-app .field-title {display:block;color:#c4c6ce;font-size:12px}
 .vs-app .fields {display:grid;grid-template-columns:2fr 3fr;gap:10px}
 .vs-app .fields>* {min-width:0}
-.vs-app :is(input:not([type=checkbox]),textarea,select,.prompt) {resize:vertical;min-width:0;width:100%;background:var(--bg);border:1px solid #37393f;padding:9px 10px;border-radius:8px;color:#f1f2f4;font-size:13px;margin-top:7px}
+.vs-app :is(input:not([type=checkbox],[type=radio]),textarea,select,.prompt) {resize:vertical;min-width:0;width:100%;background:var(--bg);border:1px solid #37393f;padding:9px 10px;border-radius:8px;color:#f1f2f4;font-size:13px;margin-top:7px}
 .vs-app .prompt {position:relative;padding:0}
 .vs-app .prompt:focus-within {border-color:var(--accent)}
 .vs-app .prompt textarea {display:block;margin:0;border:0;font:inherit;line-height:1.6;min-height:103px}

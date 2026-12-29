@@ -26,6 +26,9 @@ const paths = {
   image: 'M3 4h18v16H3zM4 17l5-5 4 4 3-3 5 5M16 9a1 1 0 1 0 0 .01',
   text: 'M5 8V5h14v3m-7-3v14m-4 0h8',
   grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  filter: 'M3 4h18l-7 8v7l-4 2v-9z',
+  sort: 'M7 20V4L3 8m4-4 4 4m6-4v16l-4-4m4 4 4-4',
+  up: 'M6 15l6-6 6 6',
   timeline: 'M3 6h7v5H3zM14 6h7v5h-7zM3 15h18v3H3zM12 3v18',
   more: 'M5 12h.2m6.7 0h.2m6.7 0h.2',
   spark: 'M10 4Q10 14 2 14Q10 14 10 22Q10 14 18 14Q10 14 10 4ZM18 2v7m-3.5-3.5h7',
@@ -61,7 +64,7 @@ export function Choices({ label, values, value, change, labels, disabled }) {
   </div>;
 }
 // 使用浏览器顶层弹出菜单，避免被素材库和时间线的滚动区域裁切。
-export function ActionMenu({ title, children, icon = 'more', className = 'actions', disabled, width = 116, label }) {
+export function ActionMenu({ title, children, icon = 'more', className = 'actions', disabled, width = 116, label, closeOnClick = true }) {
   const id = useId();
   const menu = useRef(null);
   return <>
@@ -70,12 +73,13 @@ export function ActionMenu({ title, children, icon = 'more', className = 'action
       const above = rect.top > window.innerHeight / 2;
       Object.assign(menu.current.style, {
         width: width + 'px',
+        maxHeight: (above ? rect.top : window.innerHeight - rect.bottom) - 10 + 'px',
         left: Math.max(6, Math.min(rect.right - width, window.innerWidth - width - 6)) + 'px',
         top: above ? 'auto' : rect.bottom + 4 + 'px',
         bottom: above ? window.innerHeight - rect.top + 4 + 'px' : 'auto',
       });
     }}>{label}</Button>
-    <div id={id} ref={menu} popover="auto" className="shot-menu" onClick={e => e.currentTarget.hidePopover()}>
+    <div id={id} ref={menu} popover="auto" className="shot-menu" onClick={closeOnClick ? e => e.currentTarget.hidePopover() : undefined}>
       {children}
     </div>
   </>;

@@ -364,7 +364,9 @@ test('素材排序按完成时间处理并发任务，筛选与重开不改变�
   const ids = filters => libraryByType(copy, 'image', filters).media.map(a => a.id);
   assert.deepEqual(ids(), ['image-a-0', 'image-b-0']);
   assert.deepEqual(ids({ history: true, sort: 'oldest' }), ['image-b-0', 'image-a-0']);
+  assert.deepEqual(ids({ history: true, sort: 'time', direction: 'asc' }), ['image-b-0', 'image-a-0']);
   assert.deepEqual(ids({ sort: 'name' }), ['image-b-0', 'image-a-0']);
+  assert.deepEqual(ids({ sort: 'name', direction: 'desc' }), ['image-a-0', 'image-b-0']);
   assert.deepEqual(copy.assets.map(a => a.id), ['image-b-0', 'image-a-0']);
   const versions = { ...copy, assets: [copy.assets[1], { ...copy.assets[0], currentVersion: true }] };
   versions.assets[0] = { ...versions.assets[0], versionRootId: 'image-b-0' };
@@ -393,6 +395,7 @@ test('按片段顺序混排素材和占位，共用素材按首次引用，重�
   const names = result => result.rows.map(r => (r.asset || r.preset).name);
   const sorted = list(board);
   assert.deepEqual(names(sorted), ['first', 'person', '片段 02', 'shared', 'later', 'voice', 'unused', 'music', 'unusedPreset']);
+  assert.deepEqual(names(list(board, { direction: 'desc' })), ['later', 'voice', 'shared', '片段 02', 'first', 'person', 'unused', 'music', 'unusedPreset']);
   assert.deepEqual(sorted.usedBy.get('shared'), [2, 3]);
   assert.deepEqual(sorted.media.map(a => a.id), ['first', 'shared', 'later', 'unused', 'music']);
   assert.deepEqual(names(list(board, { history: true })), ['first', 'shared', 'later', 'unused', 'music']);

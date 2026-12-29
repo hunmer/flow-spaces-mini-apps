@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { assetGeneration, editVideoForm, end, generationDuration, imagePresetLabels, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode, versionGroups, versionRoot } from './model.js';
 import { queueLabels } from './queueView.js';
 import { imageDescription, presetJob, presetKey } from './batch.js';
@@ -37,6 +37,17 @@ function useFileDrop(upload, dropAsset) {
   };
 }
 
+function RadioList({ label, options, value, change }) {
+  const name = useId();
+  return <div className="asset-options" role="radiogroup" aria-label={label}>
+    <small>{label}</small>
+    {options.map(([key, text]) => <label key={key}>
+      <input type="radio" name={name} value={key} checked={value === key} onChange={() => change(key)}/>
+      {text}
+    </label>)}
+  </div>;
+}
+
 export function Library({ locateRef, replaceImage, project, selected, canApply, jobs, upload, useAsset, applyVersion, previewMedia, onInfo, select, createImage, createAudio, createVideo, regenerateAsset, busy, generatePresets, onDownload, confirmDelete, error }) {
   const [filter, setFilter] = useState('全部');
   const { clips } = project;
@@ -44,7 +55,9 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
   const [usage, setUsage] = useState('');
   const [status, setStatus] = useState('');
   const [origin, setOrigin] = useState('');
-  const [sort, setSort] = useState('newest');
+  const [sort, setSort] = useState('time');
+  const [direction, setDirection] = useState('desc');
+  const filtered = type || usage || status || origin;
   const history = filter === '生成历史';
   const groups = useMemo(() => versionGroups(project.assets), [project.assets]);
   const otherVersions = new Set();
@@ -59,7 +72,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
   const editing = new Set(jobs.filter(j => j.editId && j.status !== 'paused').map(j => j.editId));
   const queuedIds = new Set(jobs.flatMap(j => j.refs));
   const { media: shown, pending: presets, usedBy, rows } = libraryByType(project, type, {
-    status, usage, history, origin, groups, sort,
+    status, usage, history, origin, groups, sort, direction,
   });
   const cards = rows ?? shown.map(asset => ({ asset })).concat(presets.map(preset => ({ preset })));
   if (history) {
@@ -138,39 +151,28 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
     <div className="bar"><strong><Icon name="grid" />素材库</strong><small>{shown.length + presets.length}</small><div className="spacer"/>
       <Button icon="plus" className="secondary" onClick={() => upload()}>上传</Button>
     </div>
-    <div className="creation">
-      {[[createImage, 'spark', 'AI 生成图片'], [createAudio, 'music', 'AI 生成音频']].map(([create, icon, label]) =>
-        <Button key={label} icon={icon} className="image-create" onClick={() => {
-          resetFilters(); create();
-        }}>{label}</Button>)}
-      <Button icon="video" className="image-create" disabled={!selected || busy}
-        title={selected ? '为当前片段生成视频' : '请先选择片段'} onClick={() => createVideo(selected)}>AI 生成视频</Button>
-    </div>
-    <div className="filters">{['全部', '生成历史'].map(label => <button key={label} className={filter === label ? 'active' : ''}
-      onClick={() => {
-        if (label === '生成历史') setStatus('');
-        else setOrigin('');
-        changeFilter(setFilter, label);
-      }}>{label}</button>)}</div>
-    <div className="asset-filters">
-      <select aria-label="素材类型" value={type} onChange={e => changeFilter(setType, e.target.value)}>
-        <option value="">全部类型</option><option value="image">图片</option><option value="video">视频</option><option value="audio">音频</option>
-        {Object.entries(imagePresetLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select>
-      <select aria-label="引用状态" value={usage} onChange={e => changeFilter(setUsage, e.target.value)}>
-        <option value="">全部引用</option><option value="used">已引用</option><option value="unused">未引用</option>
-      </select>
-      {history ? <select aria-label="来源素材" value={origin} onChange={e => changeFilter(setOrigin, e.target.value)}>
-        <option value="">全部来源</option>
-        {sources.map(g => <option key={g.id} value={g.id}>
-          {g.name}{names.get(g.name) > 1 ? ' · ' + g.id.slice(-8) : ''}（{g.count}）</option>)}
-      </select> : <select aria-label="生成状态" value={status} onChange={e => changeFilter(setStatus, e.target.value)}>
-        <option value="">全部状态</option><option value="pending">未生成</option><option value="ready">已有素材</option>
-      </select>}
-      <select aria-label="素材排序" value={sort} onChange={e => setSort(e.target.value)}>
-        <option value="newest">最新生成在前</option><option value="oldest">最早生成在前</option><option value="name">按名称排序</option>
-        <option value="clip">按片段顺序</option>
-      </select>
+    <div className="filters">
+      {['全部', '生成历史'].map(label => <button key={label} className={filter === label ? 'active' : ''}
+        onClick={() => {
+          if (label === '生成历史') setStatus('');
+          else setOrigin('');
+          changeFilter(setFilter, label);
+        }}>{label}</button>)}
+      <ActionMenu icon="filter" title="筛选素材" className={filtered ? 'filtered' : ''} width={212} closeOnClick={false}>
+        <RadioList label="素材类型" value={type} change={v => changeFilter(setType, v)}
+          options={[['', '全部类型'], ['image', '图片'], ['video', '视频'], ['audio', '音频'], ...Object.entries(imagePresetLabels)]}/>
+        <RadioList label="引用状态" value={usage} change={v => changeFilter(setUsage, v)}
+          options={[['', '全部引用'], ['used', '已引用'], ['unused', '未引用']]}/>
+        {history ? <RadioList label="来源素材" value={origin} change={v => changeFilter(setOrigin, v)}
+          options={[['', '全部来源'], ...sources.map(g => [g.id, g.name + (names.get(g.name) > 1 ? ' · ' + g.id.slice(-8) : '') + '（' + g.count + '）'])]}/>
+          : <RadioList label="生成状态" value={status} change={v => changeFilter(setStatus, v)}
+            options={[['', '全部状态'], ['pending', '未生成'], ['ready', '已有素材']]}/>}
+      </ActionMenu>
+      <ActionMenu icon="sort" title="素材排序" className={sort !== 'time' || direction !== 'desc' ? 'filtered' : ''} width={160} closeOnClick={false}>
+        <RadioList label="排序依据" value={sort} change={setSort}
+          options={[['time', '生成时间'], ['name', '名称'], ['clip', '片段顺序']]}/>
+        <RadioList label="排序方向" value={direction} change={setDirection} options={[['asc', '递增'], ['desc', '递减']]}/>
+      </ActionMenu>
     </div>
     <div className="library-body" onScroll={e => e.currentTarget.querySelector('.shot-menu:popover-open')?.hidePopover()}>
       <div className="asset-grid">{cards.map(({ asset: a, preset: p }) => {
@@ -212,7 +214,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
             onClick={() => select(clips[i])}>#{number(i)}</button>) : '未引用'}</div>
         </div>;
       })}</div>
-      {!shown.length && !presets.length && <p className="empty">{type || usage || status ? '没有符合条件的素材' : filter === '全部' ? '拖入图片、视频或音频上传' : '生成的素材将保存在这里'}</p>}
+      {!shown.length && !presets.length && <p className="empty">{filtered ? '没有符合条件的素材' : filter === '全部' ? '拖入图片、视频或音频上传' : '生成的素材将保存在这里'}</p>}
     </div>
     <div className="asset-batch">
       {picked ? <div className="bar">
@@ -227,11 +229,16 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
           onClick={() => confirmDelete(chosen.map(a => a.id), () => setPicked(new Set()))}>删除{chosen.length ? ' (' + chosen.length + ')' : ''}</Button>
       </div>}
       <div className="bar">
-        <Button className="primary" icon="spark" disabled={!!progress || !(picked ? toGenerate : available).length}
-          onClick={() => {
-            if (picked) generatePresets(toGenerate, () => { setPicked(null); setStatus(''); });
-            else { setStatus('pending'); setPicked(new Set()); }
-          }}>{picked ? '批量生成 (' + toGenerate.length + ')' : '批量生成'}</Button>
+        {picked ? <Button className="primary" icon="spark" disabled={!!progress || !toGenerate.length}
+          onClick={() => generatePresets(toGenerate, () => { setPicked(null); setStatus(''); })}>
+          批量生成 ({toGenerate.length})
+        </Button> : <ActionMenu icon="spark" className="primary" title="AI 生成" label={<>AI 生成<Icon name="up"/></>} width={164}>
+          <Button icon="image" onClick={() => { resetFilters(); createImage(); }}>AI生图</Button>
+          <Button icon="video" disabled={!selected || busy} title={selected ? '为当前片段生成视频' : '请先选择片段'}
+            aria-label="AI生视频" onClick={() => createVideo(selected)}>AI生视频</Button>
+          <Button icon="music" onClick={() => { resetFilters(); createAudio(); }}>AI生音频</Button>
+          <Button icon="spark" disabled={!available.length} onClick={() => { setStatus('pending'); setPicked(new Set()); }}>AI批量生成</Button>
+        </ActionMenu>}
         <Button className="secondary" aria-pressed={!!picked} disabled={!picked && !total}
           onClick={() => setPicked(picked ? null : new Set())}>{picked ? '取消' : '多选'}</Button>
       </div>

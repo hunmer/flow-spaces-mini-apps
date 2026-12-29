@@ -125,7 +125,8 @@ function needsClipImage(clip, hasPreset, hasImage) {
 
 // 占位独立于已有媒体，可勾选生成，不参与下载、删除、预览或拖放。
 export function libraryByType({ assets, assetPrompts = [], clips = [], music }, type, {
-  status, usage, history, origin, sort = 'newest', groups = versionGroups(assets),
+  status, usage, history, origin, sort = 'time', direction = sort === 'time' || sort === 'newest' ? 'desc' : 'asc',
+  groups = versionGroups(assets),
 } = {}) {
   const types = new Map(assetPrompts.map(p => [p.id, p.type]));
   const images = new Set();
@@ -167,21 +168,22 @@ export function libraryByType({ assets, assetPrompts = [], clips = [], music }, 
     (!type || type === p.type || type === (p.type === 'voice' ? 'audio' : 'image')) &&
     !ready.has(p.id) && matchesUsage(linked.has(p.id))) : []).concat(stills);
   // 只排序筛选出的副本，避免改变版本判定和原始引用。
+  const order = direction === 'desc' ? -1 : 1;
   if (sort === 'clip') {
     // 真实素材与占位交错排列。相同片段内保留原顺序，音乐轨本身不算片段引用。
     const rows = media.map(asset => ({ asset, first: usedBy.get(asset.id)?.[0] }))
       .concat(pending.map(preset => ({ preset, first: linked.get(preset.clip || preset.id) })));
-    rows.sort((a, b) => (a.first ?? clips.length) - (b.first ?? clips.length));
+    const rank = row => row.first == null ? clips.length : order * row.first;
+    rows.sort((a, b) => rank(a) - rank(b));
     return { media: rows.filter(r => r.asset).map(r => r.asset), pending: rows.filter(r => r.preset).map(r => r.preset), usedBy, rows };
   }
   if (sort === 'name') {
     const names = new Intl.Collator('zh-CN', { numeric: true });
-    const compare = (a, b) => names.compare(a.name, b.name);
+    const compare = (a, b) => order * names.compare(a.name, b.name);
     media.sort(compare);
     pending.sort(compare);
   } else {
-    media.sort((a, b) => (b.generatedAt || 0) - (a.generatedAt || 0));
-    if (sort === 'oldest') media.reverse();
+    media.sort((a, b) => order * ((a.generatedAt || 0) - (b.generatedAt || 0)));
   }
   return { media, pending, usedBy };
 }
