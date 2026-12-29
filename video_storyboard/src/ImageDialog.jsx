@@ -26,22 +26,19 @@ export default function ImageDialog({ coverPreset, project, clip, imageId, prese
   }));
   const change = patch => setForm(prev => ({ ...prev, ...patch }));
   const edit = mode === 'image_to_image';
-  const roleMode = !!coverPreset && !edit;
-  const options = roleMode ? characters : pictures;
-  const assetIds = roleMode ? form.assetIds.filter(id => characters.some(a => a.id === id)) : edit ? form.assetIds : [];
-  // 文生图工作流没有图片参数，有角色参考时按实际工作流读取模型并提交。
-  const workflowMode = edit || assetIds.length ? 'image_to_image' : 'text_to_image';
+  const options = coverPreset ? [...new Set([...characters, ...pictures])] : pictures;
+  const assetIds = edit ? form.assetIds : [];
   useEffect(() => {
     let live = true;
     setError('');
     setModels([]);
-    imageModels(workflowMode).then(values => { if (live) setModels(values); })
+    imageModels(mode).then(values => { if (live) setModels(values); })
       .catch(e => { if (live) setError(e.message); });
     return () => { live = false; };
-  }, [workflowMode, attempt]);
+  }, [mode, attempt]);
   const model = models.includes(form.model) ? form.model : models[0] || '';
   const sizes = imageSizes(model);
-  const ratios = imageRatios(workflowMode, model);
+  const ratios = imageRatios(mode, model);
   const ratio = ratios.includes(form.ratio) ? form.ratio : ratios[0];
   const resolution = sizes.includes(form.resolution) ? form.resolution : sizes[0];
   const target = edit && pictures.find(a => a.id === (imageId || form.assetIds[0]) && form.assetIds.includes(a.id));
@@ -55,7 +52,7 @@ export default function ImageDialog({ coverPreset, project, clip, imageId, prese
     setPending(true);
     setError('');
     try {
-      await submit({ ...form, cover: !!coverPreset, mode: workflowMode, model, ratio, resolution,
+      await submit({ ...form, cover: !!coverPreset, mode, model, ratio, resolution,
         editId: target?.id, replace, assetIds }, clip, referenceTarget);
       close();
     } catch (e) { setError(e.message); setPending(false); }
@@ -71,8 +68,8 @@ export default function ImageDialog({ coverPreset, project, clip, imageId, prese
       <label>图片提示词<textarea autoFocus name="prompt" rows={coverPreset ? 12 : 6} placeholder="描述主体、构图、风格和光线…" value={form.prompt}
         onChange={e => change({ prompt: e.target.value })}/></label>
       {form.promptId && !replace && !referenceTarget && <small>首次生成将为关联片段添加参考图，跳过首尾帧模式。再次生成只存入素材库。</small>}
-      {(edit || (roleMode && characters.length > 0)) && <div>
-        <div className="field-title">{roleMode ? '角色参考图' : '参考图片'} · {assetIds.length} / 4</div>
+      {edit && <div>
+        <div className="field-title">参考图片 · {assetIds.length} / 4</div>
         <div className="image-options">
           {!pictures.length && <small>请先在素材库上传图片</small>}
           {options.map(a => {
@@ -87,7 +84,7 @@ export default function ImageDialog({ coverPreset, project, clip, imageId, prese
           <input type="checkbox" disabled={!target} checked={replace} onChange={e => setReplaceOriginal(e.target.checked)} />
           替换原图{target ? ' · ' + target.name : imageId ? '（请选中原图）' : '（请先选择参考图）'}
         </label>}
-        <small>{roleMode && !assetIds.length ? '未选择角色图，将仅使用文字生成。' : '提交时，所选参考图片将转存到公网供模型读取。'}</small>
+        <small>提交时，所选参考图片将转存到公网供模型读取。</small>
       </div>}
       <details className="image-settings">
         <summary>图片设置 · {model || (error ? '加载失败' : '读取模型中…')} · {ratio} · {resolution}</summary>

@@ -7,7 +7,7 @@ export const workflows = {
 // 预设直接提供 ImageDialog 的初始字段，套用后继续在生图表单编辑。
 export const coverPresets = [{
   title: '亲情微电影海报',
-  mode: 'text_to_image',
+  mode: 'image_to_image',
   ratio: '3:4',
   prompt: `竖版 3:4 情感向写实亲情微电影封面海报，电影海报级质感，三层纵向版式：上半部人物合影、中部两行金色书法艺术字标题、下半部纵深场景。
 

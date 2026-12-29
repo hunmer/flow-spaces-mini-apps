@@ -497,7 +497,7 @@ test('切换普通音频版本保留配乐和其他片段，无选中片段时�
 test('封面预设保留三位人物、两行标题和场景，按 3:4 提交并允许编辑', async () => {
   const { coverPresets, imageInput, imageRatios } = await import('../video_storyboard/src/images.js');
   const [preset] = coverPresets;
-  assert.equal(preset.mode, 'text_to_image');
+  assert.equal(preset.mode, 'image_to_image');
   assert.equal(preset.ratio, '3:4');
   assert.equal(preset.prompt.match(/<[^>]+>/g).length, 6);
   for (const text of ['人物A（正中）', '人物B（一侧）', '人物C（另一侧）', '第一行文字', '第二行文字', '标题排版硬约束', '<核心场景>', '台标或logo。']) {
@@ -510,7 +510,7 @@ test('封面预设保留三位人物、两行标题和场景，按 3:4 提交并
   assert.ok(preset.prompt.includes('<核心场景>'));
 });
 
-test('文生图封面按人物设定顺序使用当前图，排除旧版、同角色候选、未生成角色、场景及道具', async t => {
+test('图生图封面按人物设定顺序使用当前图，排除旧版、同角色候选、未生成角色、场景及道具', async t => {
   const { coverCharacters } = await import('../video_storyboard/src/model.js');
   const { prepareImage } = await import('../video_storyboard/src/media.js');
   const { coverPresets } = await import('../video_storyboard/src/images.js');
@@ -535,11 +535,12 @@ test('文生图封面按人物设定顺序使用当前图，排除旧版、同�
     return paths.map((_, i) => 'https://example.org/' + i + '.png');
   } } };
   const form = { ...coverPresets[0], model: 'imgapi+gpt-image-2.6', assetIds: refs.map(a => a.id) };
-  const input = await prepareImage({ ...form, mode: 'image_to_image' }, project.assets);
+  const input = await prepareImage(form, project.assets);
   assert.deepEqual(calls, [refs.map(a => a.url)]);
   assert.deepEqual(input.images, ['https://example.org/0.png', 'https://example.org/1.png']);
   assert.equal(input.aspect, '3:4');
-  assert.equal((await prepareImage({ ...form, assetIds: [] }, project.assets)).images, undefined);
+  await assert.rejects(prepareImage({ ...form, assetIds: [] }, project.assets), /请选择 1 至 4 张参考图片/);
+  assert.equal((await prepareImage({ ...form, mode: 'text_to_image' }, project.assets)).images, undefined);
   assert.equal(calls.length, 1);
 });
 
