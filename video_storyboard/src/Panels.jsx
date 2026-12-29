@@ -9,6 +9,15 @@ import { ActionMenu, Button, Icon, Loader, openContextMenu, Size, Thumb } from '
 
 const assetType = 'application/x-storyboard-asset';
 
+const presetStatus = { preparing: '提交中', queued: '排队中', running: '生成中' };
+
+function PresetLabel({ type, job, size, children }) {
+  return <small title={job && queueLabels[job.status]}>
+    <Icon name={type || 'image'} size={size}/>
+    {job ? presetStatus[job.status] || queueLabels[job.status] : children}
+  </small>;
+}
+
 function useFileDrop(upload, dropAsset) {
   const accepts = e => e.dataTransfer.types.includes('Files') || (dropAsset && e.dataTransfer.types.includes(assetType));
   const [over, setOver] = useState(false);
@@ -143,13 +152,13 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
     const key = presetKey(p);
     const action = audio ? '生成音色' : '生成' + (imagePresetLabels[p.type] || '参考') + '图';
     return <div className="preset-card" key={key}>
-      <button className="ref-preset" title={p.prompt} disabled={!!job || managing} aria-busy={job?.status === 'running'}
+      <button className="ref-preset" data-type={p.type} title={p.prompt} disabled={!!job || managing} aria-busy={job && job.status === 'running'}
         aria-label={(job ? queueLabels[job.status] : action) + ' · ' + p.name}
         aria-pressed={generating ? picked.has(key) : undefined}
         onClick={() => generating ? toggle(key) : audio ? createAudio(p)
           : createImage({ clip: p.clip, preset: p.clip ? undefined : p, initialPrompt: p.prompt })}>
         {job?.status === 'running' && <Loader/>}
-        <small>{job ? queueLabels[job.status] : <><Icon name={audio ? 'music' : 'spark'} size={13}/>{action}</>}</small>
+        <PresetLabel type={p.type} job={job} size={16}>{action}</PresetLabel>
         <b>{p.name}</b>
       </button>
       {generating && !job && <input type="checkbox" aria-label={'选择' + action.slice(2) + ' · ' + p.name}
@@ -316,13 +325,13 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
     const label = audio ? '音色' : imagePresetLabels[preset.type] || '图片';
     const action = audio ? '生成音频' : '生成片段参考图';
     return <div key={preset.id ? 'preset-' + preset.id : 'clip-prompt'} className="ref-card">
-      <button className="ref-preset" title={label + ' · ' + preset.name + '\n' + preset.prompt}
+      <button className="ref-preset" data-type={preset.type} title={label + ' · ' + preset.name + '\n' + preset.prompt}
         aria-label={(job ? queueLabels[job.status] : action) + ' · ' + label + ' · ' + preset.name}
-        disabled={!!job} aria-busy={job?.status === 'running'}
+        disabled={!!job} aria-busy={job && job.status === 'running'}
         onClick={() => audio ? createAudio(preset)
           : createImage({ clip: selected, preset: preset.id ? preset : undefined, initialPrompt: preset.prompt })}>
         {job?.status === 'running' && <Loader/>}
-        <small>{job ? queueLabels[job.status] : <><Icon name={audio ? 'music' : 'spark'} size={12}/>{label}</>}</small>
+        <PresetLabel type={preset.type} job={job} size={14}>{label}</PresetLabel>
       </button>
       <small title={preset.name}>{preset.name}</small>
     </div>;

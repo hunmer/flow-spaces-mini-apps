@@ -77,7 +77,7 @@ export default `
 .vs-app :is(.asset,.preset-card) input[type=checkbox] {position:absolute;left:6px;top:6px;width:17px;height:17px;cursor:pointer;accent-color:var(--accent);box-shadow:0 1px 5px #0007}
 .vs-app .preset-card {position:relative;min-width:0}
 .vs-app .preset-card .ref-preset[aria-pressed] {padding-top:23px;min-height:74px}
-.vs-app .preset-card .ref-preset[aria-pressed=true] {border:1px solid var(--accent);background:#c0f47719}
+.vs-app .preset-card .ref-preset[aria-pressed=true] {border:1px solid var(--accent)}
 .vs-app .asset-batch {flex:none;display:grid;gap:6px;border-top:1px solid var(--line);padding:10px 14px}
 .vs-app .asset-batch .bar {gap:6px}
 .vs-app .asset-batch small {flex:1;font-size:11px}
@@ -183,7 +183,7 @@ export default `
 .vs-app.startup {display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px}
 .vs-app .shot-loader {display:block;width:64px;max-width:85%;height:8px;border-radius:2px;background:#dce5ff}
 .vs-app .shot-status .shot-loader {width:min(64px,78cqw);max-width:none}
-.vs-app .ref-preset[aria-busy=true] {opacity:1}
+.vs-app .ref-preset[aria-busy] {opacity:1}
 .vs-app dialog>.shot-loader {width:100%;max-width:none}
 @media (prefers-reduced-motion:reduce) {.vs-app .shot-loader path {transform:translateX(12px) !important}}
 @container shot (max-width:102px) {
@@ -253,9 +253,13 @@ export default `
 .vs-app .ref-list .frame-upload {position:absolute;bottom:0;left:0;gap:2px;padding:3px 5px;background:#0b1013d9;font-size:11px}
 .vs-app .ref-thumb button:not(.ref-preview,.frame-upload) {position:absolute;top:1px;right:1px;border-radius:50%;background:#0007;padding:1px}
 .vs-app .ref-thumb button.ref-regenerate {left:1px;right:auto;color:var(--accent)}
-.vs-app .ref-preset {width:68px;height:54px;flex-direction:column;gap:4px;padding:5px;border:1px dashed #c0f47760;background:#c0f47709}
-.vs-app .ref-preset:hover {background:#c0f47719;border-color:var(--accent)}
-.vs-app .ref-preset small {display:flex;align-items:center;gap:3px;color:var(--accent);font-size:11px}
+.vs-app button.ref-preset {--tint:#83c8ff;width:68px;height:54px;flex-direction:column;gap:4px;padding:5px;border:1px dashed color-mix(in srgb,var(--tint) 48%,transparent);background:color-mix(in srgb,var(--tint) 8%,transparent)}
+.vs-app .ref-preset[data-type=character] {--tint:#c5a6ff}
+.vs-app .ref-preset[data-type=scene] {--tint:#69dfbd}
+.vs-app .ref-preset[data-type=prop] {--tint:#ffc36e}
+.vs-app .ref-preset[data-type=voice] {--tint:#ff98bc}
+.vs-app .ref-preset:where(:enabled):hover {background:color-mix(in srgb,var(--tint) 15%,transparent);border-color:var(--tint)}
+.vs-app .ref-preset small {display:flex;align-items:center;gap:4px;color:var(--tint);font-size:11px}
 .vs-app .ref-preset b {max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:500}
 .vs-app .video-settings {border-block:1px solid var(--line);font-size:12px;color:#c4c6ce}
 .vs-app .generation-duration>div {display:flex;align-items:center;gap:5px}
