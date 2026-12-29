@@ -5,7 +5,7 @@ import { imageDescription, presetJob, presetKey } from './batch.js';
 import { downloadAssets } from './media.js';
 import Prompt, { VideoSettings } from './Prompt.jsx';
 import { ExportHistory } from './Exports.jsx';
-import { ActionMenu, Button, Icon, Loader, Size, Thumb } from './ui.jsx';
+import { ActionMenu, Button, Icon, Loader, openContextMenu, Size, Thumb } from './ui.jsx';
 
 const assetType = 'application/x-storyboard-asset';
 
@@ -200,7 +200,8 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
         const { initialPrompt } = assetGeneration(a, project.assetPrompts);
         const key = 'asset-' + a.id;
         const active = picked ? picked.has(key) : selected?.sourceId === a.id;
-        return <div key={key} ref={highlight?.id === a.id ? card : null} className={'asset' + (highlight?.id === a.id ? ' located' : '') + (active ? ' used' : '')}>
+        return <div key={key} ref={highlight?.id === a.id ? card : null} onContextMenu={openContextMenu}
+          className={'asset' + (highlight?.id === a.id ? ' located' : '') + (active ? ' used' : '')}>
           <button className="cover" draggable={!picked} onDragStart={e => {
             e.dataTransfer.effectAllowed = 'copy';
             e.dataTransfer.setData(assetType, a.id);
@@ -223,6 +224,8 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
               <Button icon="edit" onClick={() => createImage({ imageId: a.id, initialPrompt })}>编辑图片</Button>
             </>}
             <Button icon="download" onClick={() => onDownload(a)}>下载</Button>
+            <Button icon="trash" className="danger" disabled={!!progress}
+              onClick={() => confirmDelete([a.id], () => { if (picked?.has(key)) toggle(key); })}>删除</Button>
           </ActionMenu>
           <b title={a.name}>{a.name}</b>
           <small>{history && group.count > 1 && (group.current === a.id ? '当前 · ' : '历史 · ')}
@@ -234,11 +237,13 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
       {!shown.length && !presets.length && <p className="empty">{filtered ? '没有符合条件的素材' : filter === '全部' ? '拖入图片、视频或音频上传' : '生成的素材将保存在这里'}</p>}
     </div>
     <div className="asset-batch" data-manage={managing || undefined}>
-      {picked ? <div className="bar selection-count">
+      {picked ? <label className="bar selection-count">
+        <input type="checkbox" aria-label="全选" title={all ? '取消全选' : '全选'} disabled={!total} checked={all}
+          ref={el => { if (el) el.indeterminate = count > 0 && !all; }}
+          onChange={() => setPicked(new Set(all ? [] : generating
+            ? available.map(presetKey) : shown.map(a => 'asset-' + a.id)))}/>
         <small aria-live="polite">{progress || <>已选 {count} / {total}</>}</small>
-        <Button disabled={!total} onClick={() => setPicked(new Set(all ? [] : generating
-          ? available.map(presetKey) : shown.map(a => 'asset-' + a.id)))}>{all ? '取消全选' : '全选'}</Button>
-      </div> : <small>{presets.length && !shown.length ? '点击占位卡片填写生成参数' : '拖到片段或参考区添加引用'}</small>}
+      </label> : <small>{presets.length && !shown.length ? '点击占位卡片填写生成参数' : '拖到片段或参考区添加引用'}</small>}
       <div className="bar">
         {generating ? <Button className="primary" icon="spark" disabled={!!progress || !toGenerate.length}
           onClick={() => generatePresets(toGenerate, () => { setSelection(null); setStatus(''); })}>
@@ -254,11 +259,11 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
           <Button icon="music" onClick={() => { resetFilters(); createAudio(); }}>AI生音频</Button>
           <Button icon="spark" disabled={!available.length} onClick={() => { setStatus('pending'); setSelection({ mode: 'generate', ids: new Set() }); }}>AI批量生成</Button>
         </ActionMenu>}
-        <Button className="secondary" aria-pressed={!!picked} disabled={!picked && !total}
-          onClick={() => {
-            if (generating) setStatus('');
-            setSelection(picked ? null : { mode: 'manage', ids: new Set() });
-          }}>{picked ? '取消' : '多选'}</Button>
+        {picked ? <Button className="secondary cancel-selection" icon="close" title="取消" onClick={() => {
+          if (generating) setStatus('');
+          setSelection(null);
+        }}/> : <Button className="secondary" disabled={!total}
+          onClick={() => setSelection({ mode: 'manage', ids: new Set() })}>多选</Button>}
       </div>
     </div>
   </aside>;

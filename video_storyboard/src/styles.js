@@ -85,10 +85,11 @@ export default `
 .vs-app .asset-batch .shot-menu button {justify-content:flex-start;padding:9px 12px;gap:10px}
 .vs-app .asset-batch .secondary {align-self:stretch;padding-inline:16px}
 .vs-app .asset-batch[data-manage] {display:flex;flex-wrap:wrap;justify-content:space-between}
-.vs-app .asset-batch .selection-count {flex:1 0 auto}
+.vs-app .asset-batch .selection-count {cursor:pointer}
+.vs-app .selection-count input {width:16px;height:16px;accent-color:var(--accent);cursor:pointer}
 .vs-app .asset-batch .selection-count small {white-space:nowrap}
 .vs-app .asset-batch[data-manage] .bar:last-child {margin-left:auto}
-.vs-app .asset-batch :is(.batch-download,.danger) {padding:9px}
+.vs-app .asset-batch :is(.batch-download,.danger,.cancel-selection) {width:32px;height:32px;padding:0}
 .vs-app .asset-batch .batch-download {background:#c0f47716;color:var(--accent)}
 .vs-app .asset-batch .danger {background:#ff827817}
 .vs-app .asset-batch :is(.batch-download,.danger):enabled:hover {background:#ffffff1a}
@@ -98,6 +99,7 @@ export default `
 .vs-app .asset {min-width:0;position:relative}
 .vs-app .asset.located {border-radius:8px;background:#c0f47726;box-shadow:0 0 0 3px var(--accent)}
 .vs-app .asset .actions {right:5px;background:#101114c9}
+.vs-app .asset .shot-menu button {justify-content:flex-start;padding:8px 10px;gap:9px}
 .vs-app .asset .cover {position:relative;padding:0;width:100%;aspect-ratio:1.46;overflow:hidden;display:block;background:#101114;border-radius:8px;margin-bottom:7px}
 .vs-app .asset .cover>svg {position:absolute;inset:0;margin:auto}
 .vs-app :is(.cover,.picker,.ref-list,.shot) :is(img,video) {width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}

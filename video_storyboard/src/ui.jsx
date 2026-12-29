@@ -65,22 +65,35 @@ export function Choices({ label, values, value, change, labels, disabled }) {
   </div>;
 }
 // 使用浏览器顶层弹出菜单，避免被素材库和时间线的滚动区域裁切。
+function positionMenu(menu, { top, bottom, right }) {
+  const above = top > window.innerHeight / 2;
+  const width = parseFloat(menu.style.width);
+  Object.assign(menu.style, {
+    maxHeight: (above ? top : window.innerHeight - bottom) - 10 + 'px',
+    left: Math.max(6, Math.min(right - width, window.innerWidth - width - 6)) + 'px',
+    top: above ? 'auto' : bottom + 4 + 'px',
+    bottom: above ? window.innerHeight - top + 4 + 'px' : 'auto',
+  });
+}
+
+export function openContextMenu(e) {
+  const menu = e.currentTarget.querySelector('.shot-menu');
+  if (!menu) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const { clientX: x, clientY: y } = e;
+  const width = parseFloat(menu.style.width);
+  positionMenu(menu, { top: y, bottom: y, right: x + width <= window.innerWidth - 6 ? x + width : x });
+  menu.showPopover();
+}
+
 export function ActionMenu({ title, children, icon = 'more', className = 'actions', disabled, width = 116, label, closeOnClick = true }) {
   const id = useId();
   const menu = useRef(null);
   return <>
-    <Button icon={icon} className={className} disabled={disabled} title={title} popoverTarget={id} onClick={e => {
-      const rect = e.currentTarget.getBoundingClientRect();
-      const above = rect.top > window.innerHeight / 2;
-      Object.assign(menu.current.style, {
-        width: width + 'px',
-        maxHeight: (above ? rect.top : window.innerHeight - rect.bottom) - 10 + 'px',
-        left: Math.max(6, Math.min(rect.right - width, window.innerWidth - width - 6)) + 'px',
-        top: above ? 'auto' : rect.bottom + 4 + 'px',
-        bottom: above ? window.innerHeight - rect.top + 4 + 'px' : 'auto',
-      });
-    }}>{label}</Button>
-    <div id={id} ref={menu} popover="auto" className="shot-menu" onClick={closeOnClick ? e => e.currentTarget.hidePopover() : undefined}>
+    <Button icon={icon} className={className} disabled={disabled} title={title} popoverTarget={id}
+      onClick={e => positionMenu(menu.current, e.currentTarget.getBoundingClientRect())}>{label}</Button>
+    <div id={id} ref={menu} popover="auto" className="shot-menu" style={{ width }} onClick={closeOnClick ? e => e.currentTarget.hidePopover() : undefined}>
       {children}
     </div>
   </>;
