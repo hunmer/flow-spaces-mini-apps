@@ -67,7 +67,9 @@ function PromptBody({ editor, options, side }) {
 
 export default function Prompt({ clip, clips, clipIndex, select, assets, presets, change, onError, onMention, dialog = false, disabled = false }) {
   const [fullscreen, setFullscreen] = useState(false);
-  const { layer: reference, playShot } = useContext(PlaybackContext);
+  const { layer: reference, playShot, followPrompt, setFollowPrompt, playingIndex } = useContext(PlaybackContext);
+  const shotPage = useRef(-1);
+  const autoPage = useRef(false);
   const shots = useRef(null);
   // 将现有浮窗放到对话框上方，保留视频节点、播放进度和拖动位置。
   useLayoutEffect(() => {
@@ -103,7 +105,8 @@ export default function Prompt({ clip, clips, clipIndex, select, assets, presets
       event.preventDefault();
       event.stopPropagation();
       setMenu(null);
-      playShot(clip, shot);
+      const target = playShot(clip, shot);
+      if (fullscreen && followPrompt) shotPage.current = target;
       return true;
     }
     const node = event.target.closest('[data-type="mention"]');
@@ -117,7 +120,7 @@ export default function Prompt({ clip, clips, clipIndex, select, assets, presets
     return true;
   }
   const editorOptions = {
-    extensions, content, autofocus: dialog ? 'end' : false, editable: !disabled, injectCSS: false,
+    extensions, content, autofocus: dialog && !fullscreen ? 'end' : false, editable: !disabled, injectCSS: false,
     editorProps: {
       attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': '视频提示词', spellcheck: 'false' },
       handleDOMEvents: {
@@ -172,9 +175,23 @@ export default function Prompt({ clip, clips, clipIndex, select, assets, presets
   }, [editor, content]);
   useEffect(() => { active.current?.scrollIntoView({ block: 'nearest' }); }, [index, menu]);
   useEffect(() => {
-    if (editor && !editor.isDestroyed && (fullscreen || restoreFocus.current)) editor.commands.focus();
+    if (editor && !editor.isDestroyed && !autoPage.current && (fullscreen || restoreFocus.current)) editor.commands.focus();
     restoreFocus.current = false;
+    autoPage.current = false;
   }, [fullscreen, editor]);
+  useEffect(() => {
+    // 点击原片可能跳到其他片段。保留当前页，直到播放跨过这次跳转的目标片段。
+    if (!fullscreen || !followPrompt || !clips[clipIndex]) {
+      shotPage.current = -1;
+      return;
+    }
+    if (playingIndex < 0 || playingIndex === shotPage.current) return;
+    shotPage.current = -1;
+    if (playingIndex === clipIndex || !editor || editor.isDestroyed || editor.view.composing) return;
+    setMenu(null);
+    autoPage.current = true;
+    select(clips[playingIndex], undefined, 'follow');
+  }, [fullscreen, followPrompt, playingIndex, clipIndex, clips, editor, select]);
   function closeEditor() {
     restoreFocus.current = true;
     setMenu(null);
@@ -200,6 +217,8 @@ export default function Prompt({ clip, clips, clipIndex, select, assets, presets
     </div>}
   </div>;
   const navigation = fullscreen && clipIndex >= 0 && <div className="prompt-nav" role="group" aria-label="切换片段">
+    <Button icon="timeline" title="跟随播放" aria-pressed={followPrompt}
+      onClick={() => setFollowPrompt(value => !value)}>跟随播放</Button>
     <Button icon="back" title="上一片段" disabled={clipIndex === 0} onClick={() => select(clips[clipIndex - 1])}/>
     <small aria-live="polite">片段 {number(clipIndex)} / {clips.length}</small>
     <Button icon="next" title="下一片段" disabled={clipIndex === clips.length - 1} onClick={() => select(clips[clipIndex + 1])}/>
@@ -236,10 +255,10 @@ export function VideoDialog({ clip, clips, index, select, busy, assets, presets,
   function setDraft(next) {
     setDrafts(current => current.map(c => c.id === next.id ? next : c));
   }
-  function switchClip(next) {
+  function switchClip(next, event, field) {
     if (!drafts.some(c => c.id === next.id)) setDrafts([...drafts, next]);
     setError('');
-    select(next);
+    select(next, event, field);
   }
   const previous = useRef(assets);
   useEffect(() => {

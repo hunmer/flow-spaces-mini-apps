@@ -307,6 +307,8 @@ export default `
 .vs-app .prompt-tools button:enabled:hover:not(.primary) {color:#fff}
 .vs-app.vs-select-dialog.prompt-dialog {width:94vw;height:88vh}
 .vs-app .prompt-nav {margin-left:auto;display:flex;align-items:center;gap:4px;border-right:1px solid var(--line);padding-right:9px}
+.vs-app .prompt-nav button[aria-pressed] {font-size:12px;padding:6px 9px;margin-right:5px;color:var(--muted);background:var(--soft)}
+.vs-app .prompt-nav button[aria-pressed=true] {color:var(--accent);background:#c0f4771a;box-shadow:inset 0 0 0 1px #c0f47740}
 .vs-app .prompt-nav small {min-width:76px;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
 .vs-app.prompt-dialog .prompt {flex:1;display:flex;flex-direction:column;min-height:0;margin:0;padding:0}
 .vs-app.prompt-dialog .prompt-body {flex:1;min-height:0}

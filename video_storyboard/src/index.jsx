@@ -167,6 +167,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const [subtitleFocus, requestSubtitleFocus] = useReducer(n => n + 1, 0);
   const [time, setTime] = useState(initial.clips[0]?.start || 0);
   const [playing, setPlaying] = useState(false);
+  const [followPrompt, setFollowPrompt] = useState(false);
   const [playbackRevision, restartClock] = useReducer(n => n + 1, 0);
   const [referenceOffset, setReferenceOffset] = useState(0);
   const [mainMuted, setMainMuted] = useState(false);
@@ -230,9 +231,11 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     setReferenceOffset(offset);
     restartClock();
   }
+  const clipIndexAt = t => clips.findIndex(c => t >= c.start && t < end(c));
   function playShot(clip, shot) {
     const target = shotPosition(clip.start ?? selected?.start ?? 0, shot, !!referenceFile);
     jump(target.time, true, target.offset);
+    return clipIndexAt(target.time);
   }
   const selection = picked.filter(id => clips.some(c => c.id === id));
   const selectedId = selection.at(-1);
@@ -240,7 +243,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const videoBusy = queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId);
   const lockedClips = protectedClipIds(project, jobs, records);
   const canApply = !!selected && !lockedClips.has(selectedId);
-  const currentIndex = clips.findIndex(c => time >= c.start && time < end(c));
+  const currentIndex = clipIndexAt(time);
   const current = clips[currentIndex] || (time >= total ? clips.at(-1) : null);
   const asset = tracks.video && assets.find(a => a.id === current?.sourceId);
   const nextAsset = playing && tracks.video && currentIndex >= 0 && assets.find(a => a.id === clips[currentIndex + 1]?.sourceId);
@@ -306,7 +309,10 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       requestSubtitleFocus();
     }
     setPicked(ids);
-    if (clip) { setTab(1); seek(clip.start); }
+    if (clip) {
+      setTab(1);
+      if (field !== 'follow') seek(clip.start);
+    }
   }
   function previewMedia(list, asset) {
     if (asset.type === 'audio') return open(asset);
@@ -641,7 +647,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       finally { agentBusy.current = false; }
     });
   }, [editor]);
-  return <PlaybackContext.Provider value={{ layer: referenceLayer, togglePlay, playShot }}><div ref={root} className="vs-app">
+  return <PlaybackContext.Provider value={{ layer: referenceLayer, togglePlay, playShot,
+    followPrompt, setFollowPrompt, playingIndex: playing ? currentIndex : -1 }}><div ref={root} className="vs-app">
     <style>{styles}</style>
     <input hidden ref={input} type="file" onChange={handleFiles} />
     <input hidden ref={referenceInput} type="file" accept="video/*" onChange={e => {
@@ -727,7 +734,11 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     {detail?.type === 'createImage' && <ImageDialog imageId={detail.imageId} preset={detail.preset} initialPrompt={detail.initialPrompt}
       defaultModel={defaultModels.image} project={project} clip={detail.clip} referenceTarget={detail.referenceTarget} submit={submitImage} close={closeDetail}/>}
     {videoDialog && <VideoDialog clip={videoDialog.clip} index={videoDialog.index} assets={assets} presets={project.assetPrompts}
-      clips={clips} select={clip => { select(clip); createVideo(clip); }} busy={!videoDialog.clip.regenerateId && videoBusy}
+      clips={clips} busy={!videoDialog.clip.regenerateId && videoBusy}
+      select={(clip, event, field) => {
+        select(clip, event, field);
+        setModal({ ...videoDialog, clip, index: clips.indexOf(clip) });
+      }}
       hidden={!!modal.parentVideo} onMention={openMention}
       referenceTarget={videoDialog.referenceTarget} submit={submitVideo} close={() => setModal(null)}/>}
     {detail?.type === 'preview' && <Modal title={detail.asset.name} close={closeDetail} className="mention-preview">
