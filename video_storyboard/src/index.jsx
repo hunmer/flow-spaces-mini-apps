@@ -323,7 +323,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       }
       return;
     }
-    if (target.closest('dialog.clip-editor')) return;
+    if (target.closest('.clip-editor')) return;
     if (![' ', 'ArrowLeft', 'ArrowRight'].includes(key) || !total) return;
     if (target !== document.body && !root.current?.contains(target) && !target.closest('.prompt-dialog')) return;
     if (target.isContentEditable || target.closest('.video-info,.version-info,input,textarea,select,.reference-clear,[role=textbox],[role=combobox],.shot-menu')) return;

@@ -225,9 +225,9 @@ export default `
 .vs-app .shot-body {container:shot / size;cursor:grab;position:relative;height:100%;width:100%;background:#26303e;overflow:hidden;padding:0}
 .vs-app .clip-mark {position:absolute;top:4px;left:32px;max-width:calc(100% - 62px);display:block;overflow:hidden;text-overflow:ellipsis;border-left:7px solid;border-radius:3px;background:#121317ed;padding:2px 6px;font-size:11px}
 .vs-app .clip-mark:hover {background:#25262b}
-.vs-app dialog.clip-editor {width:680px}
-.vs-app .clip-editor video {width:100%;height:min(40vh,360px);background:#0b0c0e;border-radius:9px;flex:none}
-.vs-app dialog.clip-editor label,.vs-app dialog.mark-dialog label {white-space:nowrap}
+.vs-app.vs-select-dialog.clip-editor {width:680px}
+.vs-app.clip-editor video {width:100%;height:min(40vh,360px);background:#0b0c0e;border-radius:9px;flex:none}
+.vs-app.vs-select-dialog.clip-editor label,.vs-app dialog.mark-dialog label {white-space:nowrap}
 .vs-app dialog input[type=color] {width:54px;height:34px;padding:3px;cursor:pointer;margin:0}
 .vs-app .edit-range {position:relative;height:34px;margin:4px 9px}
 .vs-app .edit-range:before,.vs-app .edit-range i {content:'';position:absolute;inset:13px 0;background:#40434b;border-radius:5px}
@@ -491,7 +491,7 @@ export default `
 .vs-app .project-list :is(strong,small) {display:block;overflow:hidden;text-overflow:ellipsis}
 .vs-app .project-list small {margin-top:5px}
 .vs-app .model-defaults {display:grid;gap:10px}
-.vs-app .model-defaults .grouped-select {display:grid;grid-template-columns:95px minmax(0,1fr);align-items:center;gap:9px}
+.vs-app .model-defaults .grouped-select,.vs-app.clip-editor .grouped-select {display:grid;grid-template-columns:95px minmax(0,1fr);align-items:center;gap:9px}
 .vs-app.batch .model-defaults .grouped-select {grid-template-columns:140px minmax(0,1fr)}
 .vs-app .model-defaults [data-slot=select-label] {margin:0}
 .vs-app.queue-settings .queue-limit {padding:12px 14px;background:var(--bg);border-radius:10px;gap:12px}

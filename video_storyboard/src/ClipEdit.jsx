@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
-import { generationDuration, round, videoModels } from './model.js';
+import { generationDuration, round, videoModelGroups } from './model.js';
 import { queueLabels, progressOf } from './queueView.js';
 import { source } from './sample.js';
-import { Button, Modal } from './ui.jsx';
+import { Button, GroupedSelect, Modal, SelectDialog } from './ui.jsx';
 
 export function MarkDialog({ clip, save, close }) {
   const [note, setNote] = useState(clip.mark?.note || '');
@@ -41,7 +41,7 @@ export function VideoEditDialog({ clip, asset, submit, close, busy }) {
     } catch (e) { setSending(false); setError(e.message); }
   }
   const step = Math.min(.01, clip.duration);
-  return <Modal className="clip-editor" title="视频编辑" close={() => !sending && close()}>
+  return <SelectDialog className="clip-editor" title="视频编辑" close={close} busy={sending}>
     <video controls playsInline ref={player} src={source(asset.url)}
       onPlay={e => {
         const v = e.currentTarget;
@@ -64,14 +64,12 @@ export function VideoEditDialog({ clip, asset, submit, close, busy }) {
     <label>修改意见<textarea rows={3} placeholder="描述选区内需要调整的画面或动作" value={note} onChange={e => setNote(e.target.value)}/></label>
     {error && <div className="danger" role="alert">{error}</div>}
     <div className="bar">
-      <label>视频生成模型<select value={model} onChange={e => setModel(e.target.value)}>
-        {videoModels.map(m => <option key={m}>{m}</option>)}
-      </select></label>
+      <GroupedSelect label="视频生成模型" groups={videoModelGroups} value={model} onChange={setModel} disabled={sending}/>
       <Button className="primary" disabled={busy || sending || !note.trim()} onClick={send}>
         {sending ? '裁剪并提交中…' : busy ? '片段生成中' : '提交修改'}
       </Button>
     </div>
-  </Modal>;
+  </SelectDialog>;
 }
 
 export function EditQueue({ records, busy, control, retry, apply, preview, error }) {
