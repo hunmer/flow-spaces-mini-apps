@@ -104,6 +104,7 @@ export default `
 .vs-asset-preview :is(img,video) {display:block;width:100%;max-height:46vh;object-fit:contain;background:#0d0e11;border-radius:6px}
 .vs-asset-preview .vs-audio-preview {display:grid;place-items:center;height:76px;background:#15171a;color:#c0f477;border-radius:6px}
 .vs-asset-preview progress {display:block;width:100%;height:4px;accent-color:#c0f477;margin-top:6px}
+.vs-asset-preview .vs-preset-prompt {padding:4px;font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:9;-webkit-box-orient:vertical;overflow:hidden}
 .vs-preview-info {display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 2px 1px;font-size:12px}
 .vs-preview-info b {font-weight:500;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .vs-preview-info small {flex:none;color:#b9bbc3;font-size:11px}
@@ -286,6 +287,10 @@ export default `
 .vs-app .prompt.expanded .tiptap {height:218px}
 .vs-app .prompt p {margin:0}
 .vs-app .tiptap::highlight(vs-shot-number) {color:#d1b4ff;background:#b887ff1c}
+.vs-app .tiptap::highlight(vs-shot-scene) {color:#67e2c1;background:#50dfae16}
+.vs-app .tiptap::highlight(vs-shot-visual) {color:#86b3ff;background:#6a9dff1a}
+.vs-app .tiptap::highlight(vs-shot-camera) {color:#ffa0c8;background:#ff78b119}
+.vs-app .tiptap::highlight(vs-shot-sound) {color:#f3dd78;background:#f6d24e17}
 .vs-app .tiptap::highlight(vs-shot-dialogue) {color:#ffca82;background:#ffaf4517}
 .vs-app .tiptap::highlight(vs-shot-local) {color:#c0f477;background:#c0f47712;text-decoration:underline}
 .vs-app .tiptap::highlight(vs-shot-original) {color:#89ceff;background:#83c8ff13;text-decoration:underline}

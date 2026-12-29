@@ -1,9 +1,9 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { EditorContent, Mention, Placeholder, StarterKit, useEditor } from '@flow-spaces/ui';
+import { EditorContent, HoverCard, HoverCardContent, Mention, Placeholder, StarterKit, useEditor } from '@flow-spaces/ui';
 import { aspects, attachPreset, editVideoForm, generationDuration, number, qualities, references, regenerationNote, videoDurations, videoModelGroups } from './model.js';
 import { editPrompt, mentionAction, mentionOptions, promptDocument } from './mentions.js';
 import { Button, Choices, GroupedSelect, Icon, SelectDialog } from './ui.jsx';
-import AssetCard, { AssetButton } from './AssetCard.jsx';
+import AssetCard, { AssetButton, AssetPreview } from './AssetCard.jsx';
 import { PlaybackContext } from './ReferenceVideo.jsx';
 import { highlightShots } from './shotTimes.js';
 
@@ -21,11 +21,49 @@ const extensions = [
       const { id, label, kind, pending } = node.attrs;
       const title = (pending ? '生成' : '预览') + ' · ' + label;
       return ['span', { 'data-type': 'mention', 'data-id': id, 'data-label': label,
-        'data-kind': kind, 'data-pending': String(pending), title, role: 'button', tabindex: 0,
+        'data-kind': kind, 'data-pending': String(pending), role: 'button', tabindex: 0,
         'aria-label': title }, '@' + label];
     },
   }).configure({ deleteTriggerWithBackspace: true }),
 ];
+
+// @ 标签由 Tiptap 创建，直接以原节点定位浮层，不在可编辑文档中插入触发按钮。
+function PromptBody({ editor, options, side }) {
+  const anchor = useRef(null);
+  const timer = useRef(null);
+  const [id, setId] = useState('');
+  const item = options.get(id);
+  function close() {
+    clearTimeout(timer.current);
+    setId('');
+  }
+  function hover(event) {
+    const node = event.target.closest('[data-type=mention]');
+    if (!node || event.buttons || event.pointerType === 'touch') return;
+    timer.current = setTimeout(() => {
+      if (!node.isConnected || !node.matches(':hover')) return;
+      anchor.current = node;
+      setId(node.dataset.id);
+    }, 300);
+  }
+  useEffect(() => {
+    if (!editor) return;
+    editor.on('update', close);
+    return () => { editor.off('update', close); clearTimeout(timer.current); };
+  }, [editor]);
+  return <>
+    <EditorContent className="prompt-body" editor={editor} onPointerOver={hover} onPointerOut={close}
+      onPointerDownCapture={close} onKeyDownCapture={close} onScrollCapture={id ? close : undefined}/>
+    {item && <HoverCard open onOpenChange={open => { if (!open) close(); }}>
+      <HoverCardContent triggerRef={anchor} side={side} sideOffset={10} className="vs-asset-preview">
+        {item.asset ? <AssetPreview key={item.asset.url} asset={item.asset}/> : <>
+          <div className="vs-preset-prompt">{item.preset.prompt}</div>
+          <div className="vs-preview-info"><b>{item.attrs.label}</b><small>待生成</small></div>
+        </>}
+      </HoverCardContent>
+    </HoverCard>}
+  </>;
+}
 
 export default function Prompt({ clip, clips, clipIndex, select, assets, presets, change, onError, onMention, dialog = false, disabled = false }) {
   const [fullscreen, setFullscreen] = useState(false);
@@ -144,7 +182,7 @@ export default function Prompt({ clip, clips, clipIndex, select, assets, presets
   }
   // 两种布局只挂载一份 EditorContent，沿用同一份选区和撤销历史。
   const field = <div className={'prompt' + (dialog ? ' expanded' : '')}>
-    <EditorContent className="prompt-body" editor={editor}/>
+    <PromptBody key={clip.id} editor={editor} options={options} side={fullscreen ? 'right' : dialog ? 'bottom' : 'left'}/>
     <div className="prompt-tools">
       <button type="button" className="mention-add" disabled={disabled} onMouseDown={e => e.preventDefault()}
         onClick={() => editor?.chain().focus().insertContent('@').run()}>@ 引用素材</button>

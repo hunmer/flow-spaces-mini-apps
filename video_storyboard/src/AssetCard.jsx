@@ -3,7 +3,7 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from '@flow-spaces/ui';
 import { source } from './sample.js';
 import { Icon, Loader, Thumb } from './ui.jsx';
 
-function AssetPreview({ asset }) {
+export function AssetPreview({ asset }) {
   const media = useRef(null);
   const progress = useRef(null);
   const [message, setMessage] = useState('');

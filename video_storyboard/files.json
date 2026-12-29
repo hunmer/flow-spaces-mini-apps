@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.53.1",
+  "version": "1.54.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -14,16 +14,16 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "4b7dae62b9e53ac4798a420c1d1f1b4a",
-  "updatedAt": "2026-12-29T08:09:25.000Z",
+  "md5": "c6542fe1264a57853ef9c4891e1093a4",
+  "updatedAt": "2026-12-29T08:14:13.000Z",
   "files": [
     {
       "path": "HANDOFF.md",
-      "md5": "9058290e1054756d7cf15a41de148c4a"
+      "md5": "2303c5a7ad229e194e3030a60060c395"
     },
     {
       "path": "README.md",
-      "md5": "212bc03839ddde56f2f10c78b5e7952e"
+      "md5": "51c4a4de549466a4d4397fbe8d1eb577"
     },
     {
       "path": "agents.json",
@@ -31,11 +31,11 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "9b50a737be0673c7bc4fcdfcce0ea71a"
+      "md5": "868db40d86946d1b278c3d3280e8984a"
     },
     {
       "path": "manifest.json",
-      "md5": "43a3ba7a82b63c3b6cbf7e8e0af17c29"
+      "md5": "926b0b7042a5aa33d88e2d91a0bffb5d"
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
@@ -51,7 +51,7 @@
     },
     {
       "path": "src/AssetCard.jsx",
-      "md5": "8420df185ea29100d3d055263bb0d878"
+      "md5": "940e90dc89b5d25d21416ac490f4723c"
     },
     {
       "path": "src/AudioDialog.jsx",
@@ -83,7 +83,7 @@
     },
     {
       "path": "src/Prompt.jsx",
-      "md5": "d25c5f2d304fcfe3fa168f6408774b51"
+      "md5": "499b87d89b39de2349fdf60d491013b9"
     },
     {
       "path": "src/QueueDialog.jsx",
@@ -175,7 +175,7 @@
     },
     {
       "path": "src/shotTimes.js",
-      "md5": "08aadfd2a392bf6355068a729a0a226a"
+      "md5": "523e0a6b73e8c2305fac4f4b1f148af7"
     },
     {
       "path": "src/storage.js",
@@ -183,7 +183,7 @@
     },
     {
       "path": "src/styles.js",
-      "md5": "8bc7cc0944227f55e61fa4921575d866"
+      "md5": "c9701185232ca77bb9e2f1a9383856bb"
     },
     {
       "path": "src/timelineScroll.js",

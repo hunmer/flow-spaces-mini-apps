@@ -22,6 +22,19 @@ export function dialogueSpans(text) {
   return spans;
 }
 
+const fields = { 场景: 'scene', 画面: 'visual', 运镜: 'camera', 音效: 'sound' };
+
+export function promptSpans(text) {
+  const dialogue = dialogueSpans(text);
+  const spans = [...shotTimes(text), ...dialogue];
+  for (const match of text.matchAll(/(?<![\p{L}\p{N}])(场景|画面|运镜|音效)[ \t]*[：:]/gu)) {
+    const from = match.index;
+    if (dialogue.some(s => from >= s.from && from < s.to)) continue;
+    spans.push({ kind: fields[match[1]], from, to: from + match[0].length });
+  }
+  return spans;
+}
+
 // 原片时间可以超出分镜时长，只调整参考视频的同步偏移。
 export function shotPosition(start, shot, hasReference) {
   const time = start + shot.local;
@@ -41,7 +54,7 @@ export function highlightShots(editor) {
     const { view } = editor;
     view.state.doc.descendants((node, pos) => {
       if (!node.isText) return;
-      for (const span of [...shotTimes(node.text), ...dialogueSpans(node.text)]) {
+      for (const span of promptSpans(node.text)) {
         const start = view.domAtPos(pos + span.from, 1);
         const end = view.domAtPos(pos + span.to, -1);
         const range = document.createRange();

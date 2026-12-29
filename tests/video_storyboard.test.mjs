@@ -2070,6 +2070,14 @@ test('调用 Miniapp 原生通知，权限不可用时改发通知中心', async
   assert.deepEqual(sent, [['视频生成完毕', '分镜 · 片段 01'], ['issue_completed', '导出完成', '分镜']]);
 });
 
+test('提示词的四类字段分别着色，包含中英文冒号，跳过正文和台词里的同名词', async () => {
+  const { promptSpans } = await import('../video_storyboard/src/shotTimes.js');
+  const text = '场景：灯塔\n画面: 海面 运镜 ：推近 音效：风声\n切换场景：室内，{画面：别动。}';
+  assert.deepEqual(promptSpans(text).map(s => [s.kind, text.slice(s.from, s.to)]), [
+    ['dialogue', '{画面：别动。}'], ['scene', '场景：'], ['visual', '画面:'], ['camera', '运镜 ：'], ['sound', '音效：'],
+  ]);
+});
+
 test('提示词高亮单层花括号台词，跳过素材引用、空白和未闭合内容', async () => {
   const { dialogueSpans } = await import('../video_storyboard/src/shotTimes.js');
   const text = '阿岚{{ Mixed1 }}用普通话说：{做一辈子枯禅，不如救今天一条命！} 小禾说：{ 好！ }';
