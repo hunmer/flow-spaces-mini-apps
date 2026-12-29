@@ -9,7 +9,7 @@ export default function ReferenceVideo({ file, time, playing, onDuration, close 
   const { layer, togglePlay } = useContext(PlaybackContext);
   const drag = useRef(null);
   const moved = useRef(false);
-  const [position, setPosition] = useState({ x: 100, y: 100 });
+  const [position, setPosition] = useState({});
   const [ratio, setRatio] = useState(null);
   const [volume, setVolume] = useState(0);
   const lastVolume = useRef(100);
@@ -79,9 +79,9 @@ export default function ReferenceVideo({ file, time, playing, onDuration, close 
       ratio, e.clientX - origin.x, e.clientY - origin.y);
     setPosition(prev => ({ ...prev, ...next }));
   }
-  const { x, y, width } = position;
+  const { x = 100, y = 100, width } = position;
   return <div className="reference-layer" ref={layer} data-react-aria-top-layer="">
-    <section aria-label="参考视频" className="reference-window"
+    <section aria-label="参考视频" className="reference-window" data-initial={position.y == null || undefined}
       style={{ width, '--ratio': ratio || 16 / 9, left: x + '%', top: y + '%', transform: 'translate(-' + x + '%, -' + y + '%)' }}
       onPointerDown={start} onPointerMove={move} onLostPointerCapture={() => { drag.current = null; }}>
       <div className="reference-title">

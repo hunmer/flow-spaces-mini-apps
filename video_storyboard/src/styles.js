@@ -128,7 +128,9 @@ export default `
 .vs-app .middle {container:workarea / inline-size;min-width:0;min-height:0;display:flex;flex-direction:column}
 .vs-app .viewer {display:flex;flex-direction:column;min-height:0;flex:1;background:#101114}
 .vs-app .reference-layer {position:absolute;inset:14px;z-index:8;pointer-events:none;container-type:size}
-.vs-app .reference-layer:popover-open {position:fixed;inset:14px 14px calc(9vh + 76px);width:auto;height:auto;margin:0;padding:0;border:0;background:transparent;color:inherit;translate:none!important}
+.vs-app .reference-layer:popover-open {position:fixed;inset:14px 14px 0;width:auto;height:auto;margin:0;padding:0;border:0;background:transparent;color:inherit;translate:none!important}
+/* 初始位置避开提示词工具栏，拖动和缩放仍可使用整个可见高度。 */
+.vs-app .reference-layer:popover-open .reference-window[data-initial] {translate:0 max(calc(100% - 100cqh),calc(-9vh - 76px))}
 .vs-app .viewer:fullscreen .reference-layer {bottom:65px}
 .vs-app .reference-window {
   --header:36px;position:absolute;display:flex;flex-direction:column;container:reference / inline-size;
