@@ -1267,7 +1267,7 @@ test('素材批量生成一次入队，四类设定及独立参考图乱序完�
   assert.equal(q.calls.length, 5);
   assert.deepEqual(q.calls.map(c => c.input.aspect), ['9:16','4:3','4:3',undefined,'4:3']);
   assert.deepEqual(q.calls[3].input, { plugin: 'libtv', model: 'seed-audio-1.5', audioPurpose: 'voiceSample',
-    prompt: '成年中低男声，语速缓慢，句末收轻，单人干声，无配乐、无音效，只说：“这到底是怎么一回事？”', voiceId: 'vendor' });
+    prompt: '三十多岁男声，真实素人录音，禁止动漫风格，禁止配音演员，单人干声，无配乐、无音效，只说：“这到底是怎么一回事？”', voiceId: 'vendor' });
   assert.equal(voiceDescription('成年中低男声，语速缓慢，句末收轻。第一镜开口与口型吻合，第二镜画外声与前句音色一致。'), '成年中低男声，语速缓慢，句末收轻。');
   const [cleared] = presetBatch([presets[3]], { voiceIds: new Map(), voicePrompts: new Map([['S1', '']]) });
   assert.equal(cleared.audio.voicePrompt, undefined);
