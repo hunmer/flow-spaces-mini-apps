@@ -22,6 +22,7 @@ export default `
 .vs-app :is(header,.bar,strong,.controls,.expand,.tracknames>div) {display:flex;align-items:center;gap:9px}
 .vs-app strong {font-size:14px;font-weight:600;white-space:nowrap}
 .vs-app header {height:60px;background:var(--panel);border-bottom:1px solid var(--line);padding:0 18px;gap:12px}
+.vs-app .queue-badge {min-width:18px;padding:0 5px;border-radius:999px;background:var(--accent);color:#17200a;font-size:11px;font-weight:600;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
 .vs-app .project-tabs {display:flex;align-items:center;min-width:0;flex:1;gap:5px}
 .vs-app .empty-projects {min-height:100%;display:grid;place-content:center;justify-items:center;gap:20px;padding:24px}
 .vs-app .empty-projects strong {font-size:18px}

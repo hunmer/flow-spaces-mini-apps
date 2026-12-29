@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { imageModels } from './images.js';
 import { videoModels } from './model.js';
 import { Button, Icon, Modal } from './ui.jsx';
-import { queueLabels, queueRows } from './queueView.js';
+import { queueLabels } from './queueView.js';
 
 const filters = { all: '全部', running: '生成中', queued: '排队中', paused: '已暂停', failed: '失败', completed: '已完成', cancelled: '已取消' };
 const queueType = 'application/x-storyboard-task';
@@ -70,14 +70,14 @@ export function QueueSettings({ concurrency, defaultModels, notifications, save,
   </Modal>;
 }
 
-export function QueueDialog({ records, control, retry, retryAll, reorder, dismiss, close }) {
+export function QueueDialog({ summary, control, retry, retryAll, reorder, dismiss, close }) {
   const [picked, setPicked] = useState([]);
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
   const [drop, setDrop] = useState(null);
-  const rows = queueRows(records);
+  const { rows, counts } = summary;
   const visible = rows.filter(row => filter === 'all' || row.status === filter);
   const selectable = row => ['queued', 'running', 'paused'].includes(row.status);
   const active = visible.filter(selectable);
@@ -105,7 +105,7 @@ export function QueueDialog({ records, control, retry, retryAll, reorder, dismis
     <div className="queue-filters">
       {Object.entries(filters).map(([key, label]) => <Button key={key} aria-pressed={filter === key}
         disabled={pending} onClick={() => { setFilter(key); select([]); setError(''); }}>
-        {label} {key === 'all' ? rows.length : rows.filter(r => r.status === key).length}
+        {label} {counts[key] ?? 0}
       </Button>)}
     </div>
     <div className="queue-tools">

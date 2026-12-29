@@ -1,7 +1,7 @@
 import service from '../video_storyboard/src/services/queue.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { protectedClipIds, queueRows, timelineJobs } from '../video_storyboard/src/queueView.js';
+import { protectedClipIds, queueRows, queueSummary, timelineJobs } from '../video_storyboard/src/queueView.js';
 import { appendReferences, assignVoice, normalize, generation, mergeGenerated, end, insert, remove, removeAssets, reorderClips, reorderReferences, boundary } from '../video_storyboard/src/model.js';
 import { sample } from '../video_storyboard/src/sample.js';
 import { readFileSync } from 'node:fs';
@@ -985,6 +985,21 @@ test('置顶和拖拽只改变等待任务，整条生成链重开后仍按调�
   await finish('b-3-image', endStep(['https://example.org/3.png']));
   await finish('b-3-video', endStep(url));
   assert.deepEqual(calls.map(c => c.id), ['running','b-3-image','b-3-video','b-2-image']);
+});
+
+test('队列徽标只累计生成和排队行，连续出图与视频不重复计数', () => {
+  const inactive = ['paused', 'pausing', 'failed', 'completed', 'cancelled', 'skipped'].map(status => ({ id: status, status }));
+  const pair = [{ id: 'image', status: 'running' }, { id: 'video', dependsOn: 'image', status: 'queued' }];
+  const summary = queueSummary([...inactive, ...pair, { id: 'voice', status: 'queued' }]);
+  assert.equal(summary.counts.running, 1);
+  assert.equal(summary.counts.queued, 1);
+  assert.equal(summary.active, 2);
+  assert.equal(summary.counts.paused, 2);
+  pair[0].status = 'completed';
+  assert.equal(queueSummary(pair).active, 1);
+  assert.equal(queueSummary(pair).counts.queued, 1);
+  assert.equal(queueSummary(inactive).active, 0);
+  assert.equal(queueSummary([]).active, 0);
 });
 
 test('实时节点进度可恢复，全部重试只补失败的步骤，执行中的片段不受影响', async () => {

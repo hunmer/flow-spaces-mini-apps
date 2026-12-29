@@ -31,6 +31,14 @@ export function queueRows(records) {
   return rows.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
 }
 
+// 徽标和筛选器都按队列行计数，连续出图和生成视频只算一项。
+export function queueSummary(records) {
+  const rows = queueRows(records);
+  const counts = { all: rows.length, running: 0, queued: 0 };
+  for (const { status } of rows) counts[status] = (counts[status] || 0) + 1;
+  return { rows, counts, active: counts.running + counts.queued };
+}
+
 // 提交中的任务尚未写入队列，导入的已生成视频则可能没有本地任务记录。
 export function protectedClipIds(project, activeJobs, records) {
   const locked = new Set(activeJobs.map(job => job.clip).filter(Boolean));

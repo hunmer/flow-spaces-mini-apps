@@ -1,8 +1,8 @@
 import { runTool } from './agent.js';
 import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
-import { protectedClipIds } from './queueView.js';
-import { useState, useEffect, useRef, useReducer } from 'react';
+import { protectedClipIds, queueSummary } from './queueView.js';
+import { useState, useEffect, useMemo, useRef, useReducer } from 'react';
 import { appendReferences, assetGeneration, assignVoice, end, libraryByType, regenerateVideo, round, number, removeAssets, timecode, uid, videoModels } from './model.js';
 import { presetJob, presetKey } from './batch.js';
 import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, importLocalAssets, prepareImage, prepareVideo, preview, upload } from './media.js';
@@ -147,12 +147,13 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
   const defaultModels = { image: queue.defaultModels?.image || '',
     video: videoModels.includes(queue.defaultModels?.video) ? queue.defaultModels.video : videoModels[0] };
   const [preparing, setPreparing] = useState([]);
-  const records = queue.jobs.filter(job => job.boardId === project.boardId).map(job => {
+  const records = useMemo(() => queue.jobs.filter(job => job.boardId === project.boardId).map(job => {
     // 时间线排序后按片段 ID 更新显示编号，后台任务仍绑定原片段。
     if (!job.clip || (job.kind === 'image' && !job.batchId) || !job.name.startsWith('片段 ')) return job;
     const index = project.clips.findIndex(c => c.id === job.clip);
     return index < 0 ? job : { ...job, name: job.name.replace(/^片段 \d+/, '片段 ' + number(index)) };
-  });
+  }), [queue.jobs, project.boardId, project.clips]);
+  const summary = useMemo(() => queueSummary(records), [records]);
   const failures = records.filter(job => job.status === 'failed');
   const jobs = [...records.filter(job => ['running', 'queued', 'paused', 'pausing'].includes(job.status)),
     ...preparing.filter(job => !records.some(j => j.id === job.id))];
@@ -568,7 +569,10 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     {tracks.music && project.music && <audio ref={audio} src={project.music.url} preload="auto" />}
     <header>
       <ProjectTabs {...{ project, tabs, navigate, open }} disabled={switching || uploading || !!preparing.length} />
-      <Button className="secondary" icon="clock" onClick={() => open('queue')}>队列管理</Button>
+      <Button className="secondary" icon="clock" onClick={() => open('queue')}
+        title={summary.active ? '队列管理 · 生成中 ' + summary.counts.running + '，排队中 ' + summary.counts.queued : '队列管理'}>
+        队列管理{summary.active > 0 && <span className="queue-badge">{summary.active}</span>}
+      </Button>
       <Button className="secondary" icon="settings" disabled={queue.revision < 0} onClick={() => open('settings')}>设置</Button>
       <Button className="primary" disabled={!clips.length && !assets.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
@@ -604,7 +608,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
     {modal === 'settings' && <QueueSettings notifications={queue.notifications} concurrency={queue.concurrency} defaultModels={defaultModels} save={saveSettings} close={() => setModal(null)} />}
-    {modal === 'queue' && <QueueDialog {...{ records, control, retry, retryAll, reorder, dismiss }} close={() => setModal(null)} />}
+    {modal === 'queue' && <QueueDialog {...{ summary, control, retry, retryAll, reorder, dismiss }} close={() => setModal(null)} />}
     {modal === 'batch' && <BatchDialog defaultModel={defaultModels.image} {...{ project, selection, jobs }} ready={queue.revision >= 0}
       submit={submitBatch} close={() => setModal(null)} />}
     {modal?.type === 'preset-batch' && <PresetBatchDialog presets={modal.presets} defaultModel={defaultModels.image}
