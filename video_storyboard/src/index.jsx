@@ -5,7 +5,7 @@ import { projectJobs, protectedClipIds, queueSummary } from './queueView.js';
 import { useState, useEffect, useEffectEvent, useMemo, useRef, useReducer, useSyncExternalStore } from 'react';
 import { appendReferences, aspects, assetGeneration, assignVoice, clipIndexAt, editVideoForm, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
 import { presetJob, presetKey } from './batch.js';
-import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, mergeClipVideo, importLocalAssets, prepareImage, prepareVideo, preview, previewSize, upload } from './media.js';
+import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, mergeClipVideo, prepareEditVideo, importLocalAssets, prepareImage, prepareVideo, preview, previewSize, upload } from './media.js';
 import { completedSince, notifyCompletion } from './notifications.js';
 import { useExports } from './Exports.jsx';
 import { source } from './sample.js';
@@ -620,11 +620,13 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     open({ type, clip });
   }
   function submitEdit(clip, edit) {
-    if (byId.get(clip.sourceId)?.type !== 'video') throw Error('找不到原视频');
+    if (!exports.ready) throw Error('视频编辑需要 FFmpeg 裁剪选区，请启用插件并等待初始化完成');
+    const original = byId.get(clip.sourceId);
+    if (original?.type !== 'video') throw Error('找不到原视频');
     const request = editRequest(clip, edit);
     return enqueue({ id: uid(), boardId: project.boardId, kind: 'video', clip: clip.id, sourceId: clip.sourceId,
-      name: '片段 ' + number(clipIndices.get(clip.id)) + ' · 视频编辑', edit, status: 'preparing',
-      refs: [clip.sourceId], videoPrompt: request.videoPrompt }, prepareVideo(request, assets));
+      name: '片段 ' + number(clipIndices.get(clip.id)) + ' · 视频编辑', edit: { ...edit, cropped: true }, status: 'preparing',
+      refs: [clip.sourceId], videoPrompt: request.videoPrompt }, prepareEditVideo(project.boardId, request, original, edit.start));
   }
   const [mergeProgress, setMergeProgress] = useState(0);
   async function applyEdit(job) {
@@ -686,7 +688,15 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       receive(await window.AgentSpaces.invokeService('reorderQueue', { boardId: project.boardId, id, targetId, after }));
     } catch (e) { refreshQueue(); throw e; }
   }
+  function needsCrop(job) {
+    return job.edit && !job.pendingSave && (job.status !== 'failed' || !job.edit.cropped || !job.input);
+  }
   async function retry(job) {
+    if (needsCrop(job)) {
+      const clip = clips.find(c => c.id === job.clip);
+      if (!clip) throw Error('找不到原片段');
+      return submitEdit({ ...clip, sourceId: job.sourceId, duration: job.edit.duration }, job.edit);
+    }
     // 旧版没有保存失败请求，视频可由当前片段表单和已回填的参考图恢复。
     if (job.input) return control('retry', [job.id]);
     const clip = clips.find(c => c.id === job.clip);
@@ -698,13 +708,13 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   }
   async function retryAll() {
     const failed = failures.filter(j => j.clip);
-    const ids = failed.filter(j => j.input).map(j => j.id);
+    const ids = failed.filter(j => j.input && !needsCrop(j)).map(j => j.id);
     let skipped = 0;
     if (ids.length) {
       const state = await control('retry', ids);
       skipped = state.jobs.filter(j => ids.includes(j.id) && j.status === 'failed').length;
     }
-    for (const job of failed.filter(j => !j.input)) {
+    for (const job of failed.filter(j => !j.input || needsCrop(j))) {
       try { await retry(job); }
       catch { skipped++; }
     }
@@ -810,7 +820,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, byId, update, clock, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
       <Inspector editQueue={selected && <EditQueue key={selected.id} records={records.filter(j => j.edit && j.clip === selected.id).reverse()}
         busy={videoBusy || !!uploading} control={control} apply={applyEdit} preview={previewMedia} error={error}
-        retry={job => job.status === 'failed' ? retry(job) : submitEdit({ ...selected, sourceId: job.sourceId, duration: job.edit.duration }, job.edit)}/>}
+        retry={retry}/>}
         showVideoInfo={(asset, label) => open({ type: 'videoInfo', asset, label })}
         cover={<ProjectCover project={project} records={records} version={queue.covers?.[project.boardId]}
           changeCover={changeCover} onDownload={onDownload}

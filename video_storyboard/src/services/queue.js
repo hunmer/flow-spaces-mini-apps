@@ -403,6 +403,10 @@ async function run(ctx, job) {
       result = await ctx.runWorkflow(job.id, imageWorkflows[job.mode], job.input, paused, progress);
       outcome = { status: 'completed', images: imageResults(result, job) };
     } else {
+      // 旧队列可能仍保存整片引用，禁止后台恢复时直接提交。
+      if (job.edit && !job.queryOnly && (!job.edit.cropped || job.input?.videos?.length !== 1)) {
+        throw Error('修改任务缺少裁剪后的选区视频，请重试');
+      }
       // 回查只传原执行标识，绝不重放提示词和参考素材。
       const input = job.queryOnly ? { queryTask: job.videoTask.executionId, projectUuid: job.videoTask.projectUuid || '' } : job.input;
       result = await ctx.runWorkflow(job.id, workflowId, input, paused, progress);

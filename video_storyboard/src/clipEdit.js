@@ -4,8 +4,9 @@ export function editRequest(clip, edit) {
   const { start, stop, note, model } = edit;
   if (!(start >= 0 && stop <= clip.duration && stop > start && note.trim())) throw Error('请选择有效区间并填写修改意见');
   const duration = round(stop - start);
+  if (duration < 1 / 30) throw Error('请至少选择一帧（1/30 秒）');
   const videoPrompt = videoForm({ model, assetIds: [clip.sourceId], enableSound: clip.videoPrompt.enableSound,
-    prompt: '参考 @[' + clip.sourceId + '] 的第 ' + start + ' 至 ' + stop + ' 秒，仅生成该区间的替换镜头。保持前后衔接，在前 ' +
+    prompt: '参考 @[' + clip.sourceId + '] 的完整画面，从第 0 秒开始生成替换镜头。保持前后衔接，在前 ' +
       duration + ' 秒内完成以下修改：' + note.trim() });
   const request = { ...clip, duration, videoPrompt };
   if (+generationDuration(request) < duration) throw Error('区间超过模型时长上限，请缩短区间或切换模型');

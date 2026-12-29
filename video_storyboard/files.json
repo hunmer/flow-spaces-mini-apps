@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.76.0",
+  "version": "1.76.1",
   "tags": [
     "图像生成",
     "视频生成",
@@ -14,12 +14,12 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "d81dc93d7337dae8788db8f675ae3b2a",
-  "updatedAt": "2026-12-29T15:19:23.152Z",
+  "md5": "14b413bf0fab41caaac01ea5747e1eca",
+  "updatedAt": "2026-12-29T15:23:31.116Z",
   "files": [
     {
       "path": "HANDOFF.md",
-      "md5": "f87046688717ec83a1f5d324cfceb456"
+      "md5": "de069f8557f8b5471f62bec651d31fd8"
     },
     {
       "path": "README.md",
@@ -31,11 +31,11 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "bd2a696f9903245dec916825925ef24c"
+      "md5": "a3c0cffa7e2bf1f663fe149cf2ec65d4"
     },
     {
       "path": "manifest.json",
-      "md5": "2e0f703412174e06c1a90f0d8921f787"
+      "md5": "c303946eeefe0f0e1ed140682abac729"
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
@@ -63,7 +63,7 @@
     },
     {
       "path": "src/ClipEdit.jsx",
-      "md5": "2a35278302535f85b4e15f7104d7aa4c"
+      "md5": "258991ffa179d2285c16366fdc81a648"
     },
     {
       "path": "src/Cover.jsx",
@@ -135,7 +135,7 @@
     },
     {
       "path": "src/clipEdit.js",
-      "md5": "06fd5d9c2f484457f4c7144c242480e4"
+      "md5": "ad9fb3e119769fa191dd27cce294e547"
     },
     {
       "path": "src/ffmpeg.js",
@@ -155,7 +155,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "bf131ef793abc61f76f8be9bec0ae7e6"
+      "md5": "54daef6d99fcb58afdb6ff156318608c"
     },
     {
       "path": "src/libtv.js",
@@ -163,7 +163,7 @@
     },
     {
       "path": "src/media.js",
-      "md5": "6d5892abf92953779e2ec830e5b37f0e"
+      "md5": "4f0a98f045231d1051b908523ad33300"
     },
     {
       "path": "src/mentions.js",
@@ -191,7 +191,7 @@
     },
     {
       "path": "src/services/queue.js",
-      "md5": "10dd40043b1b9c01d9790357a56984ac"
+      "md5": "908ffac4ac7cad6623ce0bee2a08ec20"
     },
     {
       "path": "src/shotTimes.js",

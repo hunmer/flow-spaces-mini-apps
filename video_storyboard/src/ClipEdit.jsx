@@ -59,7 +59,7 @@ export function VideoEditDialog({ clip, asset, submit, close, busy }) {
         <input type="range" min="0" max={clip.duration} step="any" value={stop} aria-label="修改终点"
           onChange={e => { const t = round(Math.max(start + step, +e.target.value)); setStop(t); seek(t); }}/>
       </div>
-      <small>拖动两端选择修改区间。以原视频为参考，仅拼入生成视频的前 {duration} 秒。</small>
+      <small>拖动两端选择修改区间。FFmpeg 裁剪后只提交选区视频，应用时拼入生成视频的前 {duration} 秒。</small>
     </div>
     <label>修改意见<textarea rows={3} placeholder="描述选区内需要调整的画面或动作" value={note} onChange={e => setNote(e.target.value)}/></label>
     {error && <div className="danger" role="alert">{error}</div>}
@@ -68,7 +68,7 @@ export function VideoEditDialog({ clip, asset, submit, close, busy }) {
         {videoModels.map(m => <option key={m}>{m}</option>)}
       </select></label>
       <Button className="primary" disabled={busy || sending || !note.trim()} onClick={send}>
-        {sending ? '提交中…' : busy ? '片段生成中' : '提交修改'}
+        {sending ? '裁剪并提交中…' : busy ? '片段生成中' : '提交修改'}
       </Button>
     </div>
   </Modal>;

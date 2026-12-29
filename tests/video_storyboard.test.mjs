@@ -3256,7 +3256,7 @@ test('视频编辑按模型取整生成秒数，合并仅替换选区并恢复�
   const { input, refs } = generation(editRequest(clip, edit), assets);
   assert.equal(input.duration, '4');
   assert.equal(input.model, edit.model);
-  assert.match(input.prompt, /Mixed 1.*1.25.*3.6.*调亮/);
+  assert.match(input.prompt, /Mixed 1.*第 0 秒.*2.35 秒.*调亮/);
   assert.deepEqual(refs, assets);
   const job = { clip: 'a', sourceId: 'src', edit, video: { id: 'out' } };
   const parts = editSegments(clip, assets[0], job);
@@ -3272,7 +3272,7 @@ test('修改任务可取消、重试保留多个结果，完成后不自动切�
   const q = harness();
   const project = { boardId: 'board', assets: [], clips: [{ id: 'a', sourceId: 'src' }] };
   const submit = id => service.enqueueVideo({ id, boardId: 'board', clip: 'a', sourceId: 'src', name: '片段 01 · 视频编辑',
-    edit: { start: 1, stop: 3, note: '调亮', model: 'wanx3.0', duration: 5 }, input: { duration: '2', prompt: 'test' } }, q.ctx);
+    edit: { start: 1, stop: 3, note: '调亮', model: 'wanx3.0', duration: 5, cropped: true }, input: { duration: '2', prompt: 'test', videos: ['cut.mp4'] } }, q.ctx);
   submit('x');
   assert.throws(() => q.control('deleteEdit', 'x'), /先取消/);
   q.control('cancel', 'x');
@@ -3287,4 +3287,48 @@ test('修改任务可取消、重试保留多个结果，完成后不自动切�
   assert.equal(protectedClipIds(project, [], jobs).size, 0);
   q.control('deleteEdit', 'one');
   assert.deepEqual(projectJobs(q.read().jobs, project).map(j => j.id), ['two']);
+});
+
+test('视频编辑只上传 FFmpeg 输出，裁剪失败不上传、不回退整片', async t => {
+  const { prepareEditVideo } = await import('../video_storyboard/src/media.js');
+  const { editRequest } = await import('../video_storyboard/src/clipEdit.js');
+  const { assets, clips } = normalize({ assets: [{ id: 'src', url }], clips: [{ duration: 8, sourceId: 'src' }] });
+  const request = editRequest(clips[0], { start: 2.5, stop: 4, model: 'wanx3.0', note: '变亮' });
+  const previous = { window: globalThis.window, document: globalThis.document };
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  });
+  let fail = false;
+  const uploads = [];
+  globalThis.document = { createElement: () => ({}) };
+  globalThis.window = { AgentSpaces: {
+    executePluginTool: async (_, tool, args) => {
+      assert.equal(tool, 'ffmpeg_export_queue');
+      if (args.operation === 'list') return { success: true, supportsRange: true, jobs: [] };
+      assert.deepEqual(args.clips, [{ start: 0, offset: 2.5, duration: 1.5, video: true, path: url }]);
+      return { success: true, jobs: [{ id: args.id, file: 'cut.mp4', status: fail ? 'failed' : 'completed', error: '裁剪失败' }] };
+    },
+    dataFileUrl: file => 'data:video/mp4,' + file,
+    uploadFile: async file => { uploads.push(await file.text()); return { path: '/static/uploads/cut.mp4' }; },
+  } };
+  const prepare = () => prepareEditVideo('board', request, assets[0], 2.5);
+  const input = await prepare();
+  assert.deepEqual(input.videos, ['/static/uploads/cut.mp4']);
+  assert.equal(input.duration, '2');
+  assert.ok(!JSON.stringify(input).includes(url));
+  fail = true;
+  await assert.rejects(prepare, /裁剪失败/);
+  assert.deepEqual(uploads, ['cut.mp4']);
+});
+
+test('旧修改任务携带整片引用时后台拒绝直接执行', async () => {
+  const q = harness();
+  service.enqueueVideo({ id: 'legacy', boardId: 'board', clip: 'a', sourceId: 'src', name: '视频编辑',
+    edit: { start: 1, stop: 3 }, input: { duration: '2', prompt: 'test', videos: [url] } }, q.ctx);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(q.calls.length, 0);
+  assert.match(q.read().jobs[0].error, /裁剪/);
 });
