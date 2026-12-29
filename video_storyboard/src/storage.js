@@ -4,12 +4,12 @@ export const blank = { title: '新项目', resolution: '1920x1080', assets: [], 
 
 // 宿主数据库 API 只访问当前 miniapp 的 data/db/storyboards.sqlite。
 // boardId 也是生成队列的关联键，切换或重新打开项目时不能重新分配。
-export function projectStore(api) {
+export function projectStore(api, creatorId) {
   const db = api.db('storyboards');
   const drafts = new Map();
   const decode = row => ({ ...normalize(JSON.parse(row.body)), boardId: row.id });
 
-  async function save(project) {
+  async function save(project, legacy = false) {
     const { boardId, title, clips, assets, resolution } = project;
     if (!boardId) throw Error('缺少分镜项目 ID');
     if (!clips.length && drafts.has(boardId)) {
@@ -17,12 +17,15 @@ export function projectStore(api) {
       return;
     }
     // opened 是打开顺序。后台保存不会抢走用户最近打开的项目。
-    await db.run(`INSERT INTO projects (id, title, resolution, clipCount, assetCount, duration, updatedAt, body, opened)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(opened), 0) + 1 FROM projects))
+    // 仅首次入库记录归属，修改和重新打开不会改变创建人，旧配置迁移不推断归属。
+    const now = Date.now();
+    await db.run(`INSERT INTO projects (id, title, resolution, clipCount, assetCount, duration, updatedAt, body, createdBy, createdAt, opened)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(opened), 0) + 1 FROM projects))
       ON CONFLICT(id) DO UPDATE SET title=excluded.title, resolution=excluded.resolution,
         clipCount=excluded.clipCount, assetCount=excluded.assetCount, duration=excluded.duration,
         updatedAt=excluded.updatedAt, body=excluded.body`,
-      [boardId, title, resolution, clips.length, assets.length, end(clips.at(-1)), Date.now(), JSON.stringify(project)]);
+      [boardId, title, resolution, clips.length, assets.length, end(clips.at(-1)), now, JSON.stringify(project),
+        legacy ? null : creatorId || null, legacy ? null : now]);
     drafts.delete(boardId);
   }
 
@@ -30,15 +33,28 @@ export function projectStore(api) {
     await db.exec(`CREATE TABLE IF NOT EXISTS projects (
       id TEXT PRIMARY KEY, title TEXT NOT NULL, resolution TEXT NOT NULL, clipCount INTEGER NOT NULL,
       assetCount INTEGER NOT NULL, duration REAL NOT NULL, updatedAt INTEGER NOT NULL,
-      body TEXT NOT NULL, opened INTEGER NOT NULL
+      body TEXT NOT NULL, opened INTEGER NOT NULL, createdBy TEXT, createdAt INTEGER
     )`);
+    const columns = await db.all('PRAGMA table_info(projects)');
+    for (const [name, type] of [['createdBy', 'TEXT'], ['createdAt', 'INTEGER']]) {
+      if (columns.some(column => column.name === name)) continue;
+      try { await db.exec(`ALTER TABLE projects ADD COLUMN ${name} ${type}`); }
+      catch (e) {
+        // 多窗口同时首次打开时，另一个窗口可能已完成升级。
+        if (!(await db.all('PRAGMA table_info(projects)')).some(column => column.name === name)) throw e;
+      }
+    }
+    await db.exec(`CREATE INDEX IF NOT EXISTS projects_recent ON projects(updatedAt DESC, opened DESC, id);
+      CREATE INDEX IF NOT EXISTS projects_opened ON projects(opened);
+      CREATE INDEX IF NOT EXISTS projects_creator ON projects(createdBy, createdAt);
+      CREATE INDEX IF NOT EXISTS projects_created ON projects(createdAt)`);
     if (!restore) return null;
     const row = await db.get('SELECT id, body FROM projects ORDER BY opened DESC LIMIT 1');
     if (row) return decode(row);
     const old = await api.readConfigJson('storyboard.json');
     if (!old) return create(blank);
     const migrated = { ...normalize(old), boardId: old.boardId || 'original' };
-    await save(migrated);
+    await save(migrated, true);
     return migrated;
   }
 
@@ -63,10 +79,45 @@ export function projectStore(api) {
     return project;
   }
 
-  // 列表不传输可能含有多张内嵌图片的分镜正文。
-  async function list() {
-    return db.all(`SELECT id, title, resolution, clipCount, assetCount, duration, updatedAt
-      FROM projects ORDER BY updatedAt DESC, opened DESC`);
+  async function tabs(ids) {
+    if (!ids?.length) return [];
+    const rows = await db.all(`SELECT id, title FROM projects WHERE id IN (${ids.map(() => '?').join(',')})`, ids);
+    const byId = new Map(rows.map(row => [row.id, row]));
+    return ids.map(id => drafts.has(id) ? { id, title: drafts.get(id).title } : byId.get(id)).filter(Boolean);
   }
-  return { start, create, read, open, save, list, drafts };
+
+  // 助手沿用完整摘要。历史窗口按页读取，不传输含内嵌素材的正文。
+  async function list(query) {
+    const fields = 'id, title, resolution, clipCount, assetCount, duration, updatedAt, createdBy, createdAt';
+    const order = 'ORDER BY updatedAt DESC, opened DESC, id';
+    if (!query) return db.all(`SELECT ${fields} FROM projects ${order}`);
+    const { creator, from, to, modified, page = 1 } = query;
+    const conditions = [], params = [];
+    if (creator === ':unknown') conditions.push('createdBy IS NULL');
+    else if (creator) {
+      conditions.push('createdBy = ?');
+      params.push(creator);
+    }
+    const date = modified ? 'updatedAt' : 'createdAt';
+    if (from && to && from > to) throw Error('开始日期不能晚于结束日期');
+    if (from) {
+      conditions.push(date + ' >= ?');
+      params.push(new Date(from + 'T00:00:00').getTime());
+    }
+    if (to) {
+      const after = new Date(to + 'T00:00:00');
+      conditions.push(date + ' < ?');
+      params.push(after.setDate(after.getDate() + 1));
+    }
+    const where = conditions.length ? 'WHERE ' + conditions.join(' AND ') : '';
+    const size = 10;
+    const [rows, count, creators] = await Promise.all([
+      db.all(`SELECT ${fields} FROM projects ${where} ${order} LIMIT ? OFFSET ?`, [...params, size, (page - 1) * size]),
+      db.get(`SELECT COUNT(*) AS total FROM projects ${where}`, params),
+      query.loadCreators ? db.all('SELECT DISTINCT createdBy FROM projects ORDER BY createdBy') : undefined,
+    ]);
+    return { rows, total: count.total, pages: Math.ceil(count.total / size),
+      creators: creators?.map(row => row.createdBy ?? ':unknown') };
+  }
+  return { start, create, read, open, save, list, tabs, drafts };
 }

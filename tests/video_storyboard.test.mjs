@@ -1582,24 +1582,82 @@ test('时间线缩放只重绘缓存帧，按片段时长取样并在素材末�
   assert.deepEqual(sample(124, 62).slice(-5), [119, 120, 121, 121, 121]);
 });
 
-async function storageFixture(t, old = null) {
+async function storageFixture(t, old = null, creator = 'alice', database) {
   const { DatabaseSync } = await import('node:sqlite');
   const { projectStore } = await import('../video_storyboard/src/storage.js');
-  const db = new DatabaseSync(':memory:');
-  t.after(() => db.close());
+  const db = database || new DatabaseSync(':memory:');
+  if (!database) t.after(() => db.close());
   return projectStore({
     db(name) {
       assert.equal(name, 'storyboards');
       return {
         exec: sql => db.exec(sql),
         get: (sql, params = []) => db.prepare(sql).get(...params),
-        all: sql => db.prepare(sql).all(),
+        all: (sql, params = []) => db.prepare(sql).all(...params),
         run: (sql, params) => db.prepare(sql).run(...params),
       };
     },
     readConfigJson: async name => { assert.equal(name, 'storyboard.json'); return old; },
-  });
+  }, creator);
 }
+
+test('旧项目升级保留未知归属，按修改日期可查，编辑不补写创建信息', async t => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  db.exec('CREATE TABLE projects (id TEXT PRIMARY KEY, title TEXT, resolution TEXT, clipCount INTEGER, assetCount INTEGER, duration REAL, updatedAt INTEGER, body TEXT, opened INTEGER)');
+  db.prepare('INSERT INTO projects VALUES (?, ?, ?, 4, 4, 20, ?, ?, 1)')
+    .run('old', '旧项目', '1920x1080', new Date(2026, 0, 1, 23, 59, 59, 999).getTime(), JSON.stringify(sample));
+  const store = await storageFixture(t, null, 'alice', db);
+  const old = await store.start();
+  const query = { creator: ':unknown', from: '2026-01-01', to: '2026-01-01' };
+  assert.equal((await store.list(query)).total, 0);
+  assert.equal((await store.list({ ...query, modified: true })).total, 1);
+  await store.save({ ...old, title: '编辑后' });
+  const { rows, creators } = await store.list({ creator: ':unknown', loadCreators: true });
+  assert.deepEqual(creators, [':unknown']);
+  assert.equal(rows[0].createdBy, null);
+  assert.equal(rows[0].createdAt, null);
+  assert.equal((await store.start()).title, '编辑后');
+});
+
+test('历史按账号和本地日期组合分页，重名同时间项目不重不漏，只恢复指定标签', async t => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const alice = await storageFixture(t, null, 'alice', db);
+  const bob = await storageFixture(t, null, 'bob', db);
+  await Promise.all([alice.start(false), bob.start(false)]);
+  const ids = [];
+  for (let i = 0; i < 23; i++) ids.push((await alice.create(sample)).boardId);
+  const copy = await bob.create({ ...sample, createdBy: 'alice' });
+  const day = new Date(2026, 2, 8).getTime(), next = new Date(2026, 2, 9).getTime();
+  db.prepare('UPDATE projects SET createdAt = ?, updatedAt = ?, opened = 1').run(day, day);
+  db.prepare('UPDATE projects SET createdAt = ? WHERE id = ?').run(next - 1, ids[0]);
+  db.prepare('UPDATE projects SET createdAt = ? WHERE id = ?').run(next, ids[1]);
+  const query = { creator: 'alice', from: '2026-03-08', to: '2026-03-08' };
+  const first = await alice.list({ ...query, loadCreators: true });
+  assert.deepEqual(first.creators, ['alice', 'bob']);
+  assert.equal(first.pages, 3);
+  assert.equal(first.total, 22);
+  const pages = [first, await alice.list({ ...query, page: 2 }), await alice.list({ ...query, page: 3 })];
+  assert.deepEqual(pages.map(p => p.rows.length), [10, 10, 2]);
+  const rows = pages.flatMap(p => p.rows);
+  assert.deepEqual(rows.map(row => row.id), ids.filter(id => id !== ids[1]).sort());
+  assert.ok(rows.every(row => row.createdBy === 'alice' && !('body' in row)));
+  assert.equal((await alice.list({ creator: 'bob' })).rows[0].id, copy.boardId);
+  assert.equal((await alice.list({ from: '2026-03-09' })).total, 1);
+  assert.equal((await alice.list({ to: '2026-03-07' })).total, 0);
+  await assert.rejects(alice.list({ from: '2026-03-10', to: '2026-03-08' }), /开始日期/);
+  await bob.save(await bob.read(ids[0]));
+  const recent = (await bob.list(query)).rows[0];
+  assert.equal(recent.id, ids[0]);
+  assert.equal(recent.createdAt, next - 1);
+  const draft = await alice.create({ clips: [] });
+  const tabs = await alice.tabs([ids[2], 'deleted', draft.boardId, ids[0]]);
+  assert.deepEqual(tabs.map(p => p.id), [ids[2], draft.boardId, ids[0]]);
+  assert.deepEqual(Object.keys(tabs[0]), ['id', 'title']);
+});
 
 test('应用数据库按项目 ID 保存，同名重复导入互不覆盖，启动恢复上次打开的项目', async t => {
   const store = await storageFixture(t);
@@ -1638,6 +1696,7 @@ test('迁移旧配置只执行一次，保留队列 ID 与已生成素材，后�
   const store = await storageFixture(t, old);
   const first = await store.start();
   assert.equal(first.boardId, 'cv07');
+  assert.equal((await store.list({ creator: ':unknown' })).total, 1);
   const job = { boardId: 'cv07', clip: 'shot0', status: 'completed', images: [
     { id: 'image-1', url: 'https://example.org/image.png', name: '图', type: 'image', generated: true },
   ] };

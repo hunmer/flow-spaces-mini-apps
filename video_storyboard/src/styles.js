@@ -311,8 +311,16 @@ export default `
 .vs-app .usage-list {overflow:auto;min-height:80px}
 .vs-app .usage-row {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;overflow-wrap:anywhere;padding:12px 4px;border-top:1px solid var(--line)}
 .vs-app .usage-row>div:last-child {display:grid;justify-items:end;gap:4px}
-.vs-app dialog.project-history {width:640px}
-.vs-app .project-list {display:grid;overflow:auto;gap:8px;max-height:56vh}
+.vs-app.vs-select-dialog.project-history {width:760px;gap:12px}
+.vs-app .history-filters {display:grid;grid-template-columns:minmax(0,1fr) 120px 158px 158px auto;align-items:end;gap:10px;color:var(--muted);font-size:12px}
+.vs-app .history-filters>label {display:block;min-width:0}
+.vs-app .history-filters input[type=date],.vs-app .history-filters>button {height:39px}
+@container (max-width:680px) {
+  .vs-app .history-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .vs-app .history-filters>button {height:auto;justify-self:start}
+  .vs-app.project-history .project-list button>span:last-child {grid-column:2;text-align:left}
+}
+.vs-app .project-list {display:grid;overflow:auto;gap:8px;max-height:56vh;min-height:0}
 .vs-app .project-list button {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;padding:14px;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:10px}
 .vs-app .project-list button:hover {border-color:#70737d}
 .vs-app .project-list button[aria-current=true] {border-color:#c0f47754;background:#c0f47708}

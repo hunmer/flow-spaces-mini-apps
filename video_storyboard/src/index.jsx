@@ -79,15 +79,14 @@ function Editor({ user }) {
     let live = true;
     async function load() {
       try {
-        const store = projectStore(window.AgentSpaces);
+        const store = projectStore(window.AgentSpaces, user.id);
         const [layout, ids] = await Promise.all([
           Promise.resolve(window.AgentSpaces?.readConfigJson(layoutFile)).catch(() => null),
           Promise.resolve(window.AgentSpaces?.readConfigJson(tabsFile)).catch(() => null),
         ]);
         const project = await store.start(!Array.isArray(ids) || ids.length > 0);
         if (!project) window.AgentSpaces.invokeService('videoQueue').then(receive).catch(() => {});
-        const list = await store.list();
-        const opened = Array.isArray(ids) ? ids.map(id => list.find(row => row.id === id)).filter(Boolean) : [];
+        const opened = Array.isArray(ids) ? await store.tabs(ids) : [];
         if (project && !opened.some(tab => tab.id === project.boardId)) opened.push({ id: project.boardId, title: project.title });
         if (live) {
           setTabs(opened);
@@ -110,14 +109,10 @@ function Editor({ user }) {
   }
   async function switchTo(project, history, closing) {
     const layout = await window.AgentSpaces.readConfigJson(layoutFile).catch(() => initial.layout);
-    const rows = await initial.store.list();
     const ids = new Set(tabs.map(t => t.id));
     ids.delete(closing);
     if (project) ids.add(project.boardId);
-    const next = [...ids].map(id => {
-      const draft = initial.store.drafts.get(id);
-      return draft ? { id, title: draft.title } : rows.find(r => r.id === id);
-    }).filter(Boolean);
+    const next = await initial.store.tabs([...ids]);
     await changeTabs(next, !project);
     if (closing) { histories.current.delete(closing); initial.store.drafts.delete(closing); }
     else if (history) histories.current.set(history.project.boardId, history);
@@ -277,9 +272,9 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     await switchTo(created, history);
     return created.boardId;
   }
-  async function listProjects() {
+  async function listProjects(query) {
     await persist(latest.current);
-    return store.list();
+    return store.list(query);
   }
   async function chooseProject(id, closing) {
     pause();
