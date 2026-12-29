@@ -2,7 +2,7 @@ import { runTool } from './agent.js';
 import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
 import { protectedClipIds, queueSummary } from './queueView.js';
-import { useState, useEffect, useMemo, useRef, useReducer } from 'react';
+import { useState, useEffect, useEffectEvent, useMemo, useRef, useReducer } from 'react';
 import { appendReferences, aspects, assetGeneration, assignVoice, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
 import { presetJob, presetKey } from './batch.js';
 import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, importLocalAssets, prepareImage, prepareVideo, preview, previewSize, upload } from './media.js';
@@ -21,8 +21,9 @@ import { VideoDialog } from './Prompt.jsx';
 import { imageTitle } from './images.js';
 import AudioDialog, { AudioPreview } from './AudioDialog.jsx';
 import { audioInput, voicePreset } from './audio.js';
+import { shotPosition } from './shotTimes.js';
 import Timeline from './Timeline.jsx';
-import ReferenceVideo, { ReferenceLayer } from './ReferenceVideo.jsx';
+import ReferenceVideo, { PlaybackContext } from './ReferenceVideo.jsx';
 import Workspace, { layoutFile } from './Workspace.jsx';
 import { AccountButton, Stats } from './Stats.jsx';
 import styles from './styles.js';
@@ -165,6 +166,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const [subtitleFocus, requestSubtitleFocus] = useReducer(n => n + 1, 0);
   const [time, setTime] = useState(initial.clips[0]?.start || 0);
   const [playing, setPlaying] = useState(false);
+  const [playbackRevision, restartClock] = useReducer(n => n + 1, 0);
+  const [referenceOffset, setReferenceOffset] = useState(0);
   const [mainMuted, setMainMuted] = useState(false);
   const referenceLayer = useRef(null);
   const [referenceFile, setReferenceFile] = useState(null);
@@ -192,24 +195,43 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const locateRef = useRef(null);
   const cache = useRef({ ticket: 0 });
   const { assets, clips, tracks } = project;
-  const total = end(clips.at(-1));
+  const [referenceDuration, setReferenceDuration] = useState(0);
+  const duration = end(clips.at(-1));
+  const total = duration || referenceDuration;
+  function changeReference(file) {
+    setReferenceFile(file);
+    setReferenceDuration(0);
+    setReferenceOffset(0);
+  }
   const [marks, setMarks] = useState({});
   const start = marks.start ?? 0;
-  const stop = Math.min(marks.stop ?? total, total);
+  const stop = Math.min(marks.stop ?? duration, duration);
   const range = start < stop && (marks.start != null || marks.stop != null) ? { start, stop } : null;
   useEffect(() => {
-    if (!total || marks.start >= total) setMarks({});
-    else if (marks.stop > total) setMarks({ ...marks, stop: total });
-  }, [total]);
+    if (!duration || marks.start >= duration) setMarks({});
+    else if (marks.stop > duration) setMarks({ ...marks, stop: duration });
+  }, [duration]);
   function mark(key) {
+    if (!duration) return;
     const t = round(time);
     if (key === 'i' && t < total) setMarks({ start: t, stop: t < stop ? marks.stop : undefined });
     if (key === 'o' && t > 0) setMarks({ start: t > start ? marks.start : undefined, stop: t });
   }
   function togglePlay() {
     if (!total) return;
-    if (time >= total) setTime(0);
+    if (time >= total) { setTime(0); setReferenceOffset(0); }
     setPlaying(value => !value);
+  }
+  function jump(t, play, offset = referenceOffset) {
+    const target = Math.max(0, Math.min(t, total));
+    setTime(target);
+    setPlaying(play && target < total);
+    setReferenceOffset(offset);
+    restartClock();
+  }
+  function playShot(clip, shot) {
+    const target = shotPosition(clip.start ?? selected?.start ?? 0, shot, !!referenceFile);
+    jump(target.time, true, target.offset);
   }
   const selection = picked.filter(id => clips.some(c => c.id === id));
   const selectedId = selection.at(-1);
@@ -237,6 +259,24 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     pause();
     dispatch({ type });
   }
+  const playbackKey = useEffectEvent(event => {
+    if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const { target, key } = event;
+    if (![' ', 'ArrowLeft', 'ArrowRight'].includes(key) || !total) return;
+    if (target !== document.body && !root.current?.contains(target) && !target.closest('.prompt-dialog')) return;
+    if (target.isContentEditable || target.closest('input,textarea,select,[role=textbox],[role=combobox],.shot-menu')) return;
+    if (key !== ' ' && target.closest('.handle,[role=separator]')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (key === ' ') {
+      if (!event.repeat) togglePlay();
+    } else jump(time + (key === 'ArrowLeft' ? -1 : 1), playing);
+  });
+  useEffect(() => {
+    function onKey(event) { playbackKey(event); }
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
   useEffect(() => {
     function keydown(event) {
       if (modal || event.isComposing || !(event.metaKey || event.ctrlKey) || event.altKey) return;
@@ -252,7 +292,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     return () => window.removeEventListener('keydown', keydown, true);
   }, [modal]);
   const pause = () => setPlaying(false);
-  function seek(t) { pause(); setTime(t); }
+  function seek(t) { pause(); setTime(t); setReferenceOffset(0); }
   function select(clip, event, field) {
     let ids = clip ? [clip.id] : [];
     if (clip && event?.shiftKey && selected) {
@@ -386,11 +426,11 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     const start = performance.now() - time * 1000;
     const timer = setInterval(() => {
       const t = (performance.now() - start) / 1000;
-      if (t >= total) seek(total);
+      if (t >= total) { pause(); setTime(total); }
       else setTime(t);
     }, 1000 / 30);
     return () => clearInterval(timer);
-  }, [playing, total]);
+  }, [playing, total, playbackRevision]);
   useEffect(() => {
     const state = cache.current;
     if (!asset) {
@@ -410,7 +450,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       bg.play().catch(e => { pause(); error(e.message); });
     } else bg.pause();
     return () => bg.pause();
-  }, [playing, project.music, tracks.music]);
+  }, [playing, project.music, tracks.music, playbackRevision]);
 
   function addFiles(music, clipId = '', replaceId = '', slot) {
     input.current.dataset.slot = slot ?? '';
@@ -600,12 +640,12 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       finally { agentBusy.current = false; }
     });
   }, [editor]);
-  return <ReferenceLayer.Provider value={referenceLayer}><div ref={root} className="vs-app">
+  return <PlaybackContext.Provider value={{ layer: referenceLayer, togglePlay, playShot }}><div ref={root} className="vs-app">
     <style>{styles}</style>
     <input hidden ref={input} type="file" onChange={handleFiles} />
     <input hidden ref={referenceInput} type="file" accept="video/*" onChange={e => {
       const file = e.target.files[0];
-      if (file) setReferenceFile(file);
+      if (file) changeReference(file);
       e.target.value = '';
     }}/>
     {tracks.music && project.music && <audio ref={audio} muted={mainMuted} src={project.music.url} preload="auto" />}
@@ -652,9 +692,9 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
             }} />
           </div>
         </div>
-        {referenceFile && <ReferenceVideo file={referenceFile} time={time} playing={playing} close={() => setReferenceFile(null)}/>}
+        {referenceFile && <ReferenceVideo file={referenceFile} time={time + referenceOffset} playing={playing} onDuration={setReferenceDuration} close={() => changeReference(null)}/>}
       </div>
-      <Timeline {...{ togglePlay, mark, range }} clearRange={() => setMarks({})}
+      <Timeline {...{ mark, range, total }} clearRange={() => setMarks({})}
         chooseReference={() => referenceInput.current.click()} hasReference={!!referenceFile}
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
@@ -711,7 +751,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       update(id ? assignVoice(project, detail.id, id) : { music: detail });
       closeDetail();
     }}/>}
-  </div></ReferenceLayer.Provider>;
+  </div></PlaybackContext.Provider>;
 }
 
 function ImportDialog({ close, apply }) {

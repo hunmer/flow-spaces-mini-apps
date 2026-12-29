@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.51.0",
+  "version": "1.52.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -14,16 +14,16 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "5a213b5f57a37dfe6ac98ae9d352631e",
-  "updatedAt": "2026-12-29T07:56:30.000Z",
+  "md5": "00317276ca7298a58c2ce4e8cd3c7189",
+  "updatedAt": "2026-12-29T08:02:48.000Z",
   "files": [
     {
       "path": "HANDOFF.md",
-      "md5": "21a765678fd53c93ec7e81a90fd9f514"
+      "md5": "9b1e357c630089dc4d768576d7fecbc6"
     },
     {
       "path": "README.md",
-      "md5": "30511c34bea2456991271ad785ac31ac"
+      "md5": "533504fbc98bf9c219710e1eb78a655d"
     },
     {
       "path": "agents.json",
@@ -31,11 +31,11 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "bfd46f9efbf55ec6b02a0d1711afae8c"
+      "md5": "7187a2ae3f7c50d814e0a8196de1447c"
     },
     {
       "path": "manifest.json",
-      "md5": "a67c3540a96b8926b524ea4a4f8ab77d"
+      "md5": "77a889191d122abae4bb8aaef0f09865"
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
@@ -83,7 +83,7 @@
     },
     {
       "path": "src/Prompt.jsx",
-      "md5": "63b15a22a878b14f12fa65b0c4e6c50c"
+      "md5": "2bb3c2d98d151b0eb467f0c1c774f3e9"
     },
     {
       "path": "src/QueueDialog.jsx",
@@ -91,7 +91,7 @@
     },
     {
       "path": "src/ReferenceVideo.jsx",
-      "md5": "5978231774265033dc1a563333f08763"
+      "md5": "2a0bf0de0616f85f2d103f987cb34579"
     },
     {
       "path": "src/Stats.jsx",
@@ -99,7 +99,7 @@
     },
     {
       "path": "src/Timeline.jsx",
-      "md5": "54190ccfedb188d7842a577545952d6f"
+      "md5": "8b600fd9abd5a81c2f08387b165e197b"
     },
     {
       "path": "src/Workspace.jsx",
@@ -143,7 +143,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "3043aba2f281b5c1f2042503c4bd77ee"
+      "md5": "907c941117464366ed36df6c023fa194"
     },
     {
       "path": "src/media.js",
@@ -174,12 +174,16 @@
       "md5": "0d57ae53ef00734e0d8807bf024d96b4"
     },
     {
+      "path": "src/shotTimes.js",
+      "md5": "12dbc377e536569104b358d32ba541bb"
+    },
+    {
       "path": "src/storage.js",
       "md5": "f2ff92d222270b7b5dd72f4d3d7ab767"
     },
     {
       "path": "src/styles.js",
-      "md5": "87bd308b0514f9af4849827db8c2b596"
+      "md5": "05be97e1728d371a98eca6b8482d9d65"
     },
     {
       "path": "src/timelineScroll.js",

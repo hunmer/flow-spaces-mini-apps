@@ -2,12 +2,13 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { dragReferenceVideo, syncReferenceVideo } from './media.js';
 import { ActionMenu, Button, Icon } from './ui.jsx';
 
-export const ReferenceLayer = createContext(null);
+export const PlaybackContext = createContext({});
 
-export default function ReferenceVideo({ file, time, playing, close }) {
+export default function ReferenceVideo({ file, time, playing, onDuration, close }) {
   const video = useRef(null);
-  const layer = useContext(ReferenceLayer);
+  const { layer, togglePlay } = useContext(PlaybackContext);
   const drag = useRef(null);
+  const moved = useRef(false);
   const [position, setPosition] = useState({ x: 100, y: 100 });
   const [ratio, setRatio] = useState(null);
   const [volume, setVolume] = useState(0);
@@ -40,7 +41,7 @@ export default function ReferenceVideo({ file, time, playing, close }) {
     if (error || !node.readyState) return;
     if (!node.videoWidth) return setError('请选择含画面的视频文件');
     const url = node.src;
-    syncReferenceVideo(node, time, playing)?.catch(e => {
+    syncReferenceVideo(node, Math.max(0, time), playing && time >= 0)?.catch(e => {
       if (e.name !== 'AbortError' && node.src === url) setError('参考视频播放失败');
     });
   }
@@ -63,14 +64,17 @@ export default function ReferenceVideo({ file, time, playing, close }) {
   }, []);
 
   function start(e) {
-    if (!e.isPrimary || e.button !== 0 || e.target.closest('button,[popover=auto]')) return;
+    if (!e.isPrimary || e.button !== 0 || e.target.closest('.reference-title button,[popover=auto]')) return;
+    moved.current = false;
     const corner = e.target.dataset.corner;
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, corner, box: e.currentTarget.getBoundingClientRect() };
-    (corner ? e.target : e.currentTarget).setPointerCapture(e.pointerId);
+    e.target.setPointerCapture(e.pointerId);
   }
   function move(e) {
     const origin = drag.current;
     if (origin?.id !== e.pointerId) return;
+    if (!moved.current && Math.hypot(e.clientX - origin.x, e.clientY - origin.y) < 4) return;
+    moved.current = true;
     const next = dragReferenceVideo(origin.box, layer.current.getBoundingClientRect(), origin.corner,
       ratio, e.clientX - origin.x, e.clientY - origin.y);
     setPosition(prev => ({ ...prev, ...next }));
@@ -96,9 +100,17 @@ export default function ReferenceVideo({ file, time, playing, close }) {
       </div>
       <video ref={video} muted={!volume} playsInline preload="auto" hidden={!!error} disablePictureInPicture
         onLoadedMetadata={({ currentTarget: node }) => {
-          if (node.videoHeight) setRatio(node.videoWidth / node.videoHeight);
+          if (node.videoHeight) {
+            setRatio(node.videoWidth / node.videoHeight);
+            if (Number.isFinite(node.duration)) onDuration(node.duration);
+          }
           sync();
         }} onError={() => setError('无法读取参考视频，请更换文件或格式')}/>
+      {ratio && !error && <button type="button" className="reference-play" aria-label={playing ? '暂停参考视频' : '播放参考视频'}
+        title="点击播放或暂停，左右键快退或快进 1 秒，拖动移动浮窗"
+        onClick={e => { if (!e.detail || !moved.current) togglePlay(); }}>
+        <Icon name={playing ? 'pause' : 'play'}/>
+      </button>}
       {ratio && !error && ['nw', 'ne', 'sw', 'se'].map(corner =>
         <span key={corner} className="reference-corner" data-corner={corner} title="拖动调整大小"/>)}
       {error && <div role="alert">{error}</div>}

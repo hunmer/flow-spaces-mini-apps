@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { boundary, end, insert, number, remove, reorderClips, timecode } from './model.js';
+import { boundary, insert, number, remove, reorderClips, timecode } from './model.js';
 import { ActionMenu, Button, Icon, Loader, Thumb } from './ui.jsx';
 import { progressOf, timelineJobs } from './queueView.js';
 import { drawFilmstrip, filmstripStore } from './filmstrip.js';
@@ -37,7 +37,7 @@ function TimelineHelp() {
       onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }} />
     {open && <div id={id} role="tooltip">
       <strong>时间线快捷键和操作</strong>
-      <b>播放</b><span>空格播放或暂停</span>
+      <b>播放</b><span>空格播放或暂停，← / → 快退或快进 1 秒</span>
       <b>导出选区</b><span>I 设置起点，O 设置终点，Esc 清除选区</span>
       <b>缩放</b><span>Ctrl + 滚轮或双指缩放，点击顶部百分比复位</span>
       <b>多选</b><span>⌘ / Ctrl + 点击多选，Shift + 点击连选</span>
@@ -142,7 +142,7 @@ function VideoStrip({ boardId, asset, duration, load, children }) {
   return strip ? <canvas ref={canvas} className="shot-filmstrip" aria-hidden="true"/> : children;
 }
 
-export default function Timeline({ togglePlay, mark, range, clearRange, project, status, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, chooseReference, hasReference, select, time, seek, music, pause, dropReference, records, preparing, onDownload }) {
+export default function Timeline({ mark, range, total, clearRange, project, status, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, chooseReference, hasReference, select, time, seek, music, pause, dropReference, records, preparing, onDownload }) {
   const { assets, clips, tracks } = project;
   const byId = useMemo(() => new Map(assets.map(a => [a.id, a])), [assets]);
   const loadStrip = useMemo(() => filmstripStore(window.AgentSpaces), []);
@@ -155,7 +155,6 @@ export default function Timeline({ togglePlay, mark, range, clearRange, project,
   const [slot, setSlot] = useState(null);
   const clipType = 'application/x-storyboard-clip';
   const assetType = 'application/x-storyboard-asset';
-  const total = end(clips.at(-1));
   const [width, setWidth] = useState(500);
   const timeline = useRef(null);
   const [drag, setDrag] = useState(null);
@@ -229,17 +228,17 @@ export default function Timeline({ togglePlay, mark, range, clearRange, project,
     if (e.isComposing || e.altKey || e.metaKey || e.ctrlKey || e.target.closest('input,textarea,select,[contenteditable=true],.shot-menu')) return;
     const key = e.key.toLowerCase();
     if (key === 'escape') return ratio ? setRatio(null) : clearRange();
-    if (![' ', 'i', 'o'].includes(key)) return;
+    if (!['i', 'o'].includes(key)) return;
     e.preventDefault();
     e.stopPropagation();
-    if (!e.repeat) key === ' ' ? togglePlay() : mark(key);
+    if (!e.repeat) mark(key);
   }}>
     <div className="bar">
       <strong><Icon name="timeline" />时间线</strong>
       <Button title="撤销时间线操作 (⌘/Ctrl+Z)" icon="undo" disabled={!canUndo} onClick={() => move('undo')} />
       <Button title="重做时间线操作 (⌘/Ctrl+Shift+Z)" icon="redo" disabled={!canRedo} onClick={() => move('redo')} />
-      <Button title="设置起点 (I)" icon="markIn" disabled={time >= total} onClick={() => mark('i')} />
-      <Button title="设置终点 (O)" icon="markOut" disabled={!total || time <= 0} onClick={() => mark('o')} />
+      <Button title="设置起点 (I)" icon="markIn" disabled={!clips.length || time >= total} onClick={() => mark('i')} />
+      <Button title="设置终点 (O)" icon="markOut" disabled={!clips.length || time <= 0} onClick={() => mark('o')} />
       <Button title="取消选区 (Esc)" icon="clearRange" disabled={!range} onClick={clearRange} />
       <Button icon="spark" className="batch-open" disabled={!clips.length} onClick={batch}>批量生成</Button>
       <Button icon="video" className="reference-open" title="参考视频" aria-pressed={hasReference}

@@ -4,7 +4,8 @@ import { aspects, attachPreset, editVideoForm, generationDuration, number, quali
 import { editPrompt, mentionAction, mentionOptions, promptDocument } from './mentions.js';
 import { Button, Choices, GroupedSelect, Icon, SelectDialog } from './ui.jsx';
 import AssetCard, { AssetButton } from './AssetCard.jsx';
-import { ReferenceLayer } from './ReferenceVideo.jsx';
+import { PlaybackContext } from './ReferenceVideo.jsx';
+import { highlightShots } from './shotTimes.js';
 
 const extensions = [
   StarterKit.configure({ bold: false, italic: false, underline: false, strike: false, code: false, link: false,
@@ -28,7 +29,8 @@ const extensions = [
 
 export default function Prompt({ clip, assets, presets, change, onError, onMention, dialog = false, disabled = false }) {
   const [fullscreen, setFullscreen] = useState(false);
-  const reference = useContext(ReferenceLayer);
+  const { layer: reference, playShot } = useContext(PlaybackContext);
+  const shots = useRef(null);
   // 将现有浮窗放到对话框上方，保留视频节点、播放进度和拖动位置。
   useLayoutEffect(() => {
     const layer = reference?.current;
@@ -58,6 +60,14 @@ export default function Prompt({ clip, assets, presets, change, onError, onMenti
     setMenu(null);
   }
   function activate(event) {
+    const shot = !disabled && event.type === 'click' && shots.current?.at(event);
+    if (shot && editor.state.selection.empty) {
+      event.preventDefault();
+      event.stopPropagation();
+      setMenu(null);
+      playShot(clip, shot);
+      return true;
+    }
     const node = event.target.closest('[data-type="mention"]');
     const item = node && options.get(node.dataset.id);
     if (!item || disabled) return false;
@@ -72,7 +82,13 @@ export default function Prompt({ clip, assets, presets, change, onError, onMenti
     extensions, content, autofocus: dialog ? 'end' : false, editable: !disabled, injectCSS: false,
     editorProps: {
       attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': '视频提示词', spellcheck: 'false' },
-      handleDOMEvents: { click: (_, event) => activate(event) },
+      handleDOMEvents: {
+        click: (_, event) => activate(event),
+        mousemove(view, event) {
+          const shot = !disabled && shots.current?.at(event);
+          view.dom.style.cursor = shot ? 'pointer' : '';
+        },
+      },
       handleKeyDown(_, e) {
         if (e.isComposing) return false;
         if ((e.key === 'Enter' || e.key === ' ') && activate(e)) return true;
@@ -98,6 +114,11 @@ export default function Prompt({ clip, assets, presets, change, onError, onMenti
     onSelectionUpdate: suggest,
     onBlur() { setMenu(null); },
   });
+  useLayoutEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    shots.current = highlightShots(editor);
+    return () => shots.current.destroy();
+  }, [editor, fullscreen]);
   useEffect(() => {
     if (!editor || editor.isDestroyed || editor.view.composing) return;
     const doc = editor.schema.nodeFromJSON(content);

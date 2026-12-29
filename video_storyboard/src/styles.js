@@ -145,6 +145,9 @@ export default `
 .vs-app .volume-panel {display:grid;justify-items:center;gap:6px;padding-top:3px;font-size:11px;font-variant-numeric:tabular-nums;cursor:default}
 .vs-app .volume-panel input[type=range] {writing-mode:vertical-lr;direction:rtl;accent-color:var(--accent);cursor:pointer;touch-action:none;width:20px;height:112px;padding:0;border:0;margin:0}
 .vs-app .reference-window video {pointer-events:none;width:100%;aspect-ratio:var(--ratio);min-height:0;object-fit:contain}
+.vs-app .reference-window .reference-play {position:absolute;inset:var(--header) 0 0;background:none;cursor:inherit}
+.vs-app .reference-play svg {pointer-events:none;opacity:0;width:36px;height:36px;padding:9px;border-radius:50%;background:#08090cb3}
+.vs-app .reference-play:is(:hover,:focus-visible):not(:active) svg {opacity:1}
 .vs-app .reference-corner {position:absolute;width:16px;height:16px;cursor:nwse-resize}
 .vs-app .reference-corner::after {content:'';position:absolute;inset:3px;border:solid #ffffffb3;border-width:2px 0 0 2px;border-radius:7px 0 0;opacity:0}
 .vs-app .reference-window:hover .reference-corner::after {opacity:1}
@@ -282,6 +285,9 @@ export default `
 .vs-app .prompt .tiptap {padding:9px 10px;line-height:1.8;min-height:103px;height:138px;resize:vertical;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;outline:none}
 .vs-app .prompt.expanded .tiptap {height:218px}
 .vs-app .prompt p {margin:0}
+.vs-app .tiptap::highlight(vs-shot-number) {color:#d1b4ff;background:#b887ff1c}
+.vs-app .tiptap::highlight(vs-shot-local) {color:#c0f477;background:#c0f47712;text-decoration:underline}
+.vs-app .tiptap::highlight(vs-shot-original) {color:#89ceff;background:#83c8ff13;text-decoration:underline}
 .vs-app .prompt .is-editor-empty:first-child:before {content:attr(data-placeholder);float:left;color:var(--muted);height:0;pointer-events:none}
 .vs-app .prompt [data-type=mention] {display:inline-block;max-width:100%;overflow:hidden;vertical-align:middle;white-space:nowrap;text-overflow:ellipsis;font-size:12px;line-height:1.5;margin:0 2px;padding:0 5px;border-radius:5px;color:var(--tint,#83c8ff);border:1px solid color-mix(in srgb,currentColor 40%,transparent);background:color-mix(in srgb,currentColor 10%,transparent)}
 .vs-app .prompt [data-type=mention] {cursor:pointer}

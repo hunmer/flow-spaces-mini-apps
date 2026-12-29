@@ -2070,6 +2070,24 @@ test('调用 Miniapp 原生通知，权限不可用时改发通知中心', async
   assert.deepEqual(sent, [['视频生成完毕', '分镜 · 片段 01'], ['issue_completed', '导出完成', '分镜']]);
 });
 
+test('镜头标题识别完整区间、常见分隔符和多行位置，忽略倒序及不完整时间', async () => {
+  const { shotTimes } = await import('../video_storyboard/src/shotTimes.js');
+  const text = '镜头 3｜段内 4.9–7.9 秒｜原片 4.9–7.9 秒\n镜头4 | 段内0-2秒 | 原片 12—14 秒';
+  assert.deepEqual(shotTimes(text).map(s => [s.kind, text.slice(s.from, s.to)]), [
+    ['number', '镜头 3'], ['local', '段内 4.9–7.9 秒'], ['original', '原片 4.9–7.9 秒'],
+    ['number', '镜头4'], ['local', '段内0-2秒'], ['original', '原片 12—14 秒'],
+  ]);
+  assert.deepEqual(shotTimes('段内 0–2 秒｜原片 3–5 秒\n镜头 1｜段内 2–1 秒｜原片 3–5 秒\n镜头 2｜段内 0–1 秒｜原片 5–5 秒'), []);
+});
+
+test('段内时间相对片段起点，原片跳转对齐参考视频，没有参考视频时按时间线绝对秒数定位', async () => {
+  const { shotTimes, shotPosition } = await import('../video_storyboard/src/shotTimes.js');
+  const [, local, original] = shotTimes('镜头 2｜段内 1.5–3 秒｜原片 61.5–63 秒');
+  assert.deepEqual(shotPosition(4, local, true), { time: 5.5, offset: 0 });
+  assert.deepEqual(shotPosition(4, original, true), { time: 5.5, offset: 56 });
+  assert.deepEqual(shotPosition(4, original, false), { time: 61.5, offset: 0 });
+});
+
 test('参考视频四角等比缩放固定对角，横竖屏都保留标题栏并限制在工作区内', async () => {
   const { dragReferenceVideo } = await import('../video_storyboard/src/media.js');
   const bounds = { left: 14, top: 14, width: 1000, height: 900 };
