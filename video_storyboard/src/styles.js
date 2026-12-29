@@ -281,11 +281,14 @@ export default `
 .vs-app .form .bar {justify-content:space-between}
 .vs-app .form label,.vs-app .field-title {display:block;color:#c4c6ce;font-size:12px}
 .vs-app .project-cover {display:grid;grid-template-columns:78px 1fr;gap:14px;align-items:center}
-.vs-app .project-cover>button,.vs-app .cover-empty {height:104px;display:grid;place-items:center;padding:0;overflow:hidden;border:1px solid var(--line);background:var(--bg);border-radius:9px;color:var(--muted)}
-.vs-app .project-cover>button:hover {border-color:var(--accent)}
-.vs-app .project-cover>button img {width:100%;height:102px;object-fit:contain}
-.vs-app .project-cover>div:last-of-type {display:grid;gap:7px}
-.vs-app .project-cover button:last-child {color:var(--accent)}
+.vs-app .cover-thumb {position:relative}
+.vs-app .cover-open,.vs-app .cover-empty {width:100%;height:104px;display:grid;place-items:center;padding:0;overflow:hidden;border:1px solid var(--line);background:var(--bg);border-radius:9px;color:var(--muted)}
+.vs-app .cover-open:hover {border-color:var(--accent)}
+.vs-app .cover-open img {width:100%;height:102px;object-fit:contain}
+.vs-app .cover-edit {position:absolute;top:4px;right:4px;width:25px;height:25px;padding:0;background:#090b10c9;border:1px solid #ffffff30;border-radius:7px;color:white}
+.vs-app .cover-edit:hover {background:#15171b;color:var(--accent)}
+.vs-app .cover-actions {display:grid;gap:7px}
+.vs-app .cover-actions button:last-child {color:var(--accent)}
 .vs-app .cover-preview img {max-height:72vh;object-fit:contain}
 .vs-app dialog.preset-library {width:540px}
 .vs-app .preset-library .tabs {height:36px}

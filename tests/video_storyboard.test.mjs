@@ -544,6 +544,29 @@ test('图生图封面按人物设定顺序使用当前图，排除旧版、同�
   assert.equal(calls.length, 1);
 });
 
+test('编辑封面按当前版本恢复表单，旧项目取最后成功的任务，上传替换后不误用历史', async () => {
+  const { coverForm } = await import('../video_storyboard/src/images.js');
+  const project = { boardId: 'board', assets: ['a', 'b'].map(id => ({ id, type: 'image' })) };
+  const job = { boardId: 'board', id: 'current', status: 'completed', cover: true, mode: 'image_to_image',
+    images: [{ generatedAt: 10, imagePrompt: '海报\n\n请避免：水印' }], refs: ['b', 'deleted', 'a'],
+    usage: { model: 'imgapi+seedream-5.5', quality: '1.5k' },
+    coverForm: { title: '回家', prompt: '海报', negativePrompt: '水印', ratio: '2:3' } };
+  const old = { ...job, id: 'old', name: '旧封面', coverForm: undefined,
+    mode: 'text_to_image', refs: [], images: [{ generatedAt: 20, imagePrompt: '旧提示词' }] };
+  const records = [old, job, ...[{ status: 'failed' }, { boardId: 'other' }, { cover: false }].map(changes =>
+    ({ ...job, ...changes, images: [{ generatedAt: 30 }] }))];
+  assert.deepEqual(coverForm('job:current', records, project), {
+    ...job.coverForm, mode: job.mode, assetIds: ['b', 'a'], model: job.usage.model, resolution: '1.5k',
+  });
+  const legacy = coverForm('legacy-version', records, project);
+  assert.equal(legacy.mode, 'text_to_image');
+  assert.equal(legacy.prompt, '旧提示词');
+  assert.equal(legacy.ratio, '3:4');
+  assert.equal(coverForm('upload:new', records, project), null);
+  assert.equal(coverForm('job:missing', records, project), null);
+  assert.equal(coverForm(undefined, records, project), null);
+});
+
 test('封面生成按项目互斥，失败保留旧版并允许重试，普通生图不改变封面', async () => {
   const q = harness();
   q.ctx.writeConfig('', { revision: 1, jobs: [], covers: { board: 'previous' } });
@@ -563,7 +586,7 @@ test('封面生成按项目互斥，失败保留旧版并允许重试，普通�
   assert.equal(q.read().jobs[0].cover, true);
   await q.finish('cover', endStep(['https://example.org/cover.png']));
   const state = q.read();
-  assert.notEqual(state.covers.board, 'previous');
+  assert.equal(state.covers.board, 'job:cover');
   const board = { ...normalize(sample), boardId: 'board' };
   const merged = mergeGenerated(board, state.jobs);
   assert.deepEqual(merged.clips, board.clips);

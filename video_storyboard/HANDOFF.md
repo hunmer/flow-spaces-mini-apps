@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.67.2](manifest.json)。封面预设默认使用图生图表单，[coverCharacters](src/model.js) 按角色设定顺序提取当前图，每个角色一张，默认选中前四张。[ImageDialog](src/ImageDialog.jsx) 将角色图排在其他图片前面，图生图至少选择一张，手动切到文生图后不传图片。
+当前版本为 [1.68.0](manifest.json)。生成封面右上角「编辑封面」通过 [coverForm](src/images.js) 恢复表单。队列 covers 按项目记录 job:任务 ID 或 upload:版本 ID。旧版没有来源标记，按该项目最后成功的封面任务回填，缺少比例时用 3:4。上传和生成都仅在成功后更新版本。
+
+1.67.2 起，封面预设默认使用图生图表单，[coverCharacters](src/model.js) 按角色设定顺序提取当前图，每个角色一张，默认选中前四张。[ImageDialog](src/ImageDialog.jsx) 将角色图排在其他图片前面，图生图至少选择一张，手动切到文生图后不传图片。
 
 1.67.0 起，顶部「预设库」和项目信息的「智能生成封面」共用 [Cover.jsx](src/Cover.jsx)，预设表单在 [images.js](src/images.js) 的 coverPresets 中定义。封面任务复用 ImageDialog 和图片队列，服务端在保存所有图片后使用宿主 sharp 将第一张转为 WebP。上传与生成共用 `data/storyboards/<boardId>/cover.webp`，队列 covers 按 boardId 保存缓存版本。上传封面或提交封面任务时，即使项目尚无片段也会入库。
 
@@ -45,6 +47,8 @@
 - LibTV 并发重名问题已在 [工作流模板](../../flow-spaces-workflows/video-generator.json) 和 [本地工作流](../../flow-spaces-workflows/5130958f-a78e-4c36-8f03-1f2f733b87d7/workflow.json) 修复，见工作流仓库 `efdab0f`。若再次出现，先核对实际执行的节点名是否包含执行 ID。
 
 ## 已验证和未验证
+
+- 1.68.0 通过 145 项分镜测试。Chromium 隔离验证手动上传无编辑按钮，生成后重开、回填参数、取消编辑、重新生成和预览。未提交付费任务。
 
 - 1.67.2 通过 144 项分镜测试。Chromium 隔离验证图生图默认选中、角色图优先、清空禁用提交、手动切换文生图、换选参考图与封面重开。未上传实际素材或提交付费任务。
 

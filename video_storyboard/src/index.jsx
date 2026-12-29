@@ -578,6 +578,10 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     const job = { id: uid(), boardId: project.boardId, kind: 'image', mode: form.mode, cover: form.cover, clip: preset ? undefined : clip?.id,
       editId: form.editId, replace: form.replace, imageVersion: assets.find(a => a.id === form.editId)?.imageVersion, referenceTarget,
       promptId: preset?.id, promptName: preset?.name, name: imageTitle(form, preset), refs: form.assetIds, status: 'preparing' };
+    if (form.cover) {
+      const { title, prompt, negativePrompt, ratio } = form;
+      job.coverForm = { title, prompt, negativePrompt, ratio };
+    }
     return enqueue(job, prepareImage(form, assets));
   }
   async function submitVideo(clip, i, referenceTarget) {
@@ -746,7 +750,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
       <Inspector showVideoInfo={(asset, label) => open({ type: 'videoInfo', asset, label })}
-        cover={<ProjectCover boardId={project.boardId} version={queue.covers?.[project.boardId]} upload={uploadCover}
+        cover={<ProjectCover project={project} records={records} version={queue.covers?.[project.boardId]} upload={uploadCover}
+          onEdit={coverPreset => createImage({ coverPreset })}
           generate={() => open('presets')} generating={coverBusy} uploading={uploading}/>}
         uploadClipVideo={uploadClipVideo} uploading={uploading} copyProjectInfo={store.copyProjectInfo} unbindCanvas={() => open('unbindCanvas')} subtitleFocus={subtitleFocus} locateImage={id => locateRef.current(id)} dropReference={dropReference} onMention={openMention}
         upload={(files, slot) => files ? uploadFiles(files, selected.id, false, '', slot) : addFiles(false, selected.id, '', slot)}

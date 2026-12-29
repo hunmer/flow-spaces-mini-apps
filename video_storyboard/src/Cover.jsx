@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { Button, Icon, Modal } from './ui.jsx';
-import { coverPresets } from './images.js';
+import { coverForm, coverPresets } from './images.js';
 import { boardDirectory } from './filmstrip.js';
 
 export function PresetLibrary({ onUse, busy, close }) {
@@ -27,15 +27,20 @@ export function PresetLibrary({ onUse, busy, close }) {
   </Modal>;
 }
 
-export function ProjectCover({ boardId, version, upload, generate, generating, uploading }) {
+export function ProjectCover({ project, records, onEdit, version, upload, generate, generating, uploading }) {
   const input = useRef(null);
   const [preview, setPreview] = useState(false);
-  const src = version && window.AgentSpaces.dataFileUrl(boardDirectory(boardId) + '/cover.webp') + '&v=' + encodeURIComponent(version);
+  const form = coverForm(version, records, project);
+  const src = version && window.AgentSpaces.dataFileUrl(boardDirectory(project.boardId) + '/cover.webp') + '&v=' + encodeURIComponent(version);
   const busy = !!uploading || generating;
   return <div className="project-cover">
-    {src ? <button title="预览封面" aria-label="预览封面" onClick={() => setPreview(true)}><img src={src} alt="视频封面"/></button>
-      : <div className="cover-empty"><Icon name="image" size={24}/></div>}
-    <div>
+    {src ? <div className="cover-thumb">
+      <button className="cover-open" title="预览封面" aria-label="预览封面" onClick={() => setPreview(true)}>
+        <img src={src} alt="视频封面"/>
+      </button>
+      {form && <Button className="cover-edit" icon="edit" title="编辑封面" disabled={busy} onClick={() => onEdit(form)}/>}
+    </div> : <div className="cover-empty"><Icon name="image" size={24}/></div>}
+    <div className="cover-actions">
       <div className="field-title">视频封面</div>
       <input ref={input} type="file" hidden accept="image/jpeg,image/png,image/webp,image/avif" onChange={e => {
         const file = e.target.files[0];

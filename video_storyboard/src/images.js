@@ -29,6 +29,26 @@ export const coverPresets = [{
 除中部两行标题艺术字外，画面内不得出现任何其他文字、字幕、水印、台标或logo。`,
 }];
 
+// 新封面记录对应的任务 ID。旧版本只保存缓存标识，按完成时间找回最近的成功任务。
+export function coverForm(version, records, project) {
+  if (!version || version.startsWith('upload:')) return null;
+  const completed = records.filter(j => j.boardId === project.boardId && j.cover && j.status === 'completed' && j.images?.length);
+  const job = version.startsWith('job:') ? completed.find(j => j.id === version.slice(4))
+    : completed.sort((a, b) => (b.images[0].generatedAt || 0) - (a.images[0].generatedAt || 0))[0];
+  if (!job) return null;
+  const saved = job.coverForm;
+  return {
+    title: saved?.title ?? job.name,
+    mode: job.mode,
+    prompt: saved?.prompt ?? job.images[0].imagePrompt ?? '',
+    negativePrompt: saved?.negativePrompt ?? '',
+    ratio: saved?.ratio || '3:4',
+    model: job.usage?.model || '',
+    resolution: job.usage?.quality || '2k',
+    assetIds: (job.refs || []).filter(id => project.assets.some(a => a.id === id && a.type === 'image')),
+  };
+}
+
 export function imageSizes(model) {
   if (model === 'imgapi+gpt-image-2.6') return ['1k'];
   if (model === 'imgapi+seedream-5.5') return ['1k', '1.5k', '2k'];

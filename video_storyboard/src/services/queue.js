@@ -220,8 +220,8 @@ function coverBusy(state, boardId) {
   return state.jobs.some(j => j.boardId === boardId && j.cover && pending(j));
 }
 
-function refreshCover(state, boardId) {
-  state.covers = { ...state.covers, [boardId]: crypto.randomUUID() };
+function refreshCover(state, boardId, jobId) {
+  state.covers = { ...state.covers, [boardId]: jobId ? 'job:' + jobId : 'upload:' + crypto.randomUUID() };
 }
 
 async function uploadCover({ boardId, data }, ctx) {
@@ -455,7 +455,7 @@ async function run(ctx, job) {
     delete current.input;
     delete current.videoPrompt;
     Object.assign(current, outcome);
-    if (current.cover) refreshCover(state, current.boardId);
+    if (current.cover) refreshCover(state, current.boardId, current.id);
   }
   write(ctx, state);
   // 同时完成的其他任务可能已从宿主移除，但回调尚未落盘。
