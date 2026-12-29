@@ -510,6 +510,39 @@ test('封面预设保留三位人物、两行标题和场景，按 3:4 提交并
   assert.ok(preset.prompt.includes('<核心场景>'));
 });
 
+test('文生图封面按人物设定顺序使用当前图，排除旧版、同角色候选、未生成角色、场景及道具', async t => {
+  const { coverCharacters } = await import('../video_storyboard/src/model.js');
+  const { prepareImage } = await import('../video_storyboard/src/media.js');
+  const { coverPresets } = await import('../video_storyboard/src/images.js');
+  const assetPrompts = ['main', 'scene', 'other', 'prop', 'missing'].map(id => ({
+    id, name: id, type: ['scene', 'prop'].includes(id) ? id : 'character', prompt: id,
+  }));
+  const picture = (id, promptId, generatedAt) => ({ id, promptId, generatedAt, type: 'image',
+    url: join(tmpdir(), 'data', 'storyboards', 'board', 'assets', 'image-' + id + '.png') });
+  const project = normalize({ assetPrompts, clips: [], assets: [
+    picture('scene', 'scene', 6), picture('prop', 'prop', 5), picture('other', 'other', 4),
+    { ...picture('new', 'main', 3), versionRootId: 'original' }, picture('candidate', 'other', 2),
+    { ...picture('original', 'main', 1), currentVersion: true },
+  ] });
+  const refs = coverCharacters(project);
+  assert.deepEqual(refs.map(a => a.id), ['original', 'other']);
+  assert.deepEqual(coverCharacters({ ...project, assetPrompts: [] }), []);
+  const previous = globalThis.window;
+  t.after(() => { if (previous === undefined) delete globalThis.window; else globalThis.window = previous; });
+  const calls = [];
+  globalThis.window = { AgentSpaces: { uploadFilesToPublic: async paths => {
+    calls.push(paths);
+    return paths.map((_, i) => 'https://example.org/' + i + '.png');
+  } } };
+  const form = { ...coverPresets[0], model: 'imgapi+gpt-image-2.6', assetIds: refs.map(a => a.id) };
+  const input = await prepareImage({ ...form, mode: 'image_to_image' }, project.assets);
+  assert.deepEqual(calls, [refs.map(a => a.url)]);
+  assert.deepEqual(input.images, ['https://example.org/0.png', 'https://example.org/1.png']);
+  assert.equal(input.aspect, '3:4');
+  assert.equal((await prepareImage({ ...form, assetIds: [] }, project.assets)).images, undefined);
+  assert.equal(calls.length, 1);
+});
+
 test('封面生成按项目互斥，失败保留旧版并允许重试，普通生图不改变封面', async () => {
   const q = harness();
   q.ctx.writeConfig('', { revision: 1, jobs: [], covers: { board: 'previous' } });

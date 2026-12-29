@@ -234,6 +234,16 @@ export function libraryByType({ assets, assetPrompts = [], clips = [], music }, 
   return { media, pending, usedBy };
 }
 
+// 封面按项目角色顺序取图，同一人物只占一个参考位，沿用素材库当前版本。
+export function coverCharacters(project) {
+  const { media } = libraryByType(project, 'character', { status: 'ready' });
+  const byRole = new Map();
+  for (const asset of media) {
+    if (!byRole.has(asset.promptId) || asset.currentVersion) byRole.set(asset.promptId, asset);
+  }
+  return (project.assetPrompts || []).map(p => byRole.get(p.id)).filter(Boolean);
+}
+
 // 每个生成版本独立保留来源，不把工作流输入、运行凭据或回查进度带进项目。
 function videoOriginFields(task) {
   if (!task || typeof task !== 'object') return;
