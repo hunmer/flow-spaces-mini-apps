@@ -237,6 +237,9 @@ async function run(ctx, job) {
     delete current.progress;
     delete current.input;
     delete current.videoPrompt;
+    const generatedAt = Math.max(Date.now(), (state.lastGeneratedAt || 0) + 1);
+    state.lastGeneratedAt = generatedAt;
+    for (const asset of outcome.images || [outcome.audio || outcome.video]) asset.generatedAt = generatedAt;
     Object.assign(current, outcome);
   }
   write(ctx, state);

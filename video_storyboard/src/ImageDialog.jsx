@@ -90,7 +90,8 @@ export default function ImageDialog({ project, clip, imageId, preset, initialPro
       </details>
     </fieldset>
     {error && <div className="danger">{error} {!models.length && <button onClick={() => setAttempt(n => n + 1)}>重试</button>}</div>}
-    <small>{referenceTarget ? regenerationNote(referenceTarget)
+    <small>{referenceTarget && preset ? '第一张结果将同步替换所有片段中这张设定图的画面和引用，旧版保留在生成历史。'
+      : referenceTarget ? regenerationNote(referenceTarget)
       : replace ? '第一张结果将替换原图，所有引用同步更新，可撤销。' : clip ? '生成后加入素材库和当前片段的参考素材，保留现有画面。' : '结果将保存到素材库的生成历史。'} 提交可能产生费用。</small>
     <Button className="primary" icon="spark" onClick={generate}
       disabled={pending || !model || !form.prompt.trim() || (edit && !form.assetIds.length)}>

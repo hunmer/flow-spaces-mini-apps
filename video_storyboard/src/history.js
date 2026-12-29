@@ -37,6 +37,8 @@ export function edit(state, action) {
     const assets = project.assets.map(a => {
       if (a.id !== id) return a;
       const next = { ...a, url: image.url, imageVersion: image.id, resolution: '' };
+      if (image.generatedAt) next.generatedAt = image.generatedAt;
+      else delete next.generatedAt;
       if (image.imagePrompt) next.imagePrompt = image.imagePrompt;
       else delete next.imagePrompt;
       return next;

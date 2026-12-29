@@ -308,6 +308,71 @@ test('旧项目同源音色分叉按当前版本修复，切换和重生成时�
   assert.deepEqual(applied.clips[1].videoPrompt.assetIds, ['old', 'other']);
 });
 
+for (const type of ['character', 'scene', 'prop']) {
+  test(type + ' 重新生成与切换版本同步所有使用该图的片段，保留独立候选、已移除和手动更换的引用', async () => {
+    const image = id => ({ id, name: '同名', url: 'https://example.org/' + id + '.jpg',
+      type: 'image', promptId: 'p', generated: true });
+    const board = { boardId: 'b', ...normalize({
+      assetPrompts: [{ id: 'p', type, name: '设定', prompt: '参考图' }],
+      assets: [image('old'), image('other')],
+      clips: [
+        { duration: 3, sourceId: 'old', prompt: '@[old] 与 @[old]', imagePrompt: '参考 @[old]' },
+        { duration: 3, sourceId: 'other', videoPrompt: { mode: 'frames2video', assetIds: ['other', 'old'] } },
+        { duration: 3, sourceId: 'old', imagePrompt: '参考 @[old]' },
+        { duration: 3, promptIds: ['p'], prompt: '空镜' },
+        { duration: 3, prompt: '@[other]' },
+      ],
+    }) };
+    const job = { boardId: 'b', status: 'completed', images: [image('new'), image('extra')],
+      referenceTarget: regenerationTarget(board.assets[0], board.clips[0], board.assets) };
+    const generated = mergeGenerated(board, [job]);
+    function check(project, id) {
+      const [first, second, third, removed, independent] = project.clips;
+      assert.equal(first.sourceId, id);
+      assert.equal(first.videoPrompt.prompt, '@[' + id + '] 与 @[' + id + ']');
+      assert.equal(first.imagePrompt, '参考 @[' + id + ']');
+      assert.equal(second.sourceId, 'other');
+      assert.deepEqual(second.videoPrompt.assetIds, ['other', id]);
+      assert.equal(third.sourceId, id);
+      assert.equal(third.imagePrompt, '参考 @[' + id + ']');
+      assert.deepEqual(removed.videoPrompt.assetIds, []);
+      assert.deepEqual(independent.videoPrompt.assetIds, ['other']);
+      assert.deepEqual(libraryByType(project, type).usedBy.get(id), [0, 1, 2]);
+      assert.deepEqual(generation(first, project.assets).refs.map(a => a.id), [id]);
+    }
+    check(generated, 'new');
+    const restored = { ...generated, ...setCurrentVersion(generated, board.assets[0]) };
+    check(restored, 'old');
+    check(normalize({ ...generated, clips: [generated.clips[0], ...board.clips.slice(1)] }), 'new');
+    check(normalize({ ...restored, clips: [board.clips[0], ...generated.clips.slice(1)] }), 'old');
+    const changed = { ...board, assets: [{ ...board.assets[0], imageVersion: 'manual' }, board.assets[1]] };
+    check(mergeGenerated(changed, [job]), 'old');
+  });
+}
+
+test('素材排序按完成时间处理并发任务，筛选与重开不改变版本和项目顺序', async () => {
+  const q = harness();
+  for (const [id, name] of [['a', '素材10'], ['b', '素材2']]) {
+    service.enqueueImage({ id, name, boardId: 'b', mode: 'text_to_image', input: { prompt: name } }, q.ctx);
+  }
+  for (const id of ['b', 'a']) await q.finish(id, endStep(['https://example.org/' + id + '.jpg']));
+  const { jobs } = q.read();
+  assert.ok(jobs[0].images[0].generatedAt > jobs[1].images[0].generatedAt);
+  const board = { ...normalize({ clips: [] }), boardId: 'b' };
+  const saved = mergeGenerated(board, jobs);
+  const copy = normalize(JSON.parse(JSON.stringify({ ...saved, assets: [...saved.assets].reverse() })));
+  const ids = filters => libraryByType(copy, 'image', filters).media.map(a => a.id);
+  assert.deepEqual(ids(), ['image-a-0', 'image-b-0']);
+  assert.deepEqual(ids({ history: true, sort: 'oldest' }), ['image-b-0', 'image-a-0']);
+  assert.deepEqual(ids({ sort: 'name' }), ['image-b-0', 'image-a-0']);
+  assert.deepEqual(copy.assets.map(a => a.id), ['image-b-0', 'image-a-0']);
+  const versions = { ...copy, assets: [copy.assets[1], { ...copy.assets[0], currentVersion: true }] };
+  versions.assets[0] = { ...versions.assets[0], versionRootId: 'image-b-0' };
+  for (const sort of ['newest', 'oldest', 'name']) {
+    assert.deepEqual(libraryByType(versions, '', { sort }).media.map(a => a.id), ['image-b-0']);
+  }
+});
+
 test('切换普通音频版本保留配乐和其他片段，无选中片段时只更新全部列表', () => {
   const voice = id => ({ id, type: 'audio', url: 'https://example.org/' + id + '.mp3', generated: true });
   const board = normalize({ assets: [{ ...voice('new'), versionRootId: 'old' }, voice('old')], music: voice('new'),

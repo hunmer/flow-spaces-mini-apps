@@ -44,16 +44,10 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
   const [usage, setUsage] = useState('');
   const [status, setStatus] = useState('');
   const [origin, setOrigin] = useState('');
+  const [sort, setSort] = useState('newest');
   const history = filter === '生成历史';
   const groups = useMemo(() => versionGroups(project.assets), [project.assets]);
   const otherVersions = new Set();
-  if (history && selected) {
-    const ids = new Set([selected.sourceId, ...selected.videoPrompt.assetIds]);
-    for (const a of project.assets) {
-      const root = versionRoot(a);
-      if (ids.has(a.id) && groups.get(root).current !== a.id) otherVersions.add(root);
-    }
-  }
   const sources = [...groups.values()].filter(g => g.hasHistory);
   const names = new Map();
   for (const g of sources) names.set(g.name, (names.get(g.name) || 0) + 1);
@@ -65,8 +59,15 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
   const editing = new Set(jobs.filter(j => j.editId && j.status !== 'paused').map(j => j.editId));
   const queuedIds = new Set(jobs.flatMap(j => j.refs));
   const { media: shown, pending: presets, usedBy } = libraryByType(project, type, {
-    status, usage, history, origin, groups,
+    status, usage, history, origin, groups, sort,
   });
+  if (history) {
+    const ids = new Set(selected ? [selected.sourceId, ...selected.videoPrompt.assetIds] : []);
+    for (const a of project.assets) {
+      const root = versionRoot(a);
+      if (groups.get(root).current !== a.id && (ids.has(a.id) || (a.promptId && usedBy.has(a.id)))) otherVersions.add(root);
+    }
+  }
   function resetFilters() {
     setFilter('全部'); setType(''); setUsage(''); setStatus(''); setPicked(null); setOrigin('');
   }
@@ -139,13 +140,16 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
       <select aria-label="引用状态" value={usage} onChange={e => changeFilter(setUsage, e.target.value)}>
         <option value="">全部引用</option><option value="used">已引用</option><option value="unused">未引用</option>
       </select>
-      {history ? <select className="asset-origin" aria-label="来源素材" value={origin} onChange={e => changeFilter(setOrigin, e.target.value)}>
+      {history ? <select aria-label="来源素材" value={origin} onChange={e => changeFilter(setOrigin, e.target.value)}>
         <option value="">全部来源</option>
         {sources.map(g => <option key={g.id} value={g.id}>
           {g.name}{names.get(g.name) > 1 ? ' · ' + g.id.slice(-8) : ''}（{g.count}）</option>)}
       </select> : <select aria-label="生成状态" value={status} onChange={e => changeFilter(setStatus, e.target.value)}>
         <option value="">全部状态</option><option value="pending">未生成</option><option value="ready">已有素材</option>
       </select>}
+      <select aria-label="素材排序" value={sort} onChange={e => setSort(e.target.value)}>
+        <option value="newest">最新生成在前</option><option value="oldest">最早生成在前</option><option value="name">按名称排序</option>
+      </select>
     </div>
     <div className="library-body" onScroll={e => e.currentTarget.querySelector('.shot-menu:popover-open')?.hidePopover()}>
       <div className="asset-grid">{shown.map(a => {
@@ -267,7 +271,9 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
   const speech = clipAudioPrompts(project, selected);
   function regenerateButton(asset) {
     if (!assetGeneration(asset, project.assetPrompts).initialPrompt.trim()) return null;
-    const pending = jobs.some(j => j.referenceTarget?.clipId === selected.id && (j.referenceTarget.refId ?? j.referenceTarget.assetId) === asset.id);
+    const pending = jobs.some(j => j.referenceTarget && (asset.promptId
+      ? j.referenceTarget.versionRootId === versionRoot(asset)
+      : j.referenceTarget.clipId === selected.id && (j.referenceTarget.refId ?? j.referenceTarget.assetId) === asset.id));
     return <Button className="ref-regenerate" icon="spark" title={pending ? '重新生成中' : '重新生成'}
       disabled={pending} onClick={() => regenerateAsset(asset, selected)}/>;
   }

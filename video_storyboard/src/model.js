@@ -99,8 +99,11 @@ export function versionGroups(assets) {
 export function regenerationTarget(asset, clip, assets) {
   const root = versionRoot(asset);
   const target = { assetId: asset.id, versionRootId: root, versionRootName: asset.versionRootName || asset.name };
-  if (!clip) return target;
   const family = assets.filter(a => a.type === asset.type && versionRoot(a) === root);
+  if (asset.type === 'image' && asset.promptId) {
+    target.imageVersions = Object.fromEntries(family.filter(a => a.imageVersion).map(a => [a.id, a.imageVersion]));
+  }
+  if (!clip) return target;
   const source = family.find(a => a.id === clip.sourceId);
   const refs = family.filter(a => clip.videoPrompt.assetIds.includes(a.id));
   // 首尾帧可能分别用了同一来源的两个版本，切换时只替换原来的当前版本。
@@ -122,7 +125,7 @@ function needsClipImage(clip, hasPreset, hasImage) {
 
 // 占位独立于已有媒体，可勾选生成，不参与下载、删除、预览或拖放。
 export function libraryByType({ assets, assetPrompts = [], clips = [], music }, type, {
-  status, usage, history, origin, groups = versionGroups(assets),
+  status, usage, history, origin, sort = 'newest', groups = versionGroups(assets),
 } = {}) {
   const types = new Map(assetPrompts.map(p => [p.id, p.type]));
   const images = new Set();
@@ -159,10 +162,20 @@ export function libraryByType({ assets, assetPrompts = [], clips = [], music }, 
     return (!type || type === a.type || (a.type === 'image' && types.get(a.promptId) === type)) &&
       matchesUsage(usedBy.has(a.id) || music?.id === a.id);
   });
-  const pending = showPending ? assetPrompts.filter(p =>
+  const pending = (showPending ? assetPrompts.filter(p =>
     (!type || type === p.type || type === (p.type === 'voice' ? 'audio' : 'image')) &&
-    !ready.has(p.id) && matchesUsage(linked.has(p.id))) : [];
-  return { media, pending: pending.concat(stills), usedBy };
+    !ready.has(p.id) && matchesUsage(linked.has(p.id))) : []).concat(stills);
+  // 只排序筛选出的副本，避免改变版本判定和原始引用。
+  if (sort === 'name') {
+    const names = new Intl.Collator('zh-CN', { numeric: true });
+    const compare = (a, b) => names.compare(a.name, b.name);
+    media.sort(compare);
+    pending.sort(compare);
+  } else {
+    media.sort((a, b) => (b.generatedAt || 0) - (a.generatedAt || 0));
+    if (sort === 'oldest') media.reverse();
+  }
+  return { media, pending, usedBy };
 }
 
 export function normalize(raw, defaultModel) {
@@ -188,6 +201,7 @@ export function normalize(raw, defaultModel) {
     return { id, url, type: audio ? 'audio' : video ? 'video' : 'image', name: String(a.name ?? a.名称 ?? '素材 ' + number(i)),
       resolution: a.resolution || a.分辨率 ? resolution(a.resolution ?? a.分辨率) : '',
       ...(typeof a.imageVersion === 'string' ? { imageVersion: a.imageVersion } : {}),
+      ...(Number.isFinite(a.generatedAt) && { generatedAt: a.generatedAt }),
       ...(a.currentVersion === true && { currentVersion: true }),
       ...(typeof a.versionRootId === 'string' && a.versionRootId && { versionRootId: a.versionRootId,
         versionRootName: String(a.versionRootName || a.name || a.versionRootId) }),
@@ -268,7 +282,7 @@ export function normalize(raw, defaultModel) {
   });
   return { title: String(raw.title ?? raw.项目标题 ?? '未命名项目'), notes: String(raw.notes ?? raw.comment ?? raw.注释 ?? ''),
     tracks: { subtitles: raw.tracks?.subtitles !== false, video: raw.tracks?.video !== false, music: raw.tracks?.music !== false },
-    resolution: size, assets, clips: repairVoiceVersions(clips, assets), music, ...(assetPrompts.length && { assetPrompts }),
+    resolution: size, assets, clips: repairSharedVersions(clips, assets), music, ...(assetPrompts.length && { assetPrompts }),
     deletedAssetIds: Array.isArray(raw.deletedAssetIds) ? raw.deletedAssetIds.filter(id => typeof id === 'string') : [] };
 }
 
@@ -526,22 +540,34 @@ export function assignVoice(project, assetId, speakerId) {
 
 function remapReferences(clip, replacements) {
   const form = clip.videoPrompt;
-  if (!form.assetIds.some(id => replacements.has(id))) return clip;
-  const assetIds = [...new Set(form.assetIds.map(id => replacements.get(id) || id))];
   const update = text => text.replace(/@\[([^\]]+)\]/g, (token, id) =>
     replacements.has(id) ? '@[' + replacements.get(id) + ']' : token);
-  return { ...clip, ...(clip.imagePrompt && { imagePrompt: update(clip.imagePrompt) }),
+  const imagePrompt = clip.imagePrompt && update(clip.imagePrompt);
+  if (!form.assetIds.some(id => replacements.has(id))) {
+    return imagePrompt === clip.imagePrompt ? clip : { ...clip, imagePrompt };
+  }
+  const assetIds = [...new Set(form.assetIds.map(id => replacements.get(id) || id))];
+  return { ...clip, ...(imagePrompt && { imagePrompt }),
     videoPrompt: { ...form, assetIds, prompt: update(form.prompt) } };
 }
 
-// 旧项目中同一音色的多个版本可能分散在不同片段。只修复已引用的同源版本。
-function repairVoiceVersions(clips, assets) {
-  const voices = assets.filter(a => a.type === 'audio' && a.promptId);
-  if (voices.length < 2) return clips;
-  const used = new Set(clips.flatMap(c => c.videoPrompt.assetIds));
+function syncSharedReferences(clips, replacements) {
+  if (!replacements.size) return clips;
+  return clips.map(c => {
+    const next = remapReferences(c, replacements);
+    const sourceId = replacements.get(c.sourceId);
+    return sourceId ? { ...next, sourceId } : next;
+  });
+}
+
+// 旧项目只合并同一设定、同一来源的分叉引用，独立生成的多张候选图保持独立。
+function repairSharedVersions(clips, assets) {
+  const shared = assets.filter(a => (a.type === 'audio' || a.type === 'image') && a.promptId);
+  if (shared.length < 2) return clips;
+  const used = new Set(clips.flatMap(c => [c.sourceId, ...c.videoPrompt.assetIds]));
   const groups = new Map();
-  for (const a of voices) {
-    const key = JSON.stringify([a.promptId, versionRoot(a)]);
+  for (const a of shared) {
+    const key = JSON.stringify([a.type, a.promptId, versionRoot(a)]);
     if (!groups.has(key)) groups.set(key, { current: a.id, refs: [] });
     const group = groups.get(key);
     if (a.currentVersion) group.current = a.id;
@@ -552,18 +578,21 @@ function repairVoiceVersions(clips, assets) {
     if (refs.length < 2) continue;
     for (const id of refs) if (id !== current) replacements.set(id, current);
   }
-  return replacements.size ? clips.map(c => remapReferences(c, replacements)) : clips;
+  return syncSharedReferences(clips, replacements);
 }
 
 // 按提交时的片段和素材定位，允许等待期间重新排序，跳过已移除、替换的引用。
-function replaceReference(clips, byId, { clipId, sourceId, sourceVersion, assetId, refId = assetId, imageVersion }, result) {
-  // 角色样本按发音人共享，保留手动移除的引用、其他角色与音乐轨。
-  if (result.type === 'audio' && result.promptId) {
+function replaceReference(clips, byId, { clipId, sourceId, sourceVersion, assetId, refId = assetId, imageVersion, imageVersions }, result) {
+  // 音色按发音人共享。设定图只同步同一素材的版本，不补回已手动移除的引用。
+  if (result.promptId && (result.type === 'audio' || result.type === 'image')) {
     const replacements = new Map();
     for (const a of byId.values()) {
-      if (a.type === 'audio' && a.promptId === result.promptId && a.id !== result.id) replacements.set(a.id, result.id);
+      if (a.type !== result.type || a.promptId !== result.promptId || a.id === result.id) continue;
+      if (a.type === 'image' && versionRoot(a) !== versionRoot(result)) continue;
+      if (imageVersions && a.imageVersion !== imageVersions[a.id]) continue;
+      replacements.set(a.id, result.id);
     }
-    return clips.map(c => remapReferences(c, replacements));
+    return syncSharedReferences(clips, replacements);
   }
   if (!clipId) return clips;
   const unchanged = (id, version) => {
@@ -605,8 +634,11 @@ export function mergeGenerated(project, jobs) {
   const regenerated = new Set();
   let migrated = false;
   let clips = project.clips;
-  for (const job of jobs) {
-    if (job.boardId !== project.boardId || job.status !== 'completed') continue;
+  // 项目关闭期间可能有多个任务乱序完成，按完成顺序回填，最后完成的版本生效。
+  const completed = jobs.filter(job => job.boardId === project.boardId && job.status === 'completed');
+  const generatedAt = job => (job.images?.[0] || job.audio || job.video)?.generatedAt || 0;
+  completed.sort((a, b) => generatedAt(a) - generatedAt(b));
+  for (const job of completed) {
     const results = job.images || [job.audio || job.video];
     const target = job.referenceTarget;
     const parentId = target?.assetId || job.regenerateId;
@@ -642,5 +674,5 @@ export function mergeGenerated(project, jobs) {
     return regenerated.has(versionRoot(saved)) ? clearCurrentVersion(saved) : saved;
   });
   const merged = [...additions, ...assets];
-  return { ...project, clips: migrated ? repairVoiceVersions(clips, merged) : clips, assets: merged };
+  return { ...project, clips: migrated ? repairSharedVersions(clips, merged) : clips, assets: merged };
 }
