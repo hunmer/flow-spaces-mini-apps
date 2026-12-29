@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.64.1](manifest.json)。[projectJobs](src/queueView.js) 按片段最近一次上传时间排除此前的失败任务及其跳过步骤，时间线、队列和批量重试共用。服务端记录 failedAt 和上传时间，旧版无时间的失败视为早于上传。原始队列记录保留。
+当前版本为 [1.65.0](manifest.json)。[生成队列](src/services/queue.js) 在下载前把原工作流及画布标识写入每个生成视频的 videoTask。[项目模型](src/model.js) 按素材 ID 补齐旧记录，SQLite 重开、历史版本切换和队列清理后仍可追溯。回查沿用原执行 ID，远端地址去掉查询参数和片段。
+
+1.64.1 起，[projectJobs](src/queueView.js) 按片段最近一次上传时间排除此前的失败任务及其跳过步骤，时间线、队列和批量重试共用。服务端记录 failedAt 和上传时间，旧版无时间的失败视为早于上传。原始队列记录保留。
 
 1.64.0 起，「历史版本 → 上传成片」在浏览器验证视频后，通过 [clipVideo.js](src/services/clipVideo.js) 分块保存至 `data/storyboards/<项目 ID>/assets/`。上传视频用 uploadedClipId 标记来源，保留 generated=false。写入成功后切换目标片段的 sourceId，撤销切换时保留上传版本。
 

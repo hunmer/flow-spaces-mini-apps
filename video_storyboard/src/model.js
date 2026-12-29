@@ -234,6 +234,21 @@ export function libraryByType({ assets, assetPrompts = [], clips = [], music }, 
   return { media, pending, usedBy };
 }
 
+// 每个生成版本独立保留来源，不把工作流输入、运行凭据或回查进度带进项目。
+function videoOriginFields(task) {
+  if (!task || typeof task !== 'object') return;
+  const fields = {};
+  for (const key of ['plugin', 'workflowId', 'executionId', 'projectUuid', 'taskId', 'nodeKey', 'nodeName']) {
+    const value = task[key];
+    if (typeof value === 'string' && value.trim()) fields[key] = value;
+    if (key === 'taskId' && Number.isSafeInteger(value)) fields[key] = String(value);
+  }
+  if (typeof task.remoteUrl === 'string' && /^https?:\/\/[^/?#@]+(?:\/|$)/i.test(task.remoteUrl)) {
+    fields.remoteUrl = task.remoteUrl.split(/[?#]/)[0];
+  }
+  return Object.keys(fields).length ? fields : undefined;
+}
+
 export function normalize(raw, defaultModel) {
   const size = resolution(raw.resolution ?? raw.分辨率 ?? '1920x1080');
   // 设定与已生成的媒体分开保存，导入时无需占位 URL。
@@ -254,6 +269,7 @@ export function normalize(raw, defaultModel) {
     const audio = /^(audio|音频)/i.test(a.type ?? a.类型) || /\.(mp3|wav|m4a|aac|ogg|opus|flac)(\?|#|$)|^data:audio/i.test(url);
     const prompt = (audio ? a.audioPrompt : video ? a.videoPrompt : a.imagePrompt) ?? a.prompt;
     const videoPrompt = !audio && video && prompt != null ? videoForm(prompt, defaultModel) : null;
+    const videoTask = video && !audio && a.generated && !a.uploadedClipId && videoOriginFields(a.videoTask);
     if (videoPrompt && !Array.isArray(videoPrompt.assetIds)) throw Error('视频素材参考列表应为数组');
     return { id, url, type: audio ? 'audio' : video ? 'video' : 'image', name: String(a.name ?? a.名称 ?? '素材 ' + number(i)),
       resolution: a.resolution || a.分辨率 ? resolution(a.resolution ?? a.分辨率) : '',
@@ -268,6 +284,7 @@ export function normalize(raw, defaultModel) {
       ...(typeof a.promptName === 'string' && { promptName: a.promptName }),
       ...(audio && typeof a.speakerName === 'string' && { speakerName: a.speakerName }),
       ...(audio && typeof a.voicePrompt === 'string' && { voicePrompt: a.voicePrompt }),
+      ...(videoTask && { videoTask }),
       ...(videoPrompt && { videoPrompt }),
       ...(!videoPrompt && typeof prompt === 'string' && { [audio ? 'audioPrompt' : 'imagePrompt']: prompt }),
       duration: Number(a.duration ?? a.时长) || 0, generated: !!a.generated };
@@ -752,6 +769,14 @@ export function mergeGenerated(project, jobs) {
       }
       if (versionRootId && !asset.versionRootId) asset = { ...asset, versionRootId, versionRootName };
       if (generatedClipId && !asset.generatedClipId) asset = { ...asset, generatedClipId };
+      if (job.video && asset.generated && !asset.uploadedClipId) {
+        const origin = videoOriginFields(result.videoTask || job.videoTask);
+        const saved = asset.videoTask || {};
+        const keys = Object.keys(origin || {});
+        if (keys.some(k => !saved[k]) && keys.every(k => !saved[k] || saved[k] === origin[k])) {
+          asset = { ...asset, videoTask: { ...saved, ...origin } };
+        }
+      }
       if (existing === asset) continue;
       byId.set(asset.id, asset);
       if (existing) migrated = true;

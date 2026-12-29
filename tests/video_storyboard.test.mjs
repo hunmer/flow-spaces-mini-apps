@@ -2691,6 +2691,7 @@ test('下载期间轮询不误判重启，拒绝失效页面，重试只下载�
   assert.equal(q.calls.length, 1);
   assert.equal(requests, 2);
   assert.equal(job.usage.credits, 12);
+  assert.equal(job.video.videoTask.remoteUrl, 'http://127.0.0.1:' + server.address().port + '/file');
   assert.deepEqual(readdirSync(q.folder), ['video-clip.mp4']);
   assert.doesNotMatch(JSON.stringify(job), /token=temp|pendingSave/);
 });
@@ -2730,6 +2731,8 @@ test('失败视频回查只传原执行和画布，进度未完成时保留原�
   q.control('query', 'video');
   const completed = await q.wait('video');
   assert.equal(completed.videoTask.executionId, executionId);
+  assert.deepEqual(completed.video.videoTask, { ...task, executionId, plugin: 'libtv', workflowId: '5130958f-a78e-4c36-8f03-1f2f733b87d7',
+    remoteUrl: 'http://127.0.0.1:' + server.address().port + '/movie.mp4' });
   assert.equal(readFileSync(completed.video.url, 'utf8'), 'movie');
   assert.deepEqual(calls.slice(1), Array(2).fill({ queryTask: executionId, projectUuid: 'board123' }));
   assert.throws(() => q.control('query', 'video'), /没有可回查/);
@@ -2742,4 +2745,54 @@ test('参考图下载失败时禁止回查未提交的任务', async () => {
   service.enqueueVideo({ id: 'failed', boardId: 'board', clip: 'clip', input: { plugin: 'libtv', prompt: 'test' } }, q.ctx);
   await new Promise(resolve => setImmediate(resolve));
   assert.throws(() => q.control('query', 'failed'), /没有可回查/);
+});
+
+test('各历史版本单独保存生成来源，重开和切换不依赖队列，上传成片不继承', async t => {
+  const { clipVideoHistory } = await import('../video_storyboard/src/model.js');
+  const q = harness();
+  const store = await storageFixture(t);
+  await store.start(false);
+  const board = await store.create({ clips: [{ id: 'clip', duration: 5, prompt: '测试' }] });
+  const origins = {};
+  for (const id of ['first', 'second']) {
+    const task = { nodeKey: 'v-' + id, taskId: '20261229174203532205225' + id, projectUuid: 'canvas-' + id,
+      nodeName: '工作流生成视频-' + id };
+    const remoteUrl = 'https://example.org/' + id + '.mp4';
+    q.ctx.runWorkflow = async (_, workflowId) => {
+      origins['video-' + id] = { ...task, workflowId, plugin: 'libtv', executionId: id, remoteUrl };
+      return { executionId: id, steps: [{ nodeId: 'node_1794936170449_a961b1', nodeType: 'libtv_generate_video',
+        output: { success: true, urls: [remoteUrl + '?token=private#temporary'], task: { ...task, status: 'completed', secret: 'private' } } }] };
+    };
+    service.enqueueVideo({ id, boardId: board.boardId, clip: 'clip', name: '片段',
+      sourceId: id === 'first' ? '' : 'video-first', input: { plugin: 'libtv', duration: '5', prompt: 'test' } }, q.ctx);
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  const jobs = q.read().jobs;
+  for (const job of jobs) {
+    assert.deepEqual(job.video.videoTask, origins[job.video.id]);
+    job.video.url = 'https://example.org/local-' + job.id + '.mp4';
+  }
+  const merged = mergeGenerated(board, jobs);
+  assert.equal(merged.clips[0].sourceId, 'video-second');
+  await store.save({ ...merged, assets: [...merged.assets, { ...merged.assets[0], id: 'upload', generated: false, uploadedClipId: 'clip' }] });
+  for (const sourceId of ['video-first', 'video-second']) {
+    const p = await store.open(board.boardId);
+    assert.equal(mergeGenerated(p, []), p);
+    const history = clipVideoHistory(p.assets, 'clip');
+    assert.equal(history.length, 3);
+    for (const asset of history) assert.deepEqual(asset.videoTask, origins[asset.id]);
+    await store.save({ ...p, clips: [{ ...p.clips[0], sourceId }] });
+  }
+});
+
+test('补齐已有视频来源只按素材 ID 匹配，保留已知值并拒绝混入另一任务', () => {
+  const asset = { type: 'video', id: 'movie', url, generated: true, generatedClipId: 'clip', videoTask: { executionId: 'original' } };
+  const board = { ...normalize({ clips: [{ id: 'clip', duration: 3 }], assets: [asset] }), boardId: 'board' };
+  const job = { status: 'completed', boardId: 'board', clip: 'clip', video: { ...asset, videoTask: undefined },
+    videoTask: { executionId: 'original', taskId: '12345', projectUuid: 'canvas', loading: false } };
+  const merged = mergeGenerated(board, [job]);
+  assert.deepEqual(merged.assets[0].videoTask, { executionId: 'original', taskId: '12345', projectUuid: 'canvas' });
+  assert.equal(merged.clips[0].sourceId, '');
+  assert.equal(mergeGenerated(merged, [job]), merged);
+  assert.equal(mergeGenerated(merged, [{ ...job, videoTask: { executionId: 'other', nodeKey: 'v-other' } }]), merged);
 });

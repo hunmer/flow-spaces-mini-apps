@@ -72,10 +72,11 @@ function queriedVideo(result, original) {
   }
   if (task.nodeName !== '工作流生成视频-' + original.executionId ||
     (original.projectUuid && task.projectUuid !== original.projectUuid) ||
+    (original.nodeKey && task.nodeKey !== original.nodeKey) ||
     (original.taskId && String(task.taskId) !== String(original.taskId))) throw Error('回查结果与原视频任务不符');
   const url = output.urls?.[0];
   if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) throw Error('回查未返回有效视频地址');
-  return url;
+  return { url, task };
 }
 
 function resultUrl(response) {
@@ -346,14 +347,27 @@ async function run(ctx, job) {
       if (!job.queryOnly && input.plugin === 'libtv' && result?.executionId) {
         const step = result.steps?.find(s => s.nodeType === 'libtv_generate_video' && s.status !== 'skipped');
         videoTask = { ...step?.output?.task, executionId: result.executionId };
+        // 旧版插件只返回 urls，仍可用实际执行入参补齐画布与节点名。
+        if (!videoTask.projectUuid && step?.input?.projectUuid) videoTask.projectUuid = step.input.projectUuid;
+        if (!videoTask.nodeName && step?.input?.nodeName) videoTask.nodeName = step.input.nodeName;
       }
-      const url = job.queryOnly ? queriedVideo(result, job.videoTask) : resultUrl(result);
-      if (job.queryOnly) videoTask = { ...job.videoTask, ...result.steps.find(s => s.nodeType === 'libtv_query_video').output.task };
+      const query = job.queryOnly ? queriedVideo(result, job.videoTask) : null;
+      const url = query?.url ?? resultUrl(result);
+      if (query) videoTask = { ...job.videoTask, ...query.task, executionId: job.videoTask.executionId };
+      // 在下载替换 url 前记录生成来源。回查属于原生成执行，不使用查询工作流的执行 ID。
+      const origin = { plugin: job.input.plugin, workflowId, executionId: videoTask?.executionId || result?.executionId };
+      for (const key of ['projectUuid', 'taskId', 'nodeKey', 'nodeName']) {
+        if (videoTask?.[key] != null) origin[key] = String(videoTask[key]);
+      }
+      if (/^https?:\/\//i.test(url)) {
+        const remote = new URL(url);
+        if (!remote.username && !remote.password) origin.remoteUrl = remote.origin + remote.pathname;
+      }
       // 工作流文本已包含 Mixed 编号和音色声明。素材保留可编辑原文和最终参考列表。
       const { aspect, duration, quality, model, enableSound } = job.input;
       const prompt = job.videoPrompt?.prompt ?? (!job.input.prompt.includes('{{Mixed ') ? job.input.prompt : '');
       const video = { id: 'video-' + job.id, name: job.name + ' · ' + new Date().toTimeString().slice(0, 8),
-        url, generated: true, type: 'video', duration: +duration, resolution: '',
+        url, generated: true, type: 'video', videoTask: origin, duration: +duration, resolution: '',
         ...(prompt && { videoPrompt: { prompt, assetIds: job.refs || [], aspect, duration, quality, model, enableSound,
           ...(job.videoPrompt?.mode === 'frames2video' && { mode: 'frames2video' }) } }) };
       outcome = { status: 'completed', video };
