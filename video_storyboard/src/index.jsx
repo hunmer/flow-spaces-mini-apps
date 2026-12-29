@@ -506,7 +506,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   }
   function createImage(options = {}) { open({ type: 'createImage', ...options }); }
   function createVideo(clip) {
-    open({ type: 'createVideo', clip, index: clips.indexOf(clip), initialPrompt: clip.videoPrompt.prompt });
+    open({ type: 'createVideo', clip, index: clips.indexOf(clip) });
   }
   function createAudio(voice) {
     open({ type: 'createAudio', initialPrompt: voice?.prompt, voice });
@@ -516,7 +516,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     const referenceTarget = regenerationTarget(asset, targetClip, assets);
     if (asset.type === 'video') {
       const clip = regenerateVideo(asset, project);
-      open({ type: 'createVideo', clip, initialPrompt: clip.videoPrompt.prompt, referenceTarget });
+      open({ type: 'createVideo', clip, referenceTarget });
     } else if (asset.type === 'audio') {
       open({ type: 'createAudio', initialPrompt, initialVoicePrompt: asset.voicePrompt, voice: preset, referenceTarget });
     } else createImage({ initialPrompt, preset, referenceTarget });
@@ -725,7 +725,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     {detail?.type === 'createImage' && <ImageDialog imageId={detail.imageId} preset={detail.preset} initialPrompt={detail.initialPrompt}
       defaultModel={defaultModels.image} project={project} clip={detail.clip} referenceTarget={detail.referenceTarget} submit={submitImage} close={closeDetail}/>}
     {videoDialog && <VideoDialog clip={videoDialog.clip} index={videoDialog.index} assets={assets} presets={project.assetPrompts}
-      hidden={!!modal.parentVideo} onMention={openMention} initialPrompt={videoDialog.initialPrompt}
+      clips={clips} select={clip => { select(clip); createVideo(clip); }} busy={!videoDialog.clip.regenerateId && videoBusy}
+      hidden={!!modal.parentVideo} onMention={openMention}
       referenceTarget={videoDialog.referenceTarget} submit={submitVideo} close={() => setModal(null)}/>}
     {detail?.type === 'preview' && <Modal title={detail.asset.name} close={closeDetail} className="mention-preview">
       {detail.asset.type === 'video' ? <video src={source(detail.asset.url)} controls/> : <img src={source(detail.asset.url)} alt={detail.asset.name}/>}

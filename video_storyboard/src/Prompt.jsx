@@ -27,7 +27,7 @@ const extensions = [
   }).configure({ deleteTriggerWithBackspace: true }),
 ];
 
-export default function Prompt({ clip, assets, presets, change, onError, onMention, dialog = false, disabled = false }) {
+export default function Prompt({ clip, clips, clipIndex, select, assets, presets, change, onError, onMention, dialog = false, disabled = false }) {
   const [fullscreen, setFullscreen] = useState(false);
   const { layer: reference, playShot } = useContext(PlaybackContext);
   const shots = useRef(null);
@@ -78,7 +78,7 @@ export default function Prompt({ clip, assets, presets, change, onError, onMenti
     onMention(mentionAction(item, clip));
     return true;
   }
-  const editor = useEditor({
+  const editorOptions = {
     extensions, content, autofocus: dialog ? 'end' : false, editable: !disabled, injectCSS: false,
     editorProps: {
       attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': '视频提示词', spellcheck: 'false' },
@@ -113,6 +113,11 @@ export default function Prompt({ clip, assets, presets, change, onError, onMenti
     },
     onSelectionUpdate: suggest,
     onBlur() { setMenu(null); },
+  };
+  // 片段之间隔离撤销历史，切换全屏时沿用同一实例。带依赖的 useEditor 需同步事件回调。
+  const editor = useEditor(editorOptions, [clip.id]);
+  useLayoutEffect(() => {
+    if (editor && !editor.isDestroyed) editor.setOptions({ editorProps: editorOptions.editorProps, editable: !disabled });
   });
   useLayoutEffect(() => {
     if (!editor || editor.isDestroyed) return;
@@ -129,7 +134,7 @@ export default function Prompt({ clip, assets, presets, change, onError, onMenti
   }, [editor, content]);
   useEffect(() => { active.current?.scrollIntoView({ block: 'nearest' }); }, [index, menu]);
   useEffect(() => {
-    if (fullscreen || restoreFocus.current) editor?.commands.focus();
+    if (editor && !editor.isDestroyed && (fullscreen || restoreFocus.current)) editor.commands.focus();
     restoreFocus.current = false;
   }, [fullscreen, editor]);
   function closeEditor() {
@@ -156,7 +161,12 @@ export default function Prompt({ clip, assets, presets, change, onError, onMenti
       </AssetButton>)}
     </div>}
   </div>;
-  return fullscreen ? <SelectDialog className="prompt-dialog" title="编辑视频提示词" close={closeEditor}>
+  const navigation = fullscreen && clipIndex >= 0 && <div className="prompt-nav" role="group" aria-label="切换片段">
+    <Button icon="back" title="上一片段" disabled={clipIndex === 0} onClick={() => select(clips[clipIndex - 1])}/>
+    <small aria-live="polite">片段 {number(clipIndex)} / {clips.length}</small>
+    <Button icon="next" title="下一片段" disabled={clipIndex === clips.length - 1} onClick={() => select(clips[clipIndex + 1])}/>
+  </div>;
+  return fullscreen ? <SelectDialog className="prompt-dialog" title="编辑视频提示词" actions={navigation} close={closeEditor}>
     {field}
   </SelectDialog> : field;
 }
@@ -182,8 +192,17 @@ export function VideoSettings({ clip, change, hasAudio }) {
   </details>;
 }
 
-export function VideoDialog({ clip, index, assets, presets, initialPrompt, referenceTarget, submit, close, onMention, hidden }) {
-  const [draft, setDraft] = useState(() => ({ ...clip, videoPrompt: { ...clip.videoPrompt, prompt: initialPrompt } }));
+export function VideoDialog({ clip, clips, index, select, busy, assets, presets, referenceTarget, submit, close, onMention, hidden }) {
+  const [drafts, setDrafts] = useState([clip]);
+  const draft = drafts.find(c => c.id === clip.id);
+  function setDraft(next) {
+    setDrafts(current => current.map(c => c.id === next.id ? next : c));
+  }
+  function switchClip(next) {
+    if (!drafts.some(c => c.id === next.id)) setDrafts([...drafts, next]);
+    setError('');
+    select(next);
+  }
   const previous = useRef(assets);
   useEffect(() => {
     if (assets === previous.current) return;
@@ -191,7 +210,7 @@ export function VideoDialog({ clip, index, assets, presets, initialPrompt, refer
     const known = new Set(previous.current.map(a => a.id));
     previous.current = assets;
     const fresh = assets.filter(a => a.promptId && !known.has(a.id));
-    if (fresh.length) setDraft(current => fresh.reduce((c, a) => attachPreset([c], assets, a)[0], current));
+    if (fresh.length) setDrafts(current => fresh.reduce((list, a) => attachPreset(list, assets, a), current));
   }, [assets]);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -210,6 +229,7 @@ export function VideoDialog({ clip, index, assets, presets, initialPrompt, refer
   return <SelectDialog title={clip.regenerateId ? '重新生成视频' : 'AI 生成视频 · 片段 ' + number(index)} close={close} busy={pending}>
     <fieldset className="image-form" disabled={pending}>
       <div><div className="field-title">视频提示词</div><Prompt dialog disabled={pending} clip={draft} assets={assets}
+        clips={clips} clipIndex={index} select={switchClip}
         presets={presets} onMention={onMention} onError={setError} change={patch => setDraft({ ...draft, ...patch })}/></div>
       {!!refs.length && <div>
         <div className="field-title">参考素材 <small>{refs.length}</small></div>
@@ -224,8 +244,8 @@ export function VideoDialog({ clip, index, assets, presets, initialPrompt, refer
     </fieldset>
     {error && <div role="alert" className="danger">{error}</div>}
     <small>{referenceTarget ? regenerationNote(referenceTarget) : '本次修改仅用于这次生成，片段原提示词和参数会保留。'}提交可能产生费用。</small>
-    <Button className="primary" icon="spark" disabled={pending || !form.prompt.trim()} onClick={generate}>
-      {pending ? '提交中，请勿关闭…' : '生成视频 · ' + generationDuration(draft) + ' 秒'}
+    <Button className="primary" icon="spark" disabled={pending || busy || !form.prompt.trim()} onClick={generate}>
+      {pending ? '提交中，请勿关闭…' : busy ? '生成队列中' : '生成视频 · ' + generationDuration(draft) + ' 秒'}
     </Button>
   </SelectDialog>;
 }

@@ -154,11 +154,12 @@ export function ImageModelSelect({ models, value, automatic, disabled, ...props 
 }
 
 // 分组菜单挂在页面根节点，原生 showModal 会阻止菜单接收点击和键盘焦点。
-export function SelectDialog({ title, close, children, className = '', busy }) {
+export function SelectDialog({ title, actions, close, children, className = '', busy }) {
   return <Dialog open onOpenChange={open => { if (!open && !busy) close(); }}>
     <DialogContent className={'vs-app vs-select-dialog ' + className} showCloseButton={false} bottomStickOnMobile={false}>
       <div className="bar">
         <DialogTitle>{title}</DialogTitle>
+        {actions}
         <Button title="关闭" icon="close" disabled={busy} onClick={close}/>
       </div>
       {children}

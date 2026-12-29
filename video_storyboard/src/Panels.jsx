@@ -390,13 +390,14 @@ export function Inspector({ subtitleFocus, dropReference, locateImage, upload, p
       <small>生成工作流 · video_generator</small>
       <ExportHistory exports={exports} boardId={project.boardId} />
     </div> : !selected ? <div className="empty">在时间线上选择片段{clips.length > 0 && <button onClick={() => select(clips[0])}>选择第一个片段</button>}</div>
-      : <><div className="form" key={selected.id}>
+      : <><div className="form">
         <div className="bar"><strong>片段 {number(i)}</strong><small>{timecode(selected.start)} – {timecode(end(selected))}</small></div>
-        <div className="fields">
+        <div className="fields" key={selected.id}>
           <label>时长（秒）<Duration value={selected.duration} change={v => update({ clips: resize(clips, i, v) })} /></label>
           <Size label="分辨率" value={selected.resolution} onChange={resolution => change({ resolution })}/>
         </div>
-        <div><div className="field-title">视频提示词</div><Prompt clip={selected} presets={project.assetPrompts} assets={assets} change={change} onError={error} onMention={onMention}/></div>
+        <div><div className="field-title">视频提示词</div><Prompt clip={selected} clips={clips} clipIndex={i} select={select}
+          presets={project.assetPrompts} assets={assets} change={change} onError={error} onMention={onMention}/></div>
         <div {...drop}><div className="field-title">参考素材 <small>{refs.length}{pendingCount > 0 && ' · 待生成 ' + pendingCount}</small></div>
           <div className="ref-list">{slots.map((a, slot) => a?.pending ? placeholder(a) : !a ?
             <button key={'empty-' + slot} {...referenceDrop(slot)} data-frame={slot} title={'上传' + frameNames[slot]}
@@ -431,7 +432,7 @@ export function Inspector({ subtitleFocus, dropReference, locateImage, upload, p
           {mixed.some(a => a.type === 'audio') && <small>原声已开启 · {mixed.map((a, i) => a.type === 'audio'
             ? 'Mixed ' + (i + 1) + ' ' + (a.speakerName || a.name) : null).filter(Boolean).join('、')}</small>}
         </div>
-        <VideoSettings clip={selected} change={changeForm} hasAudio={mixed.some(a => a.type === 'audio')}/>
+        <VideoSettings key={'settings-' + selected.id} clip={selected} change={changeForm} hasAudio={mixed.some(a => a.type === 'audio')}/>
         <label>字幕<textarea ref={subtitleInput} rows={3} placeholder="输入当前片段的字幕" value={selected.subtitle} onChange={e => change({ subtitle: e.target.value })}/></label>
         <label>片段画面<select value={selected.sourceId} onChange={e => change({ sourceId: e.target.value })}>
           <option value="">暂无画面</option>{visuals.map(a => <option value={a.id} key={a.id}>{a.name}</option>)}
