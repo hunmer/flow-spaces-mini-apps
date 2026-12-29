@@ -82,8 +82,11 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
       if (groups.get(root).current !== a.id && (ids.has(a.id) || (a.promptId && usedBy.has(a.id)))) otherVersions.add(root);
     }
   }
+  function clearFilters() {
+    setType(''); setUsage(''); setStatus(''); setOrigin('');
+  }
   function resetFilters() {
-    setFilter('全部'); setType(''); setUsage(''); setStatus(''); setPicked(null); setOrigin('');
+    clearFilters(); setFilter('全部'); setPicked(null);
   }
   const [highlight, setHighlight] = useState(null);
   const card = useRef(null);
@@ -159,6 +162,13 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
           changeFilter(setFilter, label);
         }}>{label}</button>)}
       <ActionMenu icon="filter" title="筛选素材" className={filtered ? 'filtered' : ''} width={212} closeOnClick={false}>
+        <div className="filter-header">
+          <b>筛选素材</b>
+          <Button disabled={!filtered} onClick={() => {
+            clearFilters();
+            if (picked) setPicked(new Set());
+          }}>清空筛选</Button>
+        </div>
         <RadioList label="素材类型" value={type} change={v => changeFilter(setType, v)}
           options={[['', '全部类型'], ['image', '图片'], ['video', '视频'], ['audio', '音频'], ...Object.entries(imagePresetLabels)]}/>
         <RadioList label="引用状态" value={usage} change={v => changeFilter(setUsage, v)}

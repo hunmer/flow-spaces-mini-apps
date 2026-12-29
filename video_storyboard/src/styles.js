@@ -66,6 +66,8 @@ export default `
 .vs-app .filters>button:is(.filtered,:has(+ :popover-open)) {color:var(--accent);background:#c0f47712}
 .vs-app button.active {background:#313338;color:#fff}
 .vs-app .filters .shot-menu {overflow:auto;overscroll-behavior:contain}
+.vs-app .filter-header {position:sticky;top:-5px;display:flex;align-items:center;justify-content:space-between;padding:3px 3px 3px 9px;background:#2b2d32;border-bottom:1px solid #454850}
+.vs-app .filter-header button {color:var(--accent);font-size:12px}
 .vs-app .asset-options+.asset-options {border-top:1px solid #454850;margin-top:4px;padding-top:4px}
 .vs-app .asset-options small {display:block;padding:4px 9px}
 .vs-app .asset-options label {display:flex;align-items:center;gap:9px;padding:5px 9px;cursor:pointer;border-radius:6px;overflow-wrap:anywhere}
