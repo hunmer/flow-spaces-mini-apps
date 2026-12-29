@@ -402,8 +402,8 @@ export default {
   },
   enqueueVideo: (job, ctx) => enqueue({ ...job, kind: 'video' }, ctx),
   enqueueImage: (job, ctx) => enqueue({ ...job, kind: 'image' }, ctx),
-  enqueueAudio({ id, boardId, name, input, promptId, speakerName }, ctx) {
-    return enqueue({ id, boardId, name, promptId, speakerName, kind: 'audio', refs: [], input: audioParams(input) }, ctx);
+  enqueueAudio({ id, boardId, name, input, promptId, speakerName, referenceTarget }, ctx) {
+    return enqueue({ id, boardId, name, promptId, speakerName, referenceTarget, kind: 'audio', refs: [], input: audioParams(input) }, ctx);
   },
   dismissVideoError({ id }, ctx) {
     const state = read(ctx);

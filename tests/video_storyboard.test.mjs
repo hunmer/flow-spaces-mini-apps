@@ -161,6 +161,55 @@ test('音频、视频重开后保留原文，素材库重新生成不占用片�
   assert.deepEqual(missing.videoPrompt.assetIds, []);
 });
 
+test('参考素材重新生成只替换目标片段的引用和重复标记，保留共享素材及片段画面', async () => {
+  const q = harness(), boardId = 'board';
+  const project = { boardId, ...normalize({
+    assetPrompts: [{ id: 'S', type: 'voice', name: '阿岚', prompt: '你好' }],
+    assets: [{ id: 'v', url }, { id: 'a', url: 'https://example.org/old.mp3', promptId: 'S' }],
+    clips: ['first', 'second', 'third'].map((id, i) => ({
+      id, duration: 3, promptIds: ['S'], sourceId: 'v', prompt: i === 2 ? '空镜' : '@[a] 和 @[v]、@[a]',
+    })),
+  }) };
+  service.enqueueAudio({ id: 'audio', boardId, name: '音色', input: audioInput({ prompt: '你好' }),
+    promptId: 'S', speakerName: '阿岚', referenceTarget: { clipId: 'first', assetId: 'a' } }, q.ctx);
+  service.enqueueVideo({ id: 'video', boardId, name: '视频', regenerateId: 'v', refs: [],
+    input: { prompt: '平移', duration: '3' }, referenceTarget: { clipId: 'first', assetId: 'v' } }, q.ctx);
+  await q.finish('audio', endStep(['https://example.org/new.mp3']));
+  await q.finish('video', endStep('https://example.org/new.mp4'));
+  const { jobs } = q.read();
+  const merged = mergeGenerated(project, jobs);
+  const [first, second, third] = merged.clips;
+  assert.deepEqual(first.videoPrompt.assetIds, ['audio-audio', 'video-video']);
+  assert.equal(first.videoPrompt.prompt, '@[audio-audio] 和 @[video-video]、@[audio-audio]');
+  assert.equal(first.sourceId, 'v');
+  assert.equal(first.videoPrompt.enableSound, 'on');
+  assert.equal(second, project.clips[1]);
+  assert.equal(third, project.clips[2]);
+  assert.equal(merged.assets.length, 4);
+  assert.equal(mergeGenerated(merged, jobs), merged);
+});
+
+test('多图结果按最新首尾帧顺序只换第一张，移除、手动替换、失败均不覆盖引用', () => {
+  const project = { boardId: 'board', ...normalize({
+    assets: ['a', 'b'].map(id => ({ id, url: 'https://example.org/' + id + '.png' })),
+    clips: [{ id: 'clip', duration: 4, videoPrompt: { mode: 'frames2video', prompt: '@[a]', assetIds: ['b', 'a'] } }],
+  }) };
+  const job = { boardId: 'board', status: 'completed', referenceTarget: { clipId: 'clip', assetId: 'a' },
+    images: ['new1', 'new2'].map(id => ({ id, type: 'image', url: 'https://example.org/' + id + '.png' })) };
+  const merged = mergeGenerated(project, [job]);
+  assert.deepEqual(merged.clips[0].videoPrompt.assetIds, ['b', 'new1']);
+  assert.equal(merged.clips[0].videoPrompt.prompt, '@[new1]');
+  assert.equal(merged.clips[0].videoPrompt.mode, 'frames2video');
+  assert.equal(merged.assets.length, 4);
+  assert.equal(mergeGenerated(project, [{ ...job, status: 'failed' }]), project);
+  const changed = { ...project, assets: project.assets.map(a => ({ ...a, imageVersion: 'manual' })) };
+  assert.equal(mergeGenerated(changed, [job]).clips, changed.clips);
+  const removed = { ...project, ...removeAssets(project, ['a']) };
+  assert.deepEqual(mergeGenerated(removed, [job]).clips, removed.clips);
+  const detached = normalize({ ...project, clips: [{ id: 'clip', duration: 3, prompt: '空镜' }] });
+  assert.deepEqual(mergeGenerated({ ...detached, boardId: 'board' }, [job]).clips, detached.clips);
+});
+
 test('参考占位按设定顺序补齐，跨段显示队列状态，生成后替换占位且自定义标题不改变角色名', async () => {
   const person = { id: 'C', name: '林晚', type: 'character', prompt: '人物三视图' };
   const scene = { id: 'L', name: '门厅', type: 'scene', prompt: '空镜设定图' };

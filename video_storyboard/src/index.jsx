@@ -3,7 +3,7 @@ import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
 import { protectedClipIds } from './queueView.js';
 import { useState, useEffect, useRef, useReducer } from 'react';
-import { appendReferences, assignVoice, end, libraryByType, round, number, removeAssets, timecode, uid, videoModels } from './model.js';
+import { appendReferences, assetGeneration, assignVoice, end, libraryByType, regenerateVideo, round, number, removeAssets, timecode, uid, videoModels } from './model.js';
 import { presetJob, presetKey } from './batch.js';
 import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, importLocalAssets, prepareImage, prepareVideo, preview, upload } from './media.js';
 import { completedSince, notifyCompletion } from './notifications.js';
@@ -433,22 +433,32 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
   function createAudio(initialPrompt = '', voice, bindVoice = false) {
     open({ type: 'createAudio', initialPrompt, voice, bindVoice });
   }
-  function submitAudio(form) {
+  function regenerateAsset(asset, targetClip) {
+    const { initialPrompt, preset } = assetGeneration(asset, project.assetPrompts);
+    const referenceTarget = targetClip && { clipId: targetClip.id, assetId: asset.id, imageVersion: asset.imageVersion };
+    if (asset.type === 'video') {
+      const clip = regenerateVideo(asset, project);
+      open({ type: 'createVideo', clip, initialPrompt: clip.videoPrompt.prompt, referenceTarget });
+    } else if (asset.type === 'audio') {
+      open({ type: 'createAudio', initialPrompt, voice: preset, bindVoice: !!preset, referenceTarget });
+    } else createImage({ initialPrompt, preset, referenceTarget });
+  }
+  function submitAudio(form, referenceTarget) {
     const input = audioInput(form);
     const voice = voicePreset(project, form.speakerId);
     return enqueue({ id: uid(), boardId: project.boardId, kind: 'audio', refs: [], status: 'preparing',
-      promptId: voice?.id, speakerName: voice?.name,
+      promptId: voice?.id, speakerName: voice?.name, referenceTarget,
       name: voice ? '音色基准 · ' + voice.name : form.name || '语音 · ' + input.prompt.slice(0, 18) }, input);
   }
-  function submitImage(form, clip) {
+  function submitImage(form, clip, referenceTarget) {
     const preset = !form.replace && project.assetPrompts?.find(p => p.id === form.promptId && p.type !== 'voice');
     const job = { id: uid(), boardId: project.boardId, kind: 'image', mode: form.mode, clip: preset ? undefined : clip?.id,
-      editId: form.editId, replace: form.replace, imageVersion: assets.find(a => a.id === form.editId)?.imageVersion,
+      editId: form.editId, replace: form.replace, imageVersion: assets.find(a => a.id === form.editId)?.imageVersion, referenceTarget,
       promptId: preset?.id, promptName: preset?.name, name: imageTitle(form, preset), refs: form.assetIds, status: 'preparing' };
     return enqueue(job, prepareImage(form, assets));
   }
-  async function submitVideo(clip, i) {
-    const job = { id: uid(), boardId: project.boardId, videoPrompt: clip.videoPrompt,
+  async function submitVideo(clip, i, referenceTarget) {
+    const job = { id: uid(), boardId: project.boardId, videoPrompt: clip.videoPrompt, referenceTarget,
       ...(clip.regenerateId ? { regenerateId: clip.regenerateId, name: '重新生成视频' }
         : { clip: clip.id, sourceId: clip.sourceId, name: '片段 ' + number(i) }),
       refs: clip.videoPrompt.assetIds, status: 'preparing' };
@@ -563,7 +573,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       <Button className="primary" disabled={!clips.length && !assets.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
     <Workspace initial={layout} error={error}>
-      <Library replaceImage={id => addFiles(false, '', id)} busy={videoBusy} {...{ locateRef, project, selected, canApply, jobs, previewMedia, onInfo, select, createImage, createAudio, createVideo, onDownload, error }}
+      <Library replaceImage={id => addFiles(false, '', id)} busy={videoBusy} {...{ locateRef, project, selected, canApply, jobs, previewMedia, onInfo, select, createImage, createAudio, createVideo, regenerateAsset, onDownload, error }}
         generatePresets={(presets, done) => open({ type: 'preset-batch', presets, done })}
         confirmDelete={(ids, done) => open({ type: 'deleteAssets', ids, done })}
         upload={files => files ? uploadFiles(files) : addFiles(false)}
@@ -590,7 +600,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
       <Inspector locateImage={id => locateRef.current(id)} dropReference={dropReference}
         upload={(files, slot) => files ? uploadFiles(files, selected.id, false, '', slot) : addFiles(false, selected.id, '', slot)}
-        {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, createVideo, select, createImage, createAudio, jobs }} busy={videoBusy} />
+        {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, createVideo, select, createImage, createAudio, regenerateAsset, jobs }} busy={videoBusy} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
     {modal === 'settings' && <QueueSettings notifications={queue.notifications} concurrency={queue.concurrency} defaultModels={defaultModels} save={saveSettings} close={() => setModal(null)} />}
@@ -610,11 +620,11 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
     {modal?.type === 'createAudio' && <AudioDialog initialPrompt={modal.initialPrompt} voice={modal.voice}
-      bindVoice={modal.bindVoice} submit={submitAudio} close={() => setModal(null)}/>}
+      bindVoice={modal.bindVoice} referenceTarget={modal.referenceTarget} submit={submitAudio} close={() => setModal(null)}/>}
     {modal?.type === 'createImage' && <ImageDialog imageId={modal.imageId} preset={modal.preset} initialPrompt={modal.initialPrompt}
-      defaultModel={defaultModels.image} project={project} clip={modal.clip} submit={submitImage} close={() => setModal(null)}/>}
+      defaultModel={defaultModels.image} project={project} clip={modal.clip} referenceTarget={modal.referenceTarget} submit={submitImage} close={() => setModal(null)}/>}
     {modal?.type === 'createVideo' && <VideoDialog clip={modal.clip} index={modal.index} assets={assets}
-      initialPrompt={modal.initialPrompt} submit={submitVideo} close={() => setModal(null)}/>}
+      initialPrompt={modal.initialPrompt} referenceTarget={modal.referenceTarget} submit={submitVideo} close={() => setModal(null)}/>}
     {modal === 'export' && <ExportDialog notify={queue.notifications?.export !== false} range={range} project={project} exports={exports} close={() => setModal(null)}
       queued={jobs => {
         exports.receive(jobs);

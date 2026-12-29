@@ -227,6 +227,7 @@ export default `
 .vs-app .ref-list .ref-preview {width:100%;height:100%;padding:0;cursor:pointer}
 .vs-app .ref-list .frame-upload {position:absolute;bottom:0;left:0;gap:2px;padding:3px 5px;background:#0b1013d9;font-size:11px}
 .vs-app .ref-thumb button:not(.ref-preview,.frame-upload) {position:absolute;top:1px;right:1px;border-radius:50%;background:#0007;padding:1px}
+.vs-app .ref-thumb button.ref-regenerate {left:1px;right:auto;color:var(--accent)}
 .vs-app .ref-preset {width:68px;height:54px;flex-direction:column;gap:4px;padding:5px;border:1px dashed #c0f47760;background:#c0f47709}
 .vs-app .ref-preset:hover {background:#c0f47719;border-color:var(--accent)}
 .vs-app .ref-preset small {display:flex;align-items:center;gap:3px;color:var(--accent);font-size:11px}

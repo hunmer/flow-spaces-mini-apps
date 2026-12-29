@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button, Choices, Modal, Thumb } from './ui.jsx';
 import { imageModels, imageRatios, imageSizes, presetFields } from './images.js';
 
-export default function ImageDialog({ project, clip, imageId, preset, initialPrompt = '', close, submit, defaultModel }) {
+export default function ImageDialog({ project, clip, imageId, preset, initialPrompt = '', referenceTarget, close, submit, defaultModel }) {
   const [mode, setMode] = useState(imageId ? 'image_to_image' : 'text_to_image');
   const [replaceOriginal, setReplaceOriginal] = useState(false);
   const [models, setModels] = useState([]);
@@ -46,7 +46,7 @@ export default function ImageDialog({ project, clip, imageId, preset, initialPro
     setError('');
     try {
       await submit({ ...form, mode, model, ratio, resolution, editId: target?.id, replace,
-        assetIds: edit ? form.assetIds : [] }, clip);
+        assetIds: edit ? form.assetIds : [] }, clip, referenceTarget);
       close();
     } catch (e) { setError(e.message); setPending(false); }
   }
@@ -60,7 +60,7 @@ export default function ImageDialog({ project, clip, imageId, preset, initialPro
         onChange={e => change({ title: e.target.value })}/></label>
       <label>图片提示词<textarea autoFocus name="prompt" rows={6} placeholder="描述主体、构图、风格和光线…" value={form.prompt}
         onChange={e => change({ prompt: e.target.value })}/></label>
-      {form.promptId && !replace && <small>首次生成将为关联片段添加参考图，跳过首尾帧模式。再次生成只存入素材库。</small>}
+      {form.promptId && !replace && !referenceTarget && <small>首次生成将为关联片段添加参考图，跳过首尾帧模式。再次生成只存入素材库。</small>}
       {edit && <div>
         <div className="field-title">参考图片 · {form.assetIds.length} / 4</div>
         <div className="image-options">
@@ -73,7 +73,7 @@ export default function ImageDialog({ project, clip, imageId, preset, initialPro
             </button>;
           })}
         </div>
-        {!preset && <label className="replace-original">
+        {!preset && !referenceTarget && <label className="replace-original">
           <input type="checkbox" disabled={!target} checked={replace} onChange={e => setReplaceOriginal(e.target.checked)} />
           替换原图{target ? ' · ' + target.name : imageId ? '（请选中原图）' : '（请先选择参考图）'}
         </label>}
@@ -89,7 +89,8 @@ export default function ImageDialog({ project, clip, imageId, preset, initialPro
       </details>
     </fieldset>
     {error && <div className="danger">{error} {!models.length && <button onClick={() => setAttempt(n => n + 1)}>重试</button>}</div>}
-    <small>{replace ? '第一张结果将替换原图，所有引用同步更新，可撤销。' : clip ? '生成后加入素材库和当前片段的参考素材，保留现有画面。' : '结果将保存到素材库的生成历史。'} 提交可能产生费用。</small>
+    <small>{referenceTarget ? '第一张结果仅替换当前片段的这条引用，原素材保留。'
+      : replace ? '第一张结果将替换原图，所有引用同步更新，可撤销。' : clip ? '生成后加入素材库和当前片段的参考素材，保留现有画面。' : '结果将保存到素材库的生成历史。'} 提交可能产生费用。</small>
     <Button className="primary" icon="spark" onClick={generate}
       disabled={pending || !model || !form.prompt.trim() || (edit && !form.assetIds.length)}>
       {pending ? '提交中，请勿关闭…' : '生成图片'}

@@ -76,7 +76,7 @@ export function VideoSettings({ clip, change, hasAudio }) {
   </details>;
 }
 
-export function VideoDialog({ clip, index, assets, initialPrompt, submit, close }) {
+export function VideoDialog({ clip, index, assets, initialPrompt, referenceTarget, submit, close }) {
   const [form, setForm] = useState(() => ({ ...clip.videoPrompt, prompt: initialPrompt }));
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -88,7 +88,7 @@ export function VideoDialog({ clip, index, assets, initialPrompt, submit, close 
   }
   async function generate() {
     setPending(true);
-    try { await submit(draft, index); close(); }
+    try { await submit(draft, index, referenceTarget); close(); }
     catch (e) { setError(e.message); setPending(false); }
   }
   return <Modal title={clip.regenerateId ? '重新生成视频' : 'AI 生成视频 · 片段 ' + number(index)} close={() => { if (!pending) close(); }}>
@@ -98,7 +98,8 @@ export function VideoDialog({ clip, index, assets, initialPrompt, submit, close 
       <VideoSettings clip={draft} change={change} hasAudio={refs.some(a => a.type === 'audio')}/>
     </fieldset>
     {error && <div role="alert" className="danger">{error}</div>}
-    <small>{clip.regenerateId ? '新视频将加入素材库，原素材和片段画面会保留。' : '本次修改仅用于这次生成，片段原提示词和参数会保留。'}提交可能产生费用。</small>
+    <small>{referenceTarget ? '新视频仅替换当前片段的这条引用，原素材和片段画面保留。'
+      : clip.regenerateId ? '新视频将加入素材库，原素材和片段画面会保留。' : '本次修改仅用于这次生成，片段原提示词和参数会保留。'}提交可能产生费用。</small>
     <Button className="primary" icon="spark" disabled={pending || !form.prompt.trim()} onClick={generate}>
       {pending ? '提交中，请勿关闭…' : '生成视频 · ' + generationDuration(draft) + ' 秒'}
     </Button>

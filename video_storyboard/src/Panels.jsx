@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { assetGeneration, editVideoForm, end, generationDuration, imagePresetLabels, libraryByType, number, references, referenceSlots, regenerateVideo, reorderReferences, resize, timecode } from './model.js';
+import { assetGeneration, editVideoForm, end, generationDuration, imagePresetLabels, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode } from './model.js';
 import { queueLabels } from './queueView.js';
 import { imageDescription, presetJob, presetKey } from './batch.js';
 import { clipAudioPrompts } from './audio.js';
@@ -37,7 +37,7 @@ function useFileDrop(upload, dropAsset) {
   };
 }
 
-export function Library({ locateRef, replaceImage, project, selected, canApply, jobs, upload, useAsset, previewMedia, onInfo, select, createImage, createAudio, createVideo, busy, generatePresets, onDownload, confirmDelete, error }) {
+export function Library({ locateRef, replaceImage, project, selected, canApply, jobs, upload, useAsset, previewMedia, onInfo, select, createImage, createAudio, createVideo, regenerateAsset, busy, generatePresets, onDownload, confirmDelete, error }) {
   const [filter, setFilter] = useState('全部');
   const { clips } = project;
   const [type, setType] = useState('');
@@ -126,7 +126,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
       <div className="asset-grid">{shown.map(a => {
         const used = usedBy.get(a.id) || [];
         const audio = a.type === 'audio';
-        const { preset, initialPrompt } = assetGeneration(a, project.assetPrompts);
+        const { initialPrompt } = assetGeneration(a, project.assetPrompts);
         const key = 'asset-' + a.id;
         const active = picked ? picked.has(key) : selected?.sourceId === a.id;
         return <div key={key} ref={highlight?.id === a.id ? card : null} className={'asset' + (highlight?.id === a.id ? ' located' : '') + (active ? ' used' : '')}>
@@ -142,11 +142,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
           </button>
           {picked && <input type="checkbox" aria-label={'选择 ' + a.name} checked={active} onChange={() => toggle(key)}/>}
           <ActionMenu title={a.name + ' 素材菜单'} width={144}>
-            {initialPrompt.trim() && <Button icon="spark" onClick={() => {
-              if (audio) createAudio(initialPrompt, preset, !!preset);
-              else if (a.type === 'video') createVideo(regenerateVideo(a, project));
-              else createImage({ preset, initialPrompt });
-            }}>重新生成</Button>}
+            {initialPrompt.trim() && <Button icon="spark" onClick={() => regenerateAsset(a)}>重新生成</Button>}
             {!audio && canApply && !picked && <Button icon={a.type} onClick={() => useAsset(a)}>用作片段画面</Button>}
             {a.type === 'image' && <>
               <Button icon="import" onClick={() => replaceImage(a.id)}>替换图片</Button>
@@ -208,7 +204,7 @@ function Duration({ value, change }) {
 
 const referenceType = 'application/x-storyboard-reference';
 
-export function Inspector({ dropReference, locateImage, upload, project, exports, previewMedia, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, jobs }) {
+export function Inspector({ dropReference, locateImage, upload, project, exports, previewMedia, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
   const { clips, assets } = project;
   const visuals = assets.filter(a => a.type !== 'audio');
   const drop = useFileDrop(upload, (id, slot) => {
@@ -233,6 +229,12 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
   const slots = selected ? referenceSlots(selected, project, refs, jobs) : [];
   const pendingCount = slots.filter(a => a?.pending).length;
   const speech = clipAudioPrompts(project, selected);
+  function regenerateButton(asset) {
+    if (!assetGeneration(asset, project.assetPrompts).initialPrompt.trim()) return null;
+    const pending = jobs.some(j => j.referenceTarget?.clipId === selected.id && j.referenceTarget.assetId === asset.id);
+    return <Button className="ref-regenerate" icon="spark" title={pending ? '重新生成中' : '重新生成'}
+      disabled={pending} onClick={() => regenerateAsset(asset, selected)}/>;
+  }
   function placeholder({ pending: preset, job }) {
     const audio = preset.type === 'voice';
     const label = audio ? '音色' : imagePresetLabels[preset.type] || '图片';
@@ -313,6 +315,7 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
               {frames && slot < 2 ? <button className="frame-upload" title={'替换' + frameNames[slot]}
                 onClick={() => upload(null, slot)}><Icon name="import" size={11}/>{frameNames[slot]}</button>
                 : <span>Mixed {mixed.indexOf(a) + 1}</span>}
+              {regenerateButton(a)}
               <Button icon="close" title="移除引用" onClick={() => changeForm({
                 assetIds: form.assetIds.filter(id => id !== a.id),
                 prompt: form.prompt.replaceAll('@[' + a.id + ']', ''),

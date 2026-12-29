@@ -474,6 +474,19 @@ export function assignVoice(project, assetId, speakerId) {
   return { assets, clips: attachPreset(project.clips, assets, asset, true) };
 }
 
+// 按提交时的片段和素材定位，允许等待期间重新排序，跳过已移除、替换的引用。
+function replaceReference(clips, assets, { clipId, assetId, imageVersion }, result) {
+  const original = assets.find(a => a.id === assetId);
+  if (!original || original.type !== result.type || original.imageVersion !== imageVersion) return clips;
+  return clips.map(clip => {
+    const form = clip.videoPrompt;
+    if (clip.id !== clipId || !form.assetIds.includes(assetId)) return clip;
+    const assetIds = form.assetIds.map(id => id === assetId ? result.id : id);
+    const prompt = form.prompt.replaceAll('@[' + assetId + ']', () => '@[' + result.id + ']');
+    return { ...clip, videoPrompt: { ...form, assetIds, prompt } };
+  });
+}
+
 // 队列保存生成历史。每个结果只合并一次，保留用户在生成期间手动替换的画面。
 export function mergeGenerated(project, jobs) {
   const ids = new Set([...(project.deletedAssetIds || []), ...project.assets.map(a => a.id)]);
@@ -481,19 +494,19 @@ export function mergeGenerated(project, jobs) {
   let clips = project.clips;
   for (const job of jobs) {
     if (job.boardId !== project.boardId || job.status !== 'completed') continue;
-    if (job.audio || job.images) {
-      const fresh = (job.audio ? [job.audio] : job.images).filter(a => !ids.has(a.id));
-      if (!fresh.length) continue;
-      additions.unshift(...fresh);
-      fresh.forEach(a => ids.add(a.id));
+    const results = job.images || [job.audio || job.video];
+    const fresh = results.filter(a => a && !ids.has(a.id));
+    if (!fresh.length) continue;
+    additions.unshift(...fresh);
+    fresh.forEach(a => ids.add(a.id));
+    if (job.referenceTarget) {
+      if (fresh[0] === results[0]) clips = replaceReference(clips, project.assets, job.referenceTarget, fresh[0]);
+    } else if (job.audio || job.images) {
       if (job.clip && job.images) clips = appendReferences(clips, job.clip, fresh);
       if (fresh[0].promptId) clips = attachPreset(clips, [...project.assets, ...additions], fresh[0]);
-      continue;
+    } else {
+      clips = clips.map(c => c.id === job.clip && c.sourceId === job.sourceId ? { ...c, sourceId: job.video.id } : c);
     }
-    if (!job.video || ids.has(job.video.id)) continue;
-    additions.unshift(job.video);
-    ids.add(job.video.id);
-    clips = clips.map(c => c.id === job.clip && c.sourceId === job.sourceId ? { ...c, sourceId: job.video.id } : c);
   }
   return additions.length ? { ...project, clips, assets: [...additions, ...project.assets] } : project;
 }

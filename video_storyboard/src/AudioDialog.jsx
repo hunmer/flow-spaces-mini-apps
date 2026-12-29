@@ -4,7 +4,7 @@ import { audioModels } from './audio.js';
 
 const services = { libtv: 'LibTV', minimax: 'MiniMax', 'fish-audio': 'Fish Audio', qianyin: '千音' };
 
-export default function AudioDialog({ initialPrompt = '', voice, bindVoice = false, close, submit }) {
+export default function AudioDialog({ initialPrompt = '', voice, bindVoice = false, referenceTarget, close, submit }) {
   const [prompt, setPrompt] = useState(initialPrompt);
   const [plugin, setPlugin] = useState('libtv');
   const [model, setModel] = useState(audioModels.libtv[0]);
@@ -15,7 +15,7 @@ export default function AudioDialog({ initialPrompt = '', voice, bindVoice = fal
   async function generate() {
     setPending(true);
     try {
-      await submit({ prompt, plugin, model, voiceId, speakerId: bind ? voice?.id : undefined });
+      await submit({ prompt, plugin, model, voiceId, speakerId: bind ? voice?.id : undefined }, referenceTarget);
       close();
     } catch (e) { setError(e.message); setPending(false); }
   }
@@ -23,7 +23,7 @@ export default function AudioDialog({ initialPrompt = '', voice, bindVoice = fal
     <fieldset className="image-form" disabled={pending}>
       <label>语音文本<textarea autoFocus name="prompt" rows={6} placeholder="输入要朗读的内容"
         value={prompt} onChange={e => setPrompt(e.target.value)}/></label>
-      {voice && <label className="replace-original">
+      {voice && !referenceTarget && <label className="replace-original">
         <input type="checkbox" checked={bind} onChange={e => setBind(e.target.checked)}/>
         设为「{voice.name}」的角色音色，自动关联发声片段
       </label>}
@@ -43,7 +43,7 @@ export default function AudioDialog({ initialPrompt = '', voice, bindVoice = fal
       </details>
     </fieldset>
     {error && <div role="alert" className="danger">{error}</div>}
-    <small>通过 text_to_voice 生成，可能产生费用。完成后可在素材库试听、下载或设为配乐。</small>
+    <small>通过 text_to_voice 生成，可能产生费用。{referenceTarget ? '新音频仅替换当前片段的这条引用，原素材保留。' : '完成后可在素材库试听、下载或设为配乐。'}</small>
     <Button icon="music" className="primary" disabled={pending || !prompt.trim()} onClick={generate}>
       {pending ? '提交中…' : '生成音频'}
     </Button>
