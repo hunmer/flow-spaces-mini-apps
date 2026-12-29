@@ -1,3 +1,5 @@
+import { number, round } from './model.js';
+
 const header = /(镜头\s*\d+)\s*[｜|]\s*(段内\s*(\d+(?:\.\d+)?)\s*[–—-]\s*(\d+(?:\.\d+)?)\s*秒)\s*[｜|]\s*(原片\s*(\d+(?:\.\d+)?)\s*[–—-]\s*(\d+(?:\.\d+)?)\s*秒)/gd;
 
 export function shotTimes(text) {
@@ -40,6 +42,86 @@ export function promptSpans(text) {
     }
   }
   return spans;
+}
+
+// 时长字段与段内区间均可改。仅修改正文时，不用旧提示词覆盖手动剪辑的时长。
+function timing(text) {
+  const shots = [...text.matchAll(header)];
+  const lengths = promptSpans(text).filter(s => s.kind === 'duration').map(({ to }) => {
+    const value = text.slice(to).match(/^[ \t]*(\d+(?:\.\d+)?)[ \t]*(?:秒|s\b|(?=$|[\r\n。，,；;！!]|[.](?!\d)))/id);
+    return { from: to + (value?.indices[1][0] ?? 0), raw: value?.[1], seconds: Number(value?.[1]) };
+  });
+  return { shots, lengths };
+}
+
+function editedLengths(before, { shots, lengths }, label) {
+  const old = timing(before);
+  const fieldsChanged = lengths.length !== old.lengths.length ||
+    lengths.some((v, i) => !Object.is(v.seconds, old.lengths[i]?.seconds));
+  const rangesChanged = shots.length !== old.shots.length ||
+    shots.some((m, i) => +m[3] !== +old.shots[i][3] || +m[4] !== +old.shots[i][4]);
+  if (!fieldsChanged && !rangesChanged) return;
+  if (!shots.length && !lengths.length) return;
+  if (shots.length && lengths.length && (shots.length !== lengths.length ||
+    lengths.some((v, i) => v.from < shots[i].index || v.from >= (shots[i + 1]?.index ?? Infinity)))) {
+    throw Error(label + '请为每个镜头填写一处时长');
+  }
+  return Array.from({ length: shots.length || lengths.length }, (_, i) => {
+    const shot = shots[i], previous = old.shots[i], field = lengths[i];
+    const span = shot && round(shot[4] - shot[3]);
+    const changed = shot && previous && (+shot[3] !== +previous[3] || +shot[4] !== +previous[4]);
+    const useRange = !field || (changed && field.seconds === old.lengths[i]?.seconds);
+    const seconds = useRange ? span : field.seconds;
+    if (!Number.isSafeInteger(Math.round(seconds * 1000)) || round(seconds) <= 0 || (field && !field.raw)) {
+      throw Error(label + '时长无效，请填写正数，例如「时长：2.5 秒」');
+    }
+    return round(seconds);
+  });
+}
+
+// 一次保存可包含多页修改。用累计差值平移后续片段，保留原有空档和原片起点。
+export function retimePrompts(clips, before) {
+  let shift = 0;
+  const result = clips.map((clip, i) => {
+    const text = clip.videoPrompt.prompt;
+    const edited = before.has(clip.id) && before.get(clip.id) !== text;
+    if (!edited && !shift) return clip;
+    const label = '片段 ' + number(i) + ' · ';
+    const data = edited ? timing(text) : { shots: [...text.matchAll(header)] };
+    const values = edited && editedLengths(before.get(clip.id), data, label);
+    if (!values && !shift) return clip;
+    const replacements = [];
+    function replace(from, raw, value) {
+      if (value < 0) throw Error(label + '原片时间不能早于 0 秒');
+      if (+raw !== value) replacements.push({ from, to: from + raw.length, value });
+    }
+    const first = data.shots[0];
+    const origin = first && round(+first[6] - first[3] + shift);
+    let cursor = 0;
+    for (const [j, shot] of data.shots.entries()) {
+      const end = values ? round(cursor + values[j]) : +shot[4];
+      if (values) {
+        replace(shot.indices[3][0], shot[3], cursor);
+        replace(shot.indices[4][0], shot[4], end);
+        const field = data.lengths[j];
+        if (field) replace(field.from, field.raw, values[j]);
+      }
+      replace(shot.indices[6][0], shot[6], values ? round(origin + cursor) : round(+shot[6] + shift));
+      replace(shot.indices[7][0], shot[7], values ? round(origin + end) : round(+shot[7] + shift));
+      cursor = end;
+    }
+    const duration = values ? round(values.reduce((sum, n) => sum + n, 0)) : clip.duration;
+    if (duration < 0.1) throw Error(label + '片段时长不能短于 0.1 秒');
+    const start = round(clip.start + shift);
+    shift = round(shift + duration - clip.duration);
+    if (!replacements.length && start === clip.start && duration === clip.duration) return clip;
+    let prompt = text;
+    for (const { from, to, value } of replacements.sort((a, b) => b.from - a.from)) {
+      prompt = prompt.slice(0, from) + value + prompt.slice(to);
+    }
+    return { ...clip, start, duration, videoPrompt: { ...clip.videoPrompt, prompt } };
+  });
+  return result.some((c, i) => c !== clips[i]) ? result : clips;
 }
 
 // 原片时间可以超出分镜时长，只调整参考视频的同步偏移。

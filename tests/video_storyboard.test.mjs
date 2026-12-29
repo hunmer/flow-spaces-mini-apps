@@ -2084,6 +2084,50 @@ test('调用 Miniapp 原生通知，权限不可用时改发通知中心', async
   assert.deepEqual(sent, [['视频生成完毕', '分镜 · 片段 01'], ['issue_completed', '导出完成', '分镜']]);
 });
 
+test('保存时按逐镜时长重排段内和原片时间，保留引用、原片偏移及片段间空档', async () => {
+  const { retimePrompts } = await import('../video_storyboard/src/shotTimes.js');
+  const first = '镜头 1｜段内 0–1.5 秒｜原片 10–11.5 秒\n画面：{{ Mixed1 }}说：{时长：7 秒}\n时长：1.5 秒。\n' +
+    '镜头 2 | 段内 1.5-4 秒 | 原片 11.5-14 秒\n时长: 2.5 秒';
+  const last = '镜头 3｜段内 0–3 秒｜原片 15–18 秒\n时长：3 秒';
+  const { clips } = normalize({ clips: [
+    { id: 'a', duration: 4, prompt: first.replace('时长：1.5', '时长：2.75') },
+    { id: 'b', start: 5, duration: 3, prompt: last, subtitle: '保留字幕' },
+  ] });
+  const next = retimePrompts(clips, new Map([['a', first]]));
+  assert.deepEqual(next.map(c => [c.start, c.duration]), [[0, 5.25], [6.25, 3]]);
+  assert.equal(next[0].videoPrompt.prompt, '镜头 1｜段内 0–2.75 秒｜原片 10–12.75 秒\n画面：{{ Mixed1 }}说：{时长：7 秒}\n时长：2.75 秒。\n' +
+    '镜头 2 | 段内 2.75-5.25 秒 | 原片 12.75-15.25 秒\n时长: 2.5 秒');
+  assert.equal(next[1].videoPrompt.prompt, last.replace('15–18', '16.25–19.25'));
+  assert.equal(next[1].subtitle, '保留字幕');
+  assert.equal(clips[1].start, 5);
+  assert.equal(retimePrompts(next, new Map()), next);
+});
+
+test('跨页保存合并多个片段的时长差，段内区间单独修改时同步时长字段', async () => {
+  const { retimePrompts } = await import('../video_storyboard/src/shotTimes.js');
+  const b = '镜头 2｜段内 0–3 秒｜原片 12–15 秒\n时长：3 秒。';
+  const { clips } = normalize({ clips: [
+    { id: 'a', duration: 2, prompt: '时长：1.25秒' },
+    { id: 'b', duration: 3, prompt: b.replace('0–3', '0–3.5') },
+    { id: 'c', duration: 1, prompt: '镜头 3｜段内 0–1 秒｜原片 15–16 秒' },
+  ] });
+  const next = retimePrompts(clips, new Map([['a', '时长：2秒'], ['b', b]]));
+  assert.deepEqual(next.map(c => [c.start,c.duration]), [[0,1.25],[1.25,3.5],[4.75,1]]);
+  assert.equal(next[1].videoPrompt.prompt, '镜头 2｜段内 0–3.5 秒｜原片 11.25–14.75 秒\n时长：3.5 秒。');
+  assert.match(next[2].videoPrompt.prompt, /原片 14.75–15.75 秒/);
+});
+
+test('只改正文不覆盖手动剪辑长度，非法时长不应用任何片段的重排', async () => {
+  const { retimePrompts } = await import('../video_storyboard/src/shotTimes.js');
+  const { clips } = normalize({ clips: [
+    { id: 'a', duration: 4, prompt: '画面：下雨\n时长：3 秒' },
+    { id: 'b', duration: 2, prompt: '时长：0 秒' },
+  ] });
+  assert.equal(retimePrompts(clips, new Map([['a', '画面：下雪\n时长：3 秒']])), clips);
+  assert.throws(() => retimePrompts(clips, new Map([['a', '时长：4 秒'], ['b', '时长：2 秒']])), /片段 02.*时长无效/);
+  assert.equal(clips[1].start, 4);
+});
+
 test('提示词的六类字段分别着色，包含中英文冒号，跳过正文和台词里的同名词', async () => {
   const { promptSpans } = await import('../video_storyboard/src/shotTimes.js');
   const text = '场景：灯塔\n画面: 海面 运镜 ：推近 音效：风声\n转场：淡出\n时长: 3 秒\n切换场景：室内，{画面：别动。}';

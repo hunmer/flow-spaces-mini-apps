@@ -3,7 +3,7 @@ import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
 import { protectedClipIds, queueSummary } from './queueView.js';
 import { useState, useEffect, useEffectEvent, useMemo, useRef, useReducer } from 'react';
-import { appendReferences, aspects, assetGeneration, assignVoice, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
+import { appendReferences, aspects, assetGeneration, assignVoice, editVideoForm, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
 import { presetJob, presetKey } from './batch.js';
 import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, importLocalAssets, prepareImage, prepareVideo, preview, previewSize, upload } from './media.js';
 import { completedSince, notifyCompletion } from './notifications.js';
@@ -22,7 +22,7 @@ import { VideoDialog } from './Prompt.jsx';
 import { imageTitle } from './images.js';
 import AudioDialog, { AudioPreview } from './AudioDialog.jsx';
 import { audioInput, voicePreset } from './audio.js';
-import { shotPosition } from './shotTimes.js';
+import { retimePrompts, shotPosition } from './shotTimes.js';
 import Timeline from './Timeline.jsx';
 import ReferenceVideo, { PlaybackContext } from './ReferenceVideo.jsx';
 import Workspace, { layoutFile } from './Workspace.jsx';
@@ -232,6 +232,23 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     restartClock();
   }
   const clipIndexAt = t => clips.findIndex(c => t >= c.start && t < end(c));
+  // 正文实时保存，时间线只在显式保存时重排。翻页、切换面板时保留首次编辑前的文本。
+  const promptEdits = useRef(new Map());
+  function savePrompts(drafts) {
+    const before = new Map(promptEdits.current);
+    const source = drafts ? clips.map(c => {
+      const draft = drafts.find(d => d.id === c.id);
+      if (!draft || draft.videoPrompt.prompt === c.videoPrompt.prompt) return c;
+      if (!before.has(c.id)) before.set(c.id, c.videoPrompt.prompt);
+      const { prompt, assetIds } = draft.videoPrompt;
+      const videoPrompt = editVideoForm(c.videoPrompt, { prompt, assetIds }, assets);
+      return { ...c, promptIds: draft.promptIds, videoPrompt };
+    }) : clips;
+    const next = retimePrompts(source, before);
+    if (next.some((c, i) => c !== clips[i])) update({ clips: next });
+    promptEdits.current.clear();
+    return next;
+  }
   function playShot(clip, shot) {
     const target = shotPosition(clip.start ?? selected?.start ?? 0, shot, !!referenceFile);
     jump(target.time, true, target.offset);
@@ -647,7 +664,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       finally { agentBusy.current = false; }
     });
   }, [editor]);
-  return <PlaybackContext.Provider value={{ layer: referenceLayer, togglePlay, playShot,
+  return <PlaybackContext.Provider value={{ layer: referenceLayer, togglePlay, playShot, promptEdits, savePrompts,
     followPrompt, setFollowPrompt, playingIndex: playing ? currentIndex : -1 }}><div ref={root} className="vs-app">
     <style>{styles}</style>
     <input hidden ref={input} type="file" onChange={handleFiles} />

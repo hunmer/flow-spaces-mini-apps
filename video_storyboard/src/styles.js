@@ -304,6 +304,7 @@ export default `
 .vs-app .prompt [data-pending=true] {border-style:dashed}
 .vs-app .prompt [data-pending=true]:after {content:' · 待生成';font-size:10px}
 .vs-app .prompt-tools {display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:4px 6px;color:var(--muted);font-size:12px}
+.vs-app .prompt-error {font-size:12px;padding:6px 10px}
 .vs-app .prompt-tools button:enabled:hover:not(.primary) {color:#fff}
 .vs-app.vs-select-dialog.prompt-dialog {width:94vw;height:88vh}
 .vs-app .prompt-nav {margin-left:auto;display:flex;align-items:center;gap:4px;border-right:1px solid var(--line);padding-right:9px}

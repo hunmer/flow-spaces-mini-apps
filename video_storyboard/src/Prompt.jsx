@@ -65,9 +65,10 @@ function PromptBody({ editor, options, side }) {
   </>;
 }
 
-export default function Prompt({ clip, clips, clipIndex, select, assets, presets, change, onError, onMention, dialog = false, disabled = false }) {
+export default function Prompt({ clip, clips, clipIndex, select, assets, presets, change, saveDrafts, onError, onMention, dialog = false, disabled = false }) {
   const [fullscreen, setFullscreen] = useState(false);
-  const { layer: reference, playShot, followPrompt, setFollowPrompt, playingIndex } = useContext(PlaybackContext);
+  const { layer: reference, playShot, promptEdits, savePrompts, followPrompt, setFollowPrompt, playingIndex } = useContext(PlaybackContext);
+  const [saveError, setSaveError] = useState('');
   const shotPage = useRef(-1);
   const autoPage = useRef(false);
   const shots = useRef(null);
@@ -146,8 +147,12 @@ export default function Prompt({ clip, clips, clipIndex, select, assets, presets
       },
     },
     onUpdate({ editor }) {
-      try { change(editPrompt(clip, editor.getJSON(), options, assets)); }
-      catch (error) {
+      try {
+        const patch = editPrompt(clip, editor.getJSON(), options, assets);
+        if (!dialog && !promptEdits.current.has(clip.id)) promptEdits.current.set(clip.id, clip.videoPrompt.prompt);
+        setSaveError('');
+        change(patch);
+      } catch (error) {
         editor.commands.setContent(content, { emitUpdate: false });
         onError(error.message);
       }
@@ -197,15 +202,28 @@ export default function Prompt({ clip, clips, clipIndex, select, assets, presets
     setMenu(null);
     setFullscreen(false);
   }
+  function save() {
+    try {
+      if (saveDrafts) saveDrafts();
+      else savePrompts();
+      setSaveError('');
+      if (fullscreen) closeEditor();
+    } catch (error) { setSaveError(error.message); }
+  }
   // 两种布局只挂载一份 EditorContent，沿用同一份选区和撤销历史。
   const field = <div className={'prompt' + (dialog ? ' expanded' : '')}>
     <PromptBody key={clip.id} editor={editor} options={options} side={fullscreen ? 'right' : dialog ? 'bottom' : 'left'}/>
+    {saveError && <div className="prompt-error danger" role="alert">{saveError}</div>}
     <div className="prompt-tools">
       <button type="button" className="mention-add" disabled={disabled} onMouseDown={e => e.preventDefault()}
         onClick={() => editor?.chain().focus().insertContent('@').run()}>@ 引用素材</button>
-      {fullscreen ? <Button className="primary" onClick={closeEditor}>完成</Button>
-        : <Button icon="expand" title="全屏编辑" aria-haspopup="dialog" disabled={disabled}
-          onClick={() => { setMenu(null); setFullscreen(true); }}/>}
+      <span className="spacer"/>
+      {clipIndex >= 0 && <Button icon="check" className={fullscreen && !dialog ? 'primary' : ''} disabled={disabled}
+        title={dialog ? '保存提示词和引用到片段，并按时长调整时间线' : '保存提示词并按时长调整时间线'}
+        aria-label={dialog ? '保存到片段' : '保存'} onClick={save}>{dialog ? '保存到片段' : '保存'}</Button>}
+      {fullscreen && dialog && <Button className="primary" onClick={closeEditor}>完成</Button>}
+      {!fullscreen && <Button icon="expand" title="全屏编辑" aria-haspopup="dialog" disabled={disabled}
+        onClick={() => { setMenu(null); setFullscreen(true); }}/>}
     </div>
     {menu && <div className="picker">
       {!items.length && <small>暂无匹配的素材</small>}
@@ -250,7 +268,15 @@ export function VideoSettings({ clip, change, hasAudio }) {
 }
 
 export function VideoDialog({ clip, clips, index, select, busy, assets, presets, referenceTarget, submit, close, onMention, hidden }) {
+  const { savePrompts } = useContext(PlaybackContext);
   const [drafts, setDrafts] = useState([clip]);
+  function saveDrafts() {
+    const next = savePrompts(drafts);
+    setDrafts(drafts.map(d => {
+      const { start, duration, videoPrompt } = next.find(c => c.id === d.id);
+      return { ...d, start, duration, videoPrompt: { ...d.videoPrompt, prompt: videoPrompt.prompt } };
+    }));
+  }
   const draft = drafts.find(c => c.id === clip.id);
   function setDraft(next) {
     setDrafts(current => current.map(c => c.id === next.id ? next : c));
@@ -286,7 +312,7 @@ export function VideoDialog({ clip, clips, index, select, busy, assets, presets,
   return <SelectDialog title={clip.regenerateId ? '重新生成视频' : 'AI 生成视频 · 片段 ' + number(index)} close={close} busy={pending}>
     <fieldset className="image-form" disabled={pending}>
       <div><div className="field-title">视频提示词</div><Prompt dialog disabled={pending} clip={draft} assets={assets}
-        clips={clips} clipIndex={index} select={switchClip}
+        clips={clips} clipIndex={index} select={switchClip} saveDrafts={saveDrafts}
         presets={presets} onMention={onMention} onError={setError} change={patch => setDraft({ ...draft, ...patch })}/></div>
       {!!refs.length && <div>
         <div className="field-title">参考素材 <small>{refs.length}</small></div>
@@ -300,7 +326,7 @@ export function VideoDialog({ clip, clips, index, select, busy, assets, presets,
       <VideoSettings clip={draft} change={change} hasAudio={refs.some(a => a.type === 'audio')}/>
     </fieldset>
     {error && <div role="alert" className="danger">{error}</div>}
-    <small>{referenceTarget ? regenerationNote(referenceTarget) : '本次修改仅用于这次生成，片段原提示词和参数会保留。'}提交可能产生费用。</small>
+    <small>{referenceTarget ? regenerationNote(referenceTarget) : clip.regenerateId ? '本次修改仅用于这次生成。' : '默认只用于本次生成。「保存到片段」会写回提示词和引用，并按修改后的时长调整时间线。'}提交可能产生费用。</small>
     <Button className="primary" icon="spark" disabled={pending || busy || !form.prompt.trim()} onClick={generate}>
       {pending ? '提交中，请勿关闭…' : busy ? '生成队列中' : '生成视频 · ' + generationDuration(draft) + ' 秒'}
     </Button>
