@@ -658,7 +658,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       referenceTarget={modal.referenceTarget} submit={submitAudio} close={() => setModal(null)}/>}
     {modal?.type === 'createImage' && <ImageDialog imageId={modal.imageId} preset={modal.preset} initialPrompt={modal.initialPrompt}
       defaultModel={defaultModels.image} project={project} clip={modal.clip} referenceTarget={modal.referenceTarget} submit={submitImage} close={() => setModal(null)}/>}
-    {modal?.type === 'createVideo' && <VideoDialog clip={modal.clip} index={modal.index} assets={assets}
+    {modal?.type === 'createVideo' && <VideoDialog clip={modal.clip} index={modal.index} assets={assets} presets={project.assetPrompts}
       initialPrompt={modal.initialPrompt} referenceTarget={modal.referenceTarget} submit={submitVideo} close={() => setModal(null)}/>}
     {modal === 'export' && <ExportDialog notify={queue.notifications?.export !== false} range={range} project={project} exports={exports} close={() => setModal(null)}
       queued={jobs => {

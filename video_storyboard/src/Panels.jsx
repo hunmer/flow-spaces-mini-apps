@@ -4,6 +4,7 @@ import { queueLabels } from './queueView.js';
 import { imageDescription, presetJob, presetKey } from './batch.js';
 import { downloadAssets } from './media.js';
 import Prompt, { VideoSettings } from './Prompt.jsx';
+import { removeMention } from './mentions.js';
 import { ExportHistory } from './Exports.jsx';
 import { ActionMenu, Button, Icon, Loader, openContextMenu, Size, Thumb } from './ui.jsx';
 
@@ -383,7 +384,7 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
           <label>时长（秒）<Duration value={selected.duration} change={v => update({ clips: resize(clips, i, v) })} /></label>
           <Size label="分辨率" value={selected.resolution} onChange={resolution => change({ resolution })}/>
         </div>
-        <div><div className="field-title">视频提示词</div><Prompt clip={form} assets={assets} change={changeForm} /></div>
+        <div><div className="field-title">视频提示词</div><Prompt clip={selected} presets={project.assetPrompts} assets={assets} change={change} onError={error}/></div>
         <div {...drop}><div className="field-title">参考素材 <small>{refs.length}{pendingCount > 0 && ' · 待生成 ' + pendingCount}</small></div>
           <div className="ref-list">{slots.map((a, slot) => a?.pending ? placeholder(a) : !a ?
             <button key={'empty-' + slot} {...referenceDrop(slot)} data-frame={slot} title={'上传' + frameNames[slot]}
@@ -405,7 +406,7 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
               {regenerateButton(a)}
               <Button icon="close" title="移除引用" onClick={() => changeForm({
                 assetIds: form.assetIds.filter(id => id !== a.id),
-                prompt: form.prompt.replaceAll('@[' + a.id + ']', ''),
+                prompt: removeMention(selected, a),
               })} />
             </div>
             <small title={a.name}>{a.name}</small>

@@ -541,7 +541,7 @@ export function referenceSlots(clip, project, refs, jobs = []) {
   return slots;
 }
 
-function attachPreset(clips, assets, asset, replace = false) {
+export function attachPreset(clips, assets, asset, replace = false) {
   const presets = new Map(assets.filter(a => a.promptId).map(a => [a.id, a.promptId]));
   const audio = asset.type === 'audio';
   return clips.map(c => {

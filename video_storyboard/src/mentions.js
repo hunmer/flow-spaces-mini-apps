@@ -1,0 +1,111 @@
+import { editVideoForm, imagePresetLabels, markFirstMentions } from './model.js';
+
+const labels = { ...imagePresetLabels, voice: '音色', audio: '音频', video: '视频', image: '图片' };
+const token = /\{\{\s*Mixed(\d+)\s*\}\}|@\[([^\]]+)\]/g;
+
+// 编辑器用稳定 ID 区分设定和媒体。项目仍保存纯文本及片段自己的 promptIds。
+export function mentionOptions(clip, assets, presets = []) {
+  const form = clip.videoPrompt;
+  const frames = form.mode === 'frames2video';
+  const generated = new Map();
+  for (const a of assets) {
+    if (a.promptId && (!generated.has(a.promptId) || a.currentVersion)) generated.set(a.promptId, a);
+  }
+  const linked = new Map();
+  for (const id of form.assetIds) {
+    const a = assets.find(item => item.id === id);
+    if (a?.promptId && !linked.has(a.promptId)) linked.set(a.promptId, a);
+  }
+  const items = new Map();
+  function add(id, name, type, asset, visible) {
+    const label = name + ' · ' + labels[type];
+    items.set(id, { attrs: { id, label, kind: type, pending: !asset }, name, asset, visible });
+  }
+  for (const p of presets) {
+    const asset = linked.get(p.id) || generated.get(p.id);
+    add('preset:' + p.id, p.name, p.type, asset, !asset && !frames);
+  }
+  for (const a of assets) {
+    const visible = !frames || (a.type === 'image' && (form.assetIds.length < 2 || form.assetIds.includes(a.id)));
+    add('asset:' + a.id, a.name, a.type, a, visible);
+  }
+  return items;
+}
+
+function withLegacyMentions(clip, items) {
+  const keys = clip.promptIds || [];
+  let text = clip.videoPrompt.prompt;
+  // 旧项目只有设定列表时，按首次提及显示待生成对象，不主动改写项目。
+  if (!text.includes('{{') && clip.videoPrompt.mode !== 'frames2video') {
+    const tags = new Map();
+    keys.forEach((id, i) => {
+      const item = items.get('preset:' + id);
+      if (!item || (item.asset && (!clip.videoPrompt.assetIds.includes(item.asset.id) ||
+        text.includes('@[' + item.asset.id + ']')))) return;
+      const name = item.name;
+      tags.set(name, (tags.get(name) || '') + '{{ Mixed' + (i + 1) + ' }}');
+    });
+    text = markFirstMentions(text, tags).prompt;
+  }
+  return text;
+}
+
+export function promptDocument(clip, items) {
+  const keys = clip.promptIds || [];
+  const content = withLegacyMentions(clip, items).split('\n').map(line => {
+    const nodes = [];
+    let start = 0;
+    for (const m of line.matchAll(token)) {
+      const key = m[1] ? 'preset:' + keys[Number(m[1]) - 1] : 'asset:' + m[2];
+      const item = items.get(key);
+      if (!item) continue;
+      if (m.index > start) nodes.push({ type: 'text', text: line.slice(start, m.index) });
+      nodes.push({ type: 'mention', attrs: item.attrs });
+      start = m.index + m[0].length;
+    }
+    if (start < line.length) nodes.push({ type: 'text', text: line.slice(start) });
+    return { type: 'paragraph', content: nodes };
+  });
+  return { type: 'doc', content };
+}
+
+export function editPrompt(clip, doc, items, assets) {
+  const before = clip.promptIds || [];
+  const form = clip.videoPrompt;
+  const ids = new Set();
+  for (const block of doc.content) for (const node of block.content || []) {
+    const key = node.attrs?.id;
+    if (node.type === 'mention' && key?.startsWith('preset:') && items.has(key)) ids.add(key.slice(7));
+  }
+  // 删除最后一个提及才解除该设定。未写入正文的其他片段引用保持原样。
+  const previous = new Set([...withLegacyMentions(clip, items).matchAll(token)].filter(m => m[1]).map(m => before[Number(m[1]) - 1]));
+  const removed = new Set([...previous].filter(id => id && !ids.has(id)));
+  const promptIds = [...new Set([...before.filter(id => !removed.has(id)), ...ids])];
+  const prompt = doc.content.map(block => (block.content || []).map(node => {
+    if (node.type === 'hardBreak') return '\n';
+    if (node.type !== 'mention') return node.text || '';
+    const key = node.attrs.id;
+    if (!items.has(key)) return node.attrs.label || '';
+    if (key.startsWith('asset:')) return '@[' + key.slice(6) + ']';
+    return '{{ Mixed' + (promptIds.indexOf(key.slice(7)) + 1) + ' }}';
+  }).join('')).join('\n');
+  const videoPrompt = editVideoForm(form, { prompt }, assets);
+  // 撤销删除或从同项目另一片段粘贴设定时，补回已有的真实引用。
+  for (const id of ids) {
+    const asset = items.get('preset:' + id).asset;
+    if (asset && !previous.has(id) && !videoPrompt.assetIds.includes(asset.id) && form.mode !== 'frames2video') {
+      videoPrompt.assetIds.push(asset.id);
+      if (asset.type === 'audio') videoPrompt.enableSound = 'on';
+    }
+  }
+  if (removed.size) videoPrompt.assetIds = videoPrompt.assetIds.filter(id =>
+    prompt.includes('@[' + id + ']') || !removed.has(assets.find(a => a.id === id)?.promptId));
+  return { videoPrompt, promptIds };
+}
+
+export function removeMention(clip, asset) {
+  return clip.videoPrompt.prompt.replace(token, (text, index, id) => {
+    if (id) return id === asset.id ? '' : text;
+    return asset.promptId && clip.promptIds?.[Number(index) - 1] === asset.promptId ? '' : text;
+  });
+}

@@ -1,56 +1,95 @@
-import { useRef, useState } from 'react';
-import { aspects, editVideoForm, generationDuration, number, qualities, references, regenerationNote, videoDurations, videoModelGroups } from './model.js';
-import { Button, Choices, GroupedSelect, SelectDialog, Thumb } from './ui.jsx';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { EditorContent, Mention, Placeholder, StarterKit, useEditor } from '@flow-spaces/ui';
+import { aspects, attachPreset, editVideoForm, generationDuration, number, qualities, references, regenerationNote, videoDurations, videoModelGroups } from './model.js';
+import { editPrompt, mentionOptions, promptDocument } from './mentions.js';
+import { Button, Choices, GroupedSelect, Icon, SelectDialog, Thumb } from './ui.jsx';
 
-export default function Prompt({ clip, assets, change, dialog = false }) {
-  const input = useRef(null);
+const extensions = [
+  StarterKit.configure({ bold: false, italic: false, underline: false, strike: false, code: false, link: false,
+    heading: false, blockquote: false, horizontalRule: false, bulletList: false, orderedList: false, listItem: false,
+    listKeymap: false, codeBlock: false, trailingNode: false, hardBreak: false }),
+  Placeholder.configure({ placeholder: '描述画面、动作和运镜，输入 @ 引用素材' }),
+  Mention.extend({
+    addAttributes() {
+      return { ...this.parent(), kind: { default: '' }, pending: { default: false } };
+    },
+    addProseMirrorPlugins() { return []; }, // 沿用素材选择器，允许紧接中文输入 @。
+    renderHTML({ node }) {
+      const { id, label, kind, pending } = node.attrs;
+      return ['span', { 'data-type': 'mention', 'data-id': id, 'data-label': label,
+        'data-kind': kind, 'data-pending': String(pending), title: label + (pending ? ' · 待生成' : '') }, '@' + label];
+    },
+  }).configure({ deleteTriggerWithBackspace: true }),
+];
+
+export default function Prompt({ clip, assets, presets, change, onError, dialog = false, disabled = false }) {
   const [menu, setMenu] = useState(null);
   const [index, setIndex] = useState(0);
-  const items = menu ? assets.filter(a => (clip.mode !== 'frames2video' || (a.type === 'image' && (clip.assetIds.length < 2 || clip.assetIds.includes(a.id))))
-    && a.name.toLowerCase().includes(menu.query.toLowerCase())) : [];
-  function suggest(el) {
-    const { selectionStart: to, selectionEnd, value } = el;
-    const match = to === selectionEnd && value.slice(0, to).match(/@([^@\s\[]*)$/);
-    setMenu(match ? { from: to - match[0].length, to, query: match[1] } : null);
+  const active = useRef(null);
+  const options = useMemo(() => mentionOptions(clip, assets, presets), [clip, assets, presets]);
+  const content = useMemo(() => promptDocument(clip, options), [clip, options]);
+  const items = menu ? [...options.values()].filter(item => item.visible &&
+    item.attrs.label.toLowerCase().includes(menu.query.toLowerCase())) : [];
+  function suggest({ editor }) {
+    const { empty, $from, from } = editor.state.selection;
+    const before = $from.parent.textBetween(0, $from.parentOffset, '', '\uFFFC');
+    const match = empty && before.match(/@([^@\s\[\uFFFC]*)$/);
+    setMenu(match ? { from: from - match[0].length, to: from, query: match[1] } : null);
     setIndex(0);
   }
-  function insert(text, from, to) {
-    const el = input.current;
-    const prompt = el.value.slice(0, from) + text + el.value.slice(to);
-    change({ prompt });
-    el.focus();
-    const cursor = from + text.length;
-    setMenu(text === '@' ? { from, to: cursor, query: '' } : null);
-    setIndex(0);
-    requestAnimationFrame(() => {
-      if (el.value === prompt && document.activeElement === el) el.setSelectionRange(cursor, cursor);
-    });
+  function pick(item) {
+    editor.chain().focus().insertContentAt({ from: menu.from, to: menu.to },
+      { type: 'mention', attrs: item.attrs }).run();
+    setMenu(null);
   }
-  function pick(asset) {
-    insert('@[' + asset.id + '] ', menu.from, menu.to);
-  }
-  function keydown(e) {
-    if (!menu || e.nativeEvent.isComposing) return;
-    if (e.key === 'Escape') setMenu(null);
-    else if (items.length && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
-      setIndex((index + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length);
-    } else if (items[index] && e.key === 'Enter') pick(items[index]);
-    else return;
-    e.preventDefault();
-  }
-  return <div className="prompt">
-    <textarea ref={input} autoFocus={dialog} aria-label="视频提示词" name="prompt" rows={dialog ? 9 : 5}
-      value={clip.prompt} placeholder="描述画面、动作和运镜，输入 @ 引用素材"
-      onChange={e => { change({ prompt: e.target.value }); suggest(e.target); }}
-      onClick={e => suggest(e.currentTarget)} onKeyDown={keydown}
-      onKeyUp={e => { if (['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) suggest(e.currentTarget); }}
-      onBlur={() => setMenu(null)}/>
-    <button className="mention-add" onMouseDown={e => e.preventDefault()}
-      onClick={() => insert('@', input.current.selectionStart, input.current.selectionEnd)}>@ 引用素材</button>
+  const editor = useEditor({
+    extensions, content, autofocus: dialog ? 'end' : false, editable: !disabled, injectCSS: false,
+    editorProps: {
+      attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': '视频提示词', spellcheck: 'false' },
+      handleKeyDown(_, e) {
+        if (e.isComposing) return false;
+        if (menu) {
+          if (e.key === 'Escape') { setMenu(null); e.stopPropagation(); return true; }
+          if (items.length && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
+            setIndex(i => (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length);
+            return true;
+          }
+          if (items[index] && e.key === 'Enter') { pick(items[index]); return true; }
+        }
+        if (e.key === 'Enter' && e.shiftKey) return editor.commands.splitBlock();
+        return false;
+      },
+    },
+    onUpdate({ editor }) {
+      try { change(editPrompt(clip, editor.getJSON(), options, assets)); }
+      catch (error) {
+        editor.commands.setContent(content, { emitUpdate: false });
+        onError(error.message);
+      }
+    },
+    onSelectionUpdate: suggest,
+    onBlur() { setMenu(null); },
+  });
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || editor.view.composing) return;
+    const doc = editor.schema.nodeFromJSON(content);
+    if (doc.eq(editor.state.doc)) return;
+    const { from, to } = editor.state.selection;
+    editor.chain().setContent(content, { emitUpdate: false }).setTextSelection({ from, to })
+      .setMeta('addToHistory', false).run();
+  }, [editor, content]);
+  useEffect(() => { active.current?.scrollIntoView({ block: 'nearest' }); }, [index, menu]);
+  return <div className={'prompt' + (dialog ? ' expanded' : '')}>
+    <EditorContent editor={editor}/>
+    <button type="button" className="mention-add" onMouseDown={e => e.preventDefault()}
+      onClick={() => editor?.chain().focus().insertContent('@').run()}>@ 引用素材</button>
     {menu && <div className="picker">
       {!items.length && <small>暂无匹配的素材</small>}
-      {items.map((a, i) => <button key={a.id} className={i === index ? 'active' : ''}
-        onMouseDown={e => e.preventDefault()} onClick={() => pick(a)}><Thumb asset={a} />{a.name}</button>)}
+      {items.map((item, i) => <button type="button" key={item.attrs.id} ref={i === index ? active : null}
+        className={i === index ? 'active' : ''} onMouseDown={e => e.preventDefault()} onClick={() => pick(item)}>
+        {item.asset ? <Thumb asset={item.asset}/> : <Icon name={item.attrs.kind}/>}
+        <span>{item.attrs.label}</span>{item.attrs.pending && <small>待生成</small>}
+      </button>)}
     </div>}
   </div>;
 }
@@ -76,14 +115,23 @@ export function VideoSettings({ clip, change, hasAudio }) {
   </details>;
 }
 
-export function VideoDialog({ clip, index, assets, initialPrompt, referenceTarget, submit, close }) {
-  const [form, setForm] = useState(() => ({ ...clip.videoPrompt, prompt: initialPrompt }));
+export function VideoDialog({ clip, index, assets, presets, initialPrompt, referenceTarget, submit, close }) {
+  const [draft, setDraft] = useState(() => ({ ...clip, videoPrompt: { ...clip.videoPrompt, prompt: initialPrompt } }));
+  const previous = useRef(assets);
+  useEffect(() => {
+    if (assets === previous.current) return;
+    // 弹窗草稿独立于时间线，只补打开后完成的设定，保留临时编辑和手动移除。
+    const known = new Set(previous.current.map(a => a.id));
+    previous.current = assets;
+    const fresh = assets.filter(a => a.promptId && !known.has(a.id));
+    if (fresh.length) setDraft(current => fresh.reduce((c, a) => attachPreset([c], assets, a)[0], current));
+  }, [assets]);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
-  const draft = { ...clip, videoPrompt: form };
+  const form = draft.videoPrompt;
   const refs = references(draft, assets);
   function change(patch) {
-    try { setForm(editVideoForm(form, patch, assets)); setError(''); }
+    try { setDraft({ ...draft, videoPrompt: editVideoForm(form, patch, assets) }); setError(''); }
     catch (e) { setError(e.message); }
   }
   async function generate() {
@@ -93,7 +141,8 @@ export function VideoDialog({ clip, index, assets, initialPrompt, referenceTarge
   }
   return <SelectDialog title={clip.regenerateId ? '重新生成视频' : 'AI 生成视频 · 片段 ' + number(index)} close={close} busy={pending}>
     <fieldset className="image-form" disabled={pending}>
-      <div><div className="field-title">视频提示词</div><Prompt dialog clip={form} assets={assets} change={change}/></div>
+      <div><div className="field-title">视频提示词</div><Prompt dialog disabled={pending} clip={draft} assets={assets}
+        presets={presets} onError={setError} change={patch => setDraft({ ...draft, ...patch })}/></div>
       {!!refs.length && <small>参考素材 · {refs.map(a => a.name).join('、')}</small>}
       <VideoSettings clip={draft} change={change} hasAudio={refs.some(a => a.type === 'audio')}/>
     </fieldset>

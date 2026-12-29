@@ -233,10 +233,18 @@ export default `
 .vs-app :is(input:not([type=checkbox],[type=radio]),textarea,select,.prompt) {resize:vertical;min-width:0;width:100%;background:var(--bg);border:1px solid #37393f;padding:9px 10px;border-radius:8px;color:#f1f2f4;font-size:13px;margin-top:7px}
 .vs-app .prompt {position:relative;padding:0}
 .vs-app .prompt:focus-within {border-color:var(--accent)}
-.vs-app .prompt textarea {display:block;margin:0;border:0;font:inherit;line-height:1.6;min-height:103px}
+.vs-app .prompt .tiptap {padding:9px 10px;line-height:1.8;min-height:103px;height:138px;resize:vertical;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;outline:none}
+.vs-app .prompt.expanded .tiptap {height:218px}
+.vs-app .prompt p {margin:0}
+.vs-app .prompt .is-editor-empty:first-child:before {content:attr(data-placeholder);float:left;color:var(--muted);height:0;pointer-events:none}
+.vs-app .prompt [data-type=mention] {display:inline-block;max-width:100%;overflow:hidden;vertical-align:middle;white-space:nowrap;text-overflow:ellipsis;font-size:12px;line-height:1.5;margin:0 2px;padding:0 5px;border-radius:5px;color:var(--tint,#83c8ff);border:1px solid color-mix(in srgb,currentColor 40%,transparent);background:color-mix(in srgb,currentColor 10%,transparent)}
+.vs-app .prompt [data-pending=true] {border-style:dashed}
+.vs-app .prompt [data-pending=true]:after {content:' · 待生成';font-size:10px}
 .vs-app .mention-add {color:var(--muted);font-size:12px;margin:2px 5px 4px}
 .vs-app .picker {left:0;right:0;top:calc(100% + 4px);max-height:164px;overflow:auto}
 .vs-app .picker button {justify-content:start;overflow:hidden}
+.vs-app .picker button span {overflow:hidden;text-overflow:ellipsis}
+.vs-app .picker small {flex-shrink:0;margin-left:auto}
 .vs-app .picker button.active {background:#45494f}
 .vs-app .picker :is(img,video) {width:36px;height:26px;border-radius:4px}
 .vs-app [data-file-over] {outline:2px dashed var(--accent);outline-offset:-2px;background:#c0f4770a}
@@ -256,10 +264,10 @@ export default `
 .vs-app .ref-thumb button:not(.ref-preview,.frame-upload) {position:absolute;top:1px;right:1px;border-radius:50%;background:#0007;padding:1px}
 .vs-app .ref-thumb button.ref-regenerate {left:1px;right:auto;color:var(--accent)}
 .vs-app button.ref-preset {--tint:#83c8ff;width:68px;height:54px;flex-direction:column;gap:4px;padding:5px;border:1px dashed color-mix(in srgb,var(--tint) 48%,transparent);background:color-mix(in srgb,var(--tint) 8%,transparent)}
-.vs-app .ref-preset[data-type=character] {--tint:#c5a6ff}
-.vs-app .ref-preset[data-type=scene] {--tint:#69dfbd}
-.vs-app .ref-preset[data-type=prop] {--tint:#ffc36e}
-.vs-app .ref-preset[data-type=voice] {--tint:#ff98bc}
+.vs-app .ref-preset[data-type=character],.vs-app .prompt [data-kind=character] {--tint:#c5a6ff}
+.vs-app .ref-preset[data-type=scene],.vs-app .prompt [data-kind=scene] {--tint:#69dfbd}
+.vs-app .ref-preset[data-type=prop],.vs-app .prompt [data-kind=prop] {--tint:#ffc36e}
+.vs-app .ref-preset[data-type=voice],.vs-app .prompt [data-kind=voice] {--tint:#ff98bc}
 .vs-app .ref-preset:where(:enabled):hover {background:color-mix(in srgb,var(--tint) 15%,transparent);border-color:var(--tint)}
 .vs-app .ref-preset small {display:flex;align-items:center;gap:4px;color:var(--tint);font-size:11px}
 .vs-app .ref-preset b {max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:500}
