@@ -53,7 +53,8 @@ export default `
 .vs-app .resizer:is(:hover,:focus-visible,:active) {background:#c0f47725}
 .vs-app .resizer:is(:hover,:focus-visible,:active)::after {background:var(--accent)}
 .vs-app .library>.bar {padding:15px 16px 12px}
-.vs-app .image-create {margin:0 14px 12px;color:var(--accent);background:#c0f47712;border:1px solid #c0f47738;padding:8px}
+.vs-app .creation {display:flex;flex-wrap:wrap;gap:6px;margin:0 14px 12px}
+.vs-app .image-create {flex:1;color:var(--accent);background:#c0f47712;border:1px solid #c0f47738;padding:8px 5px;font-size:12px}
 .vs-app .image-create:hover {background:#c0f47724}
 .vs-app .filters {display:flex;gap:4px;margin:0 14px 8px}
 .vs-app .filters button {flex:1;color:var(--muted);font-size:12px}

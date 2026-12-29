@@ -2,8 +2,10 @@ import service from '../video_storyboard/src/services/queue.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { protectedClipIds, queueRows, timelineJobs } from '../video_storyboard/src/queueView.js';
-import { appendReferences, normalize, generation, mergeGenerated, end, insert, remove, reorderClips, reorderReferences, boundary } from '../video_storyboard/src/model.js';
+import { appendReferences, normalize, generation, mergeGenerated, end, insert, remove, removeAssets, reorderClips, reorderReferences, boundary } from '../video_storyboard/src/model.js';
 import { sample } from '../video_storyboard/src/sample.js';
+import { readFileSync } from 'node:fs';
+import { audioInput, audioPresets } from '../video_storyboard/src/audio.js';
 
 test('项目支持中文字段、时间空档和 JSON 往返', () => {
   const project = normalize({ 项目标题: '短片', 注释: '测试', 分辨率: '1080×1920',
@@ -104,6 +106,99 @@ function serialHarness() {
 
 const url = 'https://example.org/out.mp4';
 const endStep = result => ({ nodeId: 'node_1782272191524_rvv1lk', output: { result } });
+
+test('语音任务按固定工作流串行执行，重试、入库、删除与视频通知互不干扰', async () => {
+  const { completedSince } = await import('../video_storyboard/src/notifications.js');
+  const q = harness();
+  const input = audioInput({ prompt: '早上好。' });
+  const submit = id => service.enqueueAudio({ id, boardId: 'board', name: '旁白', input }, q.ctx);
+  submit('a'); submit('a'); submit('b');
+  assert.equal(q.calls.length, 1);
+  assert.equal(q.calls[0].workflow, '820bf3b7-9d50-4f6d-966d-8e442960a233');
+  assert.deepEqual(q.calls[0].input, { plugin: 'libtv', model: 'seed-audio-1.0', prompt: '早上好。', voiceId: '' });
+  const audio = 'https://example.org/sound.mp3';
+  await q.finish('a', endStep([audio]));
+  assert.equal(q.calls[1].id, 'b');
+  await q.finish('b', { nodeType: 'libtv_upload', output: { urls: [audio] } });
+  assert.equal(q.read().jobs[1].status, 'failed');
+  q.control('retry', 'b');
+  await q.finish('b', endStep({ audio: { audioUrl: audio } }));
+  const { jobs } = q.read();
+  assert.deepEqual(completedSince([], jobs), []);
+  const base = { ...normalize(sample), boardId: 'board' };
+  const saved = mergeGenerated(base, jobs);
+  assert.equal(saved.assets[0].type, 'audio');
+  assert.equal(saved.assets[1].url, audio);
+  assert.equal(saved.music, base.music);
+  assert.equal(saved.clips, base.clips);
+  assert.equal(mergeGenerated(saved, jobs), saved);
+  const removed = { ...saved, ...removeAssets(saved, ['audio-a']) };
+  assert.equal(mergeGenerated(removed, jobs), removed);
+  assert.equal(normalize({ ...saved, music: saved.assets[0] }).music.id, 'audio-b');
+});
+
+test('语音服务回包兼容多种地址，拒绝空文本、错误分支和无效地址', async () => {
+  assert.throws(() => audioInput({ prompt: ' ' }), /语音文本/);
+  assert.throws(() => audioInput({ prompt: 'hi', plugin: 'minimax', model: 's1' }), /不匹配/);
+  const q = harness();
+  const url = '/static/uploads/a.mp3';
+  for (const [id, step] of [
+    ['fish-audio', endStep({ httpPath: url })], ['qianyin', endStep({ fileUrl: url })],
+    ['minimax', endStep({ audioUrl: url })], ['libtv', endStep(JSON.stringify([url]))],
+    ['error', { nodeType: 'end', output: { error: '错误的提供商' } }], ['invalid', endStep('data:text/html,hi')],
+  ]) {
+    const fail = ['error', 'invalid'].includes(id);
+    service.enqueueAudio({ id, name: id, boardId: 'board', input: audioInput({ prompt: 'hi', plugin: fail ? 'libtv' : id }) }, q.ctx);
+    await q.finish(id, step);
+    const job = q.read().jobs.at(-1);
+    if (fail) assert.equal(job.status, 'failed');
+    else assert.equal(job.audio.url, url);
+  }
+});
+
+test('skill 示例可导入、重开和再导入，保留人物、试音和片段内台词，设定图首次生成关联对应片段', async t => {
+  const raw = JSON.parse(readFileSync(new URL('../video_storyboard/skills/video-to-storyboard/example.json', import.meta.url)));
+  const store = await storageFixture(t);
+  await store.start();
+  const project = await store.create(raw);
+  assert.deepEqual(await store.open(project.boardId), project);
+  assert.deepEqual(project.assetPrompts, raw.assetPrompts);
+  assert.deepEqual(project.clips[1].lines, raw.clips[1].lines);
+  assert.deepEqual(audioPresets(project, project.clips[1]).map(p => p.prompt), ['看见了。', '这到底是怎么一回事？']);
+  assert.deepEqual(project.clips.map(c => generation(c, []).input.duration), ['29', '5']);
+  assert.throws(() => normalize({ ...raw, assetPrompts: [] }), /引用无效/);
+  const q = harness();
+  const job = { boardId: project.boardId, promptId: 'C1', name: '阿岚', mode: 'text_to_image', input: { prompt: '设定图' } };
+  for (const id of ['i1', 'i2']) {
+    service.enqueueImage({ ...job, id }, q.ctx);
+    await q.finish(id, endStep(['https://example.org/' + id + '.jpg']));
+  }
+  const saved = mergeGenerated(project, q.read().jobs);
+  assert.deepEqual(saved.clips[0].videoPrompt.assetIds, ['image-i1-0']);
+  assert.deepEqual(saved.clips[1].videoPrompt.assetIds, []);
+  assert.match(generation(saved.clips[0], saved.assets).input.prompt, /^\{\{Mixed 1\}\} 是阿岚/);
+  const copy = await store.create(JSON.parse(JSON.stringify(saved)));
+  assert.deepEqual({ ...copy, boardId: saved.boardId }, saved);
+});
+
+test('跨段复用同一人物图，场景图晚到仍排在人物前，移除引用不残留说明', () => {
+  const project = { ...normalize({
+    assetPrompts: [{ id: 'C1', name: '甲', type: 'character', prompt: '人物' }, { id: 'L1', name: '门厅', type: 'scene', prompt: '空镜' }],
+    clips: [{ duration: 30, prompt: '出门', promptIds: ['L1', 'C1'] }, { duration: 2, prompt: '归来', promptIds: ['L1', 'C1'] },
+      { duration: 4, videoPrompt: { mode: 'frames2video', prompt: '远景' }, promptIds: ['C1'] }],
+  }), boardId: 'b' };
+  const jobs = project.assetPrompts.map(({ id, name }) => ({
+    status: 'completed', boardId: 'b', promptId: id, images: [{ promptId: id, id: 'img' + id, name, type: 'image' }],
+  }));
+  const saved = mergeGenerated(project, jobs);
+  for (const clip of saved.clips.slice(0, 2)) {
+    assert.deepEqual(clip.videoPrompt.assetIds, ['imgL1', 'imgC1']);
+    assert.ok(generation(clip, saved.assets).input.prompt.startsWith('{{Mixed 1}} 是门厅。\n{{Mixed 2}} 是甲。\n'));
+  }
+  assert.deepEqual(saved.clips[2].videoPrompt.assetIds, []);
+  const removed = removeAssets(saved, ['imgL1', 'imgC1']);
+  assert.equal(generation(removed.clips[0], removed.assets).input.prompt, '出门');
+});
 test('页面退出后队列仍串行推进，重开恢复历史，重复提交不再次调用', async () => {
   const { ctx, calls, enqueue, finish, read } = serialHarness();
   enqueue('a', 'shot0');

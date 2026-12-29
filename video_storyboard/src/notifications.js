@@ -2,7 +2,7 @@
 export function completedSince(previous, jobs) {
   if (!previous) return [];
   const done = new Set(previous.filter(j => j.status === 'completed').map(j => j.id));
-  return jobs.filter(j => j.status === 'completed' && j.kind !== 'image' && !done.has(j.id));
+  return jobs.filter(j => j.status === 'completed' && j.kind !== 'image' && j.kind !== 'audio' && !done.has(j.id));
 }
 
 export async function notifyCompletion(kind, description, host = window.AgentSpaces) {

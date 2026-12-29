@@ -10,11 +10,12 @@ export default function ImageDialog({ project, clip, imageId, close, submit, def
   const [pending, setPending] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const pictures = project.assets.filter(a => a.type === 'image');
+  const presets = !clip && !imageId ? (project.assetPrompts || []).filter(p => p.type !== 'voice') : [];
   if (imageId) pictures.sort((a, b) => Number(b.id === imageId) - Number(a.id === imageId));
   const [width, height] = (clip || project).resolution.split('x').map(Number);
   const [form, setForm] = useState(() => ({
-    prompt: '', negativePrompt: '', model: defaultModel, resolution: '2k',
-    ratio: width === height ? '1:1' : width > height ? '16:9' : '9:16',
+    prompt: clip?.imagePrompt || '', negativePrompt: '', model: defaultModel, resolution: '2k',
+    ratio: clip?.videoPrompt.aspect || (width === height ? '1:1' : width > height ? '16:9' : '9:16'),
     assetIds: imageId ? [imageId] : (clip?.videoPrompt.assetIds || []).filter(id => pictures.some(a => a.id === id)).slice(0, 4),
   }));
   const change = patch => setForm(prev => ({ ...prev, ...patch }));
@@ -54,6 +55,17 @@ export default function ImageDialog({ project, clip, imageId, close, submit, def
       <button disabled={pending} className={edit ? 'active' : ''} onClick={() => setMode('image_to_image')}>图生图</button>
     </div>
     <fieldset className="image-form" disabled={pending}>
+      {!!presets.length && <label>资产提示词
+        <select value={form.promptId || ''} onChange={e => {
+          const preset = presets.find(p => p.id === e.target.value);
+          change({ promptId: preset?.id, prompt: preset?.prompt || '', resolution: '1k',
+            ratio: preset?.type === 'character' ? '9:16' : '4:3' });
+        }}>
+          <option value="">自定义图片</option>
+          {presets.map(p => <option key={p.id} value={p.id}>{p.type === 'character' ? '人物' : '场景'} · {p.name}</option>)}
+        </select>
+      </label>}
+      {form.promptId && !replace && <small>首次生成将为关联片段添加参考图，跳过首尾帧模式。再次生成只存入素材库。</small>}
       <label>模型<select value={model} onChange={e => change({ model: e.target.value })}>
         {!model && <option>{error ? '加载失败' : '正在读取工作流模型…'}</option>}
         {models.map(v => <option key={v}>{v}</option>)}

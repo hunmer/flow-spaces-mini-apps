@@ -59,7 +59,7 @@ export function QueueSettings({ concurrency, defaultModels, notifications, save,
         <input type="number" aria-label={title + '并发数'} min="1" step="1" disabled={pending} value={limits[key]}
           onChange={e => { setParallel(true); setLimits({ ...limits, [key]: e.target.value === '' ? '' : Number(e.target.value) }); setError(''); }}/>
       </label>)}
-    <small>{parallel ? '降低并发数不会中断进行中的任务。' : '当前逐个执行，修改并发数将开启并行。'}</small>
+    <small>{parallel ? '音频单独排队，每次生成一条。降低并发数不会中断进行中的任务。' : '当前逐个执行，修改并发数将开启并行。'}</small>
     {(!valid || error) && <div className="danger" role="alert">{error || '并发数必须是正整数'}</div>}
     <div className="bar">
       {parallel && <Button disabled={pending} onClick={() => apply(null)}>恢复串行执行</Button>}
@@ -156,12 +156,12 @@ export function QueueDialog({ records, control, retry, retryAll, reorder, dismis
             {movable && <span className="queue-grip" title="拖动调整排队顺序">⠿</span>}
             {selectable(row) ? <input type="checkbox" aria-label={'选择' + name} disabled={pending} checked={checked}
               onChange={() => select(checked ? picked.filter(key => key !== id) : [...picked, id])}/> :
-              <Icon name={job.kind === 'image' ? 'image' : 'video'}/>}
+              <Icon name={job.kind === 'audio' ? 'music' : job.kind === 'image' ? 'image' : 'video'}/>}
             <span>{name}</span>
           </label>
           <div className="queue-steps">
             {steps.map((step, i) => <span key={step.id} data-status={step.status}>
-              {i > 0 && ' → '}{step.kind !== 'image' ? '视频' : step.clip ? '参考图' : '图片'} · {queueLabels[step.status]}
+              {i > 0 && ' → '}{step.kind === 'audio' ? '音频' : step.kind !== 'image' ? '视频' : step.clip ? '参考图' : '图片'} · {queueLabels[step.status]}
             </span>)}
             <div className="queue-progress">
               <progress aria-label={name + '生成进度'} max="100" value={progress}/><small>{progress}%</small>

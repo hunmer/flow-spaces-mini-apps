@@ -2,6 +2,7 @@ import { exportStatus } from './agentExport.js';
 import { aspects, end, insert, remove, reorderClips, resize, resolution, videoModels, videoForm, qualities, videoDurations, uid } from './model.js';
 import { imageModels, imageRatios, imageSizes } from './images.js';
 import { batchPlan, imageDescription, prepareBatch } from './batch.js';
+import { audioModels, audioInput } from './audio.js';
 
 function check(ok, message) {
   if (!ok) throw Error(message);
@@ -73,15 +74,16 @@ export async function runTool(name, input, ui) {
   const busy = new Set(jobs.map(j => j.clip));
   const total = end(clips.at(-1));
   if (name === 'get_storyboard') {
-    const models = { defaults: defaultModels, videoModels, aspects, qualities, videoDurations };
+    const models = { defaults: defaultModels, videoModels, audioModels, aspects, qualities, videoDurations };
     if (input.includeImageModels) {
       for (const mode of ['text_to_image', 'image_to_image']) models[mode] = await imageModels(mode).catch(() => []);
     }
     return { editor, boardId, title, notes, tracks, resolution: project.resolution, musicId: music?.id,
       selection: ui.selection, time: ui.time, range: ui.range, total, clips, models,
       assets: assets.map(({ id, name, type, duration, resolution }) => ({ id, name, type, duration, resolution })),
-      jobs: records.map(({ id, clip, kind, status, name, video, images }) => ({
-        id, clip, kind, status, name, resultIds: video ? [video.id] : images?.map(a => a.id),
+      assetPrompts: project.assetPrompts,
+      jobs: records.map(({ id, clip, kind, status, name, video, images, audio }) => ({
+        id, clip, kind, status, name, resultIds: audio ? [audio.id] : video ? [video.id] : images?.map(a => a.id),
       })) };
   }
   check(editor === input.editor, '编辑器已切换，请重新读取分镜');
@@ -149,6 +151,10 @@ export async function runTool(name, input, ui) {
       else if (action === 'undo' || action === 'redo') ui.move(action);
       else throw Error('未知的时间线操作');
       return { ok: true };
+    }
+    case 'generate_audio': {
+      const jobId = await ui.submitAudio(audioInput(input));
+      return { submitted: true, jobId };
     }
     case 'generate_image': {
       const clip = input.clipId ? clipAt(clips, input.clipId) : null;

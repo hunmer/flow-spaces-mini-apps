@@ -55,6 +55,13 @@ export function videoForm(value = {}, defaultModel = videoModels[0]) {
 
 export function normalize(raw, defaultModel) {
   const size = resolution(raw.resolution ?? raw.分辨率 ?? '1920x1080');
+  // 设定与已生成的媒体分开保存，导入时无需占位 URL。
+  const assetPrompts = unique((raw.assetPrompts ?? []).map(({ id, name, type, prompt, description }) => {
+    if (![id, name, prompt].every(s => typeof s === 'string' && s.trim()) || !['character', 'scene', 'voice'].includes(type)) {
+      throw Error('资产提示词需要 ID、名称、类型（character / scene / voice）和提示词');
+    }
+    return { id, name, type, prompt, ...(typeof description === 'string' && { description }) };
+  }), '资产提示词');
   const assets = unique((raw.assets ?? raw.materials ?? raw.素材列表 ?? []).map((item, i) => {
     const a = typeof item === 'string' ? { url: item } : item;
     const path = a.url ?? a.src ?? a.地址;
@@ -66,6 +73,7 @@ export function normalize(raw, defaultModel) {
     return { id, url, type: audio ? 'audio' : video ? 'video' : 'image', name: String(a.name ?? a.名称 ?? '素材 ' + number(i)),
       resolution: a.resolution || a.分辨率 ? resolution(a.resolution ?? a.分辨率) : '',
       ...(typeof a.imageVersion === 'string' ? { imageVersion: a.imageVersion } : {}),
+      ...(typeof a.promptId === 'string' ? { promptId: a.promptId } : {}),
       ...(typeof a.imagePrompt === 'string' ? { imagePrompt: a.imagePrompt } : {}),
       duration: Number(a.duration ?? a.时长) || 0, generated: !!a.generated };
   }), '素材');
@@ -108,7 +116,20 @@ export function normalize(raw, defaultModel) {
       });
     if (refs.length !== 1) delete form.tailOnly;
     const source = c.sourceId ?? c.画面素材;
+    const promptIds = c.promptIds ?? [];
+    if (!Array.isArray(promptIds) || promptIds.some(id => !assetPrompts.some(p => p.id === id))) {
+      throw Error('片段 ' + number(i) + ' 的资产提示词引用无效');
+    }
+    const lines = (c.lines ?? []).map(({ speakerId, text, start, end, type, onScreen }) => {
+      if (!assetPrompts.some(p => p.type === 'voice' && p.id === speakerId) || typeof text !== 'string' || !text.trim()
+        || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start
+        || !['对白', '画外音', '旁白'].includes(type) || typeof onScreen !== 'boolean') {
+        throw Error('片段 ' + number(i) + ' 的台词、时间或发音人无效');
+      }
+      return { speakerId, text, start, end, type, onScreen };
+    });
     return { id: String(c.id || uid()), start, duration, resolution: resolution(c.resolution ?? c.分辨率 ?? size),
+      ...(promptIds.length && { promptIds: [...new Set(promptIds)] }), ...(lines.length && { lines }),
       ...(typeof c.imagePrompt === 'string' ? { imagePrompt: c.imagePrompt } : {}),
       videoPrompt: { ...form, prompt, assetIds: refs }, subtitle: String(c.subtitle ?? c.字幕 ?? ''),
       sourceId: source == null ? refs[0] || '' : source === '' ? '' : resolve(source) };
@@ -118,7 +139,7 @@ export function normalize(raw, defaultModel) {
   });
   return { title: String(raw.title ?? raw.项目标题 ?? '未命名项目'), notes: String(raw.notes ?? raw.comment ?? raw.注释 ?? ''),
     tracks: { subtitles: raw.tracks?.subtitles !== false, video: raw.tracks?.video !== false, music: raw.tracks?.music !== false },
-    resolution: size, assets, clips, music,
+    resolution: size, assets, clips, music, ...(assetPrompts.length && { assetPrompts }),
     deletedAssetIds: Array.isArray(raw.deletedAssetIds) ? raw.deletedAssetIds.filter(id => typeof id === 'string') : [] };
 }
 
@@ -217,7 +238,10 @@ export function generation(clip, assets) {
     if (refs.length > 2 || refs.some(a => a.type !== 'image')) throw Error('首尾帧模式仅支持图片，最多两张');
     mode = ['text2video', 'singleImage2video', 'frames2video'][refs.length];
   }
-  const prompt = form.prompt.replace(/@\[([^\]]+)\]/g, (_, id) => {
+  // 提交时才补充设定图说明，移除引用或调整排序后不会残留旧编号。
+  const declarations = refs.flatMap((a, i) => mode === 'mixed2video' && a.promptId && a.type === 'image' && !form.prompt.includes('@[' + a.id + ']')
+    ? ['{{Mixed ' + (i + 1) + '}} 是' + a.name + '。\n'] : []).join('');
+  const prompt = declarations + form.prompt.replace(/@\[([^\]]+)\]/g, (_, id) => {
     const index = refs.findIndex(a => a.id === id);
     if (index < 0) throw Error('提示词中有无效引用');
     return '{{Mixed ' + (index + 1) + '}}';
@@ -266,12 +290,33 @@ export function mergeGenerated(project, jobs) {
   let clips = project.clips;
   for (const job of jobs) {
     if (job.boardId !== project.boardId || job.status !== 'completed') continue;
+    if (job.audio) {
+      if (!ids.has(job.audio.id)) {
+        additions.unshift(job.audio);
+        ids.add(job.audio.id);
+      }
+      continue;
+    }
     if (job.images) {
       const fresh = job.images.filter(a => !ids.has(a.id));
       if (!fresh.length) continue;
       additions.unshift(...fresh);
       fresh.forEach(a => ids.add(a.id));
       if (job.clip) clips = appendReferences(clips, job.clip, fresh);
+      if (job.promptId) {
+        const presets = new Map([...project.assets, ...additions].filter(a => a.promptId).map(a => [a.id, a.promptId]));
+        clips = clips.map(c => {
+          if (!c.promptIds?.includes(job.promptId) || c.videoPrompt.mode === 'frames2video') return c;
+          const form = c.videoPrompt;
+          const order = form.assetIds.map(id => c.promptIds.indexOf(presets.get(id)));
+          const index = c.promptIds.indexOf(job.promptId);
+          if (order.includes(index)) return c;
+          const before = order.findIndex(n => n > index);
+          const assetIds = [...form.assetIds];
+          assetIds.splice(before < 0 ? assetIds.length : before, 0, fresh[0].id);
+          return { ...c, videoPrompt: { ...form, assetIds } };
+        });
+      }
       continue;
     }
     if (!job.video || ids.has(job.video.id)) continue;

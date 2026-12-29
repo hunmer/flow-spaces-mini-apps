@@ -34,7 +34,7 @@ function useFileDrop(upload, dropAsset) {
   };
 }
 
-export function Library({ locateRef, replaceImage, project, selected, canApply, jobs, upload, useAsset, previewMedia, onInfo, select, createImage, onDownload, confirmDelete, error }) {
+export function Library({ locateRef, replaceImage, project, selected, canApply, jobs, upload, useAsset, previewMedia, onInfo, select, createImage, createAudio, onDownload, confirmDelete, error }) {
   const [filter, setFilter] = useState('全部');
   const { assets, clips } = project;
   const [type, setType] = useState('');
@@ -92,7 +92,12 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
     <div className="bar"><strong><Icon name="grid" />素材库</strong><small>{assets.length}</small><div className="spacer"/>
       <Button icon="plus" className="secondary" onClick={() => upload()}>上传</Button>
     </div>
-    <Button icon="spark" className="image-create" onClick={() => { setFilter('全部'); setType(''); setUsage(''); setPicked(null); createImage(); }}>AI 生成图片</Button>
+    <div className="creation">
+      {[[createImage, 'spark', 'AI 生成图片'], [createAudio, 'music', 'AI 生成音频']].map(([create, icon, label]) =>
+        <Button key={label} icon={icon} className="image-create" onClick={() => {
+          setFilter('全部'); setType(''); setUsage(''); setPicked(null); create();
+        }}>{label}</Button>)}
+    </div>
     <div className="filters">{['全部', '生成历史'].map(label => <button key={label} className={filter === label ? 'active' : ''}
       onClick={() => changeFilter(setFilter, label)}>{label}</button>)}</div>
     <div className="asset-filters">
@@ -135,7 +140,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
             onClick={() => select(clips[i])}>#{number(i)}</button>) : '未引用'}</div>
         </div>;
       })}</div>
-      {!shown.length && <p className="empty">{type || usage ? '没有符合条件的素材' : filter === '全部' ? '拖入图片、视频或音频上传' : '生成的图片和视频将保存在这里'}</p>}
+      {!shown.length && <p className="empty">{type || usage ? '没有符合条件的素材' : filter === '全部' ? '拖入图片、视频或音频上传' : '生成的素材将保存在这里'}</p>}
     </div>
     {picked ? <div className="asset-batch">
       <div className="bar"><small aria-live="polite">已选 {chosen.length} / {shown.length}</small><div className="spacer"/>

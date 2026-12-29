@@ -16,7 +16,9 @@ test('分镜助手声明匹配宿主工具，读取不返回素材地址，旧�
   const read = name => JSON.parse(readFileSync(new URL('../video_storyboard/' + name, import.meta.url)));
   const manifest = read('manifest.json');
   assert.equal(manifest.enableAgents, true);
-  assert.deepEqual(manifest.agents, read('agents.json'));
+  // 用户绑定的运行时和模型参数仅存在于本机 agents.json。
+  const declarations = read('agents.json').map(({ runtimeKind, modelProvider, providerId, modelId, temperature, maxTokens, ...agent }) => agent);
+  assert.deepEqual(manifest.agents, declarations);
   assert.deepEqual(Object.keys(api), tools.map(t => t.name));
   const ui = fixture();
   const ctx = { requestClient(type, { name, input }) {
@@ -33,6 +35,21 @@ test('分镜助手声明匹配宿主工具，读取不返回素材地址，旧�
   assert.equal(ui.project.title, '分镜');
   assert.equal(ui.project.tracks.music, false);
   assert.equal(ui.project.tracks.video, true);
+});
+
+test('助手可提交语音任务并读取音频 ID，不暴露音频地址', async () => {
+  const ui = fixture();
+  ui.submitAudio = async input => {
+    assert.deepEqual(input, { prompt: '你好', plugin: 'libtv', model: 'seed-audio-1.0', voiceId: 'v1' });
+    return 'speech';
+  };
+  const args = { editor: ui.editor, prompt: ' 你好 ', voiceId: 'v1' };
+  assert.deepEqual(await runTool('generate_audio', args, ui), { submitted: true, jobId: 'speech' });
+  await assert.rejects(runTool('generate_audio', { ...args, model: 's1' }, ui), /不匹配/);
+  ui.records = [{ id: 'speech', kind: 'audio', status: 'completed', audio: { id: 'a1', url: 'https://example.org/a.mp3' } }];
+  const state = await runTool('get_storyboard', {}, ui);
+  assert.deepEqual(state.jobs[0].resultIds, ['a1']);
+  assert(!JSON.stringify(state).includes('https://'));
 });
 
 test('批量时间线编辑保留引用、校验素材与任务，错误不产生部分修改', async () => {

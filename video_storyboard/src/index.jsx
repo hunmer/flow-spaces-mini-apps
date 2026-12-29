@@ -16,6 +16,8 @@ import { Inspector, Library } from './Panels.jsx';
 import { QueueDialog, QueueSettings } from './QueueDialog.jsx';
 import BatchDialog from './BatchDialog.jsx';
 import ImageDialog from './ImageDialog.jsx';
+import AudioDialog from './AudioDialog.jsx';
+import { audioInput } from './audio.js';
 import Timeline from './Timeline.jsx';
 import Workspace, { layoutFile } from './Workspace.jsx';
 import styles from './styles.js';
@@ -394,10 +396,16 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     });
   }
   function createImage(clip, imageId) { open({ type: 'createImage', clip, imageId }); }
+  function submitAudio(form) {
+    const input = audioInput(form);
+    return enqueue({ id: uid(), boardId: project.boardId, kind: 'audio', refs: [], status: 'preparing',
+      name: form.name || '语音 · ' + input.prompt.slice(0, 18) }, input);
+  }
   function submitImage(form, clip) {
+    const preset = !form.replace && project.assetPrompts?.find(p => p.id === form.promptId && p.type !== 'voice');
     const job = { id: uid(), boardId: project.boardId, kind: 'image', mode: form.mode, clip: clip?.id,
       editId: form.editId, replace: form.replace, imageVersion: assets.find(a => a.id === form.editId)?.imageVersion,
-      name: 'AI · ' + form.prompt.trim().slice(0, 18), refs: form.assetIds, status: 'preparing' };
+      promptId: preset?.id, name: preset?.name || 'AI · ' + form.prompt.trim().slice(0, 18), refs: form.assetIds, status: 'preparing' };
     return enqueue(job, prepareImage(form, assets));
   }
   async function submit(clip, i) {
@@ -411,7 +419,8 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     try {
       // 入队前写入当前分镜并上传本地素材。服务端确认后不再依赖页面。
       const [input] = await Promise.all([preparation, persist(project)]);
-      receive(await window.AgentSpaces.invokeService(job.kind === 'image' ? 'enqueueImage' : 'enqueueVideo', { ...job, input }));
+      const service = job.kind === 'image' ? 'enqueueImage' : job.kind === 'audio' ? 'enqueueAudio' : 'enqueueVideo';
+      receive(await window.AgentSpaces.invokeService(service, { ...job, input }));
       return job.id;
     } catch (e) {
       refreshQueue();
@@ -485,7 +494,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     };
     agentContext.current = { editor, exports, project, store, records, jobs, defaultModels, selection, time, range,
       listProjects, importProject, importAssets, chooseProject, update, pause, select, seek, setMarks, move, control,
-      submitImage: submitCurrent(submitImage), submitBatch: submitCurrent(submitBatch),
+      submitAudio: submitCurrent(submitAudio), submitImage: submitCurrent(submitImage), submitBatch: submitCurrent(submitBatch),
       blocked: !!modal || switching || uploading || preparing.length > 0 || queue.revision < 0 };
   });
   useEffect(() => {
@@ -514,7 +523,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       <Button className="primary" disabled={!clips.length && !assets.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
     <Workspace initial={layout} error={error}>
-      <Library replaceImage={id => addFiles(false, '', id)} {...{ locateRef, project, selected, canApply, jobs, previewMedia, onInfo, select, createImage, onDownload, error }}
+      <Library createAudio={() => open('createAudio')} replaceImage={id => addFiles(false, '', id)} {...{ locateRef, project, selected, canApply, jobs, previewMedia, onInfo, select, createImage, onDownload, error }}
         confirmDelete={(ids, done) => open({ type: 'deleteAssets', ids, done })}
         upload={files => files ? uploadFiles(files) : addFiles(false)}
         useAsset={a => a.type === 'audio' ? open(a) : replace(selected, a)} />
@@ -550,6 +559,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     {modal?.type === 'project-edit' && <ProjectEditor project={modal.project} save={editInfo} close={() => setModal(null)} />}
     {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
+    {modal === 'createAudio' && <AudioDialog project={project} clip={selected} submit={submitAudio} close={() => setModal(null)}/>}
     {modal?.type === 'createImage' && <ImageDialog imageId={modal.imageId} defaultModel={defaultModels.image} project={project} clip={modal.clip} submit={submitImage} close={() => setModal(null)}/>}
     {modal === 'export' && <ExportDialog notify={queue.notifications?.export !== false} range={range} project={project} exports={exports} close={() => setModal(null)}
       queued={jobs => {

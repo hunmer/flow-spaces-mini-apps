@@ -1,4 +1,5 @@
 const workflowId = '5130958f-a78e-4c36-8f03-1f2f733b87d7';
+const audioWorkflowId = '820bf3b7-9d50-4f6d-966d-8e442960a233';
 // 服务端独立加载此脚本，工作流只从固定列表选取。
 const imageWorkflows = {
   text_to_image: 'd88dcb7c-7f5f-47c8-962c-89217a2c0ad6',
@@ -21,6 +22,27 @@ function resultUrl(response) {
   throw Error(error?.message || error || (run?.timedOut ? '工作流等待超时' : '工作流未返回视频，请检查 LibTV 配置或执行记录'));
 }
 
+function audioResult(response, job) {
+  const run = response?.data ?? response?.result ?? response;
+  const steps = (run?.steps || []).filter(s => s.status !== 'skipped');
+  const failure = steps.find(s => s.error || s.output?.error || s.output?.success === false);
+  const error = response?.error || run?.error || failure?.error || failure?.output?.error || failure?.output?.message;
+  if (run?.timedOut) throw Error('语音工作流等待超时，请核对执行记录');
+  if (error || failure || (run?.status && !['completed', 'success'].includes(run.status))) {
+    throw Error(error?.message || error || '语音生成失败');
+  }
+  // 成功分支聚合 LibTV 的 urls 或其他语音服务的 data，不能误取上传步骤的参考音频。
+  const result = steps.find(s => s.nodeId === 'node_1782272191524_rvv1lk')?.output?.result;
+  let data = result?.audio ?? result;
+  if (typeof data === 'string' && data.trim().startsWith('[')) {
+    try { data = JSON.parse(data); } catch { data = null; }
+  }
+  const item = Array.isArray(data) ? data[0] : data;
+  const url = typeof item === 'string' ? item : item?.audioUrl || item?.httpPath || item?.fileUrl || item?.url;
+  if (typeof url !== 'string' || !/^(https?:\/\/|\/static\/uploads\/|data:audio\/)/i.test(url)) throw Error('工作流未返回有效音频');
+  return { id: 'audio-' + job.id, name: job.name, type: 'audio', url, generated: true, duration: 0, resolution: '' };
+}
+
 function imageResults(run, job) {
   const steps = (run?.steps || []).filter(s => s.status !== 'skipped');
   const failure = steps.find(s => s.error || s.output?.success === false);
@@ -41,6 +63,7 @@ function imageResults(run, job) {
   return urls.map((url, i) => ({
     id: 'image-' + job.id + '-' + i, name: job.name + (urls.length > 1 ? ' · ' + (i + 1) : ''),
     type: 'image', url, generated: true, duration: 0, resolution: '',
+    ...(job.promptId && { promptId: job.promptId }),
   }));
 }
 
@@ -81,11 +104,11 @@ function fail(state, job, error) {
   }
 }
 
-// 所有项目共用图片和视频各自的并发上限。
+// 语音工作流使用固定节点名，跨项目串行，避免并发重名。
 function advance(ctx, state, recover = true) {
   const live = recover && new Set(ctx.listRunningTasks().map(t => t.taskId));
-  const active = { image: 0, video: 0 };
-  const kind = job => job.kind === 'image' ? 'image' : 'video';
+  const active = { image: 0, video: 0, audio: 0 };
+  const kind = job => job.kind || 'video';
   const start = [];
   let changed = false;
   for (const job of state.jobs) {
@@ -99,8 +122,8 @@ function advance(ctx, state, recover = true) {
   for (const job of state.jobs) {
     if (job.status !== 'queued') continue;
     const type = kind(job);
-    if (!state.concurrency && active.image + active.video) break;
-    if (state.concurrency && active[type] >= state.concurrency[type]) continue;
+    if (!state.concurrency && active.image + active.video + active.audio) break;
+    if (state.concurrency && active[type] >= (type === 'audio' ? 1 : state.concurrency[type])) continue;
     if (job.dependsOn && !job.attached) {
       const parent = state.jobs.find(j => j.id === job.dependsOn);
       if (parent && pending(parent)) continue;
@@ -173,7 +196,10 @@ async function run(ctx, job) {
   };
   let outcome;
   try {
-    if (job.kind === 'image') {
+    if (job.kind === 'audio') {
+      const result = await ctx.runWorkflow(job.id, audioWorkflowId, job.input, paused, progress);
+      outcome = { status: 'completed', audio: audioResult(result, job) };
+    } else if (job.kind === 'image') {
       const result = await ctx.runWorkflow(job.id, imageWorkflows[job.mode], job.input, paused, progress);
       outcome = { status: 'completed', images: imageResults(result, job) };
     } else {
@@ -314,15 +340,15 @@ function enqueueBatch({ batchId, boardId, items }, ctx) {
 function enqueue(job, ctx) {
   if (!ctx.runWorkflow) throw Error('请更新并重启 Flow Spaces 服务端以启用后台生成');
   if (!job?.id || !job.boardId || !job.input?.prompt?.trim()) throw Error('缺少生成参数');
-  const image = job.kind === 'image';
-  if (image && !Object.hasOwn(imageWorkflows, job.mode)) throw Error('无效的图片生成模式');
-  if (!image && !job.clip) throw Error('请选择片段');
+  const video = job.kind === 'video';
+  if (job.kind === 'image' && !Object.hasOwn(imageWorkflows, job.mode)) throw Error('无效的图片生成模式');
+  if (video && !job.clip) throw Error('请选择片段');
   const state = read(ctx);
   if (state.jobs.some(j => j.id === job.id)) return state;
-  if (!image && state.jobs.some(j => j.kind !== 'image' && j.boardId === job.boardId && j.clip === job.clip && pending(j))) {
+  if (video && state.jobs.some(j => j.kind !== 'image' && j.boardId === job.boardId && j.clip === job.clip && pending(j))) {
     throw Error('该片段已在生成队列中');
   }
-  if (!image) state.jobs = state.jobs.filter(j => !(j.kind !== 'image' && j.status === 'failed' && j.clip === job.clip && j.boardId === job.boardId));
+  if (video) state.jobs = state.jobs.filter(j => !(j.kind !== 'image' && j.status === 'failed' && j.clip === job.clip && j.boardId === job.boardId));
   state.jobs.push({ ...job, status: 'queued' });
   write(ctx, state);
   advance(ctx, state);
@@ -342,6 +368,11 @@ export default {
   },
   enqueueVideo: (job, ctx) => enqueue({ ...job, kind: 'video' }, ctx),
   enqueueImage: (job, ctx) => enqueue({ ...job, kind: 'image' }, ctx),
+  enqueueAudio({ id, boardId, name, input }, ctx) {
+    const { plugin, model, prompt, voiceId } = input || {};
+    if (!['libtv', 'minimax', 'qianyin', 'fish-audio'].includes(plugin) || (plugin !== 'qianyin' && !model?.trim())) throw Error('请选择语音服务与模型');
+    return enqueue({ id, boardId, name, kind: 'audio', refs: [], input: { plugin, model, prompt, voiceId } }, ctx);
+  },
   dismissVideoError({ id }, ctx) {
     const state = read(ctx);
     state.jobs = state.jobs.filter(j => !(j.status === 'failed' && j.id === id)
