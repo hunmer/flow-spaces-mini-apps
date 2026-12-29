@@ -21,6 +21,7 @@ export function MarkDialog({ clip, save, close }) {
 export function VideoEditDialog({ clip, asset, filmstrip, submit, close, busy }) {
   const player = useRef(null);
   const cursor = useRef(null);
+  const drag = useRef(null);
   const [looping, setLooping] = useState(false);
   const [start, setStart] = useState(0);
   const [stop, setStop] = useState(clip.duration);
@@ -39,6 +40,24 @@ export function VideoEditDialog({ clip, asset, filmstrip, submit, close, busy })
     video.pause();
     video.currentTime = Math.min(t, Math.max(0, (video.duration || clip.duration) - .001));
     showTime(t);
+  }
+  function beginMove(e) {
+    if (!e.isPrimary || e.button !== 0 || sending) return;
+    const strip = e.currentTarget.parentElement.getBoundingClientRect();
+    const scale = clip.duration / strip.width;
+    const offset = Math.max(0, Math.min(duration - .001, (e.clientX - strip.left) * scale - start));
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { x: e.clientX, scale, start, duration, offset };
+    seek(start + offset);
+  }
+  function moveRange(e) {
+    const d = drag.current;
+    if (!d || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    // 始终从按下时的区间计算，避免连续移动时累积舍入误差。
+    const next = round(Math.max(0, Math.min(clip.duration - d.duration, d.start + (e.clientX - d.x) * d.scale)));
+    setStart(next);
+    setStop(round(next + d.duration));
+    seek(next + d.offset);
   }
   function preview() {
     const video = player.current;
@@ -108,7 +127,9 @@ export function VideoEditDialog({ clip, asset, filmstrip, submit, close, busy })
       <div className="edit-range">
         <div className="edit-strip">
           {filmstrip}
-          <i style={{ left: start / clip.duration * 100 + '%', right: (1 - stop / clip.duration) * 100 + '%' }}/>
+          <i title="拖动平移选区" onPointerDown={beginMove} onPointerMove={moveRange}
+            onLostPointerCapture={() => { drag.current = null; }}
+            style={{ left: start / clip.duration * 100 + '%', right: (1 - stop / clip.duration) * 100 + '%' }}/>
           <span ref={cursor}/>
         </div>
         <input type="range" min="0" max={clip.duration} step="any" value={start} aria-label="修改起点"
@@ -116,7 +137,7 @@ export function VideoEditDialog({ clip, asset, filmstrip, submit, close, busy })
         <input type="range" min="0" max={clip.duration} step="any" value={stop} aria-label="修改终点"
           onChange={e => { const t = round(Math.max(start + step, +e.target.value)); setStop(t); seek(t - .001); }}/>
       </div>
-      <small>拖动两端选择修改区间。FFmpeg 裁剪后只提交选区视频，应用时拼入生成视频的前 {duration} 秒。</small>
+      <small>拖动两端调节时长，拖动中间平移选区。FFmpeg 裁剪后只提交选区视频，应用时拼入生成视频的前 {duration} 秒。</small>
     </div>
     <label>修改意见<textarea rows={3} placeholder="描述选区内需要调整的画面或动作" value={note} onChange={e => setNote(e.target.value)}/></label>
     {error && <div className="danger" role="alert">{error}</div>}

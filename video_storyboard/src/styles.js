@@ -232,7 +232,8 @@ export default `
 .vs-app .edit-range {position:relative;height:56px;margin:9px 17px}
 .vs-app .edit-strip {position:absolute;inset:0;overflow:hidden;background:var(--bg);pointer-events:none}
 .vs-app .edit-strip video {width:100%;height:100%;object-fit:cover}
-.vs-app .edit-strip i {position:absolute;inset:0;border-block:3px solid var(--accent);box-shadow:0 0 0 100vw #07080ac4}
+.vs-app .edit-strip i:active {cursor:grabbing}
+.vs-app .edit-strip i {pointer-events:auto;touch-action:none;user-select:none;cursor:grab;position:absolute;inset:0;border-block:3px solid var(--accent);box-shadow:0 0 0 100vw #07080ac4}
 .vs-app .edit-strip span {position:absolute;inset:0 auto 0 0;width:2px;background:white;box-shadow:0 0 3px #000}
 .vs-app .edit-range input[type=range] {position:absolute;inset:0 -9px;appearance:none;pointer-events:none;width:calc(100% + 18px);margin:0;padding:0;background:none;border:0}
 .vs-app .edit-range input:first-of-type {transform:translateX(-8px)}
