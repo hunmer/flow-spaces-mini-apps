@@ -148,10 +148,8 @@ export function libraryByType({ assets, assetPrompts = [], clips = [], music }, 
       usedBy.get(id).push(i);
     }
     if (!showPending || clip.videoPrompt.mode === 'frames2video') return;
-    const keys = presetIds(clip);
-    for (const id of keys) {
-      if (!linked.has(id) && (types.get(id) !== 'voice' || hasSpeaker(clip, id))) linked.set(id, i);
-    }
+    const keys = clip.promptIds || [];
+    for (const id of keys) if (!linked.has(id)) linked.set(id, i);
     if ((!type || type === 'image') && usage !== 'unused' &&
       needsClipImage(clip, keys.some(id => types.get(id) !== 'voice'), refs.some(id => images.has(id)))) {
       linked.set(clip, i);
@@ -197,6 +195,7 @@ export function normalize(raw, defaultModel) {
     }
     return { id, name, type, prompt, ...(typeof description === 'string' && { description }) };
   }), '资产提示词');
+  const presetTypes = new Map(assetPrompts.map(p => [p.id, p.type]));
   const assets = unique((raw.assets ?? raw.materials ?? raw.素材列表 ?? []).map((item, i) => {
     const a = typeof item === 'string' ? { url: item } : item;
     const path = a.url ?? a.src ?? a.地址;
@@ -269,20 +268,19 @@ export function normalize(raw, defaultModel) {
       if (form.mode === 'frames2video') throw Error('片段 ' + number(i) + ' 首尾帧模式仅支持图片');
       form.enableSound = 'on';
     }
-    const promptIds = c.promptIds ?? [];
-    if (!Array.isArray(promptIds) || promptIds.some(id => !assetPrompts.some(p => p.id === id))) {
+    let promptIds = c.promptIds ?? [];
+    if (!Array.isArray(promptIds) || promptIds.some(id => !presetTypes.has(id))) {
       throw Error('片段 ' + number(i) + ' 的资产提示词引用无效');
     }
-    const lines = (c.lines ?? []).map(({ speakerId, text, start, end, type, onScreen }) => {
-      if (!assetPrompts.some(p => p.type === 'voice' && p.id === speakerId) || typeof text !== 'string' || !text.trim()
-        || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start
-        || !['对白', '画外音', '旁白'].includes(type) || typeof onScreen !== 'boolean') {
-        throw Error('片段 ' + number(i) + ' 的台词、时间或发音人无效');
+    // 旧项目按实际发声者关联音色，迁入设定引用后不再存储逐句配音数据。
+    if (Array.isArray(c.lines) && c.lines.length) {
+      const speakers = new Set(c.lines.map(line => line?.speakerId).filter(id => presetTypes.get(id) === 'voice'));
+      if (speakers.size) {
+        promptIds = promptIds.filter(id => presetTypes.get(id) !== 'voice' || speakers.has(id)).concat([...speakers]);
       }
-      return { speakerId, text, start, end, type, onScreen };
-    });
+    }
     return { id: String(c.id || uid()), start, duration, resolution: resolution(c.resolution ?? c.分辨率 ?? size),
-      ...(promptIds.length && { promptIds: [...new Set(promptIds)] }), ...(lines.length && { lines }),
+      ...(promptIds.length && { promptIds: [...new Set(promptIds)] }),
       ...(typeof c.imagePrompt === 'string' ? { imagePrompt: c.imagePrompt } : {}),
       videoPrompt: { ...form, prompt, assetIds: refs }, subtitle: String(c.subtitle ?? c.字幕 ?? ''),
       sourceId };
@@ -478,26 +476,15 @@ export function appendReferences(clips, clipId, items, slot) {
   return clips.map(c => c === clip ? { ...c, videoPrompt: next } : c);
 }
 
-// 占位与生成回填共用同一组设定和排序，画外音也按台词所属角色关联。
-function presetIds(clip) {
-  const speakers = (clip.lines || []).map(l => l.speakerId);
-  return [...new Set([...(clip.promptIds || []), ...speakers])];
-}
-
-function hasSpeaker(clip, id) {
-  return !clip.lines?.length || clip.lines.some(line => line.speakerId === id);
-}
-
 // 占位只用于展示，不占用真实素材 ID、Mixed 编号或首尾帧位置。
 export function referenceSlots(clip, project, refs, jobs = []) {
   if (clip.videoPrompt.mode === 'frames2video') return clip.videoPrompt.tailOnly
     ? [null, refs[0]] : [refs[0], refs[1], ...refs.slice(2)];
   const presets = project.assetPrompts || [];
-  const keys = presetIds(clip);
+  const keys = clip.promptIds || [];
   const slots = [...refs];
   const expected = keys.map(id => presets.find(p => p.id === id)).filter(Boolean);
   for (const preset of expected) {
-    if (preset.type === 'voice' && !hasSpeaker(clip, preset.id)) continue;
     // 主动移除引用后，已生成的素材仍可从素材库拖回。
     if (project.assets.some(a => a.promptId === preset.id)) continue;
     const before = slots.findIndex(a => keys.indexOf(a.promptId) > keys.indexOf(preset.id));
@@ -518,8 +505,7 @@ function attachPreset(clips, assets, asset, replace = false) {
   return clips.map(c => {
     const form = c.videoPrompt;
     if (form.mode === 'frames2video') return c;
-    if (audio && !hasSpeaker(c, asset.promptId)) return c;
-    const keys = presetIds(c);
+    const keys = c.promptIds || [];
     const index = keys.indexOf(asset.promptId);
     if (index < 0) return c;
     const order = form.assetIds.map(id => keys.indexOf(presets.get(id)));

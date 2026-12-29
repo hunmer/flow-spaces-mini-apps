@@ -2,7 +2,6 @@ import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from
 import { assetGeneration, editVideoForm, end, generationDuration, imagePresetLabels, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode, versionGroups, versionRoot } from './model.js';
 import { queueLabels } from './queueView.js';
 import { imageDescription, presetJob, presetKey } from './batch.js';
-import { clipAudioPrompts } from './audio.js';
 import { downloadAssets } from './media.js';
 import Prompt, { VideoSettings } from './Prompt.jsx';
 import { ExportHistory } from './Exports.jsx';
@@ -140,7 +139,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
       <button className="ref-preset" title={p.prompt} disabled={!!job} aria-busy={job?.status === 'running'}
         aria-label={(job ? queueLabels[job.status] : action) + ' · ' + p.name}
         aria-pressed={picked ? picked.has(key) : undefined}
-        onClick={() => picked ? toggle(key) : audio ? createAudio(p.prompt, p, true)
+        onClick={() => picked ? toggle(key) : audio ? createAudio(p)
           : createImage({ clip: p.clip, preset: p.clip ? undefined : p, initialPrompt: p.prompt })}>
         {job?.status === 'running' && <Loader/>}
         <small>{job ? queueLabels[job.status] : <><Icon name={audio ? 'music' : 'spark'} size={13}/>{action}</>}</small>
@@ -290,7 +289,6 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
   const refs = form ? form.assetIds.map(id => mixed.find(a => a.id === id)) : [];
   const slots = selected ? referenceSlots(selected, project, refs, jobs) : [];
   const pendingCount = slots.filter(a => a?.pending).length;
-  const speech = clipAudioPrompts(project, selected);
   function regenerateButton(asset) {
     if (!assetGeneration(asset, project.assetPrompts).initialPrompt.trim()) return null;
     const pending = jobs.some(j => j.referenceTarget && (asset.promptId
@@ -307,7 +305,7 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
       <button className="ref-preset" title={label + ' · ' + preset.name + '\n' + preset.prompt}
         aria-label={(job ? queueLabels[job.status] : action) + ' · ' + label + ' · ' + preset.name}
         disabled={!!job} aria-busy={job?.status === 'running'}
-        onClick={() => audio ? createAudio(preset.prompt, preset, true)
+        onClick={() => audio ? createAudio(preset)
           : createImage({ clip: selected, preset: preset.id ? preset : undefined, initialPrompt: preset.prompt })}>
         {job?.status === 'running' && <Loader/>}
         <small>{job ? queueLabels[job.status] : <><Icon name={audio ? 'music' : 'spark'} size={12}/>{label}</>}</small>
@@ -400,14 +398,6 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
         </div>
         <VideoSettings clip={selected} change={changeForm} hasAudio={mixed.some(a => a.type === 'audio')}/>
         <label>字幕<textarea rows={3} placeholder="输入当前片段的字幕" value={selected.subtitle} onChange={e => change({ subtitle: e.target.value })}/></label>
-        {!!speech.length && <div className="clip-speech">
-          <div className="field-title">片段配音</div>
-          {speech.map(({ prompt, voice, label }, index) => <Button key={index} icon="music"
-            title={'生成音频 · ' + (voice ? voice.name + ' · ' : '') + label + ' · ' + prompt}
-            onClick={() => createAudio(prompt, voice)}>
-            <span>{voice && voice.name + ' · '}{label} · {prompt}</span>
-          </Button>)}
-        </div>}
         <label>片段画面<select value={selected.sourceId} onChange={e => change({ sourceId: e.target.value })}>
           <option value="">暂无画面</option>{visuals.map(a => <option value={a.id} key={a.id}>{a.name}</option>)}
         </select></label>

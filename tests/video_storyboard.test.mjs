@@ -5,7 +5,7 @@ import { protectedClipIds, queueRows, queueSummary, timelineJobs } from '../vide
 import { appendReferences, assignVoice, normalize, generation, mergeGenerated, end, insert, remove, removeAssets, reorderClips, reorderReferences, boundary } from '../video_storyboard/src/model.js';
 import { sample } from '../video_storyboard/src/sample.js';
 import { readFileSync } from 'node:fs';
-import { audioInput, clipAudioPrompts, voiceDescription } from '../video_storyboard/src/audio.js';
+import { audioInput, voiceDescription } from '../video_storyboard/src/audio.js';
 import { assetGeneration, editVideoForm, libraryByType, referenceSlots, regenerateVideo, regenerationTarget, setCurrentVersion, versionGroups } from '../video_storyboard/src/model.js';
 import { imageTitle, presetFields } from '../video_storyboard/src/images.js';
 
@@ -526,6 +526,8 @@ test('片段静帧和音色占位适配旧项目及画外音，首尾帧保持�
   const image = { id: 'img', type: 'image' };
   assert.deepEqual(slots(0, [image]), [image]);
   assert.deepEqual(slots(1), [undefined, undefined]);
+  assert.deepEqual(p.clips[2].promptIds, ['乙']);
+  assert.ok(!('lines' in p.clips[2]));
   assert.deepEqual(slots(2).map(s => s.pending.id), ['乙']);
   assert.deepEqual(slots(3), []);
 });
@@ -574,6 +576,26 @@ test('角色音色只关联发声片段，图音双参考可重开、替换和�
   const removed = { ...replaced, ...removeAssets(replaced, ['audio-another']) };
   assert.equal(mergeGenerated(removed, jobs), removed);
   assert.equal((await prepareVideo(removed.clips[0], removed.assets)).audios, undefined);
+});
+
+test('旧分镜保存后只保留发声音色引用，重开时保留字幕、视频提示词和原声', async t => {
+  const store = await storageFixture(t);
+  await store.start();
+  const project = await store.create({
+    assetPrompts: ['甲', '乙', '旁白'].map(id => ({ id, type: 'voice', name: id, prompt: '试音' })),
+    clips: [{ duration: 3, promptIds: ['甲', '乙'], subtitle: '灯塔亮了',
+      videoPrompt: { prompt: '甲说：{看！} 旁白：{灯塔亮了。}', enableSound: 'on' },
+      lines: ['旁白', '甲', '甲'].map(speakerId => ({ speakerId })) }],
+  });
+  const saved = await store.open(project.boardId);
+  assert.deepEqual(saved, project);
+  const [clip] = saved.clips;
+  assert.ok(!('lines' in clip));
+  assert.deepEqual(clip.promptIds, ['甲', '旁白']);
+  assert.equal(clip.subtitle, '灯塔亮了');
+  const { input } = generation(clip, saved.assets);
+  assert.equal(input.prompt, '甲说：{看！} 旁白：{灯塔亮了。}');
+  assert.equal(input.enableSound, 'on');
 });
 
 test('多发音人按设定顺序引用，按台词归属过滤旁白，批量生图后顺延音频编号', async () => {
@@ -698,20 +720,17 @@ test('语音服务回包兼容多种地址，拒绝空文本、错误分支和�
   }
 });
 
-test('skill 示例可导入、重开和再导入，保留人物、试音和片段内台词，设定图首次生成关联对应片段', async t => {
+test('skill 示例可导入、重开和再导入，保留人物、试音和视频提示词中的台词，设定图首次生成关联对应片段', async t => {
   const raw = JSON.parse(readFileSync(new URL('../video_storyboard/skills/video-to-storyboard/example.json', import.meta.url)));
   const store = await storageFixture(t);
   await store.start();
   const project = await store.create(raw);
   assert.deepEqual(await store.open(project.boardId), project);
   assert.deepEqual(project.assetPrompts, raw.assetPrompts);
-  assert.deepEqual(project.clips[1].lines, raw.clips[1].lines);
-  const [line, subtitle] = clipAudioPrompts(project, { ...project.clips[1], subtitle: '灯塔亮了' });
-  assert.equal(line.prompt, '看见了。');
-  assert.equal(line.voice.id, 'S1');
-  assert.equal(line.voice.prompt, '这到底是怎么一回事？');
-  assert.deepEqual(subtitle, { label: '字幕', prompt: '灯塔亮了' });
-  assert.deepEqual(clipAudioPrompts(project, { subtitle: ' ' }), []);
+  assert.ok(raw.clips.every(c => !('lines' in c)));
+  assert.ok(project.clips.every(c => !('lines' in c)));
+  assert.match(generation(project.clips[1], []).input.prompt, /看见了。/);
+  assert.equal(project.assetPrompts.find(p => p.id === 'S1').prompt, '这到底是怎么一回事？');
   assert.deepEqual(project.clips.map(c => generation(c, []).input.duration), ['3', '5']);
   assert.equal(end(project.clips.at(-1)), 8);
   assert.throws(() => normalize({ ...raw, assetPrompts: [] }), /引用无效/);
@@ -769,8 +788,7 @@ test('素材库默认展示共享设定、音色和独立片段占位，可组�
     ],
     assets: [{ id: 'upload', url: 'sample:1' }, { id: 'result', url: 'sample:2', generated: true }],
     clips: [
-      { duration: 3, promptIds: ['c'], imagePrompt: '人物', lines: [
-        { speakerId: 's', text: '你好', start: 0, end: 1, onScreen: true, type: '对白' }] },
+      { duration: 3, promptIds: ['c', 's'], imagePrompt: '人物' },
       { duration: 3, promptIds: ['c'] },
       { duration: 3, id: 'still', imagePrompt: '街道空镜' },
       { duration: 3, imagePrompt: '已有图片', assetIds: ['result'] },

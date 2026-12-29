@@ -1,6 +1,6 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.37.1](manifest.json)。筛选菜单顶部可一键清空条件，保留当前标签和排序。素材库的筛选和排序已移到标签右侧的图标菜单，底部「AI 生成」整合生图、生视频、生音频和批量生成。当前没有待执行的生成、重试或导入请求。
+当前版本为 [1.38.0](manifest.json)。对白直接写入视频提示词。旧项目读取时把发音人转为音色设定引用，保存后不再写入逐句配音数据。筛选菜单顶部可一键清空条件，保留当前标签和排序。素材库的筛选和排序已移到标签右侧的图标菜单，底部「AI 生成」整合生图、生视频、生音频和批量生成。当前没有待执行的生成、重试或导入请求。
 
 ## 从哪里接手
 
@@ -28,7 +28,8 @@
 
 ## 已验证和未验证
 
-- 本次在 Miniapp 仓库根目录运行 `node --test "tests/video_storyboard*.test.mjs"`，96 项通过。运行 `node video_storyboard/skills/video-to-storyboard/check.mjs video_storyboard/skills/video-to-storyboard/example.json` 校验通过，示例为 3 秒和 5 秒两段。
+- 本次在 Miniapp 仓库根目录运行 `node --test "tests/video_storyboard*.test.mjs"`，97 项通过。运行 `node video_storyboard/skills/video-to-storyboard/check.mjs video_storyboard/skills/video-to-storyboard/example.json` 校验通过，示例为 3 秒和 5 秒两段。
+- 1.38.0 已用隔离项目验证旧版音色引用迁移和重开，用 Chromium 检查片段面板的字幕、视频提示词、原声和音色试音。未提交生成任务。
 - 1.37.0 用 Chromium 和隔离样例验证了组合筛选、历史来源、排序方向、键盘操作、220 像素窄栏和四个 AI 菜单项。生成回调使用模拟实现，未提交真实任务。
 - 1.36.0 已用真实 FFmpeg 插件和 Chromium 验证。3 秒换色视频取到 6 帧，重复引用、缩放和重新挂载均复用缓存。60.8 秒竖屏素材得到 122 帧、两页拼图，移除第二页后仅重建缺页。未发起真实付费生成。
 - 历史验证覆盖 10 份 CV 项目的隔离导入与重开、55 个视频路径、110 张首尾帧、播放、跳转、下载和 CV05 结局 B 的 14 秒带音轨 FFmpeg 导出。本次未重跑该批项目，也未改写用户正式项目库。
@@ -36,6 +37,6 @@
 
 ## Suggested skills（建议技能）
 
-- 参考视频转分镜使用本应用的 [video-to-storyboard](skills/video-to-storyboard/SKILL.md) 和[示例 JSON](skills/video-to-storyboard/example.json)。每段 2–30 秒，默认输出到 `data/storyboards/`。通过 `assetPrompts[].type` 区分人物、场景、道具、音色，用 `promptIds` 和 `lines[].speakerId` 关联片段。
+- 参考视频转分镜使用本应用的 [video-to-storyboard](skills/video-to-storyboard/SKILL.md) 和[示例 JSON](skills/video-to-storyboard/example.json)。每段 2–30 秒，默认输出到 `data/storyboards/`。通过 `assetPrompts[].type` 区分人物、场景、道具、音色，用 `promptIds` 关联片段。
 - 转换新分镜或补齐成片时，使用 [anime-cutscene-pipeline](../../Tactics/.agents/skills/anime-cutscene-pipeline/SKILL.md) 的「分镜交接」章节和[转换脚本](../../Tactics/.agents/skills/anime-cutscene-pipeline/scripts/storyboard.mjs)，对应 Tactics 仓库 `a6d8b8aa`。
 - 继续交接时使用 [handoff](../../flow_spaces/packages/templates/skills/handoff/SKILL.md)，更新验证范围和未决事项。本文链接按本机各仓库同级放置的目录结构编写。

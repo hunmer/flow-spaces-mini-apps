@@ -33,20 +33,12 @@ for (const [i, clip] of project.clips.entries()) {
     local = to;
   }
   assert.equal(local, clip.duration, label + ' 逐镜时长之和有误');
-  const lines = clip.lines || [];
+  const voices = (project.assetPrompts || []).filter(p => p.type === 'voice' && clip.promptIds?.includes(p.id));
   if (clip.videoPrompt.model.startsWith('wanx3.0')) {
-    assert(new Set(lines.map(l => l.speakerId)).size <= 5, label + ' 超过万相 3.0 的 5 条音色上限');
+    assert(voices.length <= 5, label + ' 超过万相 3.0 的 5 条音色上限');
   }
-  for (const id of clip.promptIds || []) {
-    if (project.assetPrompts.find(p => p.id === id).type === 'voice') {
-      assert(lines.some(l => l.speakerId === id), label + ' 包含未发声的音色 ' + id);
-    }
-  }
-  assert.deepEqual([...input.prompt.matchAll(/\{([^{}]+)\}/g)].map(m => m[1]), lines.map(l => l.text), label + ' 台词不一致');
-  for (const line of lines) {
-    assert(clip.promptIds?.includes(line.speakerId), label + ' 缺发音人设定关联');
-    assert(line.start >= round(sourceOffset + cursor) && line.end <= round(sourceOffset + end(clip)), label + ' 台词超出原片区间');
-  }
+  const hasDialogue = /\{[^{}]+\}/.test(input.prompt);
+  assert.equal(voices.length > 0, hasDialogue, label + ' 请核对视频提示词中的台词和音色引用');
   cursor = end(clip);
 }
 const linked = new Set(project.clips.flatMap(c => c.promptIds || []));

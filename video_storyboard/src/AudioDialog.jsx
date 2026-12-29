@@ -5,13 +5,13 @@ import { regenerationNote } from './model.js';
 
 const services = { libtv: 'LibTV', minimax: 'MiniMax', 'fish-audio': 'Fish Audio', qianyin: '千音' };
 
-export default function AudioDialog({ initialPrompt = '', initialVoicePrompt, voice, bindVoice = false, referenceTarget, close, submit }) {
+export default function AudioDialog({ initialPrompt = '', initialVoicePrompt, voice, referenceTarget, close, submit }) {
   const [prompt, setPrompt] = useState(initialPrompt);
   const [voicePrompt, setVoicePrompt] = useState(() => voiceDescription(initialVoicePrompt ?? voice?.description));
   const [plugin, setPlugin] = useState('libtv');
-  const [model, setModel] = useState(bindVoice ? sampleModel : audioModels.libtv[0]);
+  const [model, setModel] = useState(voice ? sampleModel : audioModels.libtv[0]);
   const [voiceId, setVoiceId] = useState('');
-  const [bind, setBind] = useState(bindVoice);
+  const [bind, setBind] = useState(!!voice);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const supportsStyle = supportsVoicePrompt(plugin, model);

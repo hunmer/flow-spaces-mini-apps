@@ -24,14 +24,6 @@ export function audioInput({ prompt, plugin = 'libtv', model, voiceId = '', voic
   return { plugin, model, prompt: prompt.trim(), voiceId: voiceId.trim(), ...(style && { voicePrompt: style }) };
 }
 
-export function clipAudioPrompts(project, clip) {
-  const lines = (clip?.lines || []).map(line => ({
-    prompt: line.text, voice: voicePreset(project, line.speakerId), label: line.start + 's · ' + line.type,
-  }));
-  if (clip?.subtitle?.trim()) lines.push({ label: '字幕', prompt: clip.subtitle });
-  return lines;
-}
-
 export function voicePreset(project, speakerId) {
   if (!speakerId) return;
   const voice = project.assetPrompts?.find(p => p.type === 'voice' && p.id === speakerId);
