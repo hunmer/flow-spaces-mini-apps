@@ -76,12 +76,51 @@ export function regenerateVideo(asset, project) {
     videoPrompt: editVideoForm(form, { prompt, assetIds }, project.assets) };
 }
 
+export const versionRoot = asset => asset.versionRootId || asset.id;
+
+// 素材按新到旧保存。先确定每组最新版，避免筛选「已引用」时旧版又出现在「全部」。
+export function versionGroups(assets) {
+  const groups = new Map();
+  for (const asset of assets) {
+    const id = versionRoot(asset);
+    const group = groups.get(id);
+    if (group) {
+      group.count++;
+      group.hasHistory = true;
+      if (asset.id === id) group.name = asset.name;
+    } else {
+      groups.set(id, { id, name: asset.versionRootName || asset.name, latest: asset.id, count: 1, hasHistory: !!asset.generated });
+    }
+  }
+  return groups;
+}
+
+export function regenerationTarget(asset, clip, assets) {
+  const root = versionRoot(asset);
+  const target = { assetId: asset.id, versionRootId: root, versionRootName: asset.versionRootName || asset.name };
+  if (!clip) return target;
+  const family = assets.filter(a => a.type === asset.type && versionRoot(a) === root);
+  const source = family.find(a => a.id === clip.sourceId);
+  const refs = family.filter(a => clip.videoPrompt.assetIds.includes(a.id));
+  const ref = refs.find(a => a.id === asset.id) || (refs.length === 1 ? refs[0] : undefined);
+  if (source || ref) Object.assign(target, { clipId: clip.id, sourceId: source?.id, sourceVersion: source?.imageVersion,
+    refId: ref?.id || '', imageVersion: ref?.imageVersion });
+  return target;
+}
+
+export function regenerationNote(target) {
+  return target.clipId ? '首个结果将替换当前片段中对应的画面或引用，旧版可在生成历史查看。'
+    : '只保存新版本，不改动片段。旧版可在生成历史查看。';
+}
+
 function needsClipImage(clip, hasPreset, hasImage) {
   return clip.imagePrompt?.trim() && !hasPreset && !hasImage;
 }
 
 // 占位独立于已有媒体，可勾选生成，不参与下载、删除、预览或拖放。
-export function libraryByType({ assets, assetPrompts = [], clips = [], music }, type, { status, usage, history } = {}) {
+export function libraryByType({ assets, assetPrompts = [], clips = [], music }, type, {
+  status, usage, history, origin, groups = versionGroups(assets),
+} = {}) {
   const types = new Map(assetPrompts.map(p => [p.id, p.type]));
   const images = new Set();
   const ready = new Set();
@@ -111,9 +150,12 @@ export function libraryByType({ assets, assetPrompts = [], clips = [], music }, 
       stills.push({ clip, name: '片段 ' + number(i), prompt: clip.imagePrompt });
     }
   });
-  const media = status === 'pending' ? [] : assets.filter(a =>
-    (!type || type === a.type || (a.type === 'image' && types.get(a.promptId) === type)) &&
-    (!history || a.generated) && matchesUsage(usedBy.has(a.id) || music?.id === a.id));
+  const media = status === 'pending' ? [] : assets.filter(a => {
+    const group = groups.get(versionRoot(a));
+    if (history ? !group.hasHistory || (origin && group.id !== origin) : group.latest !== a.id) return false;
+    return (!type || type === a.type || (a.type === 'image' && types.get(a.promptId) === type)) &&
+      matchesUsage(usedBy.has(a.id) || music?.id === a.id);
+  });
   const pending = showPending ? assetPrompts.filter(p =>
     (!type || type === p.type || type === (p.type === 'voice' ? 'audio' : 'image')) &&
     !ready.has(p.id) && matchesUsage(linked.has(p.id))) : [];
@@ -143,6 +185,8 @@ export function normalize(raw, defaultModel) {
     return { id, url, type: audio ? 'audio' : video ? 'video' : 'image', name: String(a.name ?? a.名称 ?? '素材 ' + number(i)),
       resolution: a.resolution || a.分辨率 ? resolution(a.resolution ?? a.分辨率) : '',
       ...(typeof a.imageVersion === 'string' ? { imageVersion: a.imageVersion } : {}),
+      ...(typeof a.versionRootId === 'string' && a.versionRootId && { versionRootId: a.versionRootId,
+        versionRootName: String(a.versionRootName || a.name || a.versionRootId) }),
       ...(typeof a.promptId === 'string' ? { promptId: a.promptId } : {}),
       ...(typeof a.promptName === 'string' && { promptName: a.promptName }),
       ...(audio && typeof a.speakerName === 'string' && { speakerName: a.speakerName }),
@@ -476,32 +520,57 @@ export function assignVoice(project, assetId, speakerId) {
 }
 
 // 按提交时的片段和素材定位，允许等待期间重新排序，跳过已移除、替换的引用。
-function replaceReference(clips, assets, { clipId, assetId, imageVersion }, result) {
-  const original = assets.find(a => a.id === assetId);
-  if (!original || original.type !== result.type || original.imageVersion !== imageVersion) return clips;
+function replaceReference(clips, byId, { clipId, sourceId, sourceVersion, assetId, refId = assetId, imageVersion }, result) {
+  if (!clipId) return clips;
+  const unchanged = (id, version) => {
+    const asset = byId.get(id);
+    return asset && asset.type === result.type && asset.imageVersion === version;
+  };
+  const replaceSource = unchanged(sourceId, sourceVersion);
+  const replaceRef = unchanged(refId, imageVersion);
+  if (!replaceSource && !replaceRef) return clips;
   return clips.map(clip => {
+    if (clip.id !== clipId) return clip;
+    if (replaceSource && clip.sourceId === sourceId) clip = { ...clip, sourceId: result.id };
     const form = clip.videoPrompt;
-    if (clip.id !== clipId || !form.assetIds.includes(assetId)) return clip;
-    const assetIds = form.assetIds.map(id => id === assetId ? result.id : id);
-    const prompt = form.prompt.replaceAll('@[' + assetId + ']', () => '@[' + result.id + ']');
-    return { ...clip, videoPrompt: { ...form, assetIds, prompt } };
+    if (!replaceRef || !form.assetIds.includes(refId)) return clip;
+    const assetIds = form.assetIds.map(id => id === refId ? result.id : id);
+    const updateToken = text => text.replaceAll('@[' + refId + ']', () => '@[' + result.id + ']');
+    return { ...clip, ...(clip.imagePrompt && { imagePrompt: updateToken(clip.imagePrompt) }),
+      videoPrompt: { ...form, assetIds, prompt: updateToken(form.prompt) } };
   });
 }
 
 // 队列保存生成历史。每个结果只合并一次，保留用户在生成期间手动替换的画面。
 export function mergeGenerated(project, jobs) {
-  const ids = new Set([...(project.deletedAssetIds || []), ...project.assets.map(a => a.id)]);
+  const byId = new Map(project.assets.map(a => [a.id, a]));
+  const deleted = new Set(project.deletedAssetIds);
   const additions = [];
+  let migrated = false;
   let clips = project.clips;
   for (const job of jobs) {
     if (job.boardId !== project.boardId || job.status !== 'completed') continue;
     const results = job.images || [job.audio || job.video];
-    const fresh = results.filter(a => a && !ids.has(a.id));
+    const target = job.referenceTarget;
+    const parentId = target?.assetId || job.regenerateId;
+    const parent = byId.get(parentId);
+    const versionRootId = target?.versionRootId || (parent ? versionRoot(parent) : parentId);
+    const versionRootName = target?.versionRootName || parent?.versionRootName || parent?.name || versionRootId;
+    const fresh = [];
+    for (const result of results) {
+      if (!result || deleted.has(result.id)) continue;
+      const existing = byId.get(result.id);
+      // 旧队列仅按明确的来源 ID 补齐版本关系，不重放已完成的片段替换。
+      if (existing && (!versionRootId || existing.versionRootId)) continue;
+      const asset = versionRootId ? { ...(existing || result), versionRootId, versionRootName } : result;
+      byId.set(asset.id, asset);
+      if (existing) migrated = true;
+      else fresh.push(asset);
+    }
     if (!fresh.length) continue;
     additions.unshift(...fresh);
-    fresh.forEach(a => ids.add(a.id));
-    if (job.referenceTarget) {
-      if (fresh[0] === results[0]) clips = replaceReference(clips, project.assets, job.referenceTarget, fresh[0]);
+    if (target) {
+      if (fresh[0].id === results[0]?.id) clips = replaceReference(clips, byId, target, fresh[0]);
     } else if (job.audio || job.images) {
       if (job.clip && job.images) clips = appendReferences(clips, job.clip, fresh);
       if (fresh[0].promptId) clips = attachPreset(clips, [...project.assets, ...additions], fresh[0]);
@@ -509,5 +578,7 @@ export function mergeGenerated(project, jobs) {
       clips = clips.map(c => c.id === job.clip && c.sourceId === job.sourceId ? { ...c, sourceId: job.video.id } : c);
     }
   }
-  return additions.length ? { ...project, clips, assets: [...additions, ...project.assets] } : project;
+  if (!additions.length && !migrated) return project;
+  const assets = migrated ? project.assets.map(a => byId.get(a.id)) : project.assets;
+  return { ...project, clips, assets: [...additions, ...assets] };
 }

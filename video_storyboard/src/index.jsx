@@ -3,7 +3,7 @@ import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
 import { protectedClipIds, queueSummary } from './queueView.js';
 import { useState, useEffect, useMemo, useRef, useReducer } from 'react';
-import { appendReferences, assetGeneration, assignVoice, end, libraryByType, regenerateVideo, round, number, removeAssets, timecode, uid, videoModels } from './model.js';
+import { appendReferences, assetGeneration, assignVoice, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, timecode, uid, videoModels } from './model.js';
 import { presetJob, presetKey } from './batch.js';
 import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, importLocalAssets, prepareImage, prepareVideo, preview, upload } from './media.js';
 import { completedSince, notifyCompletion } from './notifications.js';
@@ -434,9 +434,9 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
   function createAudio(initialPrompt = '', voice, bindVoice = false) {
     open({ type: 'createAudio', initialPrompt, voice, bindVoice });
   }
-  function regenerateAsset(asset, targetClip) {
+  function regenerateAsset(asset, targetClip = selected) {
     const { initialPrompt, preset } = assetGeneration(asset, project.assetPrompts);
-    const referenceTarget = targetClip && { clipId: targetClip.id, assetId: asset.id, imageVersion: asset.imageVersion };
+    const referenceTarget = regenerationTarget(asset, targetClip, assets);
     if (asset.type === 'video') {
       const clip = regenerateVideo(asset, project);
       open({ type: 'createVideo', clip, initialPrompt: clip.videoPrompt.prompt, referenceTarget });

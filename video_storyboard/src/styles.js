@@ -68,6 +68,7 @@ export default `
 .vs-app button.active {background:#313338;color:#fff}
 .vs-app .asset-filters {display:flex;flex-wrap:wrap;gap:5px;margin:0 12px 13px}
 .vs-app .library .asset-filters select {flex:1 1 74px;padding:6px 2px;font-size:12px;margin:0;cursor:pointer}
+.vs-app .library .asset-filters select.asset-origin {flex-basis:100%;min-width:0;text-overflow:ellipsis}
 .vs-app :is(.asset,.preset-card) input[type=checkbox] {position:absolute;left:6px;top:6px;width:17px;height:17px;cursor:pointer;accent-color:var(--accent);box-shadow:0 1px 5px #0007}
 .vs-app .preset-card {position:relative;min-width:0}
 .vs-app .preset-card .ref-preset[aria-pressed] {padding-top:23px;min-height:74px}

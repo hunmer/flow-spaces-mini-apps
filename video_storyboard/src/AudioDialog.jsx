@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button, Modal } from './ui.jsx';
 import { audioModels, sampleModel, supportsVoicePrompt, voiceDescription } from './audio.js';
+import { regenerationNote } from './model.js';
 
 const services = { libtv: 'LibTV', minimax: 'MiniMax', 'fish-audio': 'Fish Audio', qianyin: '千音' };
 
@@ -53,7 +54,7 @@ export default function AudioDialog({ initialPrompt = '', initialVoicePrompt, vo
       </details>
     </fieldset>
     {error && <div role="alert" className="danger">{error}</div>}
-    <small>通过 text_to_voice 生成，可能产生费用。{referenceTarget ? '新音频仅替换当前片段的这条引用，原素材保留。'
+    <small>通过 text_to_voice 生成，可能产生费用。{referenceTarget ? regenerationNote(referenceTarget)
       : sample ? '已有音色引用会保留。试听后可点「应用角色音色」统一更新。' : '完成后可在素材库试听、下载或设为配乐。'}</small>
     <Button icon="music" className="primary" disabled={pending || !prompt.trim()} onClick={generate}>
       {pending ? '提交中…' : sample ? '生成音色样本' : '生成音频'}

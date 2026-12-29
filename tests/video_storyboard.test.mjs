@@ -6,7 +6,7 @@ import { appendReferences, assignVoice, normalize, generation, mergeGenerated, e
 import { sample } from '../video_storyboard/src/sample.js';
 import { readFileSync } from 'node:fs';
 import { audioInput, clipAudioPrompts, voiceDescription } from '../video_storyboard/src/audio.js';
-import { assetGeneration, editVideoForm, libraryByType, referenceSlots, regenerateVideo } from '../video_storyboard/src/model.js';
+import { assetGeneration, editVideoForm, libraryByType, referenceSlots, regenerateVideo, regenerationTarget, versionGroups } from '../video_storyboard/src/model.js';
 import { imageTitle, presetFields } from '../video_storyboard/src/images.js';
 
 test('项目支持中文字段、时间空档和 JSON 往返', () => {
@@ -187,6 +187,70 @@ test('参考素材重新生成只替换目标片段的引用和重复标记，�
   assert.equal(third, project.clips[2]);
   assert.equal(merged.assets.length, 4);
   assert.equal(mergeGenerated(merged, jobs), merged);
+});
+
+test('素材菜单重新生成更新当前画面和引用，历史按原始 ID 筛选，旧版分支、重开及删除不丢来源', () => {
+  const image = id => ({ id, type: 'image', name: '同名', url: 'https://example.org/' + id + '.jpg', generated: true });
+  const board = { boardId: 'b', ...normalize({
+    assets: [{ ...image('a'), generated: false }, image('b')],
+    clips: ['first', 'other'].map(id => ({ id, duration: 3, sourceId: 'a', prompt: '@[a] 和 @[a]', imagePrompt: '参考 @[a]' })),
+  }) };
+  const job = (p, ...ids) => ({ boardId: 'b', status: 'completed', images: ids.map(image),
+    referenceTarget: regenerationTarget(p.assets.find(a => a.id === 'a'), p.clips[0], p.assets) });
+  const first = job(board, 'c', 'd');
+  const once = mergeGenerated(board, [first]);
+  assert.equal(once.clips[0].sourceId, 'c');
+  assert.equal(once.clips[0].videoPrompt.prompt, '@[c] 和 @[c]');
+  const second = job(once, 'e');
+  const twice = mergeGenerated(once, [first, second]);
+  assert.equal(twice.clips[0].sourceId, 'e');
+  assert.equal(twice.clips[0].imagePrompt, '参考 @[e]');
+  assert.deepEqual(twice.clips[0].videoPrompt.assetIds, ['e']);
+  assert.equal(twice.clips[1], board.clips[1]);
+  const reopened = { boardId: 'b', ...normalize(JSON.parse(JSON.stringify(twice))) };
+  const ids = (p, filters) => libraryByType(p, '', filters).media.map(a => a.id);
+  const history = { history: true, origin: 'a' };
+  assert.deepEqual(ids(reopened), ['e', 'b']);
+  assert.deepEqual(ids(reopened, { usage: 'used' }), ['e']);
+  assert.deepEqual(ids(reopened, history), ['e', 'c', 'd', 'a']);
+  assert.deepEqual(ids(reopened, { ...history, usage: 'used' }), ['e', 'a']);
+  assert.deepEqual(ids(reopened, { ...history, origin: 'b' }), ['b']);
+  const removed = { ...reopened, ...removeAssets(reopened, ['a', 'e']) };
+  assert.equal(mergeGenerated(removed, [first, second]), removed);
+  assert.deepEqual(ids(removed), ['c', 'b']);
+  assert.deepEqual(ids(removed, history), ['c', 'd']);
+  assert.equal(versionGroups(removed.assets).get('a').name, '同名');
+});
+
+test('重新生成视频仅替换提交时匹配的画面，手动更换或无选中片段只保存版本', () => {
+  const board = { boardId: 'b', ...normalize({ assets: [{ id: 'v', url }, { id: 'i', url: 'sample:1' }],
+    clips: [{ id: 'clip', sourceId: 'v', duration: 3, prompt: '@[i]' }] }) };
+  const [clip] = board.clips;
+  const job = { boardId: 'b', status: 'completed', video: { id: 'new', type: 'video', url, generated: true },
+    referenceTarget: regenerationTarget(board.assets[0], clip, board.assets) };
+  const saved = mergeGenerated(board, [job]);
+  assert.equal(saved.clips[0].sourceId, 'new');
+  assert.equal(saved.clips[0].videoPrompt, clip.videoPrompt);
+  const changed = { ...board, clips: [{ ...clip, sourceId: 'i' }] };
+  assert.equal(mergeGenerated(changed, [job]).clips[0], changed.clips[0]);
+  const detached = mergeGenerated(board, [{ ...job, referenceTarget: regenerationTarget(board.assets[0], null, board.assets) }]);
+  assert.equal(detached.clips, board.clips);
+  assert.deepEqual(libraryByType(detached, 'video').media.map(a => a.id), ['new']);
+});
+
+test('旧队列可恢复音色版本关系，不重放替换或合并同名素材', () => {
+  const audio = id => ({ id, type: 'audio', url: 'https://example.org/' + id + '.mp3', name: '同名音色', generated: true });
+  const board = { boardId: 'b', ...normalize({ assets: ['new', 'other', 'old'].map(audio),
+    clips: [{ id: 'clip', duration: 3, prompt: '@[old]' }] }) };
+  const jobs = [{ boardId: 'b', status: 'completed', audio: audio('new'), referenceTarget: { assetId: 'old', clipId: 'clip' } }];
+  const saved = mergeGenerated(board, jobs);
+  assert.equal(saved.clips, board.clips);
+  assert.equal(mergeGenerated(saved, jobs), saved);
+  assert.deepEqual(libraryByType(saved, 'audio').media.map(a => a.id), ['new', 'other']);
+  const target = regenerationTarget(saved.assets[0], saved.clips[0], saved.assets);
+  const updated = mergeGenerated(saved, [{ ...jobs[0], audio: audio('third'), referenceTarget: target }]);
+  assert.equal(updated.clips[0].videoPrompt.prompt, '@[third]');
+  assert.deepEqual(libraryByType(updated, 'audio', { history: true, origin: 'old' }).media.map(a => a.id), ['third', 'new', 'old']);
 });
 
 test('多图结果按最新首尾帧顺序只换第一张，移除、手动替换、失败均不覆盖引用', () => {

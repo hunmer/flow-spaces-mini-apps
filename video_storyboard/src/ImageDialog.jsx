@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Choices, Modal, Thumb } from './ui.jsx';
 import { imageModels, imageRatios, imageSizes, presetFields } from './images.js';
+import { regenerationNote } from './model.js';
 
 export default function ImageDialog({ project, clip, imageId, preset, initialPrompt = '', referenceTarget, close, submit, defaultModel }) {
   const [mode, setMode] = useState(imageId ? 'image_to_image' : 'text_to_image');
@@ -89,7 +90,7 @@ export default function ImageDialog({ project, clip, imageId, preset, initialPro
       </details>
     </fieldset>
     {error && <div className="danger">{error} {!models.length && <button onClick={() => setAttempt(n => n + 1)}>重试</button>}</div>}
-    <small>{referenceTarget ? '第一张结果仅替换当前片段的这条引用，原素材保留。'
+    <small>{referenceTarget ? regenerationNote(referenceTarget)
       : replace ? '第一张结果将替换原图，所有引用同步更新，可撤销。' : clip ? '生成后加入素材库和当前片段的参考素材，保留现有画面。' : '结果将保存到素材库的生成历史。'} 提交可能产生费用。</small>
     <Button className="primary" icon="spark" onClick={generate}
       disabled={pending || !model || !form.prompt.trim() || (edit && !form.assetIds.length)}>

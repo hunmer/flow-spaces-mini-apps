@@ -1,5 +1,5 @@
-import { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { assetGeneration, editVideoForm, end, generationDuration, imagePresetLabels, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode } from './model.js';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { assetGeneration, editVideoForm, end, generationDuration, imagePresetLabels, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode, versionGroups, versionRoot } from './model.js';
 import { queueLabels } from './queueView.js';
 import { imageDescription, presetJob, presetKey } from './batch.js';
 import { clipAudioPrompts } from './audio.js';
@@ -43,20 +43,39 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
   const [type, setType] = useState('');
   const [usage, setUsage] = useState('');
   const [status, setStatus] = useState('');
+  const [origin, setOrigin] = useState('');
+  const history = filter === '生成历史';
+  const groups = useMemo(() => versionGroups(project.assets), [project.assets]);
+  const sources = [...groups.values()].filter(g => g.hasHistory);
+  const names = new Map();
+  for (const g of sources) names.set(g.name, (names.get(g.name) || 0) + 1);
+  useEffect(() => {
+    if (origin && !groups.get(origin)?.hasHistory) setOrigin('');
+  }, [origin, groups]);
   const [picked, setPicked] = useState(null);
   const [progress, setProgress] = useState('');
   const editing = new Set(jobs.filter(j => j.editId && j.status !== 'paused').map(j => j.editId));
   const queuedIds = new Set(jobs.flatMap(j => j.refs));
   const { media: shown, pending: presets, usedBy } = libraryByType(project, type, {
-    status, usage, history: filter === '生成历史',
+    status, usage, history, origin, groups,
   });
   function resetFilters() {
-    setFilter('全部'); setType(''); setUsage(''); setStatus(''); setPicked(null);
+    setFilter('全部'); setType(''); setUsage(''); setStatus(''); setPicked(null); setOrigin('');
   }
   const [highlight, setHighlight] = useState(null);
   const card = useRef(null);
+  function showHistory(asset) {
+    resetFilters();
+    setFilter('生成历史');
+    setOrigin(versionRoot(asset));
+    setHighlight({ id: asset.id });
+  }
   useImperativeHandle(locateRef, () => id => {
-    if (!shown.some(a => a.id === id)) resetFilters();
+    if (!shown.some(a => a.id === id)) {
+      const asset = project.assets.find(a => a.id === id);
+      if (asset && groups.get(versionRoot(asset)).latest !== id) return showHistory(asset);
+      resetFilters();
+    }
     setHighlight({ id });
   });
   useEffect(() => {
@@ -100,7 +119,8 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
     </div>
     <div className="filters">{['全部', '生成历史'].map(label => <button key={label} className={filter === label ? 'active' : ''}
       onClick={() => {
-        if (label === '生成历史' && status === 'pending') setStatus('');
+        if (label === '生成历史') setStatus('');
+        else setOrigin('');
         changeFilter(setFilter, label);
       }}>{label}</button>)}</div>
     <div className="asset-filters">
@@ -111,17 +131,19 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
       <select aria-label="引用状态" value={usage} onChange={e => changeFilter(setUsage, e.target.value)}>
         <option value="">全部引用</option><option value="used">已引用</option><option value="unused">未引用</option>
       </select>
-      <select aria-label="生成状态" value={status} onChange={e => {
-        if (e.target.value === 'pending') setFilter('全部');
-        changeFilter(setStatus, e.target.value);
-      }}>
+      {history ? <select className="asset-origin" aria-label="来源素材" value={origin} onChange={e => changeFilter(setOrigin, e.target.value)}>
+        <option value="">全部来源</option>
+        {sources.map(g => <option key={g.id} value={g.id}>
+          {g.name}{names.get(g.name) > 1 ? ' · ' + g.id.slice(-8) : ''}（{g.count}）</option>)}
+      </select> : <select aria-label="生成状态" value={status} onChange={e => changeFilter(setStatus, e.target.value)}>
         <option value="">全部状态</option><option value="pending">未生成</option><option value="ready">已有素材</option>
-      </select>
+      </select>}
     </div>
     <div className="library-body" onScroll={e => e.currentTarget.querySelector('.shot-menu:popover-open')?.hidePopover()}>
       <div className="asset-grid">{shown.map(a => {
         const used = usedBy.get(a.id) || [];
         const audio = a.type === 'audio';
+        const group = groups.get(versionRoot(a));
         const { initialPrompt } = assetGeneration(a, project.assetPrompts);
         const key = 'asset-' + a.id;
         const active = picked ? picked.has(key) : selected?.sourceId === a.id;
@@ -139,6 +161,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
           {picked && <input type="checkbox" aria-label={'选择 ' + a.name} checked={active} onChange={() => toggle(key)}/>}
           <ActionMenu title={a.name + ' 素材菜单'} width={144}>
             {initialPrompt.trim() && <Button icon="spark" onClick={() => regenerateAsset(a)}>重新生成</Button>}
+            <Button icon="clock" disabled={!group.hasHistory} onClick={() => showHistory(a)}>查看历史版本</Button>
             {!audio && canApply && !picked && <Button icon={a.type} onClick={() => useAsset(a)}>用作片段画面</Button>}
             {a.type === 'image' && <>
               <Button icon="import" onClick={() => replaceImage(a.id)}>替换图片</Button>
@@ -147,7 +170,8 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
             <Button icon="download" onClick={() => onDownload(a)}>下载</Button>
           </ActionMenu>
           <b title={a.name}>{a.name}</b>
-          <small>{audio ? '音频' : a.resolution?.replace('x',' × ') || '读取尺寸中'}</small>
+          <small>{history && group.count > 1 && (group.latest === a.id ? '最新 · ' : '历史 · ')}
+            {audio ? '音频' : a.resolution?.replace('x',' × ') || '读取尺寸中'}</small>
           <div className="refs">{project.music?.id === a.id ? '音乐轨' : used.length ? used.map(i => <button key={i} title={'定位片段 ' + number(i)}
             onClick={() => select(clips[i])}>#{number(i)}</button>) : '未引用'}</div>
         </div>;
@@ -233,7 +257,7 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
   const speech = clipAudioPrompts(project, selected);
   function regenerateButton(asset) {
     if (!assetGeneration(asset, project.assetPrompts).initialPrompt.trim()) return null;
-    const pending = jobs.some(j => j.referenceTarget?.clipId === selected.id && j.referenceTarget.assetId === asset.id);
+    const pending = jobs.some(j => j.referenceTarget?.clipId === selected.id && (j.referenceTarget.refId ?? j.referenceTarget.assetId) === asset.id);
     return <Button className="ref-regenerate" icon="spark" title={pending ? '重新生成中' : '重新生成'}
       disabled={pending} onClick={() => regenerateAsset(asset, selected)}/>;
   }
