@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { boundary, end, insert, number, remove, reorderClips, timecode } from './model.js';
-import { ActionMenu, Button, Icon, Thumb } from './ui.jsx';
+import { ActionMenu, Button, Icon, Loader, Thumb } from './ui.jsx';
 import { progressOf, timelineJobs } from './queueView.js';
 
 const projectBadges = {
@@ -251,9 +251,8 @@ export default function Timeline({ togglePlay, mark, range, clearRange, project,
                 {asset && <Thumb asset={asset} />}
                 <b>{number(i)}</b><span className="shot-duration">{c.duration}s</span>
                 <span className="shot-status" aria-hidden="true">
-                  {icon ? <Icon name={icon} size={12}/> : <i className="shot-loader" />}
-                  <span className="shot-label">{label}</span>
-                  {percent && <span className="shot-percent">{percent}</span>}
+                  {icon ? <Icon name={icon} size={12}/> : <Loader/>}
+                  <span className="shot-label">{label}{percent && <span className="shot-percent"> {percent}</span>}</span>
                 </span>
               </button>
               <ActionMenu title={'片段 ' + number(i) + ' 菜单'}>

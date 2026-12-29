@@ -35,6 +35,18 @@ export function Icon({ name, size = 16 }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill={['play','pause'].includes(name) ? 'currentColor' : 'none'}
     stroke="currentColor" strokeWidth={name === 'more' ? 3.5 : 1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
 }
+export function Loader() {
+  return <svg className="shot-loader" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"
+    width="64" height="8" viewBox="0 14 32 4" fill="hsl(228, 97%, 42%)" preserveAspectRatio="none">
+    {[0.8, 0.5, 0.25].map((opacity, i) =>
+      <path key={opacity} opacity={opacity} transform="translate(0 0)" d={i ? 'M0 14 V18 H8 V14z' : 'M2 14 V18 H6 V14z'}>
+        <animateTransform attributeName="transform" type="translate" values="0 0; 24 0; 0 0" dur="2s"
+          begin={['0', '0.1s', '0.2s'][i]} repeatCount="indefinite"
+          keySplines="0.2 0.2 0.4 0.8;0.2 0.2 0.4 0.8" calcMode="spline"/>
+      </path>)}
+  </svg>;
+}
+
 export function Button({ icon, title, children, ...props }) {
   return <button type="button" title={title} aria-label={title} {...props}>{icon && <Icon name={icon} />}{children}</button>;
 }

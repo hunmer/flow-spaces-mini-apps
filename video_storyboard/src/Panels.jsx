@@ -6,7 +6,7 @@ import { clipAudioPrompts } from './audio.js';
 import { downloadAssets } from './media.js';
 import Prompt, { VideoSettings } from './Prompt.jsx';
 import { ExportHistory } from './Exports.jsx';
-import { ActionMenu, Button, Icon, Size, Thumb } from './ui.jsx';
+import { ActionMenu, Button, Icon, Loader, Size, Thumb } from './ui.jsx';
 
 const assetType = 'application/x-storyboard-asset';
 
@@ -58,9 +58,10 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
   const [progress, setProgress] = useState('');
   const editing = new Set(jobs.filter(j => j.editId && j.status !== 'paused').map(j => j.editId));
   const queuedIds = new Set(jobs.flatMap(j => j.refs));
-  const { media: shown, pending: presets, usedBy } = libraryByType(project, type, {
+  const { media: shown, pending: presets, usedBy, rows } = libraryByType(project, type, {
     status, usage, history, origin, groups, sort,
   });
+  const cards = rows ?? shown.map(asset => ({ asset })).concat(presets.map(preset => ({ preset })));
   if (history) {
     const ids = new Set(selected ? [selected.sourceId, ...selected.videoPrompt.assetIds] : []);
     for (const a of project.assets) {
@@ -114,6 +115,25 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
     catch (e) { error('批量下载失败 · ' + e.message); }
     finally { setProgress(''); }
   }
+  function renderPreset(p) {
+    const audio = p.type === 'voice';
+    const job = presetJob(p, jobs);
+    const key = presetKey(p);
+    const action = audio ? '生成音色' : '生成' + (imagePresetLabels[p.type] || '参考') + '图';
+    return <div className="preset-card" key={key}>
+      <button className="ref-preset" title={p.prompt} disabled={!!job} aria-busy={job?.status === 'running'}
+        aria-label={(job ? queueLabels[job.status] : action) + ' · ' + p.name}
+        aria-pressed={picked ? picked.has(key) : undefined}
+        onClick={() => picked ? toggle(key) : audio ? createAudio(p.prompt, p, true)
+          : createImage({ clip: p.clip, preset: p.clip ? undefined : p, initialPrompt: p.prompt })}>
+        {job?.status === 'running' && <Loader/>}
+        <small>{job ? queueLabels[job.status] : <><Icon name={audio ? 'music' : 'spark'} size={13}/>{action}</>}</small>
+        <b>{p.name}</b>
+      </button>
+      {picked && !job && <input type="checkbox" aria-label={'选择' + action.slice(2) + ' · ' + p.name}
+        checked={picked.has(key)} onChange={() => toggle(key)}/>}
+    </div>;
+  }
   return <aside className="library" {...useFileDrop(upload)}>
     <div className="bar"><strong><Icon name="grid" />素材库</strong><small>{shown.length + presets.length}</small><div className="spacer"/>
       <Button icon="plus" className="secondary" onClick={() => upload()}>上传</Button>
@@ -149,10 +169,12 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
       </select>}
       <select aria-label="素材排序" value={sort} onChange={e => setSort(e.target.value)}>
         <option value="newest">最新生成在前</option><option value="oldest">最早生成在前</option><option value="name">按名称排序</option>
+        <option value="clip">按片段顺序</option>
       </select>
     </div>
     <div className="library-body" onScroll={e => e.currentTarget.querySelector('.shot-menu:popover-open')?.hidePopover()}>
-      <div className="asset-grid">{shown.map(a => {
+      <div className="asset-grid">{cards.map(({ asset: a, preset: p }) => {
+        if (p) return renderPreset(p);
         const used = usedBy.get(a.id) || [];
         const audio = a.type === 'audio';
         const group = groups.get(versionRoot(a));
@@ -167,7 +189,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
             onClick={() => picked ? toggle(key) : audio ? useAsset(a) : previewMedia(shown, a)}>
             <Thumb asset={a} onInfo={onInfo} />
             <span><Icon name={audio ? 'music' : a.type} size={13}/>{a.duration > 0 && a.duration + 's'}</span>
-            {editing.has(a.id) ? <em className="editing" role="status"><i className="shot-loader" />编辑中</em>
+            {editing.has(a.id) ? <em className="editing" role="status"><Loader/>编辑中</em>
               : queuedIds.has(a.id) && <em>队列中</em>}
           </button>
           {picked && <input type="checkbox" aria-label={'选择 ' + a.name} checked={active} onChange={() => toggle(key)}/>}
@@ -188,23 +210,6 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
             {audio ? '音频' : a.resolution?.replace('x',' × ') || '读取尺寸中'}</small>
           <div className="refs">{project.music?.id === a.id ? '音乐轨' : used.length ? used.map(i => <button key={i} title={'定位片段 ' + number(i)}
             onClick={() => select(clips[i])}>#{number(i)}</button>) : '未引用'}</div>
-        </div>;
-      })}
-      {presets.map(p => {
-        const audio = p.type === 'voice';
-        const job = presetJob(p, jobs);
-        const key = presetKey(p);
-        const action = audio ? '生成音色' : '生成' + (imagePresetLabels[p.type] || '参考') + '图';
-        return <div className="preset-card" key={key}>
-          <button className="ref-preset" title={p.prompt} disabled={!!job} aria-label={action + ' · ' + p.name}
-            aria-pressed={picked ? picked.has(key) : undefined}
-            onClick={() => picked ? toggle(key) : audio ? createAudio(p.prompt, p, true)
-              : createImage({ clip: p.clip, preset: p.clip ? undefined : p, initialPrompt: p.prompt })}>
-            <small>{job ? queueLabels[job.status] : <><Icon name={audio ? 'music' : 'spark'} size={13}/>{action}</>}</small>
-            <b>{p.name}</b>
-          </button>
-          {picked && !job && <input type="checkbox" aria-label={'选择' + action.slice(2) + ' · ' + p.name}
-            checked={picked.has(key)} onChange={() => toggle(key)}/>}
         </div>;
       })}</div>
       {!shown.length && !presets.length && <p className="empty">{type || usage || status ? '没有符合条件的素材' : filter === '全部' ? '拖入图片、视频或音频上传' : '生成的素材将保存在这里'}</p>}
@@ -283,9 +288,11 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
     const action = audio ? '生成音频' : '生成片段参考图';
     return <div key={preset.id ? 'preset-' + preset.id : 'clip-prompt'} className="ref-card">
       <button className="ref-preset" title={label + ' · ' + preset.name + '\n' + preset.prompt}
-        aria-label={action + ' · ' + label + ' · ' + preset.name} disabled={!!job}
+        aria-label={(job ? queueLabels[job.status] : action) + ' · ' + label + ' · ' + preset.name}
+        disabled={!!job} aria-busy={job?.status === 'running'}
         onClick={() => audio ? createAudio(preset.prompt, preset, true)
           : createImage({ clip: selected, preset: preset.id ? preset : undefined, initialPrompt: preset.prompt })}>
+        {job?.status === 'running' && <Loader/>}
         <small>{job ? queueLabels[job.status] : <><Icon name={audio ? 'music' : 'spark'} size={12}/>{label}</>}</small>
       </button>
       <small title={preset.name}>{preset.name}</small>

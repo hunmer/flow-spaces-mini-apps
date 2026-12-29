@@ -135,7 +135,7 @@ export function libraryByType({ assets, assetPrompts = [], clips = [], music }, 
     if (a.promptId && a.type === (types.get(a.promptId) === 'voice' ? 'audio' : 'image')) ready.add(a.promptId);
   }
   const usedBy = new Map();
-  const linked = new Set();
+  const linked = new Map();
   const stills = [];
   const matchesUsage = used => !usage || used === (usage === 'used');
   const showPending = !history && status !== 'ready' && type !== 'video';
@@ -149,10 +149,11 @@ export function libraryByType({ assets, assetPrompts = [], clips = [], music }, 
     if (!showPending || clip.videoPrompt.mode === 'frames2video') return;
     const keys = presetIds(clip);
     for (const id of keys) {
-      if (types.get(id) !== 'voice' || hasSpeaker(clip, id)) linked.add(id);
+      if (!linked.has(id) && (types.get(id) !== 'voice' || hasSpeaker(clip, id))) linked.set(id, i);
     }
     if ((!type || type === 'image') && usage !== 'unused' &&
       needsClipImage(clip, keys.some(id => types.get(id) !== 'voice'), refs.some(id => images.has(id)))) {
+      linked.set(clip, i);
       stills.push({ clip, name: '片段 ' + number(i), prompt: clip.imagePrompt });
     }
   });
@@ -166,6 +167,13 @@ export function libraryByType({ assets, assetPrompts = [], clips = [], music }, 
     (!type || type === p.type || type === (p.type === 'voice' ? 'audio' : 'image')) &&
     !ready.has(p.id) && matchesUsage(linked.has(p.id))) : []).concat(stills);
   // 只排序筛选出的副本，避免改变版本判定和原始引用。
+  if (sort === 'clip') {
+    // 真实素材与占位交错排列。相同片段内保留原顺序，音乐轨本身不算片段引用。
+    const rows = media.map(asset => ({ asset, first: usedBy.get(asset.id)?.[0] }))
+      .concat(pending.map(preset => ({ preset, first: linked.get(preset.clip || preset.id) })));
+    rows.sort((a, b) => (a.first ?? clips.length) - (b.first ?? clips.length));
+    return { media: rows.filter(r => r.asset).map(r => r.asset), pending: rows.filter(r => r.preset).map(r => r.preset), usedBy, rows };
+  }
   if (sort === 'name') {
     const names = new Intl.Collator('zh-CN', { numeric: true });
     const compare = (a, b) => names.compare(a.name, b.name);

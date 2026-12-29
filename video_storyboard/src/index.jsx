@@ -12,7 +12,7 @@ import { source } from './sample.js';
 import { blank, projectStore } from './storage.js';
 import ProjectHistory from './ProjectHistory.jsx';
 import { ProjectActions, ProjectTabs, ProjectEditor } from './ProjectTabs.jsx';
-import { Button, Modal } from './ui.jsx';
+import { Button, Loader, Modal } from './ui.jsx';
 import { Inspector, Library } from './Panels.jsx';
 import { QueueDialog, QueueSettings } from './QueueDialog.jsx';
 import BatchDialog, { PresetBatchDialog } from './BatchDialog.jsx';
@@ -77,7 +77,8 @@ export default function App() {
     load();
     return () => { live = false; };
   }, []);
-  if (!initial) return <p>{failure ? '无法读取项目，请刷新后重试 · ' + failure : '正在载入分镜…'}</p>;
+  if (!initial) return failure ? <p>无法读取项目，请刷新后重试 · {failure}</p> :
+    <div className="vs-app startup" role="status"><style>{styles}</style><Loader/>正在载入分镜…</div>;
   async function changeTabs(next, force = false) {
     const savedIds = list => list.map(tab => tab.id).filter(id => !initial.store.drafts.has(id));
     const ids = savedIds(next);
@@ -735,7 +736,7 @@ function ExportDialog({ notify, range, project, exports, queued, close }) {
         onChange={e => { setReferencedOnly(e.target.checked); setFailure(''); }} />只导出引用的素材</label>
       <small>引用包括全部片段的画面、参考素材和配乐。项目 JSON 保留原素材地址和包内路径。</small>
       {failure && <p className="danger">{failure}</p>}
-      {packing && <progress/>}
+      {packing && <Loader/>}
       <Button className="primary" icon="download" disabled={!!packing} onClick={saveArchive}>{packing || '下载压缩包'}</Button>
     </> : <>
     <small>{project.resolution}　·　{timecode(duration)}　·　{ffmpeg === null ? '检测导出方式…' : ffmpeg ? 'FFmpeg 后台导出 · MP4' : '浏览器录制 · MP4 / WebM'}</small>
@@ -749,7 +750,7 @@ function ExportDialog({ notify, range, project, exports, queued, close }) {
       {failure && <p className="danger">{failure}</p>}
       <Button className="primary" icon="export" disabled={ffmpeg === null} onClick={start}>{ffmpeg ? '加入导出队列' : '开始导出'}</Button>
     </> : <>
-      <progress value={ffmpeg ? undefined : progress} max="100"/>
+      {ffmpeg ? <Loader/> : <progress value={progress} max="100"/>}
       <small>{ffmpeg ? stage || '准备导出…' : '正在实时合成 ' + progress + '% · 请保持页面在前台'}</small>
       {ffmpeg && <small>请等待入队完成后再关闭应用。</small>}
       <button disabled={submitting} onClick={close}>取消导出</button>

@@ -373,6 +373,36 @@ test('素材排序按完成时间处理并发任务，筛选与重开不改变�
   }
 });
 
+test('按片段顺序混排素材和占位，共用素材按首次引用，重排后更新，未引用与仅配乐置底', () => {
+  const board = normalize({
+    assets: ['unused', 'music', 'later', 'shared', 'first'].map((id, i) => ({
+      id, name: id, generated: true, generatedAt: 10 - i, url: 'https://example.org/' + id + (id === 'music' ? '.mp3' : '.png'),
+    })),
+    music: { id: 'music', url: 'https://example.org/music.mp3' },
+    assetPrompts: ['unusedPreset', 'voice', 'person'].map(id => ({
+      id, name: id, type: id === 'voice' ? 'voice' : 'character', prompt: id,
+    })),
+    clips: [
+      { id: 'a', duration: 3, sourceId: 'first', promptIds: ['person'] },
+      { id: 'b', duration: 3, imagePrompt: '静帧' },
+      { id: 'c', duration: 3, prompt: '@[shared]', promptIds: ['person'] },
+      { id: 'd', duration: 3, sourceId: 'later', assetIds: ['shared'], promptIds: ['voice'] },
+    ],
+  });
+  const list = (p, filters) => libraryByType(p, '', { sort: 'clip', ...filters });
+  const names = result => result.rows.map(r => (r.asset || r.preset).name);
+  const sorted = list(board);
+  assert.deepEqual(names(sorted), ['first', 'person', '片段 02', 'shared', 'later', 'voice', 'unused', 'music', 'unusedPreset']);
+  assert.deepEqual(sorted.usedBy.get('shared'), [2, 3]);
+  assert.deepEqual(sorted.media.map(a => a.id), ['first', 'shared', 'later', 'unused', 'music']);
+  assert.deepEqual(names(list(board, { history: true })), ['first', 'shared', 'later', 'unused', 'music']);
+  assert.deepEqual(names(list(board, { status: 'pending' })), ['person', '片段 02', 'voice', 'unusedPreset']);
+  assert.deepEqual(names(list(board, { usage: 'unused' })), ['unused', 'unusedPreset']);
+  const moved = { ...board, clips: reorderClips(board.clips, 'd', 0) };
+  assert.deepEqual(names(list(moved)).slice(0, 5), ['later', 'shared', 'voice', 'first', 'person']);
+  assert.deepEqual(libraryByType(board, '').media.map(a => a.id), ['unused', 'music', 'later', 'shared', 'first']);
+});
+
 test('切换普通音频版本保留配乐和其他片段，无选中片段时只更新全部列表', () => {
   const voice = id => ({ id, type: 'audio', url: 'https://example.org/' + id + '.mp3', generated: true });
   const board = normalize({ assets: [{ ...voice('new'), versionRootId: 'old' }, voice('old')], music: voice('new'),
