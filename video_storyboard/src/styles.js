@@ -144,6 +144,9 @@ export default `
 .vs-app .shot {position:absolute;height:100%;padding-right:2px}
 .vs-app .shot-insert {position:absolute;top:0;bottom:0;width:3px;z-index:4;background:var(--accent);box-shadow:0 0 6px #101311;pointer-events:none}
 .vs-app .shot-body {container:shot / size;cursor:grab;position:relative;height:100%;width:100%;background:#26303e;overflow:hidden;padding:0}
+.vs-app .shot-filmstrip,.vs-app .shot-references {width:100%;height:100%;display:block;pointer-events:none}
+.vs-app .shot-references {display:flex;gap:1px;overflow:hidden}
+.vs-app .shot-references :is(img,video) {flex:1 1 0;min-width:0}
 .vs-app .shot.chosen .shot-body {outline:2px solid var(--accent);outline-offset:-2px}
 .vs-app .cover[draggable=true] {cursor:grab}
 .vs-app .shot.dropping .shot-body {outline:3px dashed var(--accent);outline-offset:-4px;filter:brightness(1.35)}

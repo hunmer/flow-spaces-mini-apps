@@ -99,7 +99,7 @@ function load(url, type) {
   });
 }
 
-async function openMedia(asset) {
+export async function openMedia(asset) {
   const url = source(asset.url);
   if (!url) throw Error('请在支持本地文件的宿主中打开项目');
   try {

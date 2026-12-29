@@ -1294,6 +1294,78 @@ test('实时节点进度可恢复，全部重试只补失败的步骤，执行�
   assert.deepEqual(rows().map(r => [r.status, r.progress]), [['completed', 100], ['completed', 100], ['cancelled', 0]]);
 });
 
+test('时间线拼图按半秒采样并跨片段复用，重开读取项目缓存，长视频只补缺页', async t => {
+  const { filmstripStore } = await import('../video_storyboard/src/filmstrip.js');
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  const original = globalThis.Image;
+  const files = new Set(), calls = [], deleted = [];
+  t.after(() => {
+    db.close();
+    if (original === undefined) delete globalThis.Image;
+    else globalThis.Image = original;
+  });
+  globalThis.Image = class {
+    async decode() {
+      if (!files.has(this.src)) throw Error('缓存缺失');
+      const first = this.src.endsWith('-0.jpg');
+      this.naturalWidth = 54 * (first ? 12 : 2);
+      this.naturalHeight = 96 * (first ? 10 : 1);
+    }
+  };
+  const api = {
+    db: () => ({
+      exec: async s => db.exec(s), get: (s, args) => db.prepare(s).get(...args),
+      run: (s, args) => db.prepare(s).run(...args),
+    }),
+    getPluginInfo: async id => ({ enabled: id === 'workflow.ffmpeg' }),
+    executePluginTool: async (id, action, params) => {
+      if (action === 'ffmpeg_probe') return { data: { video: { width: 90, height: 160, duration: 60.8 } } };
+      assert.equal(action, 'ffmpeg_custom');
+      calls.push(params);
+      return { success: true, data: { dir: 'video-output/tmp.jpg' } };
+    },
+    dataFileUrl: path => path === 'video-output/tmp.jpg' ? 'data:image/jpeg;base64,AA==' : path,
+    saveDataFile: async (path, blob) => { assert.ok(blob.size); files.add(path); },
+    deleteDataFile: async path => deleted.push(path),
+  };
+  const video = { id: 'v', url, type: 'video' };
+  const load = filmstripStore(api);
+  const [a, b] = await Promise.all([load('board', video), load('board', { ...video, duration: 2 })]);
+  assert.equal(a, b);
+  assert.equal(a.frames, 122);
+  assert.equal(a.images.length, 2);
+  assert.match(calls[0].args, /fps=2:start_time=0:round=up/);
+  assert.match(calls[1].args, /trim=start=60:duration=1/);
+  assert.deepEqual(deleted, ['video-output/tmp.jpg', 'video-output/tmp.jpg']);
+  assert.ok([...files].every(p => p.startsWith('storyboards/board/previews/')));
+  await filmstripStore(api)('board', video);
+  assert.equal(calls.length, 2);
+  files.delete(a.images[1].src);
+  await load('board', video);
+  assert.equal(calls.length, 3);
+  assert.equal(calls[2].args, calls[1].args);
+  await load('another', video);
+  await load('board', { ...video, url: 'https://example.org/changed.mp4' });
+  assert.equal(calls.length, 7);
+});
+
+test('时间线缩放只重绘缓存帧，按片段时长取样并在素材末尾停帧', async () => {
+  const { drawFilmstrip } = await import('../video_storyboard/src/filmstrip.js');
+  function sample(slots, duration) {
+    const frames = [];
+    const canvas = { clientWidth: slots * 96, clientHeight: 96,
+      getContext: () => ({ drawImage(page, x, y) { frames.push(page * 120 + y / 96 * 12 + x / 96); } }) };
+    drawFilmstrip(canvas, { width: 96, frames: 122, images: [0, 1] }, duration);
+    return frames;
+  }
+  assert.deepEqual(sample(3, 3), [0, 2, 4]);
+  assert.deepEqual(sample(6, 3), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(sample(6, 1.5), [0, 0, 1, 1, 2, 2]);
+  assert.deepEqual(sample(6, 1.6), [0, 0, 1, 1, 2, 2]);
+  assert.deepEqual(sample(124, 62).slice(-5), [119, 120, 121, 121, 121]);
+});
+
 async function storageFixture(t, old = null) {
   const { DatabaseSync } = await import('node:sqlite');
   const { projectStore } = await import('../video_storyboard/src/storage.js');

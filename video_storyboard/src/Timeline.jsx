@@ -1,7 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { boundary, end, insert, number, remove, reorderClips, timecode } from './model.js';
 import { ActionMenu, Button, Icon, Loader, Thumb } from './ui.jsx';
 import { progressOf, timelineJobs } from './queueView.js';
+import { drawFilmstrip, filmstripStore } from './filmstrip.js';
 
 const projectBadges = {
   draft: ['clock', '添加片段后保存'],
@@ -109,8 +110,41 @@ function useTimelineZoom(timeline, viewport, setDrag) {
   return { zoom, changeZoom, pinch };
 }
 
+function ReferenceStrip({ clip, byId, asset }) {
+  const refs = clip.videoPrompt.assetIds.map(id => byId.get(id)).filter(a => a && a.type !== 'audio');
+  if (asset?.type === 'image' && !refs.includes(asset)) refs.unshift(asset);
+  if (!refs.length) return asset ? <Thumb asset={asset}/> : null;
+  return <span className="shot-references" aria-hidden="true">
+    {refs.map(a => <Thumb key={a.id} asset={a}/>)}
+  </span>;
+}
+
+function VideoStrip({ boardId, asset, duration, load, children }) {
+  const canvas = useRef(null);
+  const [strip, setStrip] = useState(null);
+  useEffect(() => {
+    let live = true;
+    load(boardId, asset).then(result => { if (live) setStrip(result); })
+      .catch(() => { if (live) setStrip(false); });
+    return () => { live = false; };
+  }, [boardId, asset.url, load]);
+  useLayoutEffect(() => {
+    if (!strip) return;
+    const el = canvas.current;
+    const paint = () => drawFilmstrip(el, strip, duration);
+    const observer = new ResizeObserver(paint);
+    observer.observe(el);
+    paint();
+    return () => observer.disconnect();
+  }, [strip, duration]);
+  if (strip === false) return <Thumb asset={asset}/>;
+  return strip ? <canvas ref={canvas} className="shot-filmstrip" aria-hidden="true"/> : children;
+}
+
 export default function Timeline({ togglePlay, mark, range, clearRange, project, status, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, select, time, seek, music, pause, dropReference, records, preparing, onDownload }) {
   const { assets, clips, tracks } = project;
+  const byId = useMemo(() => new Map(assets.map(a => [a.id, a])), [assets]);
+  const loadStrip = useMemo(() => filmstripStore(window.AgentSpaces), []);
   const [statusIcon, statusText] = projectBadges[status] || [];
   const deleted = new Set(project.deletedAssetIds);
   const jobs = timelineJobs(records.filter(job => !deleted.has(job.video?.id)
@@ -222,7 +256,8 @@ export default function Timeline({ togglePlay, mark, range, clearRange, project,
               select(next.find(c => c.id === id));
             }}>{clips.map((c, i) => {
             const full = c.videoPrompt.mode === 'frames2video' && c.videoPrompt.assetIds.length >= 2;
-            const asset = assets.find(a => a.id === c.sourceId);
+            const asset = byId.get(c.sourceId);
+            const references = <ReferenceStrip clip={c} byId={byId} asset={asset}/>;
             const { status, icon, label, percent, title } = shotStatus(jobs.get(c.id), asset);
             const next = clips[i + 1];
             const paired = next && ratio === c.id;
@@ -248,7 +283,11 @@ export default function Timeline({ togglePlay, mark, range, clearRange, project,
                 e.dataTransfer.setData(clipType, c.id);
               }} onDragEnd={() => setSlot(null)} title={'片段 ' + number(i) + ' · ' + title} aria-pressed={selection.includes(c.id)}
                 onClick={e => select(selected === c.id && selection.length === 1 && !e.shiftKey ? null : c, e)}>
-                {asset && <Thumb asset={asset} />}
+                {asset?.type === 'video'
+                  ? <VideoStrip key={asset.url} boardId={project.boardId} asset={asset} duration={c.duration} load={loadStrip}>
+                    {references}
+                  </VideoStrip>
+                  : references}
                 <b>{number(i)}</b><span className="shot-duration">{c.duration}s</span>
                 <span className="shot-status" aria-hidden="true">
                   {icon ? <Icon name={icon} size={12}/> : <Loader/>}

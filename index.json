@@ -253,7 +253,7 @@
     "type": "react",
     "icon": "🎬",
     "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-    "version": "1.35.0",
+    "version": "1.36.0",
     "tags": [
       "图像生成",
       "视频生成",
@@ -263,7 +263,7 @@
     ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "041082bbfff7fb131902479bfc97d5e0",
-    "updatedAt": "2026-12-29T04:27:36.131Z"
+    "md5": "6cf5ec6425ab9af2812363cb319e83ae",
+    "updatedAt": "2026-12-29T04:33:57.235Z"
   }
 ]
