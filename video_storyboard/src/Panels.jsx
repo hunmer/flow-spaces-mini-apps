@@ -37,7 +37,7 @@ function useFileDrop(upload, dropAsset) {
   };
 }
 
-export function Library({ locateRef, replaceImage, project, selected, canApply, jobs, upload, useAsset, previewMedia, onInfo, select, createImage, createAudio, createVideo, regenerateAsset, busy, generatePresets, onDownload, confirmDelete, error }) {
+export function Library({ locateRef, replaceImage, project, selected, canApply, jobs, upload, useAsset, applyVersion, previewMedia, onInfo, select, createImage, createAudio, createVideo, regenerateAsset, busy, generatePresets, onDownload, confirmDelete, error }) {
   const [filter, setFilter] = useState('全部');
   const { clips } = project;
   const [type, setType] = useState('');
@@ -46,6 +46,14 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
   const [origin, setOrigin] = useState('');
   const history = filter === '生成历史';
   const groups = useMemo(() => versionGroups(project.assets), [project.assets]);
+  const otherVersions = new Set();
+  if (history && selected) {
+    const ids = new Set([selected.sourceId, ...selected.videoPrompt.assetIds]);
+    for (const a of project.assets) {
+      const root = versionRoot(a);
+      if (ids.has(a.id) && groups.get(root).current !== a.id) otherVersions.add(root);
+    }
+  }
   const sources = [...groups.values()].filter(g => g.hasHistory);
   const names = new Map();
   for (const g of sources) names.set(g.name, (names.get(g.name) || 0) + 1);
@@ -73,7 +81,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
   useImperativeHandle(locateRef, () => id => {
     if (!shown.some(a => a.id === id)) {
       const asset = project.assets.find(a => a.id === id);
-      if (asset && groups.get(versionRoot(asset)).latest !== id) return showHistory(asset);
+      if (asset && groups.get(versionRoot(asset)).current !== id) return showHistory(asset);
       resetFilters();
     }
     setHighlight({ id });
@@ -161,6 +169,8 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
           {picked && <input type="checkbox" aria-label={'选择 ' + a.name} checked={active} onChange={() => toggle(key)}/>}
           <ActionMenu title={a.name + ' 素材菜单'} width={144}>
             {initialPrompt.trim() && <Button icon="spark" onClick={() => regenerateAsset(a)}>重新生成</Button>}
+            {history && <Button icon="check" disabled={group.current === a.id && !otherVersions.has(group.id)}
+              onClick={() => applyVersion(a)}>设为当前版本</Button>}
             <Button icon="clock" disabled={!group.hasHistory} onClick={() => showHistory(a)}>查看历史版本</Button>
             {!audio && canApply && !picked && <Button icon={a.type} onClick={() => useAsset(a)}>用作片段画面</Button>}
             {a.type === 'image' && <>
@@ -170,7 +180,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
             <Button icon="download" onClick={() => onDownload(a)}>下载</Button>
           </ActionMenu>
           <b title={a.name}>{a.name}</b>
-          <small>{history && group.count > 1 && (group.latest === a.id ? '最新 · ' : '历史 · ')}
+          <small>{history && group.count > 1 && (group.current === a.id ? '当前 · ' : '历史 · ')}
             {audio ? '音频' : a.resolution?.replace('x',' × ') || '读取尺寸中'}</small>
           <div className="refs">{project.music?.id === a.id ? '音乐轨' : used.length ? used.map(i => <button key={i} title={'定位片段 ' + number(i)}
             onClick={() => select(clips[i])}>#{number(i)}</button>) : '未引用'}</div>

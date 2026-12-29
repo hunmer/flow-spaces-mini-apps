@@ -78,7 +78,7 @@ export function regenerateVideo(asset, project) {
 
 export const versionRoot = asset => asset.versionRootId || asset.id;
 
-// 素材按新到旧保存。先确定每组最新版，避免筛选「已引用」时旧版又出现在「全部」。
+// 手动切换不改变历史顺序。没有指定当前版本时，按素材从新到旧的顺序取第一份。
 export function versionGroups(assets) {
   const groups = new Map();
   for (const asset of assets) {
@@ -87,9 +87,10 @@ export function versionGroups(assets) {
     if (group) {
       group.count++;
       group.hasHistory = true;
+      if (asset.currentVersion) group.current = asset.id;
       if (asset.id === id) group.name = asset.name;
     } else {
-      groups.set(id, { id, name: asset.versionRootName || asset.name, latest: asset.id, count: 1, hasHistory: !!asset.generated });
+      groups.set(id, { id, name: asset.versionRootName || asset.name, current: asset.id, count: 1, hasHistory: !!asset.generated });
     }
   }
   return groups;
@@ -102,7 +103,9 @@ export function regenerationTarget(asset, clip, assets) {
   const family = assets.filter(a => a.type === asset.type && versionRoot(a) === root);
   const source = family.find(a => a.id === clip.sourceId);
   const refs = family.filter(a => clip.videoPrompt.assetIds.includes(a.id));
-  const ref = refs.find(a => a.id === asset.id) || (refs.length === 1 ? refs[0] : undefined);
+  // 首尾帧可能分别用了同一来源的两个版本，切换时只替换原来的当前版本。
+  const current = family.find(a => a.currentVersion) || family[0];
+  const ref = refs.find(a => a.id === asset.id) || (refs.length === 1 ? refs[0] : refs.find(a => a === current));
   if (source || ref) Object.assign(target, { clipId: clip.id, sourceId: source?.id, sourceVersion: source?.imageVersion,
     refId: ref?.id || '', imageVersion: ref?.imageVersion });
   return target;
@@ -152,7 +155,7 @@ export function libraryByType({ assets, assetPrompts = [], clips = [], music }, 
   });
   const media = status === 'pending' ? [] : assets.filter(a => {
     const group = groups.get(versionRoot(a));
-    if (history ? !group.hasHistory || (origin && group.id !== origin) : group.latest !== a.id) return false;
+    if (history ? !group.hasHistory || (origin && group.id !== origin) : group.current !== a.id) return false;
     return (!type || type === a.type || (a.type === 'image' && types.get(a.promptId) === type)) &&
       matchesUsage(usedBy.has(a.id) || music?.id === a.id);
   });
@@ -185,6 +188,7 @@ export function normalize(raw, defaultModel) {
     return { id, url, type: audio ? 'audio' : video ? 'video' : 'image', name: String(a.name ?? a.名称 ?? '素材 ' + number(i)),
       resolution: a.resolution || a.分辨率 ? resolution(a.resolution ?? a.分辨率) : '',
       ...(typeof a.imageVersion === 'string' ? { imageVersion: a.imageVersion } : {}),
+      ...(a.currentVersion === true && { currentVersion: true }),
       ...(typeof a.versionRootId === 'string' && a.versionRootId && { versionRootId: a.versionRootId,
         versionRootName: String(a.versionRootName || a.name || a.versionRootId) }),
       ...(typeof a.promptId === 'string' ? { promptId: a.promptId } : {}),
@@ -541,11 +545,28 @@ function replaceReference(clips, byId, { clipId, sourceId, sourceVersion, assetI
   });
 }
 
+function clearCurrentVersion(asset) {
+  if (!asset.currentVersion) return asset;
+  const { currentVersion, ...rest } = asset;
+  return rest;
+}
+
+export function setCurrentVersion(project, asset, clip) {
+  const target = regenerationTarget(asset, clip, project.assets);
+  const assets = project.assets.map(a => {
+    if (a.id === asset.id) return { ...a, currentVersion: true };
+    return versionRoot(a) === target.versionRootId ? clearCurrentVersion(a) : a;
+  });
+  const byId = new Map(assets.map(a => [a.id, a]));
+  return { assets, clips: replaceReference(project.clips, byId, target, asset) };
+}
+
 // 队列保存生成历史。每个结果只合并一次，保留用户在生成期间手动替换的画面。
 export function mergeGenerated(project, jobs) {
   const byId = new Map(project.assets.map(a => [a.id, a]));
   const deleted = new Set(project.deletedAssetIds);
   const additions = [];
+  const regenerated = new Set();
   let migrated = false;
   let clips = project.clips;
   for (const job of jobs) {
@@ -568,6 +589,7 @@ export function mergeGenerated(project, jobs) {
       else fresh.push(asset);
     }
     if (!fresh.length) continue;
+    if (versionRootId) regenerated.add(versionRootId);
     additions.unshift(...fresh);
     if (target) {
       if (fresh[0].id === results[0]?.id) clips = replaceReference(clips, byId, target, fresh[0]);
@@ -579,6 +601,9 @@ export function mergeGenerated(project, jobs) {
     }
   }
   if (!additions.length && !migrated) return project;
-  const assets = migrated ? project.assets.map(a => byId.get(a.id)) : project.assets;
+  const assets = project.assets.map(a => {
+    const saved = byId.get(a.id);
+    return regenerated.has(versionRoot(saved)) ? clearCurrentVersion(saved) : saved;
+  });
   return { ...project, clips, assets: [...additions, ...assets] };
 }

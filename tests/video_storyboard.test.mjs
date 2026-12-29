@@ -6,7 +6,7 @@ import { appendReferences, assignVoice, normalize, generation, mergeGenerated, e
 import { sample } from '../video_storyboard/src/sample.js';
 import { readFileSync } from 'node:fs';
 import { audioInput, clipAudioPrompts, voiceDescription } from '../video_storyboard/src/audio.js';
-import { assetGeneration, editVideoForm, libraryByType, referenceSlots, regenerateVideo, regenerationTarget, versionGroups } from '../video_storyboard/src/model.js';
+import { assetGeneration, editVideoForm, libraryByType, referenceSlots, regenerateVideo, regenerationTarget, setCurrentVersion, versionGroups } from '../video_storyboard/src/model.js';
 import { imageTitle, presetFields } from '../video_storyboard/src/images.js';
 
 test('项目支持中文字段、时间空档和 JSON 往返', () => {
@@ -220,6 +220,69 @@ test('素材菜单重新生成更新当前画面和引用，历史按原始 ID �
   assert.deepEqual(ids(removed), ['c', 'b']);
   assert.deepEqual(ids(removed, history), ['c', 'd']);
   assert.equal(versionGroups(removed.assets).get('a').name, '同名');
+});
+
+test('设为当前版本同时切换画面、引用和标记，可撤销、重开，再次生成采用新结果', async () => {
+  const { edit, historyFor } = await import('../video_storyboard/src/history.js');
+  const image = id => ({ id, type: 'image', name: id, url: 'https://example.org/' + id + '.jpg', generated: true });
+  const board = { boardId: 'b', ...normalize({ assets: [image('a'), image('other')],
+    clips: ['first', 'second'].map(id => ({ id, duration: 3, sourceId: 'a', prompt: '@[other] @[a] @[a]', imagePrompt: '参考 @[a]' })) }) };
+  const job = (p, id) => ({ boardId: 'b', status: 'completed', images: [image(id)],
+    referenceTarget: regenerationTarget(p.assets.find(a => a.id === 'a'), p.clips[0], p.assets) });
+  const first = job(board, 'b');
+  const generated = mergeGenerated(board, [first]);
+  const ids = (p, filters) => libraryByType(p, '', filters).media.map(a => a.id);
+  const patch = setCurrentVersion(generated, board.assets[0], generated.clips[0]);
+  const state = edit(historyFor(generated), { type: 'edit', patch });
+  const saved = state.project;
+  assert.deepEqual(ids(saved), ['a', 'other']);
+  assert.deepEqual(ids(saved, { history: true, origin: 'a' }), ['b', 'a']);
+  assert.equal(saved.clips[0].sourceId, 'a');
+  assert.deepEqual(saved.clips[0].videoPrompt.assetIds, ['other', 'a']);
+  assert.equal(saved.clips[0].videoPrompt.prompt, '@[other] @[a] @[a]');
+  assert.equal(saved.clips[0].imagePrompt, '参考 @[a]');
+  assert.equal(saved.clips[1], generated.clips[1]);
+  const undone = edit(state, { type: 'undo' });
+  assert.equal(undone.project, generated);
+  assert.equal(edit(undone, { type: 'redo' }).project, saved);
+  const reopened = { boardId: 'b', ...normalize(JSON.parse(JSON.stringify(saved))) };
+  assert.deepEqual(ids(reopened), ['a', 'other']);
+  assert.equal(mergeGenerated(reopened, [first]), reopened);
+  const next = mergeGenerated(reopened, [first, job(reopened, 'c')]);
+  assert.deepEqual(ids(next), ['c', 'other']);
+  assert.deepEqual(ids(next, { history: true, origin: 'a' }), ['c', 'b', 'a']);
+  assert.equal(next.clips[0].sourceId, 'c');
+  assert.deepEqual(next.clips[0].videoPrompt.assetIds, ['other', 'c']);
+  assert.deepEqual(ids({ ...reopened, ...removeAssets(reopened, ['a']) }), ['b', 'other']);
+});
+
+test('首尾帧使用同一来源的不同版本时，只替换原当前版本所在的帧', () => {
+  const board = normalize({
+    assets: ['a', 'b', 'c'].map(id => ({ id, url: 'https://example.org/' + id + '.jpg',
+      versionRootId: 'c', generated: true, currentVersion: id === 'b' })),
+    clips: [{ duration: 3, sourceId: '', videoPrompt: { mode: 'frames2video', assetIds: ['a', 'b'] } }],
+  });
+  const { clips } = setCurrentVersion(board, board.assets[2], board.clips[0]);
+  assert.deepEqual(clips[0].videoPrompt.assetIds, ['a', 'c']);
+  assert.equal(clips[0].sourceId, '');
+});
+
+test('切换音色版本保留配乐和其他片段，无选中片段时只更新全部列表', () => {
+  const voice = id => ({ id, type: 'audio', url: 'https://example.org/' + id + '.mp3', generated: true });
+  const board = normalize({ assets: [{ ...voice('new'), versionRootId: 'old' }, voice('old')], music: voice('new'),
+    clips: ['first', 'second'].map(id => ({ id, duration: 3, prompt: '@[new]' })) });
+  const switched = { ...board, ...setCurrentVersion(board, board.assets[1], board.clips[0]) };
+  assert.equal(switched.clips[0].videoPrompt.prompt, '@[old]');
+  assert.deepEqual(switched.clips[0].videoPrompt.assetIds, ['old']);
+  assert.equal(switched.clips[1], board.clips[1]);
+  assert.equal(switched.music.id, 'new');
+  assert.deepEqual(libraryByType(switched, 'audio', { usage: 'used' }).media.map(a => a.id), ['old']);
+  const detached = setCurrentVersion(switched, switched.assets[0]);
+  assert.equal(detached.clips, switched.clips);
+  assert.deepEqual(libraryByType(detached, 'audio').media.map(a => a.id), ['new']);
+  assert.equal(detached.assets.filter(a => a.currentVersion).length, 1);
+  const applied = setCurrentVersion(detached, detached.assets[0], detached.clips[0]);
+  assert.equal(applied.clips[0].videoPrompt.prompt, '@[new]');
 });
 
 test('重新生成视频仅替换提交时匹配的画面，手动更换或无选中片段只保存版本', () => {

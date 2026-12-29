@@ -3,7 +3,7 @@ import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
 import { protectedClipIds, queueSummary } from './queueView.js';
 import { useState, useEffect, useMemo, useRef, useReducer } from 'react';
-import { appendReferences, assetGeneration, assignVoice, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, timecode, uid, videoModels } from './model.js';
+import { appendReferences, assetGeneration, assignVoice, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
 import { presetJob, presetKey } from './batch.js';
 import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, importLocalAssets, prepareImage, prepareVideo, preview, upload } from './media.js';
 import { completedSince, notifyCompletion } from './notifications.js';
@@ -580,6 +580,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       <Library replaceImage={id => addFiles(false, '', id)} busy={videoBusy} {...{ locateRef, project, selected, canApply, jobs, previewMedia, onInfo, select, createImage, createAudio, createVideo, regenerateAsset, onDownload, error }}
         generatePresets={(presets, done) => open({ type: 'preset-batch', presets, done })}
         confirmDelete={(ids, done) => open({ type: 'deleteAssets', ids, done })}
+        applyVersion={asset => update(setCurrentVersion(project, asset, selected))}
         upload={files => files ? uploadFiles(files) : addFiles(false)}
         useAsset={a => a.type === 'audio' ? open(a) : replace(selected, a)} />
       <div className="viewer">
