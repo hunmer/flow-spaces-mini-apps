@@ -110,6 +110,11 @@ export function regenerateVideo(asset, project) {
     videoPrompt: editVideoForm(form, { prompt, assetIds }, project.assets) };
 }
 
+export function clipVideoHistory(assets, clipId) {
+  return assets.filter(a => a.type === 'video' && a.generated && a.generatedClipId === clipId)
+    .sort((a, b) => (b.generatedAt || 0) - (a.generatedAt || 0));
+}
+
 export const versionRoot = asset => asset.versionRootId || asset.id;
 
 // 手动切换不改变历史顺序。没有指定当前版本时，按素材从新到旧的顺序取第一份。
@@ -245,6 +250,7 @@ export function normalize(raw, defaultModel) {
       resolution: a.resolution || a.分辨率 ? resolution(a.resolution ?? a.分辨率) : '',
       ...(typeof a.imageVersion === 'string' ? { imageVersion: a.imageVersion } : {}),
       ...(Number.isFinite(a.generatedAt) && { generatedAt: a.generatedAt }),
+      ...(video && a.generated && typeof a.generatedClipId === 'string' && { generatedClipId: a.generatedClipId }),
       ...(a.currentVersion === true && { currentVersion: true }),
       ...(typeof a.versionRootId === 'string' && a.versionRootId && { versionRootId: a.versionRootId,
         versionRootName: String(a.versionRootName || a.name || a.versionRootId) }),
@@ -697,6 +703,15 @@ export function setCurrentVersion(project, asset, clip) {
   return { assets, clips: replaceReference(project.clips, byId, target, asset) };
 }
 
+// 按任务归属补齐旧视频。只重新生成参考素材时，不把结果当作该片段的画面版本。
+function videoOrigin(job, parent) {
+  if (!job.video) return;
+  if (job.clip) return job.clip;
+  const target = job.referenceTarget;
+  if (target?.clipId) return target.sourceId ? target.clipId : undefined;
+  return parent?.generatedClipId;
+}
+
 // 队列保存生成历史。每个结果只合并一次，保留用户在生成期间手动替换的画面。
 export function mergeGenerated(project, jobs) {
   const byId = new Map(project.assets.map(a => [a.id, a]));
@@ -714,15 +729,17 @@ export function mergeGenerated(project, jobs) {
     const target = job.referenceTarget;
     const parentId = target?.assetId || job.regenerateId;
     const parent = byId.get(parentId);
+    const generatedClipId = videoOrigin(job, parent);
     const versionRootId = target?.versionRootId || (parent ? versionRoot(parent) : parentId);
     const versionRootName = target?.versionRootName || parent?.versionRootName || parent?.name || versionRootId;
     const fresh = [];
     for (const result of results) {
       if (!result || deleted.has(result.id)) continue;
       const existing = byId.get(result.id);
-      // 旧队列仅按明确的来源 ID 补齐版本关系，不重放已完成的片段替换。
-      if (existing && (!versionRootId || existing.versionRootId)) continue;
-      const asset = versionRootId ? { ...(existing || result), versionRootId, versionRootName } : result;
+      let asset = existing || result;
+      if (versionRootId && !asset.versionRootId) asset = { ...asset, versionRootId, versionRootName };
+      if (generatedClipId && !asset.generatedClipId) asset = { ...asset, generatedClipId };
+      if (existing === asset) continue;
       byId.set(asset.id, asset);
       if (existing) migrated = true;
       else fresh.push(asset);

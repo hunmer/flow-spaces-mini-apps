@@ -1,5 +1,5 @@
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { assetGeneration, editVideoForm, end, generationDuration, imagePresetLabels, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode, versionGroups, versionRoot } from './model.js';
+import { assetGeneration, clipVideoHistory, editVideoForm, end, generationDuration, imagePresetLabels, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode, versionGroups, versionRoot } from './model.js';
 import { queueLabels } from './queueView.js';
 import { imageDescription, presetJob, presetKey } from './batch.js';
 import { downloadAssets } from './media.js';
@@ -7,7 +7,7 @@ import Prompt, { VideoSettings } from './Prompt.jsx';
 import { removeMention } from './mentions.js';
 import { ExportHistory } from './Exports.jsx';
 import { ActionMenu, Button, Icon, Loader, openContextMenu, Size } from './ui.jsx';
-import AssetCard from './AssetCard.jsx';
+import AssetCard, { AssetButton } from './AssetCard.jsx';
 
 const assetType = 'application/x-storyboard-asset';
 
@@ -312,6 +312,28 @@ function CopyProjectInfo({ copy, error }) {
   </Button>;
 }
 
+function ClipVideoHistory({ assets, clip, change }) {
+  const versions = useMemo(() => clipVideoHistory(assets, clip.id), [assets, clip.id]);
+  return <div className="clip-history" role="group" aria-label="历史版本">
+    <div className="field-title">历史版本 <small>{versions.length}</small></div>
+    {!versions.length && <small>此片段暂无生成的视频</small>}
+    {versions.map((asset, index) => {
+      const current = asset.id === clip.sourceId;
+      const label = '版本 ' + number(versions.length - index - 1);
+      const date = asset.generatedAt && new Date(asset.generatedAt).toLocaleString('zh-CN', { hour12: false });
+      return <AssetButton key={asset.id} asset={asset} side="left" aria-pressed={current}
+        aria-label={label + ' · ' + (date || asset.name)}
+        onClick={() => { if (!current) change({ sourceId: asset.id }); }}>
+        <span>
+          <b>{label}{current && <em>当前</em>}</b>
+          <small>{date || asset.name}</small>
+        </span>
+        {asset.duration > 0 && <small>{asset.duration} 秒</small>}
+      </AssetButton>;
+    })}
+  </div>;
+}
+
 export function Inspector({ copyProjectInfo, unbindCanvas, subtitleFocus, dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
   const subtitleInput = useRef(null);
   useLayoutEffect(() => {
@@ -321,7 +343,6 @@ export function Inspector({ copyProjectInfo, unbindCanvas, subtitleFocus, dropRe
     input.scrollIntoView({ block: 'center', inline: 'nearest' });
   }, [subtitleFocus]);
   const { clips, assets } = project;
-  const visuals = assets.filter(a => a.type !== 'audio');
   const drop = useFileDrop(upload, (id, slot) => {
     const asset = assets.find(a => a.id === id);
     if (asset && selected) dropReference(selected, asset, slot);
@@ -456,9 +477,7 @@ export function Inspector({ copyProjectInfo, unbindCanvas, subtitleFocus, dropRe
         </div>
         <VideoSettings key={'settings-' + selected.id} clip={selected} change={changeForm} hasAudio={mixed.some(a => a.type === 'audio')}/>
         <label>字幕<textarea ref={subtitleInput} rows={3} placeholder="输入当前片段的字幕" value={selected.subtitle} onChange={e => change({ subtitle: e.target.value })}/></label>
-        <label>片段画面<select value={selected.sourceId} onChange={e => change({ sourceId: e.target.value })}>
-          <option value="">暂无画面</option>{visuals.map(a => <option value={a.id} key={a.id}>{a.name}</option>)}
-        </select></label>
+        <ClipVideoHistory assets={assets} clip={selected} change={change}/>
       </div>
       <div className="generate">
         <small>LibTV · {form.model}　/　剪辑 {selected.duration} 秒 · 生成 {generationDuration(selected)} 秒</small>

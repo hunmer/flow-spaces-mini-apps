@@ -494,6 +494,54 @@ test('切换普通音频版本保留配乐和其他片段，无选中片段时�
   assert.equal(applied.clips[0].videoPrompt.prompt, '@[new]');
 });
 
+test('片段视频历史按来源和生成时间排列，旧队列补齐归属且不覆盖手选画面，重排、重开和删除后保持隔离', async t => {
+  const { clipVideoHistory } = await import('../video_storyboard/src/model.js');
+  const { exportClips } = await import('../video_storyboard/src/media.js');
+  const store = await storageFixture(t);
+  await store.start(false);
+  const video = (id, generatedAt) => ({ id, name: '同名', type: 'video', url, generated: true, generatedAt });
+  const board = await store.create({ assets: [video('old', 1), video('other', 2), video('latest', 4),
+    video('unknown', 5), { id: 'import', url }, { id: 'i', url: 'sample:1' }],
+    clips: [{ id: 'a', duration: 4, sourceId: 'old', prompt: '@[other]' },
+      { id: 'b', duration: 3, sourceId: 'other' }] });
+  const completed = { boardId: board.boardId, status: 'completed' };
+  const jobs = [
+    { ...completed, clip: 'a', video: video('latest', 4), sourceId: 'old' },
+    { ...completed, clip: 'b', video: video('other', 2) },
+    { ...completed, clip: 'a', video: video('old', 1) },
+    { ...completed, clip: 'a', video: video('wrong-board', 6), boardId: 'another' },
+    { ...completed, clip: 'a', video: video('failed', 7), status: 'failed' },
+    { ...completed, clip: 'a', video: video('batch', 3), batchId: 'batch', sourceId: 'i' },
+  ];
+  const ids = (project, id) => clipVideoHistory(project.assets, id).map(a => a.id);
+  const merged = mergeGenerated(board, jobs);
+  assert.equal(merged.clips[0].sourceId, 'old');
+  assert.deepEqual(ids(merged, 'a'), ['latest', 'batch', 'old']);
+  assert.deepEqual(ids(merged, 'b'), ['other']);
+  assert.equal(mergeGenerated(merged, jobs), merged);
+  const clips = reorderClips(merged.clips, 'b', 0);
+  await store.save({ ...merged, clips });
+  const reopened = await store.open(board.boardId);
+  assert.equal(reopened.clips[1].id, 'a');
+  assert.deepEqual(ids(reopened, 'a'), ['latest', 'batch', 'old']);
+  assert.equal(exportClips(reopened)[1].asset.id, 'old');
+  const removed = { ...reopened, ...removeAssets(reopened, ['batch']) };
+  assert.deepEqual(ids(mergeGenerated(removed, jobs), 'a'), ['latest', 'old']);
+});
+
+test('片段画面重新生成归入历史，单纯重新生成参考视频不占用该片段的版本', async () => {
+  const { clipVideoHistory } = await import('../video_storyboard/src/model.js');
+  const board = { ...normalize({ assets: [{ id: 'v', url }],
+    clips: [{ id: 'a', duration: 3, sourceId: 'v' }, { id: 'b', duration: 3, sourceId: '', prompt: '@[v]' }] }), boardId: 'b' };
+  const jobs = board.clips.map(clip => ({ boardId: 'b', status: 'completed',
+    referenceTarget: regenerationTarget(board.assets[0], clip, board.assets),
+    video: { id: 'new-' + clip.id, type: 'video', url, generated: true } }));
+  const result = mergeGenerated(board, jobs);
+  assert.deepEqual(clipVideoHistory(result.assets, 'a').map(a => a.id), ['new-a']);
+  assert.deepEqual(clipVideoHistory(result.assets, 'b'), []);
+  assert.deepEqual(result.clips[1].videoPrompt.assetIds, ['new-b']);
+});
+
 test('重新生成视频仅替换提交时匹配的画面，手动更换或无选中片段只保存版本', () => {
   const board = { boardId: 'b', ...normalize({ assets: [{ id: 'v', url }, { id: 'i', url: 'sample:1' }],
     clips: [{ id: 'clip', sourceId: 'v', duration: 3, prompt: '@[i]' }] }) };
