@@ -2521,8 +2521,7 @@ test('参考视频四角等比缩放固定对角，横竖屏都保留标题栏�
   }
 });
 
-test('参考视频重开恢复音量，静音保留上次音量，存储异常时默认静音', async t => {
-  const { loadReferenceVolume, saveReferenceVolume } = await import('../video_storyboard/src/media.js');
+function mockReferenceStorage(t) {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   t.after(() => {
     if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
@@ -2532,6 +2531,40 @@ test('参考视频重开恢复音量，静音保留上次音量，存储异常�
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
     getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value),
   } });
+  return data;
+}
+
+test('参考视频浮窗恢复相对位置和缩放宽度，异常记录回退默认布局', async t => {
+  const { loadReferenceWindow, saveReferenceWindow } = await import('../video_storyboard/src/media.js');
+  const data = mockReferenceStorage(t);
+  assert.deepEqual(loadReferenceWindow(), {});
+  saveReferenceWindow({ x: 0, y: 100 });
+  assert.deepEqual(loadReferenceWindow(), { x: 0, y: 100, width: undefined });
+  const resized = { x: 27.5, y: 36, width: 445.25 };
+  saveReferenceWindow(resized);
+  assert.deepEqual(loadReferenceWindow(), resized);
+  const [key] = data.keys();
+  for (const invalid of ['{', '{"x":101,"y":50}', '{"x":0,"y":40,"width":-5}']) {
+    data.set(key, invalid);
+    assert.deepEqual(loadReferenceWindow(), {});
+  }
+});
+
+test('提示词滚动按多行镜头的整体高度居中，超长镜头从标题开始', async () => {
+  const { centerPlaybackBlock } = await import('../video_storyboard/src/shotTimes.js');
+  const line = (top, bottom) => ({ getBoundingClientRect: () => ({ top, bottom }) });
+  const body = { scrollTop: 60, clientHeight: 400, getBoundingClientRect: () => ({ top: 100 }),
+    children: [line(100, 380), line(380, 410), line(410, 540), line(540, 900)] };
+  centerPlaybackBlock(body, { first: 2, last: 3 });
+  assert.equal(body.scrollTop, 220);
+  body.scrollTop = 60;
+  centerPlaybackBlock(body, { first: 2, last: 4 });
+  assert.equal(body.scrollTop, 324);
+});
+
+test('参考视频重开恢复音量，静音保留上次音量，存储异常时默认静音', async t => {
+  const { loadReferenceVolume, saveReferenceVolume } = await import('../video_storyboard/src/media.js');
+  const data = mockReferenceStorage(t);
   const defaults = { volume: 0, lastVolume: 100 };
   assert.deepEqual(loadReferenceVolume(), defaults);
   saveReferenceVolume(36, 100);

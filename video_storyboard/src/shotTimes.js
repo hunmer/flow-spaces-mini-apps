@@ -28,6 +28,17 @@ export function playbackBlocks(text) {
   return blocks.length ? blocks : [{ start: 0, end: Infinity, first: 1, last: lines.length }];
 }
 
+// 只滚动编辑区。整段放不下时保留标题和顶部留白，首尾由滚动容器限制。
+export function centerPlaybackBlock(body, block) {
+  const first = body.children[block.first - 1];
+  const last = body.children[block.last - 1];
+  if (!first || !last) return;
+  const top = first.getBoundingClientRect().top;
+  const height = last.getBoundingClientRect().bottom - top;
+  const inset = Math.max(16, (body.clientHeight - height) / 2);
+  body.scrollTop += top - body.getBoundingClientRect().top - inset;
+}
+
 // 单层花括号标记台词，双层花括号留给素材引用。
 export function dialogueSpans(text) {
   const spans = [];

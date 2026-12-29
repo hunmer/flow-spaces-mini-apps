@@ -5,7 +5,7 @@ import { editPrompt, mentionAction, mentionOptions, promptDocument } from './men
 import { Button, Choices, GroupedSelect, Icon, SelectDialog } from './ui.jsx';
 import AssetCard, { AssetButton, AssetPreview } from './AssetCard.jsx';
 import { PlaybackContext } from './ReferenceVideo.jsx';
-import { highlightShots, playbackBlocks } from './shotTimes.js';
+import { centerPlaybackBlock, highlightShots, playbackBlocks } from './shotTimes.js';
 
 const extensions = [
   StarterKit.configure({ bold: false, italic: false, underline: false, strike: false, code: false, link: false,
@@ -207,12 +207,8 @@ export default function Prompt({ clip, clips, clipIndex, select, assets, presets
   const block = blocks.find(b => playingTime >= round(start + b.start) && playingTime < round(start + b.end));
   useLayoutEffect(() => {
     if (!block || !editor || editor.isDestroyed) return;
-    const body = editor.view.dom;
-    const line = body.children[block.first - 1];
-    if (!line) return;
-    // 只滚动编辑区，不移动选区或外层对话框。
-    body.scrollTop += line.getBoundingClientRect().top - body.getBoundingClientRect().top - 16;
-  }, [editor, fullscreen, block?.first]);
+    centerPlaybackBlock(editor.view.dom, block);
+  }, [editor, fullscreen, block?.first, block?.last]);
   function closeEditor() {
     restoreFocus.current = true;
     setMenu(null);

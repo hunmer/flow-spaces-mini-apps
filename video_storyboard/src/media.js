@@ -277,6 +277,25 @@ export function dragReferenceVideo(box, bounds, corner, ratio, dx, dy) {
   return corner ? { ...position, width } : position;
 }
 
+const referenceWindowKey = 'video_storyboard.referenceWindow';
+
+export function loadReferenceWindow() {
+  try {
+    const { x, y, width } = JSON.parse(localStorage.getItem(referenceWindowKey) || '{}');
+    if ([x, y].every(n => Number.isFinite(n) && n >= 0 && n <= 100) &&
+        (width === undefined || (Number.isFinite(width) && width > 0))) {
+      return { x, y, width };
+    }
+  } catch { /* 无法读取时沿用浮窗默认布局。 */ }
+  return {};
+}
+
+export function saveReferenceWindow(position) {
+  try {
+    localStorage.setItem(referenceWindowKey, JSON.stringify(position));
+  } catch { /* 存储受限时仍可移动和缩放。 */ }
+}
+
 const referenceVolumeKey = 'video_storyboard.referenceVolume';
 
 export function loadReferenceVolume() {
