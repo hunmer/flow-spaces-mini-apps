@@ -21,6 +21,7 @@ const paths = {
   import: 'M5 3h10l4 4v5M5 3v18h14v-3M11 15h10m-6-4-4 4 4 4',
   trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
   download: 'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5',
+  external: 'M14 3h7v7m0-7L10 14M10 5H4v15h15v-6',
   export: 'M4 15v5h16v-5M12 15V3M7 8l5-5 5 5',
   play: 'M7 4v16l13-8Z', pause: 'M7 4h3v16H7zM15 4h3v16h-3z',
   back: 'M5 5v14M19 5 8 12l11 7Z', next: 'M19 5v14M5 5l11 7-11 7Z',

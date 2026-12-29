@@ -14,7 +14,7 @@ import { blank, projectStore } from './storage.js';
 import ProjectHistory from './ProjectHistory.jsx';
 import { ProjectActions, ProjectTabs, ProjectEditor } from './ProjectTabs.jsx';
 import { Button, Loader, Modal } from './ui.jsx';
-import { Inspector, Library } from './Panels.jsx';
+import { Inspector, Library, VideoInfo } from './Panels.jsx';
 import { QueueDialog, QueueSettings } from './QueueDialog.jsx';
 import BatchDialog, { PresetBatchDialog } from './BatchDialog.jsx';
 import ImageDialog from './ImageDialog.jsx';
@@ -285,7 +285,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     const { target, key } = event;
     if (![' ', 'ArrowLeft', 'ArrowRight'].includes(key) || !total) return;
     if (target !== document.body && !root.current?.contains(target) && !target.closest('.prompt-dialog')) return;
-    if (target.isContentEditable || target.closest('input,textarea,select,[role=textbox],[role=combobox],.shot-menu')) return;
+    if (target.isContentEditable || target.closest('.video-info,.version-info,input,textarea,select,[role=textbox],[role=combobox],.shot-menu')) return;
     if (key !== ' ' && target.closest('.handle,[role=separator]')) return;
     event.preventDefault();
     event.stopPropagation();
@@ -732,11 +732,13 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         chooseReference={() => referenceInput.current.click()} hasReference={!!referenceFile}
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
-      <Inspector uploadClipVideo={uploadClipVideo} uploading={uploading} copyProjectInfo={store.copyProjectInfo} unbindCanvas={() => open('unbindCanvas')} subtitleFocus={subtitleFocus} locateImage={id => locateRef.current(id)} dropReference={dropReference} onMention={openMention}
+      <Inspector showVideoInfo={(asset, label) => open({ type: 'videoInfo', asset, label })}
+        uploadClipVideo={uploadClipVideo} uploading={uploading} copyProjectInfo={store.copyProjectInfo} unbindCanvas={() => open('unbindCanvas')} subtitleFocus={subtitleFocus} locateImage={id => locateRef.current(id)} dropReference={dropReference} onMention={openMention}
         upload={(files, slot) => files ? uploadFiles(files, selected.id, false, '', slot) : addFiles(false, selected.id, '', slot)}
         {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, createVideo, select, createImage, createAudio, regenerateAsset, jobs }} busy={videoBusy} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
+    {modal?.type === 'videoInfo' && <VideoInfo asset={modal.asset} label={modal.label} close={() => setModal(null)}/>}
     {modal === 'unbindCanvas' && <UnbindCanvasDialog close={() => setModal(null)}/>}
     {modal === 'stats' && <Stats user={user} lastGeneratedAt={queue.lastGeneratedAt} close={() => setModal(null)}/>}
     {modal === 'settings' && <QueueSettings notifications={queue.notifications} concurrency={queue.concurrency} defaultModels={defaultModels} save={saveSettings} close={() => setModal(null)} />}

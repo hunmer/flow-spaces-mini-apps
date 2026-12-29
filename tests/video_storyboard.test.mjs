@@ -2796,3 +2796,22 @@ test('补齐已有视频来源只按素材 ID 匹配，保留已知值并拒绝�
   assert.equal(mergeGenerated(merged, [job]), merged);
   assert.equal(mergeGenerated(merged, [{ ...job, videoTask: { executionId: 'other', nodeKey: 'v-other' } }]), merged);
 });
+
+test('历史视频只跳转该版本的 LibTV 画布和原执行快照，缺失标识时分别降级', async () => {
+  const { videoHistoryLinks } = await import('../video_storyboard/src/libtv.js');
+  const asset = { type: 'video', generated: true };
+  const links = videoTask => videoHistoryLinks({ ...asset, videoTask });
+  const task = { plugin: 'libtv', workflowId: 'wf-1', executionId: 'run-1', projectUuid: 'canvas1' };
+  const canvas = 'https://www.liblib.tv/canvas?projectId=canvas1';
+  const execution = '/workflows/wf-1?executionLogId=run-1&preview=1';
+  assert.deepEqual(links(task), { canvas, execution });
+  assert.deepEqual(links({ ...task, projectUuid: 'canvas2', executionId: 'run-2' }), {
+    canvas: 'https://www.liblib.tv/canvas?projectId=canvas2', execution: '/workflows/wf-1?executionLogId=run-2&preview=1' });
+  assert.deepEqual(links({ ...task, projectUuid: undefined }), { execution });
+  assert.deepEqual(links({ ...task, executionId: undefined }), { canvas });
+  assert.deepEqual(links({ ...task, plugin: 'other' }), { execution });
+  assert.deepEqual(links({ ...task, projectUuid: 'abc&x=1', workflowId: '../admin' }), {});
+  assert.deepEqual(links({ ...task, executionId: 'id#override' }), { canvas });
+  assert.deepEqual(videoHistoryLinks({ ...asset, uploadedClipId: 'clip', videoTask: task }), {});
+  assert.deepEqual(links(undefined), {});
+});

@@ -1,13 +1,14 @@
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Masonry } from '@flow-spaces/ui';
-import { assetGeneration, clipVideoHistory, editVideoForm, end, generationDuration, imagePresetLabels, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode, versionGroups, versionRoot } from './model.js';
+import { assetGeneration, clipVideoHistory, editVideoForm, end, generationDuration, imagePresetLabels, isLocalVideo, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode, versionGroups, versionRoot } from './model.js';
+import { videoHistoryLinks } from './libtv.js';
 import { queueLabels } from './queueView.js';
 import { imageDescription, presetJob, presetKey } from './batch.js';
 import { downloadAssets } from './media.js';
 import Prompt, { VideoSettings } from './Prompt.jsx';
 import { removeMention } from './mentions.js';
 import { ExportHistory } from './Exports.jsx';
-import { ActionMenu, Button, Icon, Loader, openContextMenu, Size } from './ui.jsx';
+import { ActionMenu, Button, Icon, Loader, Modal, openContextMenu, Size } from './ui.jsx';
 import AssetCard, { AssetButton } from './AssetCard.jsx';
 
 const assetType = 'application/x-storyboard-asset';
@@ -345,7 +346,40 @@ function CopyProjectInfo({ copy, error }) {
   </Button>;
 }
 
-function ClipVideoHistory({ assets, clip, change, uploadClipVideo, uploading }) {
+export function VideoInfo({ asset, label, close }) {
+  const uploaded = !!asset.uploadedClipId;
+  const { canvas, execution } = videoHistoryLinks(asset);
+  const task = uploaded ? {} : asset.videoTask || {};
+  const form = !uploaded && asset.videoPrompt;
+  const settings = form && [form.model, form.quality && form.quality + 'P', form.aspect,
+    form.duration && form.duration + ' 秒', form.enableSound && (form.enableSound === 'on' ? '原声开启' : '原声关闭')];
+  const rows = [
+    [uploaded ? '文件名' : '素材名称', asset.name],
+    [uploaded ? '上传时间' : '生成时间', asset.generatedAt && new Date(asset.generatedAt).toLocaleString('zh-CN', { hour12: false })],
+    ['视频规格', [asset.resolution, asset.duration > 0 && asset.duration + ' 秒'].filter(Boolean).join(' · ')],
+    ['生成服务', task.plugin === 'libtv' ? 'LibTV' : task.plugin],
+    ['生成参数', settings && settings.filter(Boolean).join(' · ')],
+    ['画布 UUID', task.projectUuid], ['任务 ID', task.taskId],
+    ['节点 ID', task.nodeKey], ['节点名称', task.nodeName],
+    ['工作流 ID', task.workflowId], ['执行 ID', task.executionId],
+    ['本地路径', isLocalVideo(asset.url) && asset.url], ['远端地址', task.remoteUrl],
+  ];
+  return <Modal title={label + (uploaded ? ' · 文件信息' : ' · 生成信息')} className="video-info" close={close}>
+    {(canvas || execution) && <div className="video-links">
+      {canvas && <a href={canvas} target="_blank" rel="noopener noreferrer">打开 LibTV 画布 <Icon name="external"/></a>}
+      {execution && <a href={execution} target="_blank" rel="noopener noreferrer">打开工作流执行记录 <Icon name="external"/></a>}
+    </div>}
+    {uploaded ? <small>手动上传的成片，没有生成任务。</small>
+      : !execution && !canvas ? <small>此版本未记录可打开的画布或工作流执行信息。</small>
+      : !execution ? <small>此版本缺少工作流 ID 或原执行 ID。</small>
+      : !canvas && task.plugin === 'libtv' && <small>此版本未记录有效的画布 UUID。</small>}
+    <dl>{rows.filter(([, value]) => value).map(([name, value]) =>
+      <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+    {form?.prompt && <details><summary>生成提示词</summary><p>{form.prompt}</p></details>}
+  </Modal>;
+}
+
+function ClipVideoHistory({ assets, clip, change, showVideoInfo, uploadClipVideo, uploading }) {
   const input = useRef(null);
   const versions = useMemo(() => clipVideoHistory(assets, clip.id), [assets, clip.id]);
   return <div className="clip-history" role="group" aria-label="历史版本">
@@ -366,20 +400,24 @@ function ClipVideoHistory({ assets, clip, change, uploadClipVideo, uploading }) 
       const label = (asset.uploadedClipId ? '上传 ' : '版本 ') + number(versions.length - index - 1);
       const detail = asset.uploadedClipId || !asset.generatedAt ? asset.name
         : new Date(asset.generatedAt).toLocaleString('zh-CN', { hour12: false });
-      return <AssetButton key={asset.id} asset={asset} side="left" aria-pressed={current}
-        aria-label={label + ' · ' + detail}
-        onClick={() => { if (!current) change({ sourceId: asset.id }); }}>
-        <span>
-          <b>{label}{current && <em>当前</em>}</b>
-          <small>{detail}</small>
-        </span>
-        {asset.duration > 0 && <small>{asset.duration} 秒</small>}
-      </AssetButton>;
+      const info = asset.uploadedClipId ? '文件信息' : '生成信息';
+      return <div key={asset.id} className="clip-version">
+        <AssetButton asset={asset} side="left" aria-pressed={current} aria-label={label + ' · ' + detail}
+          onClick={() => { if (!current) change({ sourceId: asset.id }); }}>
+          <span>
+            <b>{label}{current && <em>当前</em>}</b>
+            <small title={detail}>{detail}</small>
+          </span>
+          {asset.duration > 0 && <small>{asset.duration} 秒</small>}
+        </AssetButton>
+        <Button className="version-info" aria-haspopup="dialog" aria-label={label + ' ' + info}
+          onClick={() => showVideoInfo(asset, label)}>{info}</Button>
+      </div>;
     })}
   </div>;
 }
 
-export function Inspector({ uploadClipVideo, uploading, copyProjectInfo, unbindCanvas, subtitleFocus, dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
+export function Inspector({ showVideoInfo, uploadClipVideo, uploading, copyProjectInfo, unbindCanvas, subtitleFocus, dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
   const subtitleInput = useRef(null);
   useLayoutEffect(() => {
     const input = subtitleInput.current;
@@ -522,7 +560,7 @@ export function Inspector({ uploadClipVideo, uploading, copyProjectInfo, unbindC
         </div>
         <VideoSettings key={'settings-' + selected.id} clip={selected} change={changeForm} hasAudio={mixed.some(a => a.type === 'audio')}/>
         <label>字幕<textarea ref={subtitleInput} rows={3} placeholder="输入当前片段的字幕" value={selected.subtitle} onChange={e => change({ subtitle: e.target.value })}/></label>
-        <ClipVideoHistory assets={assets} clip={selected} change={change} uploadClipVideo={uploadClipVideo} uploading={uploading}/>
+        <ClipVideoHistory showVideoInfo={showVideoInfo} assets={assets} clip={selected} change={change} uploadClipVideo={uploadClipVideo} uploading={uploading}/>
       </div>
       <div className="generate">
         <small>LibTV · {form.model}　/　剪辑 {selected.duration} 秒 · 生成 {generationDuration(selected)} 秒</small>

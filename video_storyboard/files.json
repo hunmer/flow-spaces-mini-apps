@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.65.0",
+  "version": "1.66.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -14,16 +14,16 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "00e433039bb1851f1fcdebbe89d23f6d",
-  "updatedAt": "2026-12-29T10:30:35.503Z",
+  "md5": "39191186bd7db917fe46a147a22ab582",
+  "updatedAt": "2026-12-29T10:36:45.631Z",
   "files": [
     {
       "path": "HANDOFF.md",
-      "md5": "c527e6757894b78b826f5afd383923da"
+      "md5": "7a405196b27494906dad460b7fdd9c5e"
     },
     {
       "path": "README.md",
-      "md5": "f29b59b30bfc36dbc91d52615bbf8794"
+      "md5": "6a51c4bfa02001133e187c92922870d0"
     },
     {
       "path": "agents.json",
@@ -31,11 +31,11 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "f78a8daecfa6815fb5e8da33240d8bd5"
+      "md5": "b384fbd7471b370d4b2d5beb9df893ee"
     },
     {
       "path": "manifest.json",
-      "md5": "e76ef1d0d4588f33c10c0bbdbb81da44"
+      "md5": "d5bec526c450c62b8046e52e254cb56d"
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
@@ -71,7 +71,7 @@
     },
     {
       "path": "src/Panels.jsx",
-      "md5": "f6bbae2f8ad4ca07283ff4641a37bc3e"
+      "md5": "ac4709e1a6925c69ad4ce74df046569b"
     },
     {
       "path": "src/ProjectHistory.jsx",
@@ -143,11 +143,11 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "51e9a47999b872969d5702a6cb0203dc"
+      "md5": "b235576ed54a193208e0498bff5a1768"
     },
     {
       "path": "src/libtv.js",
-      "md5": "e0c399ee91b49410c6606220084ea381"
+      "md5": "753b116b3831d7c0535c444b42e879e7"
     },
     {
       "path": "src/media.js",
@@ -191,7 +191,7 @@
     },
     {
       "path": "src/styles.js",
-      "md5": "14a0830e537a6154c4444496edfbc44d"
+      "md5": "74317568cf69795bccc89d7dc2a57078"
     },
     {
       "path": "src/timelineScroll.js",
@@ -203,7 +203,7 @@
     },
     {
       "path": "src/ui.jsx",
-      "md5": "0466b6c14c54766fea6cc06b8b5fd9d6"
+      "md5": "328c84754b4411ab2b78b5aa1a86cf57"
     }
   ]
 }

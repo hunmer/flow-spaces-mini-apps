@@ -280,14 +280,30 @@ export default `
 .vs-app .form {padding:18px;display:flex;flex-direction:column;gap:18px;overflow:auto;flex:1}
 .vs-app .form .bar {justify-content:space-between}
 .vs-app .form label,.vs-app .field-title {display:block;color:#c4c6ce;font-size:12px}
-.vs-app .clip-history {display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
-.vs-app .clip-history>button {display:flex;gap:10px;padding:7px;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:9px}
-.vs-app .clip-history>button:hover {background:var(--soft);border-color:#53565f}
-.vs-app .clip-history>button[aria-pressed=true] {background:#c0f4770a;border-color:#c0f47766}
-.vs-app .clip-history video {width:68px;height:42px;object-fit:cover;border-radius:5px;background:#0d0e11;flex:none}
-.vs-app .clip-history>button span {flex:1;min-width:0}
-.vs-app .clip-history span small {display:block;overflow:hidden;text-overflow:ellipsis;margin-top:3px;font-size:11px}
-.vs-app .clip-history em {margin-left:7px;font-style:normal;font-size:11px;color:var(--accent)}
+.vs-app .clip-history {display:grid;grid-template-columns:minmax(0,1fr);gap:7px;container-type:inline-size}
+.vs-app .clip-version {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:9px}
+.vs-app .clip-version:hover {border-color:#53565f}
+.vs-app .clip-version:has([aria-pressed=true]) {background:#c0f4770a;border-color:#c0f47766}
+.vs-app .clip-version>button[aria-pressed] {gap:9px;padding:7px;text-align:left}
+.vs-app .clip-version .version-info {margin-right:5px;color:var(--accent);font-size:12px;padding:8px 5px}
+.vs-app .clip-version video {width:68px;height:42px;object-fit:cover;border-radius:5px;background:#0d0e11;flex:none}
+.vs-app .clip-version span {flex:1;min-width:0}
+.vs-app .clip-version span small {display:block;overflow:hidden;text-overflow:ellipsis;margin-top:3px;font-size:11px}
+.vs-app .clip-version em {margin-left:7px;font-style:normal;font-size:11px;color:var(--accent)}
+@container (max-width:305px) {
+  .vs-app .clip-version video {width:48px}
+  .vs-app .clip-version button>small {display:none}
+}
+.vs-app dialog.video-info {width:580px}
+.vs-app .video-info .video-links {display:flex;gap:9px;flex-wrap:wrap}
+.vs-app .video-info a {display:inline-flex;align-items:center;gap:7px;color:var(--accent);background:var(--soft);border:1px solid #41434a;border-radius:8px;padding:7px 11px;text-decoration:none}
+.vs-app .video-info a:hover {background:#363940;border-color:#c0f47766}
+.vs-app .video-info dl {margin:0;user-select:text}
+.vs-app .video-info dl>div {display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+.vs-app .video-info dt {color:var(--muted)}
+.vs-app .video-info dd {margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.vs-app .video-info summary {color:var(--accent);cursor:pointer}
+.vs-app .video-info p {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;user-select:text}
 .vs-app .fields {display:grid;grid-template-columns:2fr 3fr;gap:10px}
 .vs-app .fields>* {min-width:0}
 .vs-app :is(input:not([type=checkbox],[type=radio]),textarea,select,.prompt) {resize:vertical;min-width:0;width:100%;background:var(--bg);border:1px solid #37393f;padding:9px 10px;border-radius:8px;color:#f1f2f4;font-size:13px;margin-top:7px}

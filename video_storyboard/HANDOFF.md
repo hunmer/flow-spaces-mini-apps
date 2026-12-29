@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.65.0](manifest.json)。[生成队列](src/services/queue.js) 在下载前把原工作流及画布标识写入每个生成视频的 videoTask。[项目模型](src/model.js) 按素材 ID 补齐旧记录，SQLite 重开、历史版本切换和队列清理后仍可追溯。回查沿用原执行 ID，远端地址去掉查询参数和片段。
+当前版本为 [1.66.0](manifest.json)。[片段历史](src/Panels.jsx) 的「生成信息」读取该版本的 videoTask 与 videoPrompt。[跳转地址](src/libtv.js) 仅使用该版本的画布 UUID 和原执行 ID，工作流打开对应的执行快照。上传成片显示「文件信息」。
+
+1.65.0 起，[生成队列](src/services/queue.js) 在下载前把原工作流及画布标识写入每个生成视频的 videoTask。[项目模型](src/model.js) 按素材 ID 补齐旧记录，SQLite 重开、历史版本切换和队列清理后仍可追溯。回查沿用原执行 ID，远端地址去掉查询参数和片段。
 
 1.64.1 起，[projectJobs](src/queueView.js) 按片段最近一次上传时间排除此前的失败任务及其跳过步骤，时间线、队列和批量重试共用。服务端记录 failedAt 和上传时间，旧版无时间的失败视为早于上传。原始队列记录保留。
 
