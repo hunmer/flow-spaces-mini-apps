@@ -9,12 +9,14 @@ export default function AudioDialog({ project, clip, close, submit }) {
   const [plugin, setPlugin] = useState('libtv');
   const [model, setModel] = useState(audioModels.libtv[0]);
   const [voiceId, setVoiceId] = useState('');
+  const [bind, setBind] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   async function generate() {
     setPending(true);
     try {
-      await submit({ prompt, plugin, model, voiceId, name: presets[choice]?.label });
+      await submit({ prompt, plugin, model, voiceId, name: presets[choice]?.label,
+        speakerId: bind ? presets[choice]?.speakerId : undefined });
       close();
     } catch (e) { setError(e.message); setPending(false); }
   }
@@ -23,6 +25,7 @@ export default function AudioDialog({ project, clip, close, submit }) {
       {!!presets.length && <label>导入台词或音色样句
         <select value={choice} onChange={e => {
           setChoice(e.target.value);
+          setBind(presets[e.target.value]?.type === 'voice');
           setPrompt(presets[e.target.value]?.prompt || '');
         }}>
           <option value="">自定义文本</option>
@@ -30,6 +33,10 @@ export default function AudioDialog({ project, clip, close, submit }) {
         </select>
       </label>}
       {presets[choice]?.description && <small>音色备注（不朗读） · {presets[choice].description}</small>}
+      {presets[choice]?.speakerId && <label className="replace-original">
+        <input type="checkbox" checked={bind} onChange={e => setBind(e.target.checked)}/>
+        设为角色音色，自动关联发声片段（保留已有音色，跳过首尾帧）
+      </label>}
       <label>语音文本<textarea rows={4} placeholder="输入要朗读的内容" value={prompt} onChange={e => setPrompt(e.target.value)}/></label>
       <div className="fields">
         <label>语音服务<select value={plugin} onChange={e => {
@@ -51,5 +58,22 @@ export default function AudioDialog({ project, clip, close, submit }) {
     <Button icon="music" className="primary" disabled={pending || !prompt.trim()} onClick={generate}>
       {pending ? '提交中…' : '生成音频'}
     </Button>
+  </Modal>;
+}
+
+export function AudioPreview({ asset, project, apply, close }) {
+  const voices = (project.assetPrompts || []).filter(p => p.type === 'voice' && (!asset.promptId || p.id === asset.promptId));
+  const [id, setId] = useState(asset.promptId || '');
+  return <Modal title={asset.name} close={close}>
+    <audio src={asset.url} controls/>
+    {!!voices.length && <>
+      <label>角色音色<select value={id} onChange={e => setId(e.target.value)}>
+        <option value="">选择发音人</option>
+        {voices.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select></label>
+      <small>更新该角色所有发声片段的音色参考，跳过首尾帧。可撤销。</small>
+      <Button className="primary" disabled={!id} onClick={() => apply(id)}>应用角色音色</Button>
+    </>}
+    <Button className="secondary" onClick={() => apply()}>用作配乐</Button>
   </Modal>;
 }

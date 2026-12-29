@@ -23,7 +23,8 @@ description: 理解参考视频的画面和原声，逐镜拉片，按每段 2�
   - scene 用 L1、L2 等。只为跨段复用的同一物理空间及状态建图，室内外、昼夜或损毁状态分别统计。实拍以“写实电影感空镜场景设定图”起笔，4:3 广角平视，无人无动物，写时代、布局、前中后景、建筑材质、道具、天气时段、光源方向色温和使用痕迹，透视准确、无文字水印。单段场景直接写进镜头。
   - voice 用 S1、S2 等，每个实际发声者含旁白各一条。name 与视频提示词中的发音人一致。description 写年龄感、音色、语速、情绪与辨识依据，跨段复用同一 ID。prompt 只放试音句“这到底是怎么一回事？”。不要混入音色说明、人物名或音效。约 2 秒为试音目标，工作流没有固定时长参数。不要猜测服务商音色 ID。
 - clips 按时间排序，每段包含 id、start、duration、promptIds、imagePrompt、videoPrompt、lines、subtitle、sourceId。promptIds 顺序列场景、出镜角色、发声者的设定 ID，不携带无关设定。imagePrompt 写该段代表静帧的画面、构图、人物与光影，独立可生图。sourceId 和 subtitle 默认空字符串。
-- videoPrompt 为对象，默认 model 为 "wanx3.0"，aspect 为 "4:3"，quality 为 "480"，enableSound 为 "on"，assetIds 为 []，duration 按上述取整。prompt 按下节写。设定 ID 只能填 promptIds，不能填真实媒体引用 assetIds。应用生成设定图后按关联片段补充图片引用；当前视频工作流不接收音频参考，直接写声线描述，不虚构 @音频编号。
+- videoPrompt 为对象，默认 model 为 "wanx3.0"，aspect 为 "4:3"，quality 为 "480"，enableSound 为 "on"，assetIds 为 []，duration 按上述取整。prompt 按下节写。设定 ID 只能填 promptIds，不能填真实媒体引用 assetIds。应用会在设定图和音色基准生成后自动关联，并在提交视频时写入 Mixed 编号。直接写角色名、声线描述和实际台词，不虚构图片或音频编号，不把试音句写入剧情。
+- 双参考按出镜和发声分别匹配。只出镜不说话的角色只关联人物图。纯旁白或不入镜的画外音只关联音色。每段 promptIds 中的 voice 集合与该段 lines 的 speakerId 集合完全一致。万相 3.0 每段最多 5 条音色，单条至少 1 秒，总计最多 15 秒。超过人数上限时优先在自然对白边界拆段，不丢台词。
 - lines 逐句写 { "speakerId":"S1", "type":"对白", "onScreen":true, "start":0.5, "end":1.8, "text":"门开了。" }。时间是原片绝对秒数，onScreen 表示实际发音人是否入镜。现场开口为“对白”，人在画外或入镜口型未动为“画外音”，解说为“旁白”。原文与 prompt 严格同步，不翻译、不改写、不重复跨镜句。无台词用 []。纠错时同步修改相应台词、镜头、设定和引用，其他内容不变，仍返回可导入的完整项目。
 
 ## 每段视频提示词

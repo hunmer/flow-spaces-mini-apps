@@ -2,7 +2,7 @@ import service from '../video_storyboard/src/services/queue.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { protectedClipIds, queueRows, timelineJobs } from '../video_storyboard/src/queueView.js';
-import { appendReferences, normalize, generation, mergeGenerated, end, insert, remove, removeAssets, reorderClips, reorderReferences, boundary } from '../video_storyboard/src/model.js';
+import { appendReferences, assignVoice, normalize, generation, mergeGenerated, end, insert, remove, removeAssets, reorderClips, reorderReferences, boundary } from '../video_storyboard/src/model.js';
 import { sample } from '../video_storyboard/src/sample.js';
 import { readFileSync } from 'node:fs';
 import { audioInput, audioPresets } from '../video_storyboard/src/audio.js';
@@ -106,6 +106,91 @@ function serialHarness() {
 
 const url = 'https://example.org/out.mp4';
 const endStep = result => ({ nodeId: 'node_1782272191524_rvv1lk', output: { result } });
+
+test('角色音色只关联发声片段，图音双参考可重开、替换和删除，保留配乐和用户选择', async t => {
+  const { prepareVideo, archiveAssets } = await import('../video_storyboard/src/media.js');
+  const raw = JSON.parse(readFileSync(new URL('../video_storyboard/skills/video-to-storyboard/example.json', import.meta.url)));
+  raw.clips.push({ id: 'still', duration: 3, promptIds: ['C1'] },
+    { id: 'frames', duration: 3, promptIds: ['S1'], videoPrompt: { mode: 'frames2video' } });
+  const store = await storageFixture(t);
+  await store.start();
+  const board = await store.create(raw);
+  const { boardId } = board;
+  const q = harness();
+  const input = audioInput({ prompt: '这到底是怎么一回事？' });
+  for (const id of ['first', 'another']) {
+    service.enqueueAudio({ id, boardId, input, promptId: 'S1', speakerName: '阿岚', name: '音色基准 · 阿岚' }, q.ctx);
+    await q.finish(id, endStep(['https://example.org/' + id + '.mp3']));
+  }
+  assert.deepEqual(q.calls[0].input, input);
+  service.enqueueImage({ id: 'face', boardId, promptId: 'C1', name: '阿岚', mode: 'text_to_image', input: { prompt: '三视图' } }, q.ctx);
+  await q.finish('face', endStep(['https://example.org/face.png']));
+  const { jobs } = q.read();
+  await store.save(mergeGenerated(board, jobs));
+  const saved = await store.open(boardId);
+  assert.deepEqual(saved.clips.map(c => c.videoPrompt.assetIds), [
+    ['image-face-0', 'audio-first'], ['audio-first'], ['image-face-0'], [],
+  ]);
+  assert.equal(saved.music, null);
+  assert.equal(saved.clips[1].sourceId, '');
+  assert.equal(mergeGenerated(saved, jobs), saved);
+  assert.equal(archiveAssets(saved, true).length, 2);
+  const request = await prepareVideo(saved.clips[0], saved.assets);
+  assert.ok(request.prompt.startsWith('{{Mixed 1}} 是阿岚。\n{{Mixed 2}} 是阿岚的音色参考'));
+  assert.deepEqual(request.images, ['https://example.org/face.png']);
+  assert.deepEqual(request.audios, ['https://example.org/first.mp3']);
+  assert.equal(request.enableSound, 'on');
+  assert.equal(request.mode, 'mixed2video');
+  const solo = await prepareVideo(saved.clips[1], saved.assets);
+  assert.deepEqual(solo.images, []);
+  assert.deepEqual(solo.audios, request.audios);
+  assert.ok(solo.prompt.startsWith('{{Mixed 1}} 是阿岚的音色参考'));
+  const replaced = { ...saved, ...assignVoice(saved, 'audio-another', 'S1') };
+  assert.deepEqual(replaced.clips[0].videoPrompt.assetIds, ['image-face-0', 'audio-another']);
+  assert.deepEqual(replaced.clips[1].videoPrompt.assetIds, ['audio-another']);
+  const removed = { ...replaced, ...removeAssets(replaced, ['audio-another']) };
+  assert.equal(mergeGenerated(removed, jobs), removed);
+  assert.equal((await prepareVideo(removed.clips[0], removed.assets)).audios, undefined);
+});
+
+test('多发音人按设定顺序引用，按台词归属过滤旁白，批量生图后顺延音频编号', async () => {
+  const { prepareVideo } = await import('../video_storyboard/src/media.js');
+  const voices = ['甲', '旁白'].map((name, i) => ({ id: 'S' + i, name, type: 'voice', prompt: '样句' }));
+  const lines = voices.map((voice, i) => ({ speakerId: voice.id, start: i, end: i + 1, text: '话', type: i ? '旁白' : '对白', onScreen: !i }));
+  const base = { ...normalize({ assetPrompts: voices, assets: [{ id: 'v', type: 'video', url }],
+    clips: [{ duration: 4, id: 'a', lines, promptIds: ['S0','S1'], videoPrompt: { prompt: '参考 @[v]', assetIds: ['v'] } },
+      { duration: 3, id: 'b', lines: [lines[0]], promptIds: ['S0','S1'] }] }), boardId: 'board' };
+  const jobs = voices.map(p => ({ status: 'completed', boardId: 'board', audio: { type: 'audio', id: p.id + '-audio',
+    name: p.name, speakerName: p.name, promptId: p.id, url: 'https://example.org/' + p.id + '.wav' } })).reverse();
+  const project = mergeGenerated(base, jobs);
+  assert.deepEqual(project.clips[1].videoPrompt.assetIds, ['S0-audio']);
+  const input = await prepareVideo(project.clips[0], project.assets);
+  assert.equal(input.enableSound, 'on');
+  assert.deepEqual(input.audios, ['https://example.org/S0.wav','https://example.org/S1.wav']);
+  assert.ok(input.prompt.includes('{{Mixed 2}} 是甲的音色参考') && input.prompt.includes('{{Mixed 3}} 是旁白的音色参考'));
+  const q = serialHarness(), item = batchItem('a');
+  item.video = { input, refs: project.clips[0].videoPrompt.assetIds };
+  service.enqueueBatch({ batchId: 'dual', boardId: 'board', items: [item] }, q.ctx);
+  await q.finish(q.calls[0].id, endStep(['https://example.org/new.png']));
+  const sent = q.calls[1].input;
+  assert.deepEqual(sent.audios, input.audios);
+  assert.ok(sent.prompt.includes('{{Mixed 3}} 是甲的音色参考') && sent.prompt.includes('{{Mixed 4}} 是旁白的音色参考'));
+  assert.ok(sent.prompt.endsWith('参考 {{Mixed 2}}'));
+});
+
+test('音频可手动引用，不能作为画面或首尾帧，万相检查时长与条数', () => {
+  const audios = Array.from({ length: 6 }, (_, i) => ({ id: 'a' + i, type: 'audio', duration: 2, url: 'https://example.org/' + i + '.mp3' }));
+  const clip = { duration: 5, videoPrompt: { model: 'wanx3.0', prompt: '试音 @[a0]' } };
+  const base = normalize({ clips: [clip], assets: audios });
+  assert.equal(base.clips[0].sourceId, '');
+  assert.equal(base.clips[0].videoPrompt.enableSound, 'on');
+  assert.equal(generation(base.clips[0], base.assets).input.prompt, '试音 {{Mixed 1}}');
+  assert.throws(() => normalize({ clips: [{ ...clip, sourceId: 'a0' }], assets: audios }), /不能将音频用作画面/);
+  assert.throws(() => normalize({ clips: [{ duration: 3, videoPrompt: { mode: 'frames2video', assetIds: ['a0'] } }], assets: audios }), /首尾帧/);
+  assert.throws(() => generation(appendReferences(base.clips, base.clips[0].id, audios)[0], audios), /5 条/);
+  assert.throws(() => generation(base.clips[0], [{ ...audios[0], duration: 16 }]), /15 秒/);
+  assert.throws(() => generation({ ...clip, videoPrompt: { model: 'kling-v4-5', assetIds: ['a0'] } }, audios), /不支持音色/);
+});
 
 test('语音任务按固定工作流串行执行，重试、入库、删除与视频通知互不干扰', async () => {
   const { completedSince } = await import('../video_storyboard/src/notifications.js');

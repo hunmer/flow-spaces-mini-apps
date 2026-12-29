@@ -2,7 +2,7 @@ import { exportStatus } from './agentExport.js';
 import { aspects, end, insert, remove, reorderClips, resize, resolution, videoModels, videoForm, qualities, videoDurations, uid } from './model.js';
 import { imageModels, imageRatios, imageSizes } from './images.js';
 import { batchPlan, imageDescription, prepareBatch } from './batch.js';
-import { audioModels, audioInput } from './audio.js';
+import { audioModels, audioInput, voicePreset } from './audio.js';
 
 function check(ok, message) {
   if (!ok) throw Error(message);
@@ -53,7 +53,14 @@ export function editClips(project, edits, busy, defaultModel) {
       for (const match of form.prompt.matchAll(/@\[([^\]]+)\]/g)) {
         if (!form.assetIds.includes(match[1])) form.assetIds.push(match[1]);
       }
-      form.assetIds.forEach(id => visual(project.assets, id));
+      for (const id of form.assetIds) {
+        const asset = project.assets.find(a => a.id === id);
+        check(asset, '无效的参考素材 ' + id);
+        if (asset.type === 'audio') {
+          check(form.mode !== 'frames2video', '首尾帧模式仅支持图片');
+          form.enableSound = 'on';
+        }
+      }
       next.videoPrompt = form;
     }
     clips = clips.slice();
@@ -80,7 +87,7 @@ export async function runTool(name, input, ui) {
     }
     return { editor, boardId, title, notes, tracks, resolution: project.resolution, musicId: music?.id,
       selection: ui.selection, time: ui.time, range: ui.range, total, clips, models,
-      assets: assets.map(({ id, name, type, duration, resolution }) => ({ id, name, type, duration, resolution })),
+      assets: assets.map(({ id, name, type, duration, resolution, promptId }) => ({ id, name, type, duration, resolution, ...(promptId && { promptId }) })),
       assetPrompts: project.assetPrompts,
       jobs: records.map(({ id, clip, kind, status, name, video, images, audio }) => ({
         id, clip, kind, status, name, resultIds: audio ? [audio.id] : video ? [video.id] : images?.map(a => a.id),
@@ -153,7 +160,9 @@ export async function runTool(name, input, ui) {
       return { ok: true };
     }
     case 'generate_audio': {
-      const jobId = await ui.submitAudio(audioInput(input));
+      const voice = voicePreset(project, input.speakerId);
+      const form = audioInput({ ...input, prompt: input.prompt ?? voice?.prompt });
+      const jobId = await ui.submitAudio(voice ? { ...form, speakerId: voice.id } : form);
       return { submitted: true, jobId };
     }
     case 'generate_image': {

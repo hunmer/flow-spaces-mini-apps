@@ -74,6 +74,7 @@ export function normalize(raw, defaultModel) {
       resolution: a.resolution || a.分辨率 ? resolution(a.resolution ?? a.分辨率) : '',
       ...(typeof a.imageVersion === 'string' ? { imageVersion: a.imageVersion } : {}),
       ...(typeof a.promptId === 'string' ? { promptId: a.promptId } : {}),
+      ...(audio && typeof a.speakerName === 'string' && { speakerName: a.speakerName }),
       ...(typeof a.imagePrompt === 'string' ? { imagePrompt: a.imagePrompt } : {}),
       duration: Number(a.duration ?? a.时长) || 0, generated: !!a.generated };
   }), '素材');
@@ -100,13 +101,13 @@ export function normalize(raw, defaultModel) {
       const key = String(ref?.id ?? ref);
       const a = assets.find(a => a.id === key) || assets.find(a => a.name === key);
       if (!a) throw Error('片段 ' + number(i) + ' 找不到素材 ' + key);
-      if (a.type === 'audio') throw Error('片段 ' + number(i) + ' 不能将音频用作画面或视频参考素材');
       return a.id;
     }
     const form = videoForm(c.videoPrompt ?? c.prompt ?? c.视频提示词, defaultModel);
     const refs = [...new Set([...form.assetIds, ...(c.assetIds ?? c.references ?? c.assets ?? c.materials ?? c.引用的素材列表 ?? [])].map(resolve))];
+    const mixed = references({ assetIds: refs }, assets);
     const prompt = form.prompt
-      .replace(/\{\{Mixed (\d+)\}\}/g, (_, n) => '@[' + resolve(refs[n - 1]) + ']')
+      .replace(/\{\{Mixed (\d+)\}\}/g, (_, n) => '@[' + resolve(mixed[n - 1]) + ']')
       .replace(/@\[([^\]]+)\]/g, (_, id) => {
         // 保留编辑中尚未匹配到素材的手写标记，生成前再校验。
         if (!assets.some(a => a.id === id || a.name === id)) return _;
@@ -116,6 +117,13 @@ export function normalize(raw, defaultModel) {
       });
     if (refs.length !== 1) delete form.tailOnly;
     const source = c.sourceId ?? c.画面素材;
+    const isAudio = id => assets.some(a => a.id === id && a.type === 'audio');
+    const sourceId = source == null ? refs.find(id => !isAudio(id)) || '' : source === '' ? '' : resolve(source);
+    if (isAudio(sourceId)) throw Error('片段 ' + number(i) + ' 不能将音频用作画面');
+    if (refs.some(isAudio)) {
+      if (form.mode === 'frames2video') throw Error('片段 ' + number(i) + ' 首尾帧模式仅支持图片');
+      form.enableSound = 'on';
+    }
     const promptIds = c.promptIds ?? [];
     if (!Array.isArray(promptIds) || promptIds.some(id => !assetPrompts.some(p => p.id === id))) {
       throw Error('片段 ' + number(i) + ' 的资产提示词引用无效');
@@ -132,7 +140,7 @@ export function normalize(raw, defaultModel) {
       ...(promptIds.length && { promptIds: [...new Set(promptIds)] }), ...(lines.length && { lines }),
       ...(typeof c.imagePrompt === 'string' ? { imagePrompt: c.imagePrompt } : {}),
       videoPrompt: { ...form, prompt, assetIds: refs }, subtitle: String(c.subtitle ?? c.字幕 ?? ''),
-      sourceId: source == null ? refs[0] || '' : source === '' ? '' : resolve(source) };
+      sourceId };
   }).sort((a, b) => a.start - b.start), '片段');
   clips.forEach((c, i) => {
     if (c.start < end(clips[i - 1])) throw Error('片段 ' + number(i) + ' 与前一片段重叠');
@@ -223,10 +231,11 @@ export function reorderReferences(ids, id, targetId) {
   return next;
 }
 
-// LibTV 用 --left 依次传图片、视频，Mixed 的序号从 1 开始。
+// 对齐 LibTV 的 --left 顺序，同类素材保留用户排序。
+const mediaOrder = { image: 0, video: 1, audio: 2 };
 export function references(clip, assets) {
   return (clip.videoPrompt ?? clip).assetIds.map(id => assets.find(a => a.id === id))
-    .sort((a, b) => Number(a.type === 'video') - Number(b.type === 'video'));
+    .sort((a, b) => mediaOrder[a.type] - mediaOrder[b.type]);
 }
 
 export function generation(clip, assets) {
@@ -238,9 +247,25 @@ export function generation(clip, assets) {
     if (refs.length > 2 || refs.some(a => a.type !== 'image')) throw Error('首尾帧模式仅支持图片，最多两张');
     mode = ['text2video', 'singleImage2video', 'frames2video'][refs.length];
   }
-  // 提交时才补充设定图说明，移除引用或调整排序后不会残留旧编号。
-  const declarations = refs.flatMap((a, i) => mode === 'mixed2video' && a.promptId && a.type === 'image' && !form.prompt.includes('@[' + a.id + ']')
-    ? ['{{Mixed ' + (i + 1) + '}} 是' + a.name + '。\n'] : []).join('');
+  const voices = refs.filter(a => a.type === 'audio');
+  if (voices.length) {
+    if (form.model === 'kling-v4-5') throw Error('可灵 4.5 不支持音色参考，请切换模型或移除音频');
+    if (form.model.startsWith('wanx3.0')) {
+      if (voices.length > 5) throw Error('万相 3.0 最多支持 5 条参考音频');
+      if (voices.some(a => a.duration > 0 && a.duration < 1) || round(voices.reduce((n, a) => n + (a.duration || 0), 0)) > 15) {
+        throw Error('万相 3.0 参考音频每条至少 1 秒，总时长不能超过 15 秒');
+      }
+    }
+  }
+  // 提交时动态生成声明，删除引用或拖动排序后编号始终与附件匹配。
+  const declarations = refs.map((a, i) => {
+    const tag = '{{Mixed ' + (i + 1) + '}}';
+    if (a.type === 'audio' && a.promptId) return tag + ' 是' + (a.speakerName || a.name) + '的音色参考，仅模仿声线，不复述样句。\n';
+    if (mode === 'mixed2video' && a.promptId && a.type === 'image' && !form.prompt.includes('@[' + a.id + ']')) {
+      return tag + ' 是' + a.name + '。\n';
+    }
+    return '';
+  }).join('');
   const prompt = declarations + form.prompt.replace(/@\[([^\]]+)\]/g, (_, id) => {
     const index = refs.findIndex(a => a.id === id);
     if (index < 0) throw Error('提示词中有无效引用');
@@ -252,7 +277,7 @@ export function generation(clip, assets) {
     return Math.abs(w / h - x / y) < 0.01;
   });
   if (!aspect) throw Error('生成支持 16:9、9:16、1:1、4:3 和 3:4，请调整片段分辨率');
-  return { refs, input: { prompt, aspect, model: form.model, plugin: 'libtv', enableSound: form.enableSound,
+  return { refs, input: { prompt, aspect, model: form.model, plugin: 'libtv', enableSound: voices.length ? 'on' : form.enableSound,
     mode, duration: generationDuration(clip),
     quality: form.quality || String([480, 720, 1080].find(n => n >= Math.min(w, h)) || 1080) } };
 }
@@ -264,6 +289,7 @@ export function appendReferences(clips, clipId, items, slot) {
   const additions = items.filter(a => !form.assetIds.includes(a.id));
   if (!additions.length) return clips;
   const next = { ...form, assetIds: [...new Set([...form.assetIds, ...additions.map(a => a.id)])] };
+  if (additions.some(a => a.type === 'audio')) next.enableSound = 'on';
   if (form.mode === 'frames2video') {
     if (additions.some(a => a.type !== 'image')) return clips;
     if (slot != null) {
@@ -283,6 +309,43 @@ export function appendReferences(clips, clipId, items, slot) {
   return clips.map(c => c === clip ? { ...c, videoPrompt: next } : c);
 }
 
+// 以台词判定发音人。仅有设定关联的项目仍按 promptIds 匹配。
+function attachPreset(clips, assets, asset, replace = false) {
+  const presets = new Map(assets.filter(a => a.promptId).map(a => [a.id, a.promptId]));
+  const audio = asset.type === 'audio';
+  return clips.map(c => {
+    const form = c.videoPrompt;
+    if (form.mode === 'frames2video') return c;
+    const speakers = (c.lines || []).map(l => l.speakerId);
+    if (audio && speakers.length && !speakers.includes(asset.promptId)) return c;
+    const keys = [...(c.promptIds || []), ...speakers];
+    const index = keys.indexOf(asset.promptId);
+    if (index < 0) return c;
+    const order = form.assetIds.map(id => keys.indexOf(presets.get(id)));
+    const previous = order.indexOf(index);
+    const assetIds = [...form.assetIds];
+    let prompt = form.prompt;
+    if (previous >= 0) {
+      if (!replace) return c;
+      prompt = prompt.replaceAll('@[' + assetIds[previous] + ']', () => '@[' + asset.id + ']');
+      assetIds[previous] = asset.id;
+    } else {
+      const before = order.findIndex(n => n > index);
+      assetIds.splice(before < 0 ? assetIds.length : before, 0, asset.id);
+    }
+    return { ...c, videoPrompt: { ...form, prompt, assetIds: [...new Set(assetIds)], ...(audio && { enableSound: 'on' }) } };
+  });
+}
+
+export function assignVoice(project, assetId, speakerId) {
+  const voice = project.assetPrompts?.find(p => p.type === 'voice' && p.id === speakerId);
+  const audio = project.assets.find(a => a.id === assetId && a.type === 'audio');
+  if (!voice || !audio || (audio.promptId && audio.promptId !== speakerId)) throw Error('请选择对应的发音人和音频');
+  const asset = { ...audio, promptId: speakerId, speakerName: voice.name };
+  const assets = project.assets.map(a => a === audio ? asset : a);
+  return { assets, clips: attachPreset(project.clips, assets, asset, true) };
+}
+
 // 队列保存生成历史。每个结果只合并一次，保留用户在生成期间手动替换的画面。
 export function mergeGenerated(project, jobs) {
   const ids = new Set([...(project.deletedAssetIds || []), ...project.assets.map(a => a.id)]);
@@ -290,33 +353,13 @@ export function mergeGenerated(project, jobs) {
   let clips = project.clips;
   for (const job of jobs) {
     if (job.boardId !== project.boardId || job.status !== 'completed') continue;
-    if (job.audio) {
-      if (!ids.has(job.audio.id)) {
-        additions.unshift(job.audio);
-        ids.add(job.audio.id);
-      }
-      continue;
-    }
-    if (job.images) {
-      const fresh = job.images.filter(a => !ids.has(a.id));
+    if (job.audio || job.images) {
+      const fresh = (job.audio ? [job.audio] : job.images).filter(a => !ids.has(a.id));
       if (!fresh.length) continue;
       additions.unshift(...fresh);
       fresh.forEach(a => ids.add(a.id));
-      if (job.clip) clips = appendReferences(clips, job.clip, fresh);
-      if (job.promptId) {
-        const presets = new Map([...project.assets, ...additions].filter(a => a.promptId).map(a => [a.id, a.promptId]));
-        clips = clips.map(c => {
-          if (!c.promptIds?.includes(job.promptId) || c.videoPrompt.mode === 'frames2video') return c;
-          const form = c.videoPrompt;
-          const order = form.assetIds.map(id => c.promptIds.indexOf(presets.get(id)));
-          const index = c.promptIds.indexOf(job.promptId);
-          if (order.includes(index)) return c;
-          const before = order.findIndex(n => n > index);
-          const assetIds = [...form.assetIds];
-          assetIds.splice(before < 0 ? assetIds.length : before, 0, fresh[0].id);
-          return { ...c, videoPrompt: { ...form, assetIds } };
-        });
-      }
+      if (job.clip && job.images) clips = appendReferences(clips, job.clip, fresh);
+      if (fresh[0].promptId) clips = attachPreset(clips, [...project.assets, ...additions], fresh[0]);
       continue;
     }
     if (!job.video || ids.has(job.video.id)) continue;

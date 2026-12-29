@@ -169,7 +169,7 @@ async function workflowSource(asset) {
     if (!response.ok) throw Error('读取参考素材失败');
     blob = await response.blob();
   }
-  const ext = blob.type.split('/')[1]?.split(';')[0] || 'bin';
+  const ext = asset.type === 'audio' ? mediaFilename(asset, blob.type).split('.').pop() : blob.type.split('/')[1]?.split(';')[0] || 'bin';
   const saved = await window.AgentSpaces.uploadFile(new File([blob], uid() + '.' + ext, { type: blob.type }));
   if (saved.path) uploadPaths.set(url, saved.path);
   return saved.path || saved.httpPath;
@@ -191,7 +191,8 @@ export async function prepareVideo(clip, assets) {
   const { input, refs } = generation(clip, assets);
   const urls = await Promise.all(refs.map(workflowSource));
   const paths = type => urls.filter((_, i) => refs[i].type === type);
-  return { ...input, images: paths('image'), videos: paths('video') };
+  const audios = paths('audio');
+  return { ...input, images: paths('image'), videos: paths('video'), ...(audios.length && { audios }) };
 }
 
 function draw(canvas, media, subtitle, transparent = false) {

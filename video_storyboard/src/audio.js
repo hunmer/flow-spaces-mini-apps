@@ -19,9 +19,16 @@ export function audioPresets(project, clip) {
   const voices = (project.assetPrompts || []).filter(p => p.type === 'voice');
   const lines = (clip?.lines || []).map(line => {
     const voice = voices.find(p => p.id === line.speakerId);
-    return { description: voice.description, prompt: line.text,
+    return { speakerId: voice.id, description: voice.description, prompt: line.text,
       label: line.start + 's · ' + voice.name + ' · ' + line.type + ' · ' + line.text.slice(0, 24) };
   });
   if (clip?.subtitle) lines.push({ name: '片段字幕', label: '选中片段的字幕', prompt: clip.subtitle });
-  return [...lines, ...voices.map(p => ({ ...p, label: '音色基准 · ' + p.name }))];
+  return [...lines, ...voices.map(p => ({ ...p, speakerId: p.id, label: '音色基准 · ' + p.name }))];
+}
+
+export function voicePreset(project, speakerId) {
+  if (!speakerId) return;
+  const voice = project.assetPrompts?.find(p => p.type === 'voice' && p.id === speakerId);
+  if (!voice) throw Error('未找到发音人设定，请检查 speakerId');
+  return voice;
 }

@@ -3,7 +3,7 @@ import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
 import { protectedClipIds } from './queueView.js';
 import { useState, useEffect, useRef, useReducer } from 'react';
-import { appendReferences, end, round, number, removeAssets, timecode, uid, videoModels } from './model.js';
+import { appendReferences, assignVoice, end, round, number, removeAssets, timecode, uid, videoModels } from './model.js';
 import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, importLocalAssets, prepareImage, prepareVideo, preview, upload } from './media.js';
 import { completedSince, notifyCompletion } from './notifications.js';
 import { useExports } from './Exports.jsx';
@@ -16,8 +16,8 @@ import { Inspector, Library } from './Panels.jsx';
 import { QueueDialog, QueueSettings } from './QueueDialog.jsx';
 import BatchDialog from './BatchDialog.jsx';
 import ImageDialog from './ImageDialog.jsx';
-import AudioDialog from './AudioDialog.jsx';
-import { audioInput } from './audio.js';
+import AudioDialog, { AudioPreview } from './AudioDialog.jsx';
+import { audioInput, voicePreset } from './audio.js';
 import Timeline from './Timeline.jsx';
 import Workspace, { layoutFile } from './Workspace.jsx';
 import styles from './styles.js';
@@ -207,6 +207,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     if (clip) { setTab(1); seek(clip.start); }
   }
   function previewMedia(list, asset) {
+    if (asset.type === 'audio') return open(asset);
     pause();
     const media = list.filter(a => a.type !== 'audio');
     openMediaGallery(media.map(a => ({ src: source(a.url), type: a.type, fileName: a.name })),
@@ -347,7 +348,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     input.current.dataset.slot = slot ?? '';
     input.current.dataset.replaceId = replaceId;
     input.current.dataset.clipId = clipId;
-    input.current.accept = replaceId || slot != null ? 'image/*' : music ? 'audio/*' : clipId ? 'image/*,video/*' : 'image/*,video/*,audio/*';
+    input.current.accept = replaceId || slot != null ? 'image/*' : music ? 'audio/*' : 'image/*,video/*,audio/*';
     input.current.multiple = !music && !replaceId && slot == null;
     input.current.click();
   }
@@ -364,9 +365,9 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       if (files.some(file => !file.type.startsWith('image/')) || files.length + form.assetIds.length > 2) return error('首尾帧仅支持最多两张图片');
     }
     if ((replaceId || slot != null) && (files.length !== 1 || !files[0].type.startsWith('image/'))) return error('请选择一张图片');
-    const allowed = music ? ['audio'] : clipId ? ['image', 'video'] : ['image', 'video', 'audio'];
+    const allowed = music ? ['audio'] : ['image', 'video', 'audio'];
     if (files.some(file => !allowed.includes(file.type.split('/')[0]))) {
-      return error(music ? '请选择音频' : clipId ? '参考素材仅支持图片或视频' : '仅支持图片、视频或音频');
+      return error(music ? '请选择音频' : '仅支持图片、视频或音频');
     }
     setUploading(true);
     try {
@@ -398,8 +399,10 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
   function createImage(clip, imageId) { open({ type: 'createImage', clip, imageId }); }
   function submitAudio(form) {
     const input = audioInput(form);
+    const voice = voicePreset(project, form.speakerId);
     return enqueue({ id: uid(), boardId: project.boardId, kind: 'audio', refs: [], status: 'preparing',
-      name: form.name || '语音 · ' + input.prompt.slice(0, 18) }, input);
+      promptId: voice?.id, speakerName: voice?.name,
+      name: voice ? '音色基准 · ' + voice.name : form.name || '语音 · ' + input.prompt.slice(0, 18) }, input);
   }
   function submitImage(form, clip) {
     const preset = !form.replace && project.assetPrompts?.find(p => p.id === form.promptId && p.type !== 'voice');
@@ -578,10 +581,10 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
         }}>确认删除</Button>
       </div>
     </Modal>}
-    {modal?.type === 'audio' && <Modal title={modal.name} close={() => setModal(null)}>
-      <audio src={modal.url} controls/>
-      <Button className="primary" onClick={() => { update({ music: modal }); setModal(null); }}>用作配乐</Button>
-    </Modal>}
+    {modal?.type === 'audio' && <AudioPreview asset={modal} project={project} close={() => setModal(null)} apply={id => {
+      update(id ? assignVoice(project, modal.id, id) : { music: modal });
+      setModal(null);
+    }}/>}
   </div>;
 }
 

@@ -40,7 +40,8 @@ function audioResult(response, job) {
   const item = Array.isArray(data) ? data[0] : data;
   const url = typeof item === 'string' ? item : item?.audioUrl || item?.httpPath || item?.fileUrl || item?.url;
   if (typeof url !== 'string' || !/^(https?:\/\/|\/static\/uploads\/|data:audio\/)/i.test(url)) throw Error('工作流未返回有效音频');
-  return { id: 'audio-' + job.id, name: job.name, type: 'audio', url, generated: true, duration: 0, resolution: '' };
+  return { id: 'audio-' + job.id, name: job.name, type: 'audio', url, generated: true, duration: 0, resolution: '',
+    ...(job.promptId && { promptId: job.promptId, speakerName: job.speakerName }) };
 }
 
 function imageResults(run, job) {
@@ -79,7 +80,7 @@ function write(ctx, state) {
   ctx.writeConfig(file, state);
 }
 
-// 新图排在原参考图之后、参考视频之前，仅后者的 Mixed 序号需要顺延。
+// 新图排在原参考图之后，参考视频和音频的 Mixed 序号一起顺延。
 function attachImages(job, images) {
   const input = job.input;
   const count = input.images.length;
@@ -368,10 +369,10 @@ export default {
   },
   enqueueVideo: (job, ctx) => enqueue({ ...job, kind: 'video' }, ctx),
   enqueueImage: (job, ctx) => enqueue({ ...job, kind: 'image' }, ctx),
-  enqueueAudio({ id, boardId, name, input }, ctx) {
+  enqueueAudio({ id, boardId, name, input, promptId, speakerName }, ctx) {
     const { plugin, model, prompt, voiceId } = input || {};
     if (!['libtv', 'minimax', 'qianyin', 'fish-audio'].includes(plugin) || (plugin !== 'qianyin' && !model?.trim())) throw Error('请选择语音服务与模型');
-    return enqueue({ id, boardId, name, kind: 'audio', refs: [], input: { plugin, model, prompt, voiceId } }, ctx);
+    return enqueue({ id, boardId, name, promptId, speakerName, kind: 'audio', refs: [], input: { plugin, model, prompt, voiceId } }, ctx);
   },
   dismissVideoError({ id }, ctx) {
     const state = read(ctx);

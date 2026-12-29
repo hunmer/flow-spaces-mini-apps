@@ -115,7 +115,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
         const audio = a.type === 'audio';
         const active = picked ? picked.has(a.id) : selected?.sourceId === a.id;
         return <div key={a.id} ref={highlight?.id === a.id ? card : null} className={'asset' + (highlight?.id === a.id ? ' located' : '') + (active ? ' used' : '')}>
-          <button className="cover" draggable={!picked && !audio} onDragStart={e => {
+          <button className="cover" draggable={!picked} onDragStart={e => {
             e.dataTransfer.effectAllowed = 'copy';
             e.dataTransfer.setData(assetType, a.id);
           }} title={picked ? '切换选择' : audio ? '试听音频' : a.type === 'video' ? '全屏播放视频' : '全屏查看图片'}
@@ -169,7 +169,7 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
   const { clips, assets } = project;
   const visuals = assets.filter(a => a.type !== 'audio');
   const drop = useFileDrop(upload, (id, slot) => {
-    const asset = visuals.find(a => a.id === id);
+    const asset = assets.find(a => a.id === id);
     if (asset && selected) dropReference(selected, asset, slot);
   });
   const i = clips.indexOf(selected);
@@ -182,6 +182,7 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
   const frames = form?.mode === 'frames2video';
   const changeForm = patch => {
     const next = { ...form, ...patch };
+    if (next.assetIds.some(id => assets.some(a => a.id === id && a.type === 'audio'))) next.enableSound = 'on';
     if (next.mode === 'frames2video') {
       if (next.assetIds.length > 2 || next.assetIds.some(id => visuals.find(a => a.id === id)?.type !== 'image')) {
         if (!frames || next.assetIds.length >= form.assetIds.length) return error('首尾帧仅支持最多两张图片，请先移除多余的引用');
@@ -243,7 +244,7 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
           <label>时长（秒）<Duration value={selected.duration} change={v => update({ clips: resize(clips, i, v) })} /></label>
           <label>分辨率<Size value={selected.resolution} onChange={resolution => change({ resolution })} /></label>
         </div>
-        <div><div className="field-title">视频提示词</div><Prompt clip={form} assets={visuals} change={changeForm} /></div>
+        <div><div className="field-title">视频提示词</div><Prompt clip={form} assets={assets} change={changeForm} /></div>
         <div {...drop}><div className="bar"><span className="field-title">参考素材 <small>{refs.length}</small></span>
           <Button icon="spark" className="ai-link" onClick={() => createImage(selected)}>生成参考图</Button></div>
           <div className="ref-list">{slots.map((a, slot) => !a ?
@@ -257,7 +258,7 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
               }}
               onDragEnd={() => setDropTarget(null)}>
             <button className="ref-preview"
-              aria-label={(a.type === 'video' ? '全屏播放 ' : '在素材库定位 ') + a.name}
+              aria-label={(a.type === 'video' ? '全屏播放 ' : a.type === 'audio' ? '试听 ' : '在素材库定位 ') + a.name}
               onClick={() => a.type === 'image' ? locateImage(a.id) : previewMedia(refs, a)}><Thumb asset={a} /></button>
             {frames && slot < 2 ? <button className="frame-upload" title={'替换' + frameNames[slot]}
               onClick={() => upload(null, slot)}><Icon name="import" size={11}/>{frameNames[slot]}</button>
@@ -267,11 +268,13 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
               prompt: form.prompt.replaceAll('@[' + a.id + ']', ''),
             })} />
           </div>)}
-            {!frames && <button className="ref-upload" title="点击或拖入图片、视频" onClick={() => upload()}>
+            {!frames && <button className="ref-upload" title="点击或拖入图片、视频、音频" onClick={() => upload()}>
               <Icon name="plus" />上传
             </button>}
             {!frames && !refs.length && <small>拖入文件或输入 @ 选择素材</small>}
           </div>
+          {mixed.some(a => a.type === 'audio') && <small>原声已开启 · {mixed.map((a, i) => a.type === 'audio'
+            ? 'Mixed ' + (i + 1) + ' ' + (a.speakerName || a.name) : null).filter(Boolean).join('、')}</small>}
         </div>
         <details className="video-settings">
           <summary>视频生成参数</summary>
@@ -283,7 +286,7 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
           </select></label>
           <div className="fields">{[['aspect','比例',aspects], ['quality','清晰度',qualities],
             ['enableSound','生成原声',['off','on']]].map(([key,label,choices]) =>
-            <label key={key}>{label}<select value={form[key]} onChange={e => changeForm({ [key]: e.target.value })}>
+            <label key={key}>{label}<select value={form[key]} disabled={key === 'enableSound' && mixed.some(a => a.type === 'audio')} onChange={e => changeForm({ [key]: e.target.value })}>
               {key !== 'enableSound' && <option value="">自动</option>}
               {choices.map(v => <option key={v} value={v}>{{off:'关闭',on:'开启'}[v] || v}</option>)}
             </select></label>)}

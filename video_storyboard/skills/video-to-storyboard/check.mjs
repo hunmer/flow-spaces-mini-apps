@@ -34,6 +34,9 @@ for (const [i, clip] of project.clips.entries()) {
   }
   assert.equal(local, clip.duration, label + ' 逐镜时长之和有误');
   const lines = clip.lines || [];
+  if (clip.videoPrompt.model.startsWith('wanx3.0')) {
+    assert(new Set(lines.map(l => l.speakerId)).size <= 5, label + ' 超过万相 3.0 的 5 条音色上限');
+  }
   for (const id of clip.promptIds || []) {
     if (project.assetPrompts.find(p => p.id === id).type === 'voice') {
       assert(lines.some(l => l.speakerId === id), label + ' 包含未发声的音色 ' + id);

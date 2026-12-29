@@ -238,7 +238,7 @@ export default function Timeline({ togglePlay, mark, range, clearRange, project,
                 setTarget(null);
                 if (full || !e.dataTransfer.types.includes(assetType)) return;
                 e.preventDefault();
-                const picked = assets.find(a => a.type !== 'audio' && a.id === e.dataTransfer.getData(assetType));
+                const picked = assets.find(a => a.id === e.dataTransfer.getData(assetType));
                 if (picked) { setRatio(null); if (dropReference(c, picked)) select(c); }
               }}>
               <button className="shot-body" data-status={status} aria-busy={status === 'running'}
