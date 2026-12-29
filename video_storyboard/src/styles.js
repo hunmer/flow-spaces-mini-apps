@@ -94,7 +94,6 @@ export default `
 .vs-app .asset-batch .danger {background:#ff827817}
 .vs-app .asset-batch :is(.batch-download,.danger):enabled:hover {background:#ffffff1a}
 .vs-app .library-body {flex:1;overflow:auto;padding:1px 14px}
-.vs-app .asset-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 10px}
 .vs-app .asset-grid .ref-preset {width:100%;height:auto;min-width:0;aspect-ratio:1.46;align-self:start}
 .vs-app .asset {min-width:0;position:relative}
 .vs-asset-preview {
@@ -114,6 +113,7 @@ export default `
 .vs-app .asset .cover {position:relative;padding:0;width:100%;aspect-ratio:1.46;overflow:hidden;display:block;background:#101114;border-radius:8px;margin-bottom:7px}
 .vs-app .asset .cover>svg {position:absolute;inset:0;margin:auto}
 .vs-app :is(.cover,.picker,.ref-list,.shot) :is(img,video) {width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.vs-app .asset .cover :is(img,video) {object-fit:contain}
 .vs-app .cover:hover,.vs-app .used .cover {outline:2px solid var(--accent);outline-offset:-2px}
 .vs-app .cover :is(span,em) {position:absolute;bottom:5px;left:5px;display:flex;align-items:center;gap:3px;padding:3px 5px;background:#090b10af;border-radius:4px;font-size:10px}
 .vs-app .cover em {left:auto;right:5px;color:var(--accent);font-style:normal}

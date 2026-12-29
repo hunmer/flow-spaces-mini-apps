@@ -1,4 +1,5 @@
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Masonry } from '@flow-spaces/ui';
 import { assetGeneration, clipVideoHistory, editVideoForm, end, generationDuration, imagePresetLabels, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode, versionGroups, versionRoot } from './model.js';
 import { queueLabels } from './queueView.js';
 import { imageDescription, presetJob, presetKey } from './batch.js';
@@ -58,6 +59,39 @@ function RadioList({ label, options, value, change }) {
   </div>;
 }
 
+const cardKey = ({ asset, preset }) => asset ? 'asset-' + asset.id : presetKey(preset);
+
+function LibraryMasonry({ cards, highlight, renderCard }) {
+  const [heights, setHeights] = useState(() => new Map());
+  const card = useRef(null);
+  // 除了媒体比例，片段引用换行和占位卡的多选状态也会改变整卡高度。
+  const measure = useMemo(() => {
+    const observer = new ResizeObserver(entries => {
+      setHeights(previous => {
+        const next = new Map(previous);
+        for (const { target, contentRect } of entries) next.set(target.dataset.cardKey, contentRect.height);
+        return next;
+      });
+    });
+    return node => {
+      observer.observe(node);
+      return () => observer.unobserve(node);
+    };
+  }, []);
+  useEffect(() => {
+    if (highlight) card.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [highlight, heights]);
+  return <Masonry className="asset-grid" data={cards} columns={2} gap={10} getKey={cardKey}
+    enterAnimation={false} exitAnimation={false} layoutTransition={false}
+    getMeta={row => ({ height: heights.get(cardKey(row)), aspect: row.asset?.resolution })}
+    renderItem={row => {
+      const key = cardKey(row);
+      return <div ref={measure} data-card-key={key} style={{ visibility: heights.has(key) ? undefined : 'hidden' }}>
+        {renderCard(row, highlight && row.asset?.id === highlight.id ? card : null)}
+      </div>;
+    }}/>;
+}
+
 export function Library({ locateRef, replaceImage, project, selected, canApply, jobs, upload, useAsset, applyVersion, previewMedia, onInfo, select, createImage, createAudio, createVideo, regenerateAsset, busy, generatePresets, onDownload, confirmDelete, error }) {
   const [filter, setFilter] = useState('全部');
   const { clips } = project;
@@ -105,7 +139,6 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
     clearFilters(); setFilter('全部'); setSelection(null);
   }
   const [highlight, setHighlight] = useState(null);
-  const card = useRef(null);
   function showHistory(asset) {
     resetFilters();
     setFilter('生成历史');
@@ -122,7 +155,6 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
   });
   useEffect(() => {
     if (!highlight) return;
-    card.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     const timer = setTimeout(() => setHighlight(null), 1600);
     return () => clearTimeout(timer);
   }, [highlight]);
@@ -203,7 +235,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
       </ActionMenu>
     </div>
     <div className="library-body" onScroll={e => e.currentTarget.querySelector('.shot-menu:popover-open')?.hidePopover()}>
-      <div className="asset-grid">{cards.map(({ asset: a, preset: p }) => {
+      <LibraryMasonry cards={cards} highlight={highlight} renderCard={({ asset: a, preset: p }, cardRef) => {
         if (p) return renderPreset(p);
         const used = usedBy.get(a.id) || [];
         const audio = a.type === 'audio';
@@ -211,10 +243,11 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
         const { initialPrompt } = assetGeneration(a, project.assetPrompts);
         const key = 'asset-' + a.id;
         const active = picked ? picked.has(key) : selected?.sourceId === a.id;
-        return <AssetCard key={key} asset={a} cardRef={highlight?.id === a.id ? card : null} onContextMenu={openContextMenu}
-          className={'asset' + (highlight?.id === a.id ? ' located' : '') + (active ? ' used' : '')}
+        return <AssetCard key={key} asset={a} cardRef={cardRef} onContextMenu={openContextMenu}
+          className={'asset' + (cardRef ? ' located' : '') + (active ? ' used' : '')}
           onInfo={onInfo} editing={editing.has(a.id)} queued={queuedIds.has(a.id)}
           button={{
+            style: { aspectRatio: !audio && a.resolution ? a.resolution.replace('x', ' / ') : undefined },
             draggable: !picked,
             onDragStart(e) {
               e.dataTransfer.effectAllowed = 'copy';
@@ -245,7 +278,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
               onClick={() => confirmDelete([a.id], () => { if (picked?.has(key)) toggle(key); })}>删除</Button>
           </ActionMenu>
         </AssetCard>;
-      })}</div>
+      }}/>
       {!shown.length && !presets.length && <p className="empty">{filtered ? '没有符合条件的素材' : filter === '全部' ? '拖入图片、视频或音频上传' : '生成的素材将保存在这里'}</p>}
     </div>
     <div className="asset-batch" data-manage={managing || undefined}>
