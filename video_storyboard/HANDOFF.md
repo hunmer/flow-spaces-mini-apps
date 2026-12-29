@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.66.0](manifest.json)。[片段历史](src/Panels.jsx) 的「生成信息」读取该版本的 videoTask 与 videoPrompt。[跳转地址](src/libtv.js) 仅使用该版本的画布 UUID 和原执行 ID，工作流打开对应的执行快照。上传成片显示「文件信息」。
+当前版本为 [1.67.0](manifest.json)。顶部「预设库」和项目信息的「智能生成封面」共用 [Cover.jsx](src/Cover.jsx)，预设表单在 [images.js](src/images.js) 的 coverPresets 中定义。封面任务复用 ImageDialog 和图片队列，服务端在保存所有图片后使用宿主 sharp 将第一张转为 WebP。上传与生成共用 `data/storyboards/<boardId>/cover.webp`，队列 covers 按 boardId 保存缓存版本。上传封面或提交封面任务时，即使项目尚无片段也会入库。
+
+1.66.0 起，[片段历史](src/Panels.jsx) 的「生成信息」读取该版本的 videoTask 与 videoPrompt。[跳转地址](src/libtv.js) 仅使用该版本的画布 UUID 和原执行 ID，工作流打开对应的执行快照。上传成片显示「文件信息」。
 
 1.65.0 起，[生成队列](src/services/queue.js) 在下载前把原工作流及画布标识写入每个生成视频的 videoTask。[项目模型](src/model.js) 按素材 ID 补齐旧记录，SQLite 重开、历史版本切换和队列清理后仍可追溯。回查沿用原执行 ID，远端地址去掉查询参数和片段。
 
@@ -41,6 +43,8 @@
 - LibTV 并发重名问题已在 [工作流模板](../../flow-spaces-workflows/video-generator.json) 和 [本地工作流](../../flow-spaces-workflows/5130958f-a78e-4c36-8f03-1f2f733b87d7/workflow.json) 修复，见工作流仓库 `efdab0f`。若再次出现，先核对实际执行的节点名是否包含执行 ID。
 
 ## 已验证和未验证
+
+- 1.67.0 通过 143 项分镜测试和示例校验。Chromium 隔离验证两个入口、手动上传、文生图与图生图切换、3:4 参数、生成后重开和大图预览。宿主 sharp 实测 WebP 转码、多图取首张、替换失败后重试仅保存。使用模拟工作流结果，未调用付费生图。
 
 - 1.64.1 通过 137 项分镜测试和示例校验。Chromium 隔离验证上传失败保留原状态，上传成功清除旧失败，其他片段和后续失败正常显示。
 

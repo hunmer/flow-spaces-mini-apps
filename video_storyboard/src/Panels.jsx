@@ -417,7 +417,7 @@ function ClipVideoHistory({ assets, clip, change, showVideoInfo, uploadClipVideo
   </div>;
 }
 
-export function Inspector({ showVideoInfo, uploadClipVideo, uploading, copyProjectInfo, unbindCanvas, subtitleFocus, dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
+export function Inspector({ cover, showVideoInfo, uploadClipVideo, uploading, copyProjectInfo, unbindCanvas, subtitleFocus, dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
   const subtitleInput = useRef(null);
   useLayoutEffect(() => {
     const input = subtitleInput.current;
@@ -505,6 +505,7 @@ export function Inspector({ showVideoInfo, uploadClipVideo, uploading, copyProje
       <button className={tab === i ? 'active' : ''} key={name} onClick={() => setTab(i)}>{name}</button>)}</div>
     {tab === 0 ? <div className="form">
       <label>项目标题<input value={project.title} onChange={e => update({ title: e.target.value }, 'title')}/></label>
+      {cover}
       <label>注释<textarea rows={4} value={project.notes} onChange={e => update({ notes: e.target.value }, 'notes')}/></label>
       <Size value={project.resolution} onChange={resolution => update({ resolution })}/>
       <div className="bar"><small>总时长</small><b>{timecode(end(clips.at(-1)))}</b></div>

@@ -4,6 +4,15 @@ import { boardDirectory, previewDirectory } from './filmstrip.js';
 
 export const blank = { title: '新项目', resolution: '1920x1080', assets: [], clips: [] };
 
+function base64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
 // 宿主数据库 API 只访问当前 miniapp 的 data/db/storyboards.sqlite。
 // boardId 也是生成队列的关联键，切换或重新打开项目时不能重新分配。
 export function projectStore(api, creatorId) {
@@ -23,11 +32,17 @@ export function projectStore(api, creatorId) {
       '片段：' + clips.length + '，素材：' + assets.length,
       '本地数据库：' + (file || 'data/db/storyboards.sqlite'),
       drafts.has(boardId) ? '保存状态：临时草稿，尚未入库' : '数据表：projects（id 为项目 ID，body 为分镜 JSON）',
+      '视频封面：' + path('data/' + boardDirectory(boardId) + '/cover.webp'),
       '生成素材目录：' + path('data/' + boardDirectory(boardId) + '/assets'),
       '预览缓存目录：' + path('data/' + previewDirectory(boardId)),
       '生成队列：' + path('configs/generation-queue.json'),
     ];
     await api.copyText(lines.join('\n'));
+  }
+
+  async function uploadCover(boardId, file) {
+    if (!file.size || file.size > 36 * 1024 * 1024) throw Error('请选择不超过 36 MB 的非空图片');
+    return api.invokeService('uploadCover', { boardId, data: await base64(file) });
   }
 
   async function saveClipVideo(boardId, clipId, file) {
@@ -41,12 +56,7 @@ export function projectStore(api, creatorId) {
     let saved;
     try {
       for (let offset = 0; offset < file.size; offset += chunk) {
-        const data = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result.split(',')[1]);
-          reader.onerror = () => reject(reader.error);
-          reader.readAsDataURL(file.slice(offset, offset + chunk));
-        });
+        const data = await base64(file.slice(offset, offset + chunk));
         saved = await api.invokeService('saveClipVideoChunk', { directory, uploadId, offset, size: file.size, ext, data });
       }
       if (!saved?.url || !saved.id) throw Error('未收到成片保存结果');
@@ -57,10 +67,10 @@ export function projectStore(api, creatorId) {
     return { ...saved, ...info, type: 'video', name: file.name, uploadedClipId: clipId, generatedAt: saved.generatedAt ?? Date.now(), generated: false };
   }
 
-  async function save(project, legacy = false) {
+  async function save(project, legacy = false, includeDraft = false) {
     const { boardId, title, clips, assets, resolution } = project;
     if (!boardId) throw Error('缺少分镜项目 ID');
-    if (!clips.length && drafts.has(boardId)) {
+    if (!includeDraft && !clips.length && drafts.has(boardId)) {
       drafts.set(boardId, project);
       return;
     }
@@ -171,5 +181,5 @@ export function projectStore(api, creatorId) {
     return { rows, creatorId, total: count.total, pages: Math.ceil(count.total / size),
       creators: creators?.map(row => row.createdBy ?? ':unknown') };
   }
-  return { start, create, read, open, save, list, tabs, drafts, copyProjectInfo, saveClipVideo };
+  return { start, create, read, open, save, list, tabs, drafts, copyProjectInfo, saveClipVideo, uploadCover };
 }

@@ -494,6 +494,60 @@ test('切换普通音频版本保留配乐和其他片段，无选中片段时�
   assert.equal(applied.clips[0].videoPrompt.prompt, '@[new]');
 });
 
+test('封面预设保留三位人物、两行标题和场景，按 3:4 提交并允许编辑', async () => {
+  const { coverPresets, imageInput, imageRatios } = await import('../video_storyboard/src/images.js');
+  const [preset] = coverPresets;
+  assert.equal(preset.mode, 'text_to_image');
+  assert.equal(preset.ratio, '3:4');
+  assert.equal(preset.prompt.match(/<[^>]+>/g).length, 6);
+  for (const text of ['人物A（正中）', '人物B（一侧）', '人物C（另一侧）', '第一行文字', '第二行文字', '标题排版硬约束', '<核心场景>', '台标或logo。']) {
+    assert.ok(preset.prompt.includes(text));
+  }
+  const prompt = preset.prompt.replace('<核心场景>', '海边婚礼');
+  const model = 'imgapi+gpt-image-2.6';
+  assert.ok(imageRatios('image_to_image', model).includes(preset.ratio));
+  assert.deepEqual(imageInput({ ...preset, prompt, model }), { prompt, aspect: '3:4', model, size: '1k' });
+  assert.ok(preset.prompt.includes('<核心场景>'));
+});
+
+test('封面生成按项目互斥，失败保留旧版并允许重试，普通生图不改变封面', async () => {
+  const q = harness();
+  q.ctx.writeConfig('', { revision: 1, jobs: [], covers: { board: 'previous' } });
+  const job = { id: 'cover', name: '亲情微电影海报', boardId: 'board', cover: true, mode: 'text_to_image',
+    input: { prompt: '测试海报', aspect: '3:4' } };
+  await assert.rejects(service.uploadCover({ boardId: '../test', data: 'AQ==' }, q.ctx), /项目 ID/);
+  assert.throws(() => service.enqueueImage({ ...job, clip: 'clip' }, q.ctx), /封面任务/);
+  service.enqueueImage(job, q.ctx);
+  assert.throws(() => service.enqueueImage({ ...job, id: 'duplicate' }, q.ctx), /已有封面/);
+  await assert.rejects(service.uploadCover({ boardId: 'board', data: 'AQ==' }, q.ctx), /封面正在生成/);
+  service.enqueueImage({ ...job, id: 'normal', cover: false }, q.ctx);
+  await q.finish('normal', endStep(['https://example.org/normal.png']));
+  await q.finish('cover', { error: '封面失败' });
+  assert.deepEqual(q.read().covers, { board: 'previous' });
+  assert.equal(q.read().jobs[0].status, 'failed');
+  q.control('retry', 'cover');
+  assert.equal(q.read().jobs[0].cover, true);
+  await q.finish('cover', endStep(['https://example.org/cover.png']));
+  const state = q.read();
+  assert.notEqual(state.covers.board, 'previous');
+  const board = { ...normalize(sample), boardId: 'board' };
+  const merged = mergeGenerated(board, state.jobs);
+  assert.deepEqual(merged.clips, board.clips);
+  assert.ok(merged.assets.some(a => a.url === 'https://example.org/cover.png'));
+  assert.equal(mergeGenerated({ ...board, boardId: 'another' }, state.jobs).assets.length, board.assets.length);
+});
+
+test('空分镜添加封面后可独立保存并在项目库重开，不影响普通临时草稿', async t => {
+  const store = await storageFixture(t);
+  const first = await store.start();
+  const second = await store.create({ clips: [] });
+  await store.save(first);
+  await store.save({ ...second, title: '仅封面' }, false, true);
+  assert.deepEqual((await store.list()).map(row => row.id), [second.boardId]);
+  assert.equal((await store.open(second.boardId)).title, '仅封面');
+  assert.equal(store.drafts.has(first.boardId), true);
+});
+
 test('上传成片按顺序写入项目 assets，同名上传不覆盖，拒绝越界和无效分块', async t => {
   const { default: { saveClipVideoChunk } } = await import('../video_storyboard/src/services/clipVideo.js');
   const { isProjectAsset } = await import('../video_storyboard/src/model.js');

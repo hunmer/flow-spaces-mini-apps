@@ -280,6 +280,18 @@ export default `
 .vs-app .form {padding:18px;display:flex;flex-direction:column;gap:18px;overflow:auto;flex:1}
 .vs-app .form .bar {justify-content:space-between}
 .vs-app .form label,.vs-app .field-title {display:block;color:#c4c6ce;font-size:12px}
+.vs-app .project-cover {display:grid;grid-template-columns:78px 1fr;gap:14px;align-items:center}
+.vs-app .project-cover>button,.vs-app .cover-empty {height:104px;display:grid;place-items:center;padding:0;overflow:hidden;border:1px solid var(--line);background:var(--bg);border-radius:9px;color:var(--muted)}
+.vs-app .project-cover>button:hover {border-color:var(--accent)}
+.vs-app .project-cover>button img {width:100%;height:102px;object-fit:contain}
+.vs-app .project-cover>div:last-of-type {display:grid;gap:7px}
+.vs-app .project-cover button:last-child {color:var(--accent)}
+.vs-app .cover-preview img {max-height:72vh;object-fit:contain}
+.vs-app dialog.preset-library {width:540px}
+.vs-app .preset-library .tabs {height:36px}
+.vs-app .preset-library .tabs button {flex:none;padding:0 16px}
+.vs-app .preset-library section {display:grid;gap:14px}
+.vs-app .preset-preview {max-height:40vh;overflow:auto;white-space:pre-wrap;line-height:1.8;color:#d4d6db;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .vs-app .clip-history {display:grid;grid-template-columns:minmax(0,1fr);gap:7px;container-type:inline-size}
 .vs-app .clip-version {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:9px}
 .vs-app .clip-version:hover {border-color:#53565f}

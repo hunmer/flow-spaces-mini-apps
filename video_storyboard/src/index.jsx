@@ -17,6 +17,7 @@ import { Button, Loader, Modal } from './ui.jsx';
 import { Inspector, Library, VideoInfo } from './Panels.jsx';
 import { QueueDialog, QueueSettings } from './QueueDialog.jsx';
 import BatchDialog, { PresetBatchDialog } from './BatchDialog.jsx';
+import { PresetLibrary, ProjectCover } from './Cover.jsx';
 import ImageDialog from './ImageDialog.jsx';
 import { VideoDialog } from './Prompt.jsx';
 import { imageTitle } from './images.js';
@@ -187,6 +188,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const failures = records.filter(job => job.status === 'failed');
   const jobs = [...records.filter(job => ['running', 'queued', 'paused', 'pausing'].includes(job.status)),
     ...preparing.filter(job => !records.some(j => j.id === job.id))];
+  const coverBusy = jobs.some(job => job.cover);
   const [message, error] = useState('');
   const [modal, setModal] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -415,11 +417,11 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   }, [queue]);
 
   // 对同一个分镜串行写入，切换项目或入队前等待最新快照保存完成。
-  function persist(snapshot) {
+  function persist(snapshot, includeDraft = false) {
     const write = saveQueue.current.then(async () => {
-      if (snapshot === savedProject.current) return;
-      const firstSave = snapshot.clips.length && store.drafts.has(snapshot.boardId);
-      await store.save(snapshot);
+      const firstSave = (includeDraft || snapshot.clips.length) && store.drafts.has(snapshot.boardId);
+      if (snapshot === savedProject.current && !firstSave) return;
+      await store.save(snapshot, false, includeDraft);
       if (firstSave) await changeTabs(tabs, true);
       savedProject.current = snapshot;
     });
@@ -512,6 +514,16 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     } catch (e) { error(e.message); }
     finally { setUploading(false); }
   }
+  async function uploadCover(file) {
+    if (uploading || switching || coverBusy) return error('请稍后再上传');
+    setUploading('cover');
+    try {
+      const state = await store.uploadCover(project.boardId, file);
+      receive(state);
+      await persist(latest.current, true);
+    } catch (e) { error('保存封面失败 · ' + e.message); }
+    finally { setUploading(false); }
+  }
   async function uploadClipVideo(clipId, file) {
     if (uploading || switching) return error('请稍后再上传');
     setUploading(clipId);
@@ -563,7 +575,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   }
   function submitImage(form, clip, referenceTarget) {
     const preset = !form.replace && project.assetPrompts?.find(p => p.id === form.promptId && p.type !== 'voice');
-    const job = { id: uid(), boardId: project.boardId, kind: 'image', mode: form.mode, clip: preset ? undefined : clip?.id,
+    const job = { id: uid(), boardId: project.boardId, kind: 'image', mode: form.mode, cover: form.cover, clip: preset ? undefined : clip?.id,
       editId: form.editId, replace: form.replace, imageVersion: assets.find(a => a.id === form.editId)?.imageVersion, referenceTarget,
       promptId: preset?.id, promptName: preset?.name, name: imageTitle(form, preset), refs: form.assetIds, status: 'preparing' };
     return enqueue(job, prepareImage(form, assets));
@@ -579,7 +591,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     setPreparing(prev => [...prev, job]);
     try {
       // 入队前写入当前分镜并上传本地素材。服务端确认后不再依赖页面。
-      const [input] = await Promise.all([preparation, persist(project)]);
+      const [input] = await Promise.all([preparation, persist(project, job.cover)]);
       const service = job.kind === 'image' ? 'enqueueImage' : job.kind === 'audio' ? 'enqueueAudio' : 'enqueueVideo';
       receive(await window.AgentSpaces.invokeService(service, { ...job, boardTitle: project.title, input }));
       return job.id;
@@ -686,6 +698,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     <header>
       <ProjectTabs {...{ project, tabs, navigate, open }} disabled={switching || uploading || !!preparing.length} />
       <AccountButton {...{ user, open }}/>
+      <Button className="secondary" icon="grid" onClick={() => open('presets')}>预设库</Button>
       <Button className="secondary" icon="clock" onClick={() => open('queue')}
         title={summary.active ? '队列管理 · 生成中 ' + summary.counts.running + '，排队中 ' + summary.counts.queued : '队列管理'}>
         队列管理{summary.active > 0 && <span className="queue-badge">{summary.active}</span>}
@@ -733,12 +746,16 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
       <Inspector showVideoInfo={(asset, label) => open({ type: 'videoInfo', asset, label })}
+        cover={<ProjectCover boardId={project.boardId} version={queue.covers?.[project.boardId]} upload={uploadCover}
+          generate={() => open('presets')} generating={coverBusy} uploading={uploading}/>}
         uploadClipVideo={uploadClipVideo} uploading={uploading} copyProjectInfo={store.copyProjectInfo} unbindCanvas={() => open('unbindCanvas')} subtitleFocus={subtitleFocus} locateImage={id => locateRef.current(id)} dropReference={dropReference} onMention={openMention}
         upload={(files, slot) => files ? uploadFiles(files, selected.id, false, '', slot) : addFiles(false, selected.id, '', slot)}
         {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, createVideo, select, createImage, createAudio, regenerateAsset, jobs }} busy={videoBusy} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
     {modal?.type === 'videoInfo' && <VideoInfo asset={modal.asset} label={modal.label} close={() => setModal(null)}/>}
+    {modal === 'presets' && <PresetLibrary onUse={coverPreset => createImage({ coverPreset })}
+      busy={coverBusy || !!uploading} close={() => setModal(null)}/>}
     {modal === 'unbindCanvas' && <UnbindCanvasDialog close={() => setModal(null)}/>}
     {modal === 'stats' && <Stats user={user} lastGeneratedAt={queue.lastGeneratedAt} close={() => setModal(null)}/>}
     {modal === 'settings' && <QueueSettings notifications={queue.notifications} concurrency={queue.concurrency} defaultModels={defaultModels} save={saveSettings} close={() => setModal(null)} />}
@@ -759,7 +776,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
     {detail?.type === 'createAudio' && <AudioDialog initialPrompt={detail.initialPrompt} initialVoicePrompt={detail.initialVoicePrompt} voice={detail.voice}
       referenceTarget={detail.referenceTarget} submit={submitAudio} close={closeDetail}/>}
-    {detail?.type === 'createImage' && <ImageDialog imageId={detail.imageId} preset={detail.preset} initialPrompt={detail.initialPrompt}
+    {detail?.type === 'createImage' && <ImageDialog coverPreset={detail.coverPreset} imageId={detail.imageId} preset={detail.preset} initialPrompt={detail.initialPrompt}
       defaultModel={defaultModels.image} project={project} clip={detail.clip} referenceTarget={detail.referenceTarget} submit={submitImage} close={closeDetail}/>}
     {videoDialog && <VideoDialog clip={videoDialog.clip} index={videoDialog.index} assets={assets} presets={project.assetPrompts}
       clips={clips} busy={!videoDialog.clip.regenerateId && videoBusy}

@@ -194,6 +194,47 @@ async function saveAsset(projectDir, boardId, asset) {
   }
 }
 
+// 手动上传和后台生成共用同一个文件。转码完成后原子替换，旧封面在失败时仍可用。
+async function saveCover(ctx, boardId, input) {
+  if (typeof boardId !== 'string' || !/^[\w-]{1,80}$/.test(boardId)) throw Error('无效的封面项目 ID');
+  const { join } = await import('node:path');
+  const { mkdir, readFile, rename, rm, writeFile } = await import('node:fs/promises');
+  const { default: sharp } = await import('sharp');
+  const folder = join(ctx.projectDir, 'data', 'storyboards', boardId);
+  const temp = join(folder, crypto.randomUUID() + '.part');
+  // Windows 下用内存输入，避免图片处理库长期持有原图的文件句柄。
+  const image = sharp(typeof input === 'string' ? await readFile(input) : input, { limitInputPixels: 64 * 1024 * 1024 });
+  const { format } = await image.metadata().catch(() => { throw Error('无法读取封面，请检查图片格式或尺寸'); });
+  if (!['jpeg', 'png', 'webp', 'avif', 'heif'].includes(format)) throw Error('请使用 JPG、PNG、WebP 或 AVIF 图片');
+  const data = await image.rotate().webp({ quality: 92 }).toBuffer();
+  await mkdir(folder, { recursive: true });
+  try {
+    await writeFile(temp, data, { flag: 'wx' });
+    await rename(temp, join(folder, 'cover.webp'));
+  } finally {
+    await rm(temp, { force: true });
+  }
+}
+
+function coverBusy(state, boardId) {
+  return state.jobs.some(j => j.boardId === boardId && j.cover && pending(j));
+}
+
+function refreshCover(state, boardId) {
+  state.covers = { ...state.covers, [boardId]: crypto.randomUUID() };
+}
+
+async function uploadCover({ boardId, data }, ctx) {
+  accountId(ctx);
+  if (typeof data !== 'string' || !data) throw Error('请选择封面图片');
+  if (coverBusy(read(ctx), boardId)) throw Error('封面正在生成，请稍后上传');
+  await saveCover(ctx, boardId, Buffer.from(data, 'base64'));
+  const state = read(ctx);
+  refreshCover(state, boardId);
+  write(ctx, state);
+  return state;
+}
+
 function read(ctx) {
   const state = ctx.readConfig(file) || { revision: 0, jobs: [] };
   // 老队列可能没有并发配置，显式的 null 表示用户选择了串行执行。
@@ -387,6 +428,7 @@ async function run(ctx, job) {
       for (const asset of outcome.images || [outcome.audio || outcome.video]) {
         await saveAsset(ctx.projectDir, job.boardId, asset);
       }
+      if (job.cover) await saveCover(ctx, job.boardId, outcome.images[0].url);
     }
   } catch (error) {
     const detail = error.cause?.message || error.message || String(error);
@@ -413,6 +455,7 @@ async function run(ctx, job) {
     delete current.input;
     delete current.videoPrompt;
     Object.assign(current, outcome);
+    if (current.cover) refreshCover(state, current.boardId);
   }
   write(ctx, state);
   // 同时完成的其他任务可能已从宿主移除，但回调尚未落盘。
@@ -467,6 +510,7 @@ function controlQueue({ boardId, ids, action, replacement }, ctx) {
   } else if (action === 'retry') {
     const busy = new Set(jobs.filter(pending).map(j => j.clip));
     for (const job of selected.filter(j => j.status === 'failed')) {
+      if (job.cover && coverBusy(state, job.boardId)) throw Error('该项目已有封面生成任务');
       const child = jobs.find(j => j.dependsOn === job.id && j.status === 'skipped');
       if (!job.input && job.kind !== 'image' && ids.length === 1 && replacement?.input?.prompt?.trim()) {
         job.input = replacement.input;
@@ -590,6 +634,8 @@ function enqueue(job, ctx) {
   if (video && !job.clip && !job.regenerateId) throw Error('请选择片段');
   const state = read(ctx);
   if (state.jobs.some(j => j.id === job.id)) return state;
+  if (job.cover && (job.kind !== 'image' || job.clip || job.replace)) throw Error('无效的封面任务');
+  if (job.cover && coverBusy(state, job.boardId)) throw Error('该项目已有封面生成任务');
   if (video && job.clip && state.jobs.some(j => j.kind !== 'image' && j.boardId === job.boardId && j.clip === job.clip && pending(j))) {
     throw Error('该片段已在生成队列中');
   }
@@ -601,6 +647,7 @@ function enqueue(job, ctx) {
 }
 
 export default {
+  uploadCover,
   getSharedStats,
   setCredits,
   saveSettings,
