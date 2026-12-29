@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.28.0",
+  "version": "1.28.1",
   "tags": [
     "图像生成",
     "视频生成",
@@ -14,8 +14,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "25ebdce6d836789b20a071e4be4c4475",
-  "updatedAt": "2026-12-29T02:34:18.958Z",
+  "md5": "1873379c85e32d3efed75abca26c1b6a",
+  "updatedAt": "2026-12-29T02:35:48.439Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -31,11 +31,11 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "64b99604119e3eb4e4cae6522b695f80"
+      "md5": "65d54281b8d967ac5216648021cd3b9c"
     },
     {
       "path": "manifest.json",
-      "md5": "8fd5dcf18f099fdb94b130a6885eab28"
+      "md5": "1cb8d48c64086535947c610cfebaf7ea"
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
@@ -67,7 +67,7 @@
     },
     {
       "path": "src/Panels.jsx",
-      "md5": "28b2c85c2e20becfbede1311f2528d21"
+      "md5": "ee0c8865a2b0fe43001180b8de73525e"
     },
     {
       "path": "src/ProjectHistory.jsx",
@@ -159,7 +159,7 @@
     },
     {
       "path": "src/styles.js",
-      "md5": "8b3faac1d8815c9fbde3a99303725f1e"
+      "md5": "2ac7452f95f9aa91b079daa064748b88"
     },
     {
       "path": "src/tools.js",

@@ -215,15 +215,18 @@ export default `
 .vs-app [data-file-over] {outline:2px dashed var(--accent);outline-offset:-2px;background:#c0f4770a}
 .vs-app .ref-upload {width:68px;height:54px;flex-direction:column;gap:2px;border:1px dashed #626571;color:var(--muted);font-size:11px}
 .vs-app .ref-upload:hover,.vs-app [data-file-over] .ref-upload {color:var(--accent);border-color:currentColor}
-.vs-app .ref-list {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
-.vs-app .ref-list>div:not(.shot-menu) {width:68px;height:54px;position:relative;overflow:hidden;border-radius:6px}
+.vs-app .ref-list {display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-top:8px}
+.vs-app .ref-list>small {align-self:center}
+.vs-app .ref-card {width:68px;border-radius:6px}
+.vs-app .ref-card>small {display:block;margin-top:4px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vs-app .ref-thumb {height:54px;position:relative;overflow:hidden;border-radius:6px}
 .vs-app .ref-list .shot-menu button {justify-content:flex-start;padding:8px 10px;gap:9px}
 .vs-app .ref-list .ref-target {outline:2px solid var(--accent);outline-offset:1px}
 .vs-app .ref-list [draggable=true] :is(.ref-preview,.frame-upload) {cursor:grab}
-.vs-app .ref-list span {pointer-events:none;position:absolute;bottom:0;left:0;padding:2px 5px;background:#0b1013a6;font-size:10px}
+.vs-app .ref-thumb>span {pointer-events:none;position:absolute;bottom:0;left:0;padding:2px 5px;background:#0b1013a6;font-size:10px}
 .vs-app .ref-list .ref-preview {width:100%;height:100%;padding:0;cursor:pointer}
 .vs-app .ref-list .frame-upload {position:absolute;bottom:0;left:0;gap:2px;padding:3px 5px;background:#0b1013d9;font-size:11px}
-.vs-app .ref-list>div:not(.shot-menu) button:not(.ref-preview,.frame-upload) {position:absolute;top:1px;right:1px;border-radius:50%;background:#0007;padding:1px}
+.vs-app .ref-thumb button:not(.ref-preview,.frame-upload) {position:absolute;top:1px;right:1px;border-radius:50%;background:#0007;padding:1px}
 .vs-app .ref-preset {width:68px;height:54px;flex-direction:column;gap:4px;padding:5px;border:1px dashed #c0f47760;background:#c0f47709}
 .vs-app .ref-preset:hover {background:#c0f47719;border-color:var(--accent)}
 .vs-app .ref-preset small {display:flex;align-items:center;gap:3px;color:var(--accent);font-size:11px}

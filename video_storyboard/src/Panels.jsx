@@ -237,20 +237,21 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
     const audio = preset.type === 'voice';
     const label = audio ? '音色' : imagePresetLabels[preset.type] || '图片';
     const action = audio ? '生成音频' : '生成片段参考图';
-    return <button key={preset.id ? 'preset-' + preset.id : 'clip-prompt'} className="ref-preset"
-      title={label + ' · ' + preset.name + '\n' + preset.prompt}
-      aria-label={action + ' · ' + label + ' · ' + preset.name} disabled={!!job}
-      onClick={() => audio ? createAudio(preset.prompt, preset, true)
-        : createImage({ clip: selected, preset: preset.id ? preset : undefined, initialPrompt: preset.prompt })}>
-      <small>{job ? queueLabels[job.status] : <><Icon name={audio ? 'music' : 'spark'} size={12}/>{label}</>}</small>
-      <b>{preset.name}</b>
-    </button>;
+    return <div key={preset.id ? 'preset-' + preset.id : 'clip-prompt'} className="ref-card">
+      <button className="ref-preset" title={label + ' · ' + preset.name + '\n' + preset.prompt}
+        aria-label={action + ' · ' + label + ' · ' + preset.name} disabled={!!job}
+        onClick={() => audio ? createAudio(preset.prompt, preset, true)
+          : createImage({ clip: selected, preset: preset.id ? preset : undefined, initialPrompt: preset.prompt })}>
+        <small>{job ? queueLabels[job.status] : <><Icon name={audio ? 'music' : 'spark'} size={12}/>{label}</>}</small>
+      </button>
+      <small title={preset.name}>{preset.name}</small>
+    </div>;
   }
   const frameNames = ['首帧', '尾帧'];
   function referenceDrop(slot) {
     const target = slots[slot];
     return {
-      className: (target ? '' : 'ref-upload') + (dropTarget === slot ? ' ref-target' : ''),
+      className: (target ? 'ref-card' : 'ref-upload') + (dropTarget === slot ? ' ref-target' : ''),
       onDragOver(e) {
         if (!e.dataTransfer.types.includes(referenceType)) return;
         e.preventDefault();
@@ -305,16 +306,19 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
                 e.dataTransfer.setData(referenceType, a.id);
               }}
               onDragEnd={() => setDropTarget(null)}>
-            <button className="ref-preview"
-              aria-label={(a.type === 'video' ? '全屏播放 ' : a.type === 'audio' ? '试听 ' : '在素材库定位 ') + a.name}
-              onClick={() => a.type === 'image' ? locateImage(a.id) : previewMedia(refs, a)}><Thumb asset={a} /></button>
-            {frames && slot < 2 ? <button className="frame-upload" title={'替换' + frameNames[slot]}
-              onClick={() => upload(null, slot)}><Icon name="import" size={11}/>{frameNames[slot]}</button>
-              : <span>Mixed {mixed.indexOf(a) + 1}</span>}
-            <Button icon="close" title="移除引用" onClick={() => changeForm({
-              assetIds: form.assetIds.filter(id => id !== a.id),
-              prompt: form.prompt.replaceAll('@[' + a.id + ']', ''),
-            })} />
+            <div className="ref-thumb">
+              <button className="ref-preview"
+                aria-label={(a.type === 'video' ? '全屏播放 ' : a.type === 'audio' ? '试听 ' : '在素材库定位 ') + a.name}
+                onClick={() => a.type === 'image' ? locateImage(a.id) : previewMedia(refs, a)}><Thumb asset={a} /></button>
+              {frames && slot < 2 ? <button className="frame-upload" title={'替换' + frameNames[slot]}
+                onClick={() => upload(null, slot)}><Icon name="import" size={11}/>{frameNames[slot]}</button>
+                : <span>Mixed {mixed.indexOf(a) + 1}</span>}
+              <Button icon="close" title="移除引用" onClick={() => changeForm({
+                assetIds: form.assetIds.filter(id => id !== a.id),
+                prompt: form.prompt.replaceAll('@[' + a.id + ']', ''),
+              })} />
+            </div>
+            <small title={a.name}>{a.name}</small>
           </div>)}
             {(!frames || refs.length < 2) && <ActionMenu className="ref-upload" icon="plus" title="上传/新建" label="上传/新建" width={156}>
               <Button icon="import" onClick={() => upload(null, frames ? (form.tailOnly ? 0 : refs.length) : undefined)}>上传素材</Button>
