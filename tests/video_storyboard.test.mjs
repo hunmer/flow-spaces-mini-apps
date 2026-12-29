@@ -392,6 +392,27 @@ test('分镜清单授权语音工作流，LibTV Seed Audio 1.5 保留模型与�
   assert.equal(q.read().jobs[0].status, 'completed');
 });
 
+test('Seed Audio 单次与重试只拼接一次音频提示词，重开项目后保留两段原文', async () => {
+  const q = harness();
+  const input = audioInput({ prompt: ' 你好。 ', voicePrompt: ' 中低男声，语速慢。 ' });
+  service.enqueueAudio({ id: 'voice', boardId: 'board', name: '旁白', input }, q.ctx);
+  assert.deepEqual(q.calls[0].input, { model: 'seed-audio-1.0', plugin: 'libtv', voiceId: '', prompt: '中低男声，语速慢，说：“你好。”' });
+  await q.finish('voice', endStep([]));
+  q.control('retry', 'voice');
+  assert.deepEqual(q.calls[1].input, q.calls[0].input);
+  await q.finish('voice', endStep(['https://example.org/voice.wav']));
+  const { assets: [asset] } = normalize({ assets: [q.read().jobs[0].audio], clips: [] });
+  assert.equal(asset.audioPrompt, '你好。');
+  assert.equal(asset.voicePrompt, '中低男声，语速慢。');
+  assert.equal(audioInput({ ...input, voicePrompt: '  ' }).voicePrompt, undefined);
+  for (const plugin of ['libtv', 'minimax', 'fish-audio', 'qianyin']) {
+    const form = audioInput({ plugin, model: plugin === 'libtv' ? 'speech-2.8-hd' : undefined,
+      prompt: '你好。', voicePrompt: '中低男声' });
+    assert.equal(form.prompt, '你好。');
+    assert.equal(form.voicePrompt, undefined);
+  }
+});
+
 test('语音服务回包兼容多种地址，拒绝空文本、错误分支和无效地址', async () => {
   assert.throws(() => audioInput({ prompt: ' ' }), /语音文本/);
   assert.throws(() => audioInput({ prompt: 'hi', plugin: 'minimax', model: 's1' }), /不匹配/);
@@ -526,7 +547,10 @@ test('素材批量生成一次入队，四类设定及独立参考图乱序完�
   service.enqueueBatch(batch, q.ctx);
   assert.equal(q.calls.length, 5);
   assert.deepEqual(q.calls.map(c => c.input.aspect), ['9:16','4:3','4:3',undefined,'4:3']);
-  assert.deepEqual(q.calls[3].input, { plugin: 'libtv', model: 'seed-audio-1.5', prompt: '这到底是怎么一回事？', voiceId: 'vendor' });
+  assert.deepEqual(q.calls[3].input, { plugin: 'libtv', model: 'seed-audio-1.5',
+    prompt: '成年中低男声，语速缓慢，句末收轻，说：“这到底是怎么一回事？”', voiceId: 'vendor' });
+  const [cleared] = presetBatch([presets[3]], { voiceIds: new Map(), voicePrompts: new Map([['S1', '']]) });
+  assert.equal(cleared.audio.voicePrompt, undefined);
   assert.equal(q.calls[3].workflow, '820bf3b7-9d50-4f6d-966d-8e442960a233');
   assert.ok(presets.every(p => presetJob(p, q.read().jobs)));
   assert.throws(() => service.enqueueBatch({ ...batch, batchId: 'duplicate' }, q.ctx), /已在队列/);

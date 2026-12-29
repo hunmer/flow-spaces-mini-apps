@@ -41,7 +41,7 @@ function audioResult(response, job) {
   const url = typeof item === 'string' ? item : item?.audioUrl || item?.httpPath || item?.fileUrl || item?.url;
   if (typeof url !== 'string' || !/^(https?:\/\/|\/static\/uploads\/|data:audio\/)/i.test(url)) throw Error('工作流未返回有效音频');
   return { id: 'audio-' + job.id, name: job.name, type: 'audio', url, generated: true, duration: 0, resolution: '',
-    audioPrompt: job.input.prompt,
+    audioPrompt: job.input.prompt, voicePrompt: job.input.voicePrompt || '',
     ...(job.promptId && { promptId: job.promptId, speakerName: job.speakerName }) };
 }
 
@@ -200,7 +200,10 @@ async function run(ctx, job) {
   let outcome;
   try {
     if (job.kind === 'audio') {
-      const result = await ctx.runWorkflow(job.id, audioWorkflowId, job.input, paused, progress);
+      // text_to_voice 只有一个 prompt。保留队列原文，重试时不会重复拼接。
+      const { voicePrompt, ...input } = job.input;
+      if (voicePrompt) input.prompt = voicePrompt.replace(/[，。,.]+$/, '') + '，说：“' + input.prompt + '”';
+      const result = await ctx.runWorkflow(job.id, audioWorkflowId, input, paused, progress);
       outcome = { status: 'completed', audio: audioResult(result, job) };
     } else if (job.kind === 'image') {
       const result = await ctx.runWorkflow(job.id, imageWorkflows[job.mode], job.input, paused, progress);
@@ -316,10 +319,11 @@ function controlQueue({ boardId, ids, action, replacement }, ctx) {
 }
 
 function audioParams(input) {
-  const { plugin, model, prompt, voiceId } = input || {};
+  const { plugin, model, prompt, voiceId, voicePrompt } = input || {};
   if (!['libtv', 'minimax', 'qianyin', 'fish-audio'].includes(plugin) || (plugin !== 'qianyin' && !model?.trim())) throw Error('请选择语音服务与模型');
   if (!prompt?.trim()) throw Error('请输入语音文本');
-  return { plugin, model, prompt, voiceId };
+  const style = plugin === 'libtv' && model.startsWith('seed-audio-') && voicePrompt?.trim();
+  return { plugin, model, prompt, voiceId, ...(style && { voicePrompt: style }) };
 }
 
 // 整批校验后一次落盘。共享设定按 promptId 排重，独立片段按 clip 排重。

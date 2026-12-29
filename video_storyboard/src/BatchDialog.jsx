@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { generationDuration, imagePresetLabels, number, uid } from './model.js';
 import { imageModels, imageSizes } from './images.js';
 import { batchOptions, batchPlan, imageDescription, prepareBatch, presetBatch, presetKey } from './batch.js';
-import { audioModels } from './audio.js';
+import { audioModels, supportsVoicePrompt } from './audio.js';
 import { Button, Modal, Thumb } from './ui.jsx';
 
 export function PresetBatchDialog({ presets, defaultModel, submit, close, ready }) {
@@ -11,6 +11,7 @@ export function PresetBatchDialog({ presets, defaultModel, submit, close, ready 
   const [choice, setChoice] = useState(defaultModel);
   const [voiceModel, setVoiceModel] = useState(audioModels.libtv[0]);
   const [voiceIds, setVoiceIds] = useState(new Map());
+  const [voicePrompts, setVoicePrompts] = useState(new Map());
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const voices = presets.filter(p => p.type === 'voice').length;
@@ -26,7 +27,7 @@ export function PresetBatchDialog({ presets, defaultModel, submit, close, ready 
   async function start() {
     setPending(true);
     try {
-      await submit(batchId, presetBatch(presets, { model, voiceModel, voiceIds }));
+      await submit(batchId, presetBatch(presets, { model, voiceModel, voiceIds, voicePrompts }));
       close();
     } catch (e) { setError(e.message); setPending(false); }
   }
@@ -46,7 +47,12 @@ export function PresetBatchDialog({ presets, defaultModel, submit, close, ready 
           <div><small>{p.type === 'voice' ? '音色' : imagePresetLabels[p.type] || '参考图'}</small><p title={p.name}>{p.name}</p></div>
           <div><p title={p.prompt}>{p.prompt}</p>
             {p.type === 'voice' && <>
-              {p.description && <small>{p.description}</small>}
+              {supportsVoicePrompt('libtv', voiceModel) ? <>
+                <small>音频提示词（选填）</small>
+                <textarea aria-label={p.name + '音频提示词'} rows={2} placeholder="描述音色、语气和语速"
+                  value={voicePrompts.get(p.id) ?? p.description ?? ''}
+                  onChange={e => setVoicePrompts(new Map(voicePrompts).set(p.id, e.target.value))}/>
+              </> : <small>当前模型只提交语音文本</small>}
               <input aria-label={p.name + '音色 ID'} placeholder="音色 ID，留空用模型默认音色"
                 value={voiceIds.get(p.id) || ''} onChange={e => setVoiceIds(new Map(voiceIds).set(p.id, e.target.value))}/>
             </>}

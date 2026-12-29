@@ -6,11 +6,11 @@ import { audioInput } from './audio.js';
 export const presetKey = p => p.clip ? 'clip-' + p.clip.id : 'preset-' + p.id;
 export const presetJob = (p, jobs) => jobs.find(j => p.clip ? j.clip === p.clip.id : j.promptId === p.id);
 
-export function presetBatch(presets, { model, voiceModel, voiceIds }) {
+export function presetBatch(presets, { model, voiceModel, voiceIds, voicePrompts }) {
   return presets.map(p => {
     if (p.type === 'voice') {
       return { promptId: p.id, name: p.name, audio: audioInput({
-        prompt: p.prompt, model: voiceModel, voiceId: voiceIds.get(p.id),
+        prompt: p.prompt, voicePrompt: voicePrompts?.get(p.id) ?? p.description, model: voiceModel, voiceId: voiceIds.get(p.id),
       }) };
     }
     const fields = presetFields(p);

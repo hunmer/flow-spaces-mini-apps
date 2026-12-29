@@ -54,12 +54,13 @@ test('助手可提交语音任务并读取音频 ID，不暴露音频地址', as
 
 test('助手区分发音人设定和服务商音色 ID，允许音频引用且禁止用作画面', async () => {
   const ui = fixture();
-  ui.project.assetPrompts = [{ type: 'voice', id: 'S1', name: '老师', prompt: '同学们好。' }];
+  ui.project.assetPrompts = [{ type: 'voice', id: 'S1', name: '老师', prompt: '同学们好。', description: '语速轻快' }];
   ui.project.assets.push({ type: 'audio', id: 'voice' });
   ui.submitAudio = args => {
     assert.equal(args.speakerId, 'S1');
     assert.equal(args.voiceId, 'vendor-id');
     assert.equal(args.prompt, '同学们好。');
+    assert.equal(args.voicePrompt, '语速轻快');
     return 'speech-job';
   };
   const call = speakerId => runTool('generate_audio', { editor: 'here', speakerId, voiceId: 'vendor-id' }, ui);

@@ -7,12 +7,15 @@ export const audioModels = {
   qianyin: [''],
 };
 
-export function audioInput({ prompt, plugin = 'libtv', model, voiceId = '' }) {
+export const supportsVoicePrompt = (plugin, model) => plugin === 'libtv' && model.startsWith('seed-audio-');
+
+export function audioInput({ prompt, plugin = 'libtv', model, voiceId = '', voicePrompt = '' }) {
   if (typeof prompt !== 'string' || !prompt.trim()) throw Error('请输入语音文本');
   if (!Object.hasOwn(audioModels, plugin)) throw Error('请选择语音服务');
   model ??= audioModels[plugin][0];
   if (!audioModels[plugin].includes(model)) throw Error('语音服务与模型不匹配');
-  return { plugin, model, prompt: prompt.trim(), voiceId: voiceId.trim() };
+  const style = supportsVoicePrompt(plugin, model) && voicePrompt.trim();
+  return { plugin, model, prompt: prompt.trim(), voiceId: voiceId.trim(), ...(style && { voicePrompt: style }) };
 }
 
 export function clipAudioPrompts(project, clip) {

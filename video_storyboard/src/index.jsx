@@ -440,7 +440,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       const clip = regenerateVideo(asset, project);
       open({ type: 'createVideo', clip, initialPrompt: clip.videoPrompt.prompt, referenceTarget });
     } else if (asset.type === 'audio') {
-      open({ type: 'createAudio', initialPrompt, voice: preset, bindVoice: !!preset, referenceTarget });
+      open({ type: 'createAudio', initialPrompt, initialVoicePrompt: asset.voicePrompt, voice: preset, bindVoice: !!preset, referenceTarget });
     } else createImage({ initialPrompt, preset, referenceTarget });
   }
   function submitAudio(form, referenceTarget) {
@@ -619,7 +619,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     {modal?.type === 'project-edit' && <ProjectEditor project={modal.project} save={editInfo} close={() => setModal(null)} />}
     {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
-    {modal?.type === 'createAudio' && <AudioDialog initialPrompt={modal.initialPrompt} voice={modal.voice}
+    {modal?.type === 'createAudio' && <AudioDialog initialPrompt={modal.initialPrompt} initialVoicePrompt={modal.initialVoicePrompt} voice={modal.voice}
       bindVoice={modal.bindVoice} referenceTarget={modal.referenceTarget} submit={submitAudio} close={() => setModal(null)}/>}
     {modal?.type === 'createImage' && <ImageDialog imageId={modal.imageId} preset={modal.preset} initialPrompt={modal.initialPrompt}
       defaultModel={defaultModels.image} project={project} clip={modal.clip} referenceTarget={modal.referenceTarget} submit={submitImage} close={() => setModal(null)}/>}

@@ -146,6 +146,7 @@ export function normalize(raw, defaultModel) {
       ...(typeof a.promptId === 'string' ? { promptId: a.promptId } : {}),
       ...(typeof a.promptName === 'string' && { promptName: a.promptName }),
       ...(audio && typeof a.speakerName === 'string' && { speakerName: a.speakerName }),
+      ...(audio && typeof a.voicePrompt === 'string' && { voicePrompt: a.voicePrompt }),
       ...(videoPrompt && { videoPrompt }),
       ...(!videoPrompt && typeof prompt === 'string' && { [audio ? 'audioPrompt' : 'imagePrompt']: prompt }),
       duration: Number(a.duration ?? a.时长) || 0, generated: !!a.generated };

@@ -161,7 +161,7 @@ export async function runTool(name, input, ui) {
     }
     case 'generate_audio': {
       const voice = voicePreset(project, input.speakerId);
-      const form = audioInput({ ...input, prompt: input.prompt ?? voice?.prompt });
+      const form = audioInput({ ...input, prompt: input.prompt ?? voice?.prompt, voicePrompt: input.voicePrompt ?? voice?.description });
       const jobId = await ui.submitAudio(voice ? { ...form, speakerId: voice.id } : form);
       return { submitted: true, jobId };
     }
