@@ -267,7 +267,10 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
           <Button icon="video" disabled={!selected || busy} title={selected ? '为当前片段生成视频' : '请先选择片段'}
             aria-label="AI生视频" onClick={() => createVideo(selected)}>AI生视频</Button>
           <Button icon="music" onClick={() => { resetFilters(); createAudio(); }}>AI生音频</Button>
-          <Button icon="spark" disabled={!available.length} onClick={() => { setStatus('pending'); setSelection({ mode: 'generate', ids: new Set() }); }}>AI批量生成</Button>
+          <Button icon="spark" disabled={!available.length} onClick={() => {
+            setStatus('pending');
+            setSelection({ mode: 'generate', ids: new Set(available.map(presetKey)) });
+          }}>AI批量生成</Button>
         </ActionMenu>}
         {picked ? <Button className="secondary cancel-selection" icon="close" title="取消" onClick={() => {
           if (generating) setStatus('');
