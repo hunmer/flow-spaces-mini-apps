@@ -54,7 +54,8 @@ export default function AudioDialog({ initialPrompt = '', initialVoicePrompt, vo
       </details>
     </fieldset>
     {error && <div role="alert" className="danger">{error}</div>}
-    <small>通过 text_to_voice 生成，可能产生费用。{referenceTarget ? regenerationNote(referenceTarget)
+    <small>通过 text_to_voice 生成，可能产生费用。{referenceTarget && sample ? '生成后同步替换所有已引用「' + voice.name + '」音色的片段，旧版保留在生成历史。'
+      : referenceTarget ? regenerationNote(referenceTarget)
       : sample ? '已有音色引用会保留。试听后可点「应用角色音色」统一更新。' : '完成后可在素材库试听、下载或设为配乐。'}</small>
     <Button icon="music" className="primary" disabled={pending || !prompt.trim()} onClick={generate}>
       {pending ? '提交中…' : sample ? '生成音色样本' : '生成音频'}

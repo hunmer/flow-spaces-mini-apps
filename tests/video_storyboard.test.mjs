@@ -161,7 +161,7 @@ test('音频、视频重开后保留原文，素材库重新生成不占用片�
   assert.deepEqual(missing.videoPrompt.assetIds, []);
 });
 
-test('参考素材重新生成只替换目标片段的引用和重复标记，保留共享素材及片段画面', async () => {
+test('参考素材重新生成跨片段统一角色音色，视频只替换目标片段，保留已移除的引用', async () => {
   const q = harness(), boardId = 'board';
   const project = { boardId, ...normalize({
     assetPrompts: [{ id: 'S', type: 'voice', name: '阿岚', prompt: '你好' }],
@@ -183,7 +183,9 @@ test('参考素材重新生成只替换目标片段的引用和重复标记，�
   assert.equal(first.videoPrompt.prompt, '@[audio-audio] 和 @[video-video]、@[audio-audio]');
   assert.equal(first.sourceId, 'v');
   assert.equal(first.videoPrompt.enableSound, 'on');
-  assert.equal(second, project.clips[1]);
+  assert.deepEqual(second.videoPrompt.assetIds, ['audio-audio', 'v']);
+  assert.equal(second.videoPrompt.prompt, '@[audio-audio] 和 @[v]、@[audio-audio]');
+  assert.equal(second.sourceId, 'v');
   assert.equal(third, project.clips[2]);
   assert.equal(merged.assets.length, 4);
   assert.equal(mergeGenerated(merged, jobs), merged);
@@ -267,7 +269,46 @@ test('首尾帧使用同一来源的不同版本时，只替换原当前版本�
   assert.equal(clips[0].sourceId, '');
 });
 
-test('切换音色版本保留配乐和其他片段，无选中片段时只更新全部列表', () => {
+test('旧项目同源音色分叉按当前版本修复，切换和重生成时双段工作流共用样本，不影响同名角色或配乐', async () => {
+  const { prepareVideo } = await import('../video_storyboard/src/media.js');
+  const voice = (id, promptId = 'S1') => ({ id, promptId, name: '阿岚', type: 'audio', generated: true,
+    url: 'https://example.org/' + id + '.mp3' });
+  const raw = {
+    assetPrompts: ['S1', 'S2'].map(id => ({ id, type: 'voice', name: '阿岚', prompt: '试音' })),
+    assets: [{ ...voice('new'), versionRootId: 'old' }, voice('old'), voice('other', 'S2')],
+    music: voice('old'),
+    clips: ['@[new]', '@[old] 和 @[other]、@[old]', '@[old] @[new]', '空镜'].map((prompt, i) =>
+      ({ id: 'clip' + i, duration: 3, promptIds: ['S1'], prompt })),
+  };
+  const board = { boardId: 'b', ...normalize(raw) };
+  async function check(project, current) {
+    const [first, second, third, removed] = project.clips;
+    assert.deepEqual(first.videoPrompt.assetIds, [current]);
+    assert.deepEqual(second.videoPrompt.assetIds, [current, 'other']);
+    assert.equal(second.videoPrompt.prompt, '@[' + current + '] 和 @[other]、@[' + current + ']');
+    assert.deepEqual(third.videoPrompt.assetIds, [current]);
+    assert.deepEqual(removed.videoPrompt.assetIds, []);
+    assert.equal(project.music.id, 'old');
+    assert.deepEqual((await prepareVideo(first, project.assets)).audios, [voice(current).url]);
+    assert.deepEqual((await prepareVideo(second, project.assets)).audios, [voice(current).url, voice('other').url]);
+    assert.deepEqual(libraryByType(project, 'audio').usedBy.get(current), [0, 1, 2]);
+  }
+  await check(board, 'new');
+  const switched = { ...board, ...setCurrentVersion(board, board.assets[1], board.clips[1]) };
+  await check(switched, 'old');
+  await check(normalize({ ...raw, assets: switched.assets }), 'old');
+  const target = regenerationTarget(switched.assets[1], undefined, switched.assets);
+  const job = { boardId: 'b', status: 'completed', audio: voice('next'), referenceTarget: target };
+  const saved = mergeGenerated(switched, [job]);
+  await check(saved, 'next');
+  assert.equal(mergeGenerated(saved, [job]), saved);
+  await check(normalize(JSON.parse(JSON.stringify(saved))), 'next');
+  const applied = { ...saved, ...assignVoice(saved, 'old', 'S1') };
+  assert.equal(versionGroups(applied.assets).get('old').current, 'old');
+  assert.deepEqual(applied.clips[1].videoPrompt.assetIds, ['old', 'other']);
+});
+
+test('切换普通音频版本保留配乐和其他片段，无选中片段时只更新全部列表', () => {
   const voice = id => ({ id, type: 'audio', url: 'https://example.org/' + id + '.mp3', generated: true });
   const board = normalize({ assets: [{ ...voice('new'), versionRootId: 'old' }, voice('old')], music: voice('new'),
     clips: ['first', 'second'].map(id => ({ id, duration: 3, prompt: '@[new]' })) });

@@ -268,7 +268,7 @@ export function normalize(raw, defaultModel) {
   });
   return { title: String(raw.title ?? raw.项目标题 ?? '未命名项目'), notes: String(raw.notes ?? raw.comment ?? raw.注释 ?? ''),
     tracks: { subtitles: raw.tracks?.subtitles !== false, video: raw.tracks?.video !== false, music: raw.tracks?.music !== false },
-    resolution: size, assets, clips, music, ...(assetPrompts.length && { assetPrompts }),
+    resolution: size, assets, clips: repairVoiceVersions(clips, assets), music, ...(assetPrompts.length && { assetPrompts }),
     deletedAssetIds: Array.isArray(raw.deletedAssetIds) ? raw.deletedAssetIds.filter(id => typeof id === 'string') : [] };
 }
 
@@ -520,11 +520,51 @@ export function assignVoice(project, assetId, speakerId) {
   if (!voice || !audio || (audio.promptId && audio.promptId !== speakerId)) throw Error('请选择对应的发音人和音频');
   const asset = { ...audio, promptId: speakerId, speakerName: voice.name };
   const assets = project.assets.map(a => a === audio ? asset : a);
-  return { assets, clips: attachPreset(project.clips, assets, asset, true) };
+  const current = setCurrentVersion({ ...project, assets }, asset);
+  return { assets: current.assets, clips: attachPreset(current.clips, current.assets, asset, true) };
+}
+
+function remapReferences(clip, replacements) {
+  const form = clip.videoPrompt;
+  if (!form.assetIds.some(id => replacements.has(id))) return clip;
+  const assetIds = [...new Set(form.assetIds.map(id => replacements.get(id) || id))];
+  const update = text => text.replace(/@\[([^\]]+)\]/g, (token, id) =>
+    replacements.has(id) ? '@[' + replacements.get(id) + ']' : token);
+  return { ...clip, ...(clip.imagePrompt && { imagePrompt: update(clip.imagePrompt) }),
+    videoPrompt: { ...form, assetIds, prompt: update(form.prompt) } };
+}
+
+// 旧项目中同一音色的多个版本可能分散在不同片段。只修复已引用的同源版本。
+function repairVoiceVersions(clips, assets) {
+  const voices = assets.filter(a => a.type === 'audio' && a.promptId);
+  if (voices.length < 2) return clips;
+  const used = new Set(clips.flatMap(c => c.videoPrompt.assetIds));
+  const groups = new Map();
+  for (const a of voices) {
+    const key = JSON.stringify([a.promptId, versionRoot(a)]);
+    if (!groups.has(key)) groups.set(key, { current: a.id, refs: [] });
+    const group = groups.get(key);
+    if (a.currentVersion) group.current = a.id;
+    if (used.has(a.id)) group.refs.push(a.id);
+  }
+  const replacements = new Map();
+  for (const { current, refs } of groups.values()) {
+    if (refs.length < 2) continue;
+    for (const id of refs) if (id !== current) replacements.set(id, current);
+  }
+  return replacements.size ? clips.map(c => remapReferences(c, replacements)) : clips;
 }
 
 // 按提交时的片段和素材定位，允许等待期间重新排序，跳过已移除、替换的引用。
 function replaceReference(clips, byId, { clipId, sourceId, sourceVersion, assetId, refId = assetId, imageVersion }, result) {
+  // 角色样本按发音人共享，保留手动移除的引用、其他角色与音乐轨。
+  if (result.type === 'audio' && result.promptId) {
+    const replacements = new Map();
+    for (const a of byId.values()) {
+      if (a.type === 'audio' && a.promptId === result.promptId && a.id !== result.id) replacements.set(a.id, result.id);
+    }
+    return clips.map(c => remapReferences(c, replacements));
+  }
   if (!clipId) return clips;
   const unchanged = (id, version) => {
     const asset = byId.get(id);
@@ -533,15 +573,11 @@ function replaceReference(clips, byId, { clipId, sourceId, sourceVersion, assetI
   const replaceSource = unchanged(sourceId, sourceVersion);
   const replaceRef = unchanged(refId, imageVersion);
   if (!replaceSource && !replaceRef) return clips;
+  const replacements = new Map([[refId, result.id]]);
   return clips.map(clip => {
     if (clip.id !== clipId) return clip;
     if (replaceSource && clip.sourceId === sourceId) clip = { ...clip, sourceId: result.id };
-    const form = clip.videoPrompt;
-    if (!replaceRef || !form.assetIds.includes(refId)) return clip;
-    const assetIds = form.assetIds.map(id => id === refId ? result.id : id);
-    const updateToken = text => text.replaceAll('@[' + refId + ']', () => '@[' + result.id + ']');
-    return { ...clip, ...(clip.imagePrompt && { imagePrompt: updateToken(clip.imagePrompt) }),
-      videoPrompt: { ...form, assetIds, prompt: updateToken(form.prompt) } };
+    return replaceRef ? remapReferences(clip, replacements) : clip;
   });
 }
 
@@ -605,5 +641,6 @@ export function mergeGenerated(project, jobs) {
     const saved = byId.get(a.id);
     return regenerated.has(versionRoot(saved)) ? clearCurrentVersion(saved) : saved;
   });
-  return { ...project, clips, assets: [...additions, ...assets] };
+  const merged = [...additions, ...assets];
+  return { ...project, clips: migrated ? repairVoiceVersions(clips, merged) : clips, assets: merged };
 }
