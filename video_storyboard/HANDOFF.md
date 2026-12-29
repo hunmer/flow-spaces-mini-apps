@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.62.0](manifest.json)。[左侧素材库](src/Panels.jsx) 复用宿主 Masonry，图片和视频按原比例展示。ResizeObserver 测量整张卡片，媒体尺寸更新或片段引用换行时重新排布。
+当前版本为 [1.63.0](manifest.json)。视频队列保存 videoTask.executionId 及 LibTV 画布信息。失败后「回查视频」只提交 queryTask 和 projectUuid，通过 libtv_query_video 获取原结果。查询成功沿用本地落盘，失败时保留原执行 ID。
+
+1.62.0 起，[左侧素材库](src/Panels.jsx) 复用宿主 Masonry，图片和视频按原比例展示。ResizeObserver 测量整张卡片，媒体尺寸更新或片段引用换行时重新排布。
 
 1.61.0 起，[后台队列](src/services/queue.js) 在工作流返回后暂存 pendingSave，再下载到 data/storyboards/<boardId>/assets/。重试待保存结果不会再次调用生成工作流。项目记录本地文件路径，运行时通过宿主解析预览地址，LibTV 视频直接使用本地参考文件。
 

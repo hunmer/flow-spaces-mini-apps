@@ -2614,3 +2614,43 @@ test('视频失败展示 LibTV 下载错误，忽略未执行分支', async () =
     { nodeId: 'node_1794936170449_a961b1', output: { success: false, message } }, endStep([])]);
   assert.equal(q.read().jobs[0].error, message);
 });
+
+test('失败视频回查只传原执行和画布，进度未完成时保留原标识，取回后落盘', async t => {
+  const { createServer } = await import('node:http');
+  const server = createServer((_, res) => { res.setHeader('Content-Type', 'video/mp4'); res.end('movie'); });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const q = diskQueue(t);
+  const executionId = '10000000-0000-4000-8000-000000000001';
+  const task = { projectUuid: 'board123', taskId: '20261229165403806955225', nodeName: '工作流生成视频-' + executionId };
+  const replies = [
+    { executionId, steps: [{ nodeType: 'libtv_generate_video', output: { success: false, message: '写回失败', task } }] },
+    ...['running', 'completed'].map(status => ({ executionId: 'query-' + status, steps: [
+      { nodeType: 'libtv_query_video', output: { success: true, message: '仍在生成', task: { ...task, status, progressPercent: 85 },
+        urls: ['http://127.0.0.1:' + server.address().port + '/movie.mp4'] } },
+    ] })),
+  ];
+  const calls = [];
+  q.ctx.runWorkflow = async (_, __, input) => { calls.push(input); return replies.shift(); };
+  service.enqueueVideo({ id: 'video', boardId: 'board', clip: 'clip', name: '场景',
+    input: { plugin: 'libtv', prompt: '提示词', model: 'mock', duration: '5', images: ['ref.png'] } }, q.ctx);
+  const original = await q.wait('video', 'failed');
+  assert.equal(original.videoTask.executionId, executionId);
+  q.control('query', 'video');
+  assert.match((await q.wait('video', 'failed')).error, /85%/);
+  q.control('query', 'video');
+  const completed = await q.wait('video');
+  assert.equal(completed.videoTask.executionId, executionId);
+  assert.equal(readFileSync(completed.video.url, 'utf8'), 'movie');
+  assert.deepEqual(calls.slice(1), Array(2).fill({ queryTask: executionId, projectUuid: 'board123' }));
+  assert.throws(() => q.control('query', 'video'), /没有可回查/);
+});
+
+test('参考图下载失败时禁止回查未提交的任务', async () => {
+  const q = harness();
+  q.ctx.runWorkflow = async () => ({ executionId: 'local', steps: [{ nodeType: 'libtv_generate_video',
+    output: { success: false, message: 'download failed', task: { status: 'not_submitted' } } }] });
+  service.enqueueVideo({ id: 'failed', boardId: 'board', clip: 'clip', input: { plugin: 'libtv', prompt: 'test' } }, q.ctx);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.throws(() => q.control('query', 'failed'), /没有可回查/);
+});

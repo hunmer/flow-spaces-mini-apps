@@ -87,7 +87,8 @@ export function QueueDialog({ summary, control, retry, retryAll, reorder, dismis
       if (action === 'retryAll') {
         const skipped = await retryAll();
         if (skipped) setError(skipped + ' 项已有任务或缺少参数，请检查失败记录');
-      } else if (action === 'retry') await retry(job);
+      } else if (action === 'query') await control('query', [job.id]);
+      else if (action === 'retry') await retry(job);
       else if (action === 'dismiss') await dismiss(job.id);
       else if (action === 'move') await reorder(job.id, job.targetId, job.after);
       else await control(action, selected.map(row => row.id));
@@ -122,6 +123,7 @@ export function QueueDialog({ summary, control, retry, retryAll, reorder, dismis
       {visible.map(row => {
         const { id, job, name, steps, status, progress } = row;
         const failed = status === 'failed';
+        const canQuery = !job.pendingSave && job.videoTask?.executionId && job.videoTask.status !== 'not_submitted';
         const checked = selectable(row) && picked.includes(id);
         const movable = !pending && status === 'queued';
         return <div className="queue-row" data-checked={checked} data-status={status} key={id}
@@ -155,19 +157,21 @@ export function QueueDialog({ summary, control, retry, retryAll, reorder, dismis
           </label>
           <div className="queue-steps">
             {steps.map((step, i) => <span key={step.id} data-status={step.status}>
-              {i > 0 && ' → '}{step.kind === 'audio' ? '音频' : step.kind !== 'image' ? '视频' : step.clip ? '参考图' : '图片'} · {step.pendingSave && step.status === 'running' ? '正在保存到本地' : queueLabels[step.status]}
+              {i > 0 && ' → '}{step.kind === 'audio' ? '音频' : step.kind !== 'image' ? '视频' : step.clip ? '参考图' : '图片'} · {step.pendingSave && step.status === 'running' ? '正在保存到本地' : step.queryOnly && step.status === 'running' ? '正在回查' : queueLabels[step.status]}
             </span>)}
             <div className="queue-progress">
               <progress aria-label={name + '生成进度'} max="100" value={progress}/><small>{progress}%</small>
             </div>
             {job.progress && selectable(row) && <small>节点 {job.progress.done} / {job.progress.total}　{job.progress.label}</small>}
             {failed && <div className="danger">{job.error}</div>}
+            {failed && canQuery && <Button className="secondary" disabled={pending} onClick={() => apply('query', job)}
+              title={'原执行 ID ' + job.videoTask.executionId}>回查视频</Button>}
             {failed && job.dependsOn && <small>重试将复用已生成的参考图</small>}
           </div>
           {status === 'queued' && <Button className="secondary" disabled={!movable || row === first} onClick={() => apply('move', { id })}>置顶</Button>}
           {failed && <div>
             {job.input || job.kind !== 'image'
-              ? <Button className="batch-open" disabled={pending} onClick={() => apply('retry', job)}>{job.pendingSave ? '重试保存' : '重试'}</Button>
+              ? <Button className="batch-open" disabled={pending} onClick={() => apply('retry', job)}>{job.pendingSave ? '重试保存' : canQuery ? '重新生成' : '重试'}</Button>
               : <small>旧任务请重新提交</small>}
             <Button disabled={pending} title="关闭失败记录" onClick={() => apply('dismiss', job)}>移除</Button>
           </div>}

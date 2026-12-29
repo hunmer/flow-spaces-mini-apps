@@ -61,6 +61,23 @@ function setCredits({ id, credits }, ctx) {
   return { ok: true };
 }
 
+function queriedVideo(result, original) {
+  const step = result?.steps?.find(s => s.nodeType === 'libtv_query_video' && s.status !== 'skipped');
+  const output = step?.output;
+  if (!output) throw Error(step?.error || '未收到回查结果，请检查视频工作流和 LibTV 插件版本');
+  const task = output.task;
+  if (!output.success || task?.status !== 'completed') {
+    const progress = Number.isFinite(task?.progressPercent) ? '（' + task.progressPercent + '%）' : '';
+    throw Error((output.message || '没有可取回的视频') + progress);
+  }
+  if (task.nodeName !== '工作流生成视频-' + original.executionId ||
+    (original.projectUuid && task.projectUuid !== original.projectUuid) ||
+    (original.taskId && String(task.taskId) !== String(original.taskId))) throw Error('回查结果与原视频任务不符');
+  const url = output.urls?.[0];
+  if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) throw Error('回查未返回有效视频地址');
+  return url;
+}
+
 function resultUrl(response) {
   const run = response?.data ?? response?.result ?? response;
   const steps = (run?.steps || []).filter(s => s.status !== 'skipped');
@@ -303,7 +320,7 @@ async function run(ctx, job) {
     current.progress = value;
     write(ctx, state);
   };
-  let outcome, result, partial;
+  let outcome, result, partial, videoTask;
   try {
     if (job.pendingSave) outcome = job.pendingSave;
     else if (job.kind === 'audio') {
@@ -322,8 +339,15 @@ async function run(ctx, job) {
       result = await ctx.runWorkflow(job.id, imageWorkflows[job.mode], job.input, paused, progress);
       outcome = { status: 'completed', images: imageResults(result, job) };
     } else {
-      result = await ctx.runWorkflow(job.id, workflowId, job.input, paused, progress);
-      const url = resultUrl(result);
+      // 回查只传原执行标识，绝不重放提示词和参考素材。
+      const input = job.queryOnly ? { queryTask: job.videoTask.executionId, projectUuid: job.videoTask.projectUuid || '' } : job.input;
+      result = await ctx.runWorkflow(job.id, workflowId, input, paused, progress);
+      if (!job.queryOnly && input.plugin === 'libtv' && result?.executionId) {
+        const step = result.steps?.find(s => s.nodeType === 'libtv_generate_video' && s.status !== 'skipped');
+        videoTask = { ...step?.output?.task, executionId: result.executionId };
+      }
+      const url = job.queryOnly ? queriedVideo(result, job.videoTask) : resultUrl(result);
+      if (job.queryOnly) videoTask = { ...job.videoTask, ...result.steps.find(s => s.nodeType === 'libtv_query_video').output.task };
       // 工作流文本已包含 Mixed 编号和音色声明。素材保留可编辑原文和最终参考列表。
       const { aspect, duration, quality, model, enableSound } = job.input;
       const prompt = job.videoPrompt?.prompt ?? (!job.input.prompt.includes('{{Mixed ') ? job.input.prompt : '');
@@ -340,6 +364,7 @@ async function run(ctx, job) {
       // 保存付费结果，重试下载或服务重启时不再调用生成工作流。
       partial = outcome;
       current.pendingSave = outcome;
+      if (videoTask) current.videoTask = videoTask;
       current.status = 'running';
       current.usage ??= usageFor(job, result, Date.now());
       saving.add(job.id);
@@ -358,6 +383,8 @@ async function run(ctx, job) {
   const state = read(ctx);
   const current = state.jobs.find(j => j.id === job.id);
   if (!current || !['running', 'pausing'].includes(current.status)) return;
+  if (videoTask) current.videoTask = videoTask;
+  delete current.queryOnly;
   if (outcome.status === 'failed') {
     if (partial) current.pendingSave = partial;
     fail(state, current, outcome.error);
@@ -403,14 +430,26 @@ function reorderQueue({ boardId, id, targetId, after }, ctx) {
 
 // 按生成链处理，选中出图或视频都能控制同批次的关联步骤，不影响独立任务。
 function controlQueue({ boardId, ids, action, replacement }, ctx) {
-  if (!boardId || !Array.isArray(ids) || !ids.length || !['pause', 'resume', 'cancel', 'retry'].includes(action)) {
+  if (!boardId || !Array.isArray(ids) || !ids.length || !['pause', 'resume', 'cancel', 'retry', 'query'].includes(action)) {
     throw Error('无效的队列操作');
   }
   const state = read(ctx);
   const jobs = state.jobs.filter(j => j.boardId === boardId);
   const selected = jobs.filter(j => ids.includes(j.id));
   const chains = new Set(selected.map(j => j.dependsOn || j.id));
-  if (action === 'retry') {
+  if (action === 'query') {
+    accountId(ctx);
+    const [job] = selected;
+    if (ids.length !== 1 || job?.kind !== 'video' || job.status !== 'failed' || job.pendingSave ||
+      job.input?.plugin !== 'libtv' || !job.videoTask?.executionId || job.videoTask.status === 'not_submitted') {
+      throw Error('该任务没有可回查的 LibTV 视频记录');
+    }
+    if (job.clip && jobs.some(j => pending(j) && j.clip === job.clip)) throw Error('该片段已在队列中');
+    job.queryOnly = true;
+    job.status = 'queued';
+    delete job.progress;
+    delete job.error;
+  } else if (action === 'retry') {
     const busy = new Set(jobs.filter(pending).map(j => j.clip));
     for (const job of selected.filter(j => j.status === 'failed')) {
       const child = jobs.find(j => j.dependsOn === job.id && j.status === 'skipped');
@@ -429,7 +468,11 @@ function controlQueue({ boardId, ids, action, replacement }, ctx) {
       delete job.error;
       delete job.progress;
       const owner = accountId(ctx);
-      if (!job.pendingSave) job.owner = owner;
+      delete job.queryOnly;
+      if (!job.pendingSave) {
+        job.owner = owner;
+        delete job.videoTask;
+      }
       job.status = 'queued';
       if (child) {
         child.owner = owner;
@@ -536,7 +579,7 @@ function enqueue(job, ctx) {
     throw Error('该片段已在生成队列中');
   }
   if (video && job.clip) state.jobs = state.jobs.filter(j => !(j.kind !== 'image' && j.status === 'failed' && j.clip === job.clip && j.boardId === job.boardId));
-  state.jobs.push({ ...job, owner, usage: undefined, pendingSave: undefined, status: 'queued' });
+  state.jobs.push({ ...job, owner, usage: undefined, pendingSave: undefined, queryOnly: undefined, videoTask: undefined, status: 'queued' });
   write(ctx, state);
   advance(ctx, state);
   return state;
