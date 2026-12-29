@@ -38,6 +38,16 @@ export function Icon({ name, size = 16 }) {
 export function Button({ icon, title, children, ...props }) {
   return <button type="button" title={title} aria-label={title} {...props}>{icon && <Icon name={icon} />}{children}</button>;
 }
+
+export function Choices({ label, values, value, change, labels, disabled }) {
+  return <div className="generation-choices">
+    <small>{label}</small>
+    <div role="group" aria-label={label}>
+      {values.map(v => <Button key={v} disabled={disabled} aria-pressed={v === value}
+        onClick={() => change(v)}>{labels?.[v] || v || '自动'}</Button>)}
+    </div>
+  </div>;
+}
 // 使用浏览器顶层弹出菜单，避免被素材库和时间线的滚动区域裁切。
 export function ActionMenu({ title, children, icon = 'more', className = 'actions', disabled, width = 116, label }) {
   const id = useId();

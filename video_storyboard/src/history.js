@@ -35,7 +35,8 @@ export function edit(state, action) {
     const { id, image } = action;
     if (!project.assets.some(a => a.id === id && a.type === 'image')) return state;
     const assets = project.assets.map(a => a.id === id
-      ? { ...a, url: image.url, imageVersion: image.id, resolution: '' } : a);
+      ? { ...a, url: image.url, imageVersion: image.id, resolution: '',
+        ...(image.imagePrompt && { imagePrompt: image.imagePrompt }) } : a);
     return edit(state, { type: 'edit', patch: { assets } });
   }
   const { patch, group, time } = action;

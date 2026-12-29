@@ -6,7 +6,7 @@ import { appendReferences, assignVoice, normalize, generation, mergeGenerated, e
 import { sample } from '../video_storyboard/src/sample.js';
 import { readFileSync } from 'node:fs';
 import { audioInput, clipAudioPrompts } from '../video_storyboard/src/audio.js';
-import { libraryByType, referenceSlots } from '../video_storyboard/src/model.js';
+import { editVideoForm, libraryByType, referenceSlots } from '../video_storyboard/src/model.js';
 import { imageTitle, presetFields } from '../video_storyboard/src/images.js';
 
 test('项目支持中文字段、时间空档和 JSON 往返', () => {
@@ -58,6 +58,24 @@ test('拖拽参考素材保留引用关系，重开后沿用新首尾帧顺序',
   assert.equal(input.prompt, '{{Mixed 2}} 到 {{Mixed 1}}');
   assert.deepEqual(reorderReferences(['a','b','c'], 'a', 'c'), ['b','c','a']);
   assert.equal(reorderReferences(form.assetIds, 'a', 'a'), form.assetIds);
+});
+
+test('纯文本视频草稿保留手动引用，增删 @ 后重算 Mixed，原片段不变', () => {
+  const assets = [{ id: 'v', type: 'video' }, { id: 'i', type: 'image' }, { id: 'a', type: 'audio' }];
+  const original = { model: 'wanx3.0', enableSound: 'off', prompt: '前景 @[i]', assetIds: ['i','v'] };
+  const next = editVideoForm(original, { prompt: '对白 @[a]\n接着 @[a]' }, assets);
+  assert.deepEqual(next.assetIds, ['v', 'a']);
+  assert.equal(next.enableSound, 'on');
+  assert.equal(generation({ videoPrompt: next, resolution: '640x480', duration: 3 }, assets).input.prompt,
+    '对白 {{Mixed 2}}\n接着 {{Mixed 2}}');
+  assert.equal(original.prompt, '前景 @[i]');
+  assert.deepEqual(original.assetIds, ['i','v']);
+  assert.throws(() => editVideoForm(next, { mode: 'frames2video' }, assets), /首尾帧/);
+  const tail = { mode: 'frames2video', tailOnly: true, prompt: '', assetIds: ['i'] };
+  const frames = editVideoForm(tail, { prompt: '@[head]' }, [...assets, { id: 'head', type: 'image' }]);
+  assert.deepEqual(frames.assetIds, ['head', 'i']);
+  assert.equal(frames.tailOnly, undefined);
+  assert.equal(editVideoForm(frames, { prompt: '' }, assets).tailOnly, true);
 });
 
 test('Mixed 序号跟随 LibTV 的实际素材顺序，重复引用保持相同序号', () => {
@@ -139,6 +157,7 @@ test('参考占位按设定顺序补齐，跨段显示队列状态，生成后�
   const saved = normalize(JSON.parse(JSON.stringify(mergeGenerated(board, q.read().jobs))));
   assert.equal(slots(saved, 0)[0].pending.id, scene.id);
   assert.equal(slots(saved, 0)[1].name, '林晚 · 服装稿');
+  assert.equal(slots(saved, 0)[1].imagePrompt, fields.prompt);
   assert.deepEqual(slots(saved, 1), saved.assets);
   assert.equal(generation(saved.clips[0], saved.assets).input.prompt, '{{Mixed 1}} 是林晚。\n推镜');
   const removed = { ...saved, ...removeAssets(saved, [saved.assets[0].id]) };
@@ -1352,6 +1371,7 @@ test('图生图完成后仅首图替换原图，撤销、重开和队列刷新�
   assert.equal(result.project.assets.length, project.assets.length + 1);
   assert.equal(result.project.assets[0].url, urls[1]);
   assert.equal(result.project.assets.find(a => a.id === 'coast0').url, urls[0]);
+  assert.equal(result.project.assets.find(a => a.id === 'coast0').imagePrompt, '浪花');
   assert.equal(result.project.clips, project.clips);
   assert.equal(merge(result).project, result.project);
   const undone = merge(edit(result, { type: 'undo' }));

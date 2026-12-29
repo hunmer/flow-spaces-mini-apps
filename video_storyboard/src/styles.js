@@ -206,9 +206,7 @@ export default `
 .vs-app :is(input:not([type=checkbox]),textarea,select,.prompt) {resize:vertical;min-width:0;width:100%;background:var(--bg);border:1px solid #37393f;padding:9px 10px;border-radius:8px;color:#f1f2f4;font-size:13px;margin-top:7px}
 .vs-app .prompt {position:relative;padding:0}
 .vs-app .prompt:focus-within {border-color:var(--accent)}
-.vs-app .tiptap {outline:none;min-height:103px;max-height:210px;overflow:auto;line-height:1.9;padding:10px}
-.vs-app .tiptap p {margin:0}
-.vs-app .vs-mention {color:var(--accent);background:#c0f47718;padding:2px 5px;border-radius:4px}
+.vs-app .prompt textarea {display:block;margin:0;border:0;font:inherit;line-height:1.6;min-height:103px}
 .vs-app .mention-add {color:var(--muted);font-size:12px;margin:2px 5px 4px}
 .vs-app .picker {left:0;right:0;top:calc(100% + 4px);max-height:164px;overflow:auto}
 .vs-app .picker button {justify-content:start;overflow:hidden}
@@ -237,7 +235,11 @@ export default `
 .vs-app .generation-duration button[aria-pressed=true] {color:var(--accent);background:#c0f4771a}
 .vs-app .generation-duration input[type=range] {padding:0;border:0;cursor:pointer;accent-color:var(--accent);margin:10px 0 0}
 .vs-app .video-settings summary {cursor:pointer;padding:10px 0}
-.vs-app .video-settings .fields {grid-template-columns:1fr 1fr;margin:10px 0 14px}
+.vs-app .generation-choices {margin:10px 0 14px;min-width:0}
+.vs-app .generation-choices [role=group] {display:flex;flex-wrap:wrap;gap:5px;max-height:154px;overflow:auto;margin-top:5px}
+.vs-app .generation-choices button {font-size:12px;background:var(--soft);white-space:normal;overflow-wrap:anywhere;text-align:left}
+.vs-app .generation-choices button[aria-pressed=true] {color:var(--accent);background:#c0f47719}
+.vs-app .image-settings summary {cursor:pointer;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 .vs-app .generate {padding:14px 18px 18px;border-top:1px solid var(--line);display:grid;gap:10px}
 .vs-app .generate .primary {padding:11px}
 .vs-app .notice {position:absolute;z-index:9;bottom:30px;left:50%;transform:translateX(-50%);padding:10px 12px 10px 18px;display:flex;align-items:center;border:1px solid #814745;background:#422928;border-radius:12px;overflow-wrap:anywhere}

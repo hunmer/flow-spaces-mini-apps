@@ -1,91 +1,106 @@
-import { useEffect, useRef, useState } from 'react';
-import { EditorContent, useEditor } from '@tiptap/react';
-import Kit from '@tiptap/starter-kit';
-import { Thumb } from './ui.jsx';
+import { useRef, useState } from 'react';
+import { aspects, editVideoForm, generationDuration, number, qualities, references, videoDurations, videoModels } from './model.js';
+import { Button, Choices, Modal, Thumb } from './ui.jsx';
 
-// 宿主仅提供 StarterKit 和 React 绑定。用套件内的行内节点派生不可拆分的素材引用。
-const PromptKit = (Kit.default || Kit).extend({
-  addExtensions() {
-    const base = this.parent();
-    const asset = base.find(ext => ext.name === 'text').extend({
-      name: 'asset', inline: true, atom: true, selectable: true,
-      addAttributes: () => ({ id: {}, label: {} }),
-      renderHTML: ({ node }) => ['span', { class: 'vs-mention' }, '@' + node.attrs.label],
-      renderText: ({ node }) => '@[' + node.attrs.id + ']',
-    });
-    return [...base, asset];
-  },
-}).configure({ link: false, heading: false, bulletList: false, orderedList: false, codeBlock: false, blockquote: false });
-
-function documentFor(prompt, assets) {
-  return { type: 'doc', content: prompt.split('\n').map(line => ({
-    type: 'paragraph',
-    content: line.split(/(@\[[^\]]+\])/g).filter(Boolean).map(part => {
-      const asset = part.startsWith('@[') && assets.find(a => a.id === part.slice(2, -1));
-      return asset ? { type: 'asset', attrs: { id: asset.id, label: asset.name } } : { type: 'text', text: part };
-    }),
-  })) };
-}
-
-function suggestion(editor) {
-  const { $from, empty } = editor.state.selection;
-  const match = empty && $from.parent.textBetween(0, $from.parentOffset, '', ' ').match(/@([^@\s\[]*)$/);
-  return match ? { from: $from.pos - match[0].length, to: $from.pos, query: match[1] } : null;
-}
-
-export default function Prompt({ clip, assets, change }) {
+export default function Prompt({ clip, assets, change, dialog = false }) {
+  const input = useRef(null);
   const [menu, setMenu] = useState(null);
   const [index, setIndex] = useState(0);
-  const latest = useRef(null);
   const items = menu ? assets.filter(a => (clip.mode !== 'frames2video' || (a.type === 'image' && (clip.assetIds.length < 2 || clip.assetIds.includes(a.id))))
     && a.name.toLowerCase().includes(menu.query.toLowerCase())) : [];
-  function updateMenu({ editor }) {
-    setMenu(suggestion(editor));
+  function suggest(el) {
+    const { selectionStart: to, selectionEnd, value } = el;
+    const match = to === selectionEnd && value.slice(0, to).match(/@([^@\s\[]*)$/);
+    setMenu(match ? { from: to - match[0].length, to, query: match[1] } : null);
     setIndex(0);
   }
-  function pick(asset) {
-    editor.chain().focus().insertContentAt({ from: menu.from, to: menu.to }, [
-      { type: 'asset', attrs: { id: asset.id, label: asset.name } }, { type: 'text', text: ' ' },
-    ]).run();
-    setMenu(null);
+  function insert(text, from, to) {
+    const el = input.current;
+    const prompt = el.value.slice(0, from) + text + el.value.slice(to);
+    change({ prompt });
+    el.focus();
+    const cursor = from + text.length;
+    setMenu(text === '@' ? { from, to: cursor, query: '' } : null);
+    setIndex(0);
+    requestAnimationFrame(() => {
+      if (el.value === prompt && document.activeElement === el) el.setSelectionRange(cursor, cursor);
+    });
   }
-  latest.current = { clip, change, assets, key(e) {
-    if (!menu || e.isComposing) return false;
+  function pick(asset) {
+    insert('@[' + asset.id + '] ', menu.from, menu.to);
+  }
+  function keydown(e) {
+    if (!menu || e.nativeEvent.isComposing) return;
     if (e.key === 'Escape') setMenu(null);
     else if (items.length && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
       setIndex((index + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length);
-    } else if (items.length && e.key === 'Enter') pick(items[index]);
-    else return false;
-    return true;
-  } };
-  const editor = useEditor({
-    extensions: [PromptKit], content: documentFor(clip.prompt, assets),
-    editorProps: { attributes: { 'aria-label': '视频提示词', role: 'textbox' },
-      handleKeyDown: (_, e) => latest.current.key(e) },
-    onUpdate(event) {
-      const prompt = event.editor.getText({ blockSeparator: '\n' });
-      const { clip, change } = latest.current;
-      const mentioned = text => [...text.matchAll(/@\[([^\]]+)\]/g)].map(m => m[1]);
-      const old = mentioned(clip.prompt), next = mentioned(prompt).filter(id => latest.current.assets.some(a => a.id === id));
-      const ids = clip.assetIds.filter(id => !old.includes(id) || next.includes(id));
-      change({ prompt, assetIds: [...new Set([...ids, ...next])] });
-      updateMenu(event);
-    },
-    onSelectionUpdate: updateMenu,
-    onBlur: () => setMenu(null),
-  });
-  useEffect(() => {
-    if (editor && editor.getText({ blockSeparator: '\n' }) !== clip.prompt) {
-      editor.commands.setContent(documentFor(clip.prompt, assets), { emitUpdate: false });
-    }
-  }, [editor, clip.prompt, assets]);
+    } else if (items[index] && e.key === 'Enter') pick(items[index]);
+    else return;
+    e.preventDefault();
+  }
   return <div className="prompt">
-    <EditorContent editor={editor} />
-    <button className="mention-add" onMouseDown={e => e.preventDefault()} onClick={() => editor?.chain().focus().insertContent('@').run()}>@ 引用素材</button>
+    <textarea ref={input} autoFocus={dialog} aria-label="视频提示词" name="prompt" rows={dialog ? 9 : 5}
+      value={clip.prompt} placeholder="描述画面、动作和运镜，输入 @ 引用素材"
+      onChange={e => { change({ prompt: e.target.value }); suggest(e.target); }}
+      onClick={e => suggest(e.currentTarget)} onKeyDown={keydown}
+      onKeyUp={e => { if (['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) suggest(e.currentTarget); }}
+      onBlur={() => setMenu(null)}/>
+    <button className="mention-add" onMouseDown={e => e.preventDefault()}
+      onClick={() => insert('@', input.current.selectionStart, input.current.selectionEnd)}>@ 引用素材</button>
     {menu && <div className="picker">
       {!items.length && <small>暂无匹配的素材</small>}
       {items.map((a, i) => <button key={a.id} className={i === index ? 'active' : ''}
         onMouseDown={e => e.preventDefault()} onClick={() => pick(a)}><Thumb asset={a} />{a.name}</button>)}
     </div>}
   </div>;
+}
+
+export function VideoSettings({ clip, change, hasAudio }) {
+  const form = clip.videoPrompt;
+  return <details className="video-settings">
+    <summary>视频生成参数 · {form.model}</summary>
+    <Choices label="LibTV 模型" values={videoModels} value={form.model} change={model => change({ model })}/>
+    <Choices label="参考模式" values={['', 'frames2video']} labels={{ frames2video: '首尾帧（按引用顺序）' }}
+      value={form.mode || ''} change={mode => change({ mode })}/>
+    <Choices label="比例" values={['', ...aspects]} value={form.aspect} change={aspect => change({ aspect })}/>
+    <Choices label="清晰度" values={['', ...qualities]} value={form.quality} change={quality => change({ quality })}/>
+    <Choices label="生成原声" values={['off','on']} labels={{ off: '关闭', on: '开启' }} disabled={hasAudio}
+      value={form.enableSound} change={enableSound => change({ enableSound })}/>
+    <div className="generation-duration">
+      <div>生成时长 <output>{generationDuration(clip)} 秒</output>
+        <button type="button" aria-pressed={!form.duration} onClick={() => change({ duration: '' })}>自动</button>
+      </div>
+      <input type="range" aria-label="生成时长（秒）" min={videoDurations[0]} max={videoDurations.at(-1)} step="1"
+        value={generationDuration(clip)} onChange={e => change({ duration: e.target.value })}/>
+    </div>
+  </details>;
+}
+
+export function VideoDialog({ clip, index, assets, initialPrompt, submit, close }) {
+  const [form, setForm] = useState(() => ({ ...clip.videoPrompt, prompt: initialPrompt }));
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+  const draft = { ...clip, videoPrompt: form };
+  const refs = references(draft, assets);
+  function change(patch) {
+    try { setForm(editVideoForm(form, patch, assets)); setError(''); }
+    catch (e) { setError(e.message); }
+  }
+  async function generate() {
+    setPending(true);
+    try { await submit(draft, index); close(); }
+    catch (e) { setError(e.message); setPending(false); }
+  }
+  return <Modal title={'AI 生成视频 · 片段 ' + number(index)} close={() => { if (!pending) close(); }}>
+    <fieldset className="image-form" disabled={pending}>
+      <div><div className="field-title">视频提示词</div><Prompt dialog clip={form} assets={assets} change={change}/></div>
+      {!!refs.length && <small>参考素材 · {refs.map(a => a.name).join('、')}</small>}
+      <VideoSettings clip={draft} change={change} hasAudio={refs.some(a => a.type === 'audio')}/>
+    </fieldset>
+    {error && <div role="alert" className="danger">{error}</div>}
+    <small>本次修改仅用于这次生成，片段原提示词和参数会保留。提交可能产生费用。</small>
+    <Button className="primary" icon="spark" disabled={pending || !form.prompt.trim()} onClick={generate}>
+      {pending ? '提交中，请勿关闭…' : '生成视频 · ' + generationDuration(draft) + ' 秒'}
+    </Button>
+  </Modal>;
 }

@@ -63,7 +63,7 @@ function imageResults(run, job) {
   if (!urls.length) throw Error('工作流未返回图片');
   return urls.map((url, i) => ({
     id: 'image-' + job.id + '-' + i, name: job.name + (urls.length > 1 ? ' · ' + (i + 1) : ''),
-    type: 'image', url, generated: true, duration: 0, resolution: '',
+    type: 'image', url, generated: true, duration: 0, resolution: '', imagePrompt: job.input.prompt,
     ...(job.promptId && { promptId: job.promptId }),
     ...(job.promptName && { promptName: job.promptName }),
   }));

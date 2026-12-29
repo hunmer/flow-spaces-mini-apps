@@ -17,6 +17,7 @@ import { Inspector, Library } from './Panels.jsx';
 import { QueueDialog, QueueSettings } from './QueueDialog.jsx';
 import BatchDialog, { PresetBatchDialog } from './BatchDialog.jsx';
 import ImageDialog from './ImageDialog.jsx';
+import { VideoDialog } from './Prompt.jsx';
 import { imageTitle } from './images.js';
 import AudioDialog, { AudioPreview } from './AudioDialog.jsx';
 import { audioInput, voicePreset } from './audio.js';
@@ -187,6 +188,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
   const selection = picked.filter(id => clips.some(c => c.id === id));
   const selectedId = selection.at(-1);
   const selected = clips.find(c => c.id === selectedId);
+  const videoBusy = queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId);
   const lockedClips = protectedClipIds(project, jobs, records);
   const canApply = !!selected && !lockedClips.has(selectedId);
   const currentIndex = clips.findIndex(c => time >= c.start && time < end(c));
@@ -424,7 +426,10 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       return { ...p, assets: p.assets.map(a => a.id === id ? { ...a, ...info } : a) };
     });
   }
-  function createImage(clip, imageId, preset) { open({ type: 'createImage', clip, imageId, preset }); }
+  function createImage(options = {}) { open({ type: 'createImage', ...options }); }
+  function createVideo(clip) {
+    open({ type: 'createVideo', clip, index: clips.indexOf(clip), initialPrompt: clip.videoPrompt.prompt });
+  }
   function createAudio(initialPrompt = '', voice, bindVoice = false) {
     open({ type: 'createAudio', initialPrompt, voice, bindVoice });
   }
@@ -442,11 +447,10 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       promptId: preset?.id, promptName: preset?.name, name: imageTitle(form, preset), refs: form.assetIds, status: 'preparing' };
     return enqueue(job, prepareImage(form, assets));
   }
-  async function submit(clip, i) {
+  async function submitVideo(clip, i) {
     const job = { id: uid(), boardId: project.boardId, clip: clip.id, sourceId: clip.sourceId,
       name: '片段 ' + number(i), refs: clip.videoPrompt.assetIds, status: 'preparing' };
-    try { await enqueue(job, prepareVideo(clip, assets)); }
-    catch (e) { error(job.name + ' · ' + e.message); }
+    return enqueue(job, prepareVideo(clip, assets));
   }
   async function enqueue(job, preparation) {
     setPreparing(prev => [...prev, job]);
@@ -557,7 +561,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       <Button className="primary" disabled={!clips.length && !assets.length} icon="export" onClick={() => open('export')}>导出</Button>
     </header>
     <Workspace initial={layout} error={error}>
-      <Library replaceImage={id => addFiles(false, '', id)} {...{ locateRef, project, selected, canApply, jobs, previewMedia, onInfo, select, createImage, createAudio, onDownload, error }}
+      <Library replaceImage={id => addFiles(false, '', id)} busy={videoBusy} {...{ locateRef, project, selected, canApply, jobs, previewMedia, onInfo, select, createImage, createAudio, createVideo, onDownload, error }}
         generatePresets={(presets, done) => open({ type: 'preset-batch', presets, done })}
         confirmDelete={(ids, done) => open({ type: 'deleteAssets', ids, done })}
         upload={files => files ? uploadFiles(files) : addFiles(false)}
@@ -584,7 +588,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, update, time, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
       <Inspector locateImage={id => locateRef.current(id)} dropReference={dropReference}
         upload={(files, slot) => files ? uploadFiles(files, selected.id, false, '', slot) : addFiles(false, selected.id, '', slot)}
-        {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, submit, select, createImage, createAudio, jobs }} busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && j.clip === selectedId)} />
+        {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, createVideo, select, createImage, createAudio, jobs }} busy={videoBusy} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
     {modal === 'settings' && <QueueSettings notifications={queue.notifications} concurrency={queue.concurrency} defaultModels={defaultModels} save={saveSettings} close={() => setModal(null)} />}
@@ -605,7 +609,10 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
     {modal?.type === 'createAudio' && <AudioDialog initialPrompt={modal.initialPrompt} voice={modal.voice}
       bindVoice={modal.bindVoice} submit={submitAudio} close={() => setModal(null)}/>}
-    {modal?.type === 'createImage' && <ImageDialog imageId={modal.imageId} preset={modal.preset} defaultModel={defaultModels.image} project={project} clip={modal.clip} submit={submitImage} close={() => setModal(null)}/>}
+    {modal?.type === 'createImage' && <ImageDialog imageId={modal.imageId} preset={modal.preset} initialPrompt={modal.initialPrompt}
+      defaultModel={defaultModels.image} project={project} clip={modal.clip} submit={submitImage} close={() => setModal(null)}/>}
+    {modal?.type === 'createVideo' && <VideoDialog clip={modal.clip} index={modal.index} assets={assets}
+      initialPrompt={modal.initialPrompt} submit={submitVideo} close={() => setModal(null)}/>}
     {modal === 'export' && <ExportDialog notify={queue.notifications?.export !== false} range={range} project={project} exports={exports} close={() => setModal(null)}
       queued={jobs => {
         exports.receive(jobs);

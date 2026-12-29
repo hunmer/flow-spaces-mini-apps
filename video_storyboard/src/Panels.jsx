@@ -1,10 +1,10 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { aspects, end, generation, generationDuration, imagePresetLabels, libraryByType, number, qualities, references, referenceSlots, reorderReferences, resize, timecode, videoDurations, videoModels } from './model.js';
+import { editVideoForm, end, generationDuration, imagePresetLabels, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode } from './model.js';
 import { queueLabels } from './queueView.js';
-import { presetJob, presetKey } from './batch.js';
+import { imageDescription, presetJob, presetKey } from './batch.js';
 import { clipAudioPrompts } from './audio.js';
 import { downloadAssets } from './media.js';
-import Prompt from './Prompt.jsx';
+import Prompt, { VideoSettings } from './Prompt.jsx';
 import { ExportHistory } from './Exports.jsx';
 import { ActionMenu, Button, Icon, Size, Thumb } from './ui.jsx';
 
@@ -37,7 +37,7 @@ function useFileDrop(upload, dropAsset) {
   };
 }
 
-export function Library({ locateRef, replaceImage, project, selected, canApply, jobs, upload, useAsset, previewMedia, onInfo, select, createImage, createAudio, generatePresets, onDownload, confirmDelete, error }) {
+export function Library({ locateRef, replaceImage, project, selected, canApply, jobs, upload, useAsset, previewMedia, onInfo, select, createImage, createAudio, createVideo, busy, generatePresets, onDownload, confirmDelete, error }) {
   const [filter, setFilter] = useState('全部');
   const { clips } = project;
   const [type, setType] = useState('');
@@ -95,6 +95,8 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
         <Button key={label} icon={icon} className="image-create" onClick={() => {
           resetFilters(); create();
         }}>{label}</Button>)}
+      <Button icon="video" className="image-create" disabled={!selected || busy}
+        title={selected ? '为当前片段生成视频' : '请先选择片段'} onClick={() => createVideo(selected)}>AI 生成视频</Button>
       {!picked && !!available.length && <Button icon="spark" className="image-create" onClick={() => {
         setStatus('pending'); setPicked(new Set());
       }}>批量生成</Button>}
@@ -124,7 +126,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
       <div className="asset-grid">{shown.map(a => {
         const used = usedBy.get(a.id) || [];
         const audio = a.type === 'audio';
-        const voice = audio && a.promptId && project.assetPrompts?.find(p => p.type === 'voice' && p.id === a.promptId);
+        const preset = a.promptId && project.assetPrompts?.find(p => p.id === a.promptId);
         const key = 'asset-' + a.id;
         const active = picked ? picked.has(key) : selected?.sourceId === a.id;
         return <div key={key} ref={highlight?.id === a.id ? card : null} className={'asset' + (highlight?.id === a.id ? ' located' : '') + (active ? ' used' : '')}>
@@ -140,11 +142,13 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
           </button>
           {picked && <input type="checkbox" aria-label={'选择 ' + a.name} checked={active} onChange={() => toggle(key)}/>}
           <ActionMenu title={a.name + ' 素材菜单'} width={144}>
-            {voice && <Button icon="music" onClick={() => createAudio(voice.prompt, voice, true)}>重新生成音色</Button>}
+            {audio && preset?.type === 'voice' && <Button icon="music" onClick={() => createAudio(preset.prompt, preset, true)}>重新生成音色</Button>}
             {!audio && canApply && !picked && <Button icon={a.type} onClick={() => useAsset(a)}>用作片段画面</Button>}
             {a.type === 'image' && <>
               <Button icon="import" onClick={() => replaceImage(a.id)}>替换图片</Button>
-              <Button icon="edit" onClick={() => createImage(null, a.id)}>编辑图片</Button>
+              <Button icon="edit" onClick={() => createImage({ imageId: a.id, initialPrompt: a.imagePrompt || preset?.prompt || '' })}>编辑图片</Button>
+              {preset && preset.type !== 'voice' && <Button icon="spark"
+                onClick={() => createImage({ preset, initialPrompt: preset.prompt })}>重新生成设定图</Button>}
             </>}
             <Button icon="download" onClick={() => onDownload(a)}>下载</Button>
           </ActionMenu>
@@ -162,7 +166,8 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
         return <div className="preset-card" key={key}>
           <button className="ref-preset" title={p.prompt} disabled={!!job} aria-label={action + ' · ' + p.name}
             aria-pressed={picked ? picked.has(key) : undefined}
-            onClick={() => picked ? toggle(key) : audio ? createAudio(p.prompt, p, true) : createImage(p.clip || null, null, p.clip ? undefined : p)}>
+            onClick={() => picked ? toggle(key) : audio ? createAudio(p.prompt, p, true)
+              : createImage({ clip: p.clip, preset: p.clip ? undefined : p, initialPrompt: p.prompt })}>
             <small>{job ? queueLabels[job.status] : <><Icon name={audio ? 'music' : 'spark'} size={13}/>{action}</>}</small>
             <b>{p.name}</b>
           </button>
@@ -201,7 +206,7 @@ function Duration({ value, change }) {
 
 const referenceType = 'application/x-storyboard-reference';
 
-export function Inspector({ dropReference, locateImage, upload, project, exports, previewMedia, selected, tab, setTab, update, sync, error, submit, busy, select, createImage, createAudio, jobs }) {
+export function Inspector({ dropReference, locateImage, upload, project, exports, previewMedia, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, jobs }) {
   const { clips, assets } = project;
   const visuals = assets.filter(a => a.type !== 'audio');
   const drop = useFileDrop(upload, (id, slot) => {
@@ -217,17 +222,8 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
   };
   const frames = form?.mode === 'frames2video';
   const changeForm = patch => {
-    const next = { ...form, ...patch };
-    if (next.assetIds.some(id => assets.some(a => a.id === id && a.type === 'audio'))) next.enableSound = 'on';
-    if (next.mode === 'frames2video') {
-      if (next.assetIds.length > 2 || next.assetIds.some(id => visuals.find(a => a.id === id)?.type !== 'image')) {
-        if (!frames || next.assetIds.length >= form.assetIds.length) return error('首尾帧仅支持最多两张图片，请先移除多余的引用');
-      }
-      if (frames && form.assetIds.length === 2 && next.assetIds[0] === form.assetIds[1] && next.assetIds.length === 1) next.tailOnly = true;
-      if (form.tailOnly && next.assetIds.length === 2 && next.assetIds[0] === form.assetIds[0]) next.assetIds.reverse();
-    }
-    if (!next.tailOnly || next.mode !== 'frames2video' || next.assetIds.length !== 1) delete next.tailOnly;
-    change({ videoPrompt: next });
+    try { change({ videoPrompt: editVideoForm(form, patch, assets) }); }
+    catch (e) { error(e.message); }
   };
   const [dropTarget, setDropTarget] = useState(null);
   const mixed = selected ? references(selected, assets) : [];
@@ -242,7 +238,8 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
     return <button key={preset.id ? 'preset-' + preset.id : 'clip-prompt'} className="ref-preset"
       title={label + ' · ' + preset.name + '\n' + preset.prompt}
       aria-label={action + ' · ' + label + ' · ' + preset.name} disabled={!!job}
-      onClick={() => audio ? createAudio(preset.prompt, preset, true) : createImage(selected, null, preset.id ? preset : undefined)}>
+      onClick={() => audio ? createAudio(preset.prompt, preset, true)
+        : createImage({ clip: selected, preset: preset.id ? preset : undefined, initialPrompt: preset.prompt })}>
       <small>{job ? queueLabels[job.status] : <><Icon name={audio ? 'music' : 'spark'} size={12}/>{label}</>}</small>
       <b>{preset.name}</b>
     </button>;
@@ -319,36 +316,14 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
           </div>)}
             {(!frames || refs.length < 2) && <ActionMenu className="ref-upload" icon="plus" title="上传/新建" label="上传/新建" width={156}>
               <Button icon="import" onClick={() => upload(null, frames ? (form.tailOnly ? 0 : refs.length) : undefined)}>上传素材</Button>
-              <Button icon="spark" onClick={() => createImage(selected)}>生成片段参考图</Button>
+              <Button icon="spark" onClick={() => createImage({ clip: selected, initialPrompt: imageDescription(selected, assets) })}>生成片段参考图</Button>
             </ActionMenu>}
             {!frames && !slots.length && <small>拖入文件或输入 @ 选择素材</small>}
           </div>
           {mixed.some(a => a.type === 'audio') && <small>原声已开启 · {mixed.map((a, i) => a.type === 'audio'
             ? 'Mixed ' + (i + 1) + ' ' + (a.speakerName || a.name) : null).filter(Boolean).join('、')}</small>}
         </div>
-        <details className="video-settings">
-          <summary>视频生成参数</summary>
-          <label>LibTV 模型<select value={form.model} onChange={e => changeForm({ model: e.target.value })}>
-            {videoModels.map(v => <option key={v}>{v}</option>)}
-          </select></label>
-          <label>参考模式<select value={form.mode || ''} onChange={e => changeForm({ mode: e.target.value })}>
-            <option value="">自动</option><option value="frames2video">首尾帧（按引用顺序）</option>
-          </select></label>
-          <div className="fields">{[['aspect','比例',aspects], ['quality','清晰度',qualities],
-            ['enableSound','生成原声',['off','on']]].map(([key,label,choices]) =>
-            <label key={key}>{label}<select value={form[key]} disabled={key === 'enableSound' && mixed.some(a => a.type === 'audio')} onChange={e => changeForm({ [key]: e.target.value })}>
-              {key !== 'enableSound' && <option value="">自动</option>}
-              {choices.map(v => <option key={v} value={v}>{{off:'关闭',on:'开启'}[v] || v}</option>)}
-            </select></label>)}
-            <div className="generation-duration">
-              <div>生成时长 <output>{generationDuration(selected)} 秒</output>
-                <button type="button" aria-pressed={!form.duration} onClick={() => changeForm({ duration: '' })}>自动</button>
-              </div>
-              <input type="range" aria-label="生成时长（秒）" min={videoDurations[0]} max={videoDurations.at(-1)} step="1"
-                value={generationDuration(selected)} onChange={e => changeForm({ duration: e.target.value })}/>
-            </div>
-          </div>
-        </details>
+        <VideoSettings clip={selected} change={changeForm} hasAudio={mixed.some(a => a.type === 'audio')}/>
         <label>字幕<textarea rows={3} placeholder="输入当前片段的字幕" value={selected.subtitle} onChange={e => change({ subtitle: e.target.value })}/></label>
         {!!speech.length && <div className="clip-speech">
           <div className="field-title">片段配音</div>
@@ -364,9 +339,7 @@ export function Inspector({ dropReference, locateImage, upload, project, exports
       </div>
       <div className="generate">
         <small>LibTV · {form.model}　/　{generationDuration(selected)} 秒</small>
-        <Button className="primary" icon="spark" disabled={!form.prompt.trim() || busy} onClick={() => {
-          try { generation(selected, assets); submit(selected, i); } catch (e) { error(e.message); }
-        }}>{busy ? '生成队列中' : '生成视频'}</Button>
+        <Button className="primary" icon="spark" disabled={busy} onClick={() => createVideo(selected)}>{busy ? '生成队列中' : '生成视频'}</Button>
       </div></>}
   </aside>;
 }

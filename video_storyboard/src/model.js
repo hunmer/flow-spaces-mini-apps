@@ -285,6 +285,30 @@ export function references(clip, assets) {
     .sort((a, b) => mediaOrder[a.type] - mediaOrder[b.type]);
 }
 
+// 文字引用与拖入的参考素材共用 assetIds。编辑文字时只移除消失的显式引用。
+export function editVideoForm(form, patch, assets) {
+  const next = { ...form, ...patch };
+  if ('prompt' in patch && !patch.assetIds) {
+    const mentions = text => new Set([...text.matchAll(/@\[([^\]]+)\]/g)].map(m => m[1]));
+    const old = mentions(form.prompt), current = mentions(next.prompt);
+    const keep = form.assetIds.filter(id => !old.has(id) || current.has(id));
+    const added = [...current].filter(id => assets.some(a => a.id === id));
+    next.assetIds = [...new Set([...keep, ...added])];
+  }
+  const refs = next.assetIds.map(id => assets.find(a => a.id === id));
+  if (refs.some(a => a?.type === 'audio')) next.enableSound = 'on';
+  if (next.mode === 'frames2video') {
+    const frames = form.mode === 'frames2video';
+    if (refs.length > 2 || refs.some(a => a?.type !== 'image')) {
+      if (!frames || refs.length >= form.assetIds.length) throw Error('首尾帧仅支持最多两张图片，请先移除多余的引用');
+    }
+    if (frames && form.assetIds.length === 2 && next.assetIds[0] === form.assetIds[1] && refs.length === 1) next.tailOnly = true;
+    if (form.tailOnly && refs.length === 2 && next.assetIds[0] === form.assetIds[0]) next.assetIds = [...next.assetIds].reverse();
+  }
+  if (!next.tailOnly || next.mode !== 'frames2video' || refs.length !== 1) delete next.tailOnly;
+  return next;
+}
+
 export function generation(clip, assets) {
   const refs = references(clip, assets);
   const form = clip.videoPrompt ?? videoForm(clip.prompt);

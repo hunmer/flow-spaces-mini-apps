@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Button, Modal, Thumb } from './ui.jsx';
+import { Button, Choices, Modal, Thumb } from './ui.jsx';
 import { imageModels, imageRatios, imageSizes, presetFields } from './images.js';
-import { imagePresetLabels } from './model.js';
 
-export default function ImageDialog({ project, clip, imageId, preset, close, submit, defaultModel }) {
+export default function ImageDialog({ project, clip, imageId, preset, initialPrompt = '', close, submit, defaultModel }) {
   const [mode, setMode] = useState(imageId ? 'image_to_image' : 'text_to_image');
   const [replaceOriginal, setReplaceOriginal] = useState(false);
   const [models, setModels] = useState([]);
@@ -11,14 +10,14 @@ export default function ImageDialog({ project, clip, imageId, preset, close, sub
   const [pending, setPending] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const pictures = project.assets.filter(a => a.type === 'image');
-  const presets = !clip && !imageId ? (project.assetPrompts || []).filter(p => p.type !== 'voice') : [];
   if (imageId) pictures.sort((a, b) => Number(b.id === imageId) - Number(a.id === imageId));
   const [width, height] = (clip || project).resolution.split('x').map(Number);
   const [form, setForm] = useState(() => ({
-    title: '', prompt: clip?.imagePrompt || '', negativePrompt: '', model: defaultModel, resolution: '2k',
+    title: '', negativePrompt: '', model: defaultModel, resolution: '2k',
     ratio: clip?.videoPrompt.aspect || (width === height ? '1:1' : width > height ? '16:9' : '9:16'),
     assetIds: imageId ? [imageId] : (clip?.videoPrompt.assetIds || []).filter(id => pictures.some(a => a.id === id)).slice(0, 4),
     ...(preset && presetFields(preset)),
+    prompt: initialPrompt,
   }));
   const change = patch => setForm(prev => ({ ...prev, ...patch }));
   useEffect(() => {
@@ -57,21 +56,11 @@ export default function ImageDialog({ project, clip, imageId, preset, close, sub
       <button disabled={pending} className={edit ? 'active' : ''} onClick={() => setMode('image_to_image')}>图生图</button>
     </div>
     <fieldset className="image-form" disabled={pending}>
-      {!!presets.length && <label>资产提示词
-        <select value={form.promptId || ''} onChange={e => {
-          change(presetFields(presets.find(p => p.id === e.target.value)));
-        }}>
-          <option value="">自定义图片</option>
-          {presets.map(p => <option key={p.id} value={p.id}>{imagePresetLabels[p.type]} · {p.name}</option>)}
-        </select>
-      </label>}
       <label>标题<input name="title" placeholder="留空时自动命名" value={form.title}
         onChange={e => change({ title: e.target.value })}/></label>
+      <label>图片提示词<textarea autoFocus name="prompt" rows={6} placeholder="描述主体、构图、风格和光线…" value={form.prompt}
+        onChange={e => change({ prompt: e.target.value })}/></label>
       {form.promptId && !replace && <small>首次生成将为关联片段添加参考图，跳过首尾帧模式。再次生成只存入素材库。</small>}
-      <label>模型<select value={model} onChange={e => change({ model: e.target.value })}>
-        {!model && <option>{error ? '加载失败' : '正在读取工作流模型…'}</option>}
-        {models.map(v => <option key={v}>{v}</option>)}
-      </select></label>
       {edit && <div>
         <div className="field-title">参考图片 · {form.assetIds.length} / 4</div>
         <div className="image-options">
@@ -90,18 +79,14 @@ export default function ImageDialog({ project, clip, imageId, preset, close, sub
         </label>}
         <small>提交时，所选参考图片将转存到公网供模型读取。</small>
       </div>}
-      <label>图片提示词<textarea rows={4} placeholder="描述主体、构图、风格和光线…" value={form.prompt}
-        onChange={e => change({ prompt: e.target.value })}/></label>
-      <label>反向提示词<input placeholder="选填，描述需要避免的内容" value={form.negativePrompt}
-        onChange={e => change({ negativePrompt: e.target.value })}/></label>
-      <div className="fields">
-        <label>比例<select value={ratio} onChange={e => change({ ratio: e.target.value })}>
-          {ratios.map(v => <option key={v}>{v}</option>)}
-        </select></label>
-        <label>分辨率<select value={resolution} onChange={e => change({ resolution: e.target.value })}>
-          {sizes.map(v => <option key={v}>{v}</option>)}
-        </select></label>
-      </div>
+      <details className="image-settings">
+        <summary>图片设置 · {model || (error ? '加载失败' : '读取模型中…')} · {ratio} · {resolution}</summary>
+        <Choices label="图片模型" values={models} value={model} change={model => change({ model })}/>
+        <Choices label="比例" values={ratios} value={ratio} change={ratio => change({ ratio })}/>
+        <Choices label="分辨率" values={sizes} value={resolution} change={resolution => change({ resolution })}/>
+        <label>反向提示词<input placeholder="选填，描述需要避免的内容" value={form.negativePrompt}
+          onChange={e => change({ negativePrompt: e.target.value })}/></label>
+      </details>
     </fieldset>
     {error && <div className="danger">{error} {!models.length && <button onClick={() => setAttempt(n => n + 1)}>重试</button>}</div>}
     <small>{replace ? '第一张结果将替换原图，所有引用同步更新，可撤销。' : clip ? '生成后加入素材库和当前片段的参考素材，保留现有画面。' : '结果将保存到素材库的生成历史。'} 提交可能产生费用。</small>
