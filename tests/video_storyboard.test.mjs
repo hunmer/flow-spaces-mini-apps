@@ -941,6 +941,28 @@ test('角色音色只关联发声片段，图音双参考可重开、替换和�
   assert.equal((await prepareVideo(removed.clips[0], removed.assets)).audios, undefined);
 });
 
+test('导入旧分镜只补空字幕，忽略 Mixed 和音效，重开保留手动清空', async t => {
+  const store = await storageFixture(t);
+  await store.start();
+  const project = await store.create({ tracks: { subtitles: false }, clips: [
+    { duration: 3, subtitle: '', prompt: '甲{{ Mixed1 }}说：{ 你好！ }\n旁白：{天亮了。} 音效：<铃声>' },
+    { duration: 3, prompt: '画外音：{再见！}' },
+    { duration: 3, subtitle: '手写字幕', prompt: '甲说：{不覆盖}' },
+    { duration: 3, prompt: '远景{{ Mixed2 }}，音效：<海风>' },
+  ] });
+  assert.equal(project.tracks.subtitles, false);
+  assert.deepEqual(project.clips.map(c => c.subtitle), ['你好！\n天亮了。', '再见！', '手写字幕', '']);
+  project.clips[0].subtitle = '';
+  await store.save(project);
+  const { clips } = await store.open(project.boardId);
+  assert.equal(clips[0].subtitle, '');
+  const { fillEmptySubtitles } = await import('../video_storyboard/src/shotTimes.js');
+  const filled = fillEmptySubtitles(clips);
+  assert.equal(filled[0].subtitle, '你好！\n天亮了。');
+  assert.equal(clips[0].subtitle, '');
+  assert.equal(fillEmptySubtitles(filled), filled);
+});
+
 test('旧分镜保存后只保留发声音色引用，重开时保留字幕、视频提示词和原声', async t => {
   const store = await storageFixture(t);
   await store.start();
@@ -1132,6 +1154,9 @@ test('skill 初稿的四类设定均须跨片段引用，单段对白无需设�
   }
   const example = check(raw);
   assert.equal(example.status, 0, example.stderr);
+  const missingSubtitle = structuredClone(raw);
+  missingSubtitle.clips[1].subtitle = '';
+  assert.match(check(missingSubtitle).stderr, /字幕须与本段台词逐句一致/);
   const clip = structuredClone(raw.clips[0]);
   clip.videoPrompt.prompt = clip.videoPrompt.prompt.replace(/\{\{ Mixed\d+ \}\}/g, '');
   const single = check({ ...raw, assetPrompts: [], clips: [{ ...clip, promptIds: [] }] });

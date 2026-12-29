@@ -1,6 +1,6 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.72.0](manifest.json)。时间线选取参考视频后可切换启用状态或清空引用。停用保留文件，暂停并卸载浮窗，原片跳转和时长按无参考视频处理。参考视频浮窗在拖动或缩放结束时保存相对位置与自定义宽度，播放跟随按整段镜头高度居中。参考视频音量和静音状态保存在浏览器 localStorage，首次使用默认静音。全屏跟随播放按段内时间滚动并高亮当前镜头的全部段落，无镜头标记时高亮全文。[左侧素材库](src/Panels.jsx) 通过 [regeneratingAssetIds](src/queueView.js) 按排队和运行中任务的 referenceTarget.assetId 或 regenerateId 标记原素材，点击「正在重新生成」打开队列管理。
+当前版本为 [1.72.1](manifest.json)。分镜初稿逐句写入字幕，导入时从单层花括号台词补齐空字幕。重开项目不自动填充，已有项目可从字幕轨手动补齐。时间线选取参考视频后可切换启用状态或清空引用。停用保留文件，暂停并卸载浮窗，原片跳转和时长按无参考视频处理。参考视频浮窗在拖动或缩放结束时保存相对位置与自定义宽度，播放跟随按整段镜头高度居中。参考视频音量和静音状态保存在浏览器 localStorage，首次使用默认静音。全屏跟随播放按段内时间滚动并高亮当前镜头的全部段落，无镜头标记时高亮全文。[左侧素材库](src/Panels.jsx) 通过 [regeneratingAssetIds](src/queueView.js) 按排队和运行中任务的 referenceTarget.assetId 或 regenerateId 标记原素材，点击「正在重新生成」打开队列管理。
 
 1.69.0 起，[封面区](src/Cover.jsx) 并排展示上传、智能生成和下载图标。[coverHistory](src/images.js) 按项目列出生成封面的每张原图，排除删除的素材。[selectCover](src/services/queue.js) 校验项目和原图路径后写入 cover.webp，队列 covers 用 image:素材 ID 标识手选版本。编辑随所选版本回填，下载使用当前 WebP。
 
@@ -51,6 +51,8 @@
 - LibTV 并发重名问题已在 [工作流模板](../../flow-spaces-workflows/video-generator.json) 和 [本地工作流](../../flow-spaces-workflows/5130958f-a78e-4c36-8f03-1f2f733b87d7/workflow.json) 修复，见工作流仓库 `efdab0f`。若再次出现，先核对实际执行的节点名是否包含执行 ID。
 
 ## 已验证和未验证
+
+- 1.72.1 通过 153 项分镜测试、技能示例校验及时间线静态渲染检查，覆盖多句台词、已有字幕、无对白和手动清空后重开。已构建。
 
 - 1.72.0 通过 152 项分镜测试和时间线 React 静态渲染检查，覆盖未选择、启用、停用、清空四种显示状态。已构建。
 

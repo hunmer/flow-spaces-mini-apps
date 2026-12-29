@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { boundary, insert, number, remove, reorderClips, timecode } from './model.js';
 import { ActionMenu, Button, Icon, Loader, Thumb } from './ui.jsx';
+import { fillEmptySubtitles } from './shotTimes.js';
 import { progressOf, timelineJobs } from './queueView.js';
 import { drawFilmstrip, filmstripStore } from './filmstrip.js';
 import { edgeScroller, followTime, trackX } from './timelineScroll.js';
@@ -144,6 +145,7 @@ function VideoStrip({ boardId, asset, duration, load, children }) {
 
 export default function Timeline({ mark, range, total, clearRange, project, status, defaultModel, move, canUndo, canRedo, update, selected, selection, batch, chooseReference, reference, toggleReference, clearReference, select, time, seek, music, pause, dropReference, records, preparing, onDownload }) {
   const { assets, clips, tracks } = project;
+  const subtitled = useMemo(() => fillEmptySubtitles(clips), [clips]);
   const byId = useMemo(() => new Map(assets.map(a => [a.id, a])), [assets]);
   const loadStrip = useMemo(() => filmstripStore(window.AgentSpaces), []);
   const [statusIcon, statusText] = projectBadges[status] || [];
@@ -263,6 +265,8 @@ export default function Timeline({ mark, range, total, clearRange, project, stat
             <Button icon={tracks[key] ? 'eye' : 'hidden'} title={(tracks[key] ? '隐藏' : '显示') + label + '轨'}
               aria-pressed={tracks[key]} onClick={() => update({ tracks: { ...tracks, [key]: !tracks[key] } })} />
             {label}
+            {key === 'subtitles' && subtitled !== clips && <Button icon="spark" title="从台词补齐空字幕"
+              onClick={() => update({ clips: subtitled })}/>}
           </div>)}
       </div>
       <div className="viewport" ref={viewport} onScroll={e => e.currentTarget.querySelector('.shot-menu:popover-open')?.hidePopover()}>
@@ -283,7 +287,7 @@ export default function Timeline({ mark, range, total, clearRange, project, stat
             {Array.from({ length: Math.ceil(length / scale / interval) }, (_, i) =>
               <span key={i} style={{ left: i * interval * scale }}>{timecode(i * interval).slice(0, interval < 1 ? 7 : 5)}</span>)}
           </div>
-          <div className="track caption" data-muted={!tracks.subtitles}>{clips.map(c => <button key={c.id} style={position(c)} onClick={e => select(c, e, 'subtitle')}>
+          <div className="track caption" data-muted={!tracks.subtitles}>{clips.map(c => <button key={c.id} style={position(c)} title={c.subtitle || undefined} onClick={e => select(c, e, 'subtitle')}>
             {c.subtitle || '＋ 字幕'}</button>)}</div>
           <div className="track film" data-muted={!tracks.video}
             onDragEnter={dragClip} onDragOver={dragClip}

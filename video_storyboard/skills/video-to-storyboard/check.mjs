@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { dialogueSubtitle } from '../../src/shotTimes.js';
 import { readFileSync } from 'node:fs';
 import { normalize, generation, end, round, markFirstMentions } from '../../src/model.js';
 
@@ -53,8 +54,9 @@ for (const [i, clip] of project.clips.entries()) {
   if (clip.videoPrompt.model.startsWith('wanx3.0')) {
     assert(voices.length <= 5, label + ' 超过万相 3.0 的 5 条音色上限');
   }
-  const hasDialogue = /\{[^{}]+\}/.test(input.prompt);
-  assert(!voices.length || hasDialogue, label + ' 引用了音色却没有台词');
+  const subtitle = dialogueSubtitle(clip.videoPrompt.prompt);
+  assert.equal(raw.clips[i].subtitle, subtitle, label + ' 字幕须与本段台词逐句一致');
+  assert(!voices.length || subtitle, label + ' 引用了音色却没有台词');
   cursor = end(clip);
 }
 console.log('校验通过', project.clips.length, '段，共', cursor, '秒');

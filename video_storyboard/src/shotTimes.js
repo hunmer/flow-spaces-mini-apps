@@ -48,6 +48,22 @@ export function dialogueSpans(text) {
   return spans;
 }
 
+export function dialogueSubtitle(prompt) {
+  return dialogueSpans(prompt).map(({ from, to }) => prompt.slice(from + 1, to - 1).trim()).join('\n');
+}
+
+export function fillEmptySubtitles(clips) {
+  let changed = false;
+  const filled = clips.map(clip => {
+    if (clip.subtitle.trim()) return clip;
+    const subtitle = dialogueSubtitle(clip.videoPrompt.prompt);
+    if (!subtitle) return clip;
+    changed = true;
+    return { ...clip, subtitle };
+  });
+  return changed ? filled : clips;
+}
+
 const fields = { 场景: 'scene', 画面: 'visual', 运镜: 'camera', 音效: 'sound', 转场: 'transition', 时长: 'duration' };
 
 export function promptSpans(text) {

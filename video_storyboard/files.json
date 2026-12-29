@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.72.0",
+  "version": "1.72.1",
   "tags": [
     "图像生成",
     "视频生成",
@@ -14,16 +14,16 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "ee5ded3354c37c11e08d255cc4efbb94",
-  "updatedAt": "2026-12-29T12:24:40.405Z",
+  "md5": "761662f273196d12d6c30a5a595d1b5a",
+  "updatedAt": "2026-12-29T12:30:18.180Z",
   "files": [
     {
       "path": "HANDOFF.md",
-      "md5": "5b1c4848b812cbd19e640dd6ca42bbdd"
+      "md5": "6fa2dc1a1df4687628200d8faac2180e"
     },
     {
       "path": "README.md",
-      "md5": "102edf20e7bd907cb87cb59d7b823c7c"
+      "md5": "d03e1667fee03f1a1475230878fe76a3"
     },
     {
       "path": "agents.json",
@@ -31,23 +31,23 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "0a7acc39d23cb35ba57dafe564d801c5"
+      "md5": "6e75e3d3ca0d4fcd82c6ec6448fd1773"
     },
     {
       "path": "manifest.json",
-      "md5": "f6f00282a6fbe877a61c7581554aa130"
+      "md5": "567d33f926d490c03a959072ed5a3dcf"
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
-      "md5": "5067e1eb32f5b0b63d746721d21e918d"
+      "md5": "ee27d872415e2ebcbaf2263101ca087d"
     },
     {
       "path": "skills/video-to-storyboard/check.mjs",
-      "md5": "e7705a5ea550fcfb77cfe292ba82c36d"
+      "md5": "535244ae6c70906701942edc323cb78e"
     },
     {
       "path": "skills/video-to-storyboard/example.json",
-      "md5": "a49f34abe5b404e667be2c9141075776"
+      "md5": "4bc9d36470d16c19dd2504de6e3a2329"
     },
     {
       "path": "src/AssetCard.jsx",
@@ -103,7 +103,7 @@
     },
     {
       "path": "src/Timeline.jsx",
-      "md5": "1a69eb0e8d375507e539d12dcb355e2b"
+      "md5": "4d2539e6036ed204fe376e238f3b5a9d"
     },
     {
       "path": "src/Workspace.jsx",
@@ -187,11 +187,11 @@
     },
     {
       "path": "src/shotTimes.js",
-      "md5": "5a4836ed1e751181c6d93aca88290992"
+      "md5": "6eb421681d0efd09cc1ffdf0f57c3fc2"
     },
     {
       "path": "src/storage.js",
-      "md5": "6b4851b20be5c30bef65f64bccba2de8"
+      "md5": "2df36b026d0e877db3b67e32740f0f67"
     },
     {
       "path": "src/styles.js",

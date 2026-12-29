@@ -1,4 +1,5 @@
 import { end, normalize, uid } from './model.js';
+import { fillEmptySubtitles } from './shotTimes.js';
 import { videoFileInfo } from './media.js';
 import { boardDirectory, previewDirectory } from './filmstrip.js';
 
@@ -118,6 +119,8 @@ export function projectStore(api, creatorId) {
 
   async function create(raw, defaultModel) {
     const project = { ...normalize(raw, defaultModel), boardId: uid() };
+    // 仅在导入时补齐，重开项目时保留用户手动清空的字幕。
+    project.clips = fillEmptySubtitles(project.clips);
     if (project.clips.length) await save(project);
     else drafts.set(project.boardId, project);
     return project;
