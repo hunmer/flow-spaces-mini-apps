@@ -97,9 +97,6 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
         }}>{label}</Button>)}
       <Button icon="video" className="image-create" disabled={!selected || busy}
         title={selected ? '为当前片段生成视频' : '请先选择片段'} onClick={() => createVideo(selected)}>AI 生成视频</Button>
-      {!picked && !!available.length && <Button icon="spark" className="image-create" onClick={() => {
-        setStatus('pending'); setPicked(new Set());
-      }}>批量生成</Button>}
     </div>
     <div className="filters">{['全部', '生成历史'].map(label => <button key={label} className={filter === label ? 'active' : ''}
       onClick={() => {
@@ -175,22 +172,23 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
       {!shown.length && !presets.length && <p className="empty">{type || usage || status ? '没有符合条件的素材' : filter === '全部' ? '拖入图片、视频或音频上传' : '生成的素材将保存在这里'}</p>}
     </div>
     <div className="asset-batch">
-      {picked && !!presets.length && <div className="bar">
-        <Button className="primary" icon="spark" disabled={!toGenerate.length || !!progress}
-          onClick={() => generatePresets(toGenerate, () => { setPicked(null); setStatus(''); })}>批量生成 ({toGenerate.length})</Button>
-      </div>}
+      {picked ? <div className="bar">
+        <small aria-live="polite">已选 {count} / {total}</small>
+        <Button disabled={!total} onClick={() => setPicked(new Set(all ? [] : [
+          ...shown.map(a => 'asset-' + a.id), ...available.map(presetKey),
+        ]))}>{all ? '取消全选' : '全选'}</Button>
+      </div> : <small>{presets.length && !shown.length ? '点击占位卡片填写生成参数' : '拖到片段或参考区添加引用'}</small>}
       {picked && !!shown.length && <div className="bar">
         <Button className="primary" icon="download" disabled={!chosen.length || !!progress} onClick={archive}>{progress || '批量下载'}</Button>
         <Button className="danger" disabled={!chosen.length || !!progress}
           onClick={() => confirmDelete(chosen.map(a => a.id), () => setPicked(new Set()))}>删除{chosen.length ? ' (' + chosen.length + ')' : ''}</Button>
       </div>}
       <div className="bar">
-        {picked ? <>
-          <small aria-live="polite">已选 {count} / {total}</small>
-          <Button disabled={!total} onClick={() => setPicked(new Set(all ? [] : [
-            ...shown.map(a => 'asset-' + a.id), ...available.map(presetKey),
-          ]))}>{all ? '取消全选' : '全选'}</Button>
-        </> : <small>{presets.length && !shown.length ? '点击占位卡片填写生成参数' : '拖到片段或参考区添加引用'}</small>}
+        <Button className="primary" icon="spark" disabled={!!progress || !(picked ? toGenerate : available).length}
+          onClick={() => {
+            if (picked) generatePresets(toGenerate, () => { setPicked(null); setStatus(''); });
+            else { setStatus('pending'); setPicked(new Set()); }
+          }}>{picked ? '批量生成 (' + toGenerate.length + ')' : '批量生成'}</Button>
         <Button className="secondary" aria-pressed={!!picked} disabled={!picked && !total}
           onClick={() => setPicked(picked ? null : new Set())}>{picked ? '取消' : '多选'}</Button>
       </div>

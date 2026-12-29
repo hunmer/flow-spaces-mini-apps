@@ -75,6 +75,7 @@ export default `
 .vs-app .asset-batch .bar {gap:6px}
 .vs-app .asset-batch small {flex:1;font-size:11px}
 .vs-app .asset-batch .primary {flex:1;padding:8px 5px}
+.vs-app .asset-batch .secondary {align-self:stretch;padding-inline:16px}
 .vs-app .asset-batch .danger {padding:8px 12px;background:#ff827817}
 .vs-app .library-body {flex:1;overflow:auto;padding:1px 14px}
 .vs-app .asset-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 10px}
