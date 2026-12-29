@@ -359,7 +359,7 @@ export default `
 .vs-app .grouped-select {min-width:0}
 .vs-app .grouped-select [data-slot=select-label] {margin-bottom:7px;font:inherit;color:inherit}
 .vs-app .video-settings [data-slot=select-label] {margin-bottom:5px;color:var(--muted)}
-.vs-app :is(.form,.batch-settings) .grouped-select {font-size:12px;color:#c4c6ce}
+.vs-app .form .grouped-select {font-size:12px;color:#c4c6ce}
 .vs-app .grouped-select [data-slot=select-trigger] {width:100%;font-size:13px;min-height:39px;justify-content:space-between;background:var(--bg);border:1px solid #37393f;padding:8px 10px;color:#f1f2f4}
 .vs-app .grouped-select [data-slot=select-trigger]:hover {border-color:#626571}
 .vs-select-group::before {content:attr(aria-label);display:block;padding:6px 8px;color:var(--color-text-primary);opacity:.7;font-size:12px;font-weight:600}
@@ -450,8 +450,6 @@ export default `
 .vs-app .queue-steps [data-status=failed] {color:#ffa298}
 .vs-app.vs-select-dialog.batch {width:640px;max-height:92vh;gap:12px}
 .vs-app.batch fieldset {display:flex;flex-direction:column;gap:12px;border:0;padding:0;margin:0;min-height:0;min-width:0}
-.vs-app.batch .batch-settings {display:grid;grid-template-columns:1fr 2.5fr .85fr;gap:12px}
-.vs-app.batch .batch-settings label {display:block;min-width:0;font-size:12px;color:#c4c6ce}
 .vs-app .batch-rows {overflow:auto;min-height:110px;max-height:40vh;display:grid;gap:8px;padding-right:3px}
 .vs-app .batch-row {display:grid;grid-template-columns:124px minmax(0,1fr);gap:12px;align-items:center;padding:10px 12px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
 .vs-app .batch-row[data-checked=true] {background:#c0f47708;border-color:#c0f47754}
