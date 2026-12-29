@@ -7,6 +7,60 @@ const imageWorkflows = {
 };
 const file = 'generation-queue.json';
 
+function accountId(ctx) {
+  if (!ctx.user?.id || ctx.user.role === 'guest') throw Error('请登录并确认已更新 Flow Spaces 服务端');
+  return ctx.user.id;
+}
+
+// 每次工作流执行只记一笔，上传参考素材、结束节点转发的结果都不能重复计费。
+function usageFor(job, result, generatedAt) {
+  const { model = '', plugin, duration, quality, size } = job.input;
+  const steps = result?.steps || [];
+  const generation = steps.find(s => s.status !== 'skipped' && /^libtv_(generate_(image|video|audio)|edit_image)$/.test(s.nodeType));
+  const libtv = !!generation || (job.kind === 'image' ? String(model).startsWith('libtv+') : plugin === 'libtv');
+  const usage = { generatedAt, model, duration, quality: quality || size, libtv };
+  if (libtv) {
+    const output = generation?.output;
+    const value = output?.creditsUsed ?? output?.data?.creditsUsed ?? output?.data?.data?.creditsUsed;
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) usage.credits = value;
+  }
+  return usage;
+}
+
+function getSharedStats({ start, end }, ctx) {
+  const owner = accountId(ctx);
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= end) throw Error('请选择有效的起止日期');
+  const rows = [];
+  const counts = { image: 0, video: 0, audio: 0 };
+  let credits = 0, unknown = 0;
+  for (const job of read(ctx).jobs) {
+    const usage = job.usage;
+    if (job.owner !== owner || job.status !== 'completed' || !usage
+      || usage.generatedAt < start || usage.generatedAt >= end) continue;
+    const assets = (job.kind === 'image' ? job.images : [job[job.kind]]).map(({ id, name }) => ({ id, name }));
+    counts[job.kind] += assets.length;
+    if (usage.libtv) {
+      if (usage.credits == null) unknown++;
+      else credits += usage.credits;
+    }
+    rows.push({ id: job.id, boardId: job.boardId, title: job.boardTitle, kind: job.kind, assets, ...usage });
+  }
+  rows.sort((a, b) => b.generatedAt - a.generatedAt);
+  return { owner, rows, counts, credits: Number(credits.toFixed(6)), unknown };
+}
+
+function setCredits({ id, credits }, ctx) {
+  const owner = accountId(ctx);
+  const state = read(ctx);
+  const job = state.jobs.find(j => j.id === id && j.owner === owner && j.status === 'completed');
+  if (!job?.usage?.libtv || (job.usage.credits != null && !job.usage.manual)) throw Error('无法补录此任务');
+  if (!Number.isSafeInteger(credits) || credits < 0) throw Error('积分必须是非负整数');
+  job.usage.credits = credits;
+  job.usage.manual = true;
+  write(ctx, state);
+  return { ok: true };
+}
+
 function resultUrl(response) {
   const run = response?.data ?? response?.result ?? response;
   const steps = run?.steps || [];
@@ -197,7 +251,7 @@ async function run(ctx, job) {
     current.progress = value;
     write(ctx, state);
   };
-  let outcome;
+  let outcome, result;
   try {
     if (job.kind === 'audio') {
       // text_to_voice 只有一个 prompt。保留队列原文，重试时不会重复拼接。
@@ -209,13 +263,14 @@ async function run(ctx, job) {
           input.prompt = (style ? style + '，' : '') + '单人干声，无配乐、无音效，只说：“' + input.prompt + '”';
         } else if (style) input.prompt = style + '，说：“' + input.prompt + '”';
       }
-      const result = await ctx.runWorkflow(job.id, audioWorkflowId, input, paused, progress);
+      result = await ctx.runWorkflow(job.id, audioWorkflowId, input, paused, progress);
       outcome = { status: 'completed', audio: audioResult(result, job) };
     } else if (job.kind === 'image') {
-      const result = await ctx.runWorkflow(job.id, imageWorkflows[job.mode], job.input, paused, progress);
+      result = await ctx.runWorkflow(job.id, imageWorkflows[job.mode], job.input, paused, progress);
       outcome = { status: 'completed', images: imageResults(result, job) };
     } else {
-      const url = resultUrl(await ctx.runWorkflow(job.id, workflowId, job.input, paused, progress));
+      result = await ctx.runWorkflow(job.id, workflowId, job.input, paused, progress);
+      const url = resultUrl(result);
       // 工作流文本已包含 Mixed 编号和音色声明。素材保留可编辑原文和最终参考列表。
       const { aspect, duration, quality, model, enableSound } = job.input;
       const prompt = job.videoPrompt?.prompt ?? (!job.input.prompt.includes('{{Mixed ') ? job.input.prompt : '');
@@ -235,11 +290,12 @@ async function run(ctx, job) {
   if (outcome.status === 'failed') fail(state, current, outcome.error);
   else {
     delete current.progress;
-    delete current.input;
-    delete current.videoPrompt;
     const generatedAt = Math.max(Date.now(), (state.lastGeneratedAt || 0) + 1);
     state.lastGeneratedAt = generatedAt;
     for (const asset of outcome.images || [outcome.audio || outcome.video]) asset.generatedAt = generatedAt;
+    current.usage = usageFor(job, result, generatedAt);
+    delete current.input;
+    delete current.videoPrompt;
     Object.assign(current, outcome);
   }
   write(ctx, state);
@@ -298,8 +354,12 @@ function controlQueue({ boardId, ids, action, replacement }, ctx) {
       }
       delete job.error;
       delete job.progress;
+      job.owner = accountId(ctx);
       job.status = 'queued';
-      if (child) child.status = 'queued';
+      if (child) {
+        child.owner = job.owner;
+        child.status = 'queued';
+      }
     }
   } else {
     const targets = jobs.filter(j => pending(j) && chains.has(j.dependsOn || j.id));
@@ -336,7 +396,8 @@ function audioParams(input) {
 }
 
 // 整批校验后一次落盘。共享设定按 promptId 排重，独立片段按 clip 排重。
-function enqueueBatch({ batchId, boardId, items }, ctx) {
+function enqueueBatch({ batchId, boardId, boardTitle, items }, ctx) {
+  const owner = accountId(ctx);
   if (!ctx.runWorkflow) throw Error('请更新并重启 Flow Spaces 服务端以启用后台生成');
   if (!batchId || !boardId || !Array.isArray(items) || !items.length) throw Error('请选择片段');
   const state = read(ctx);
@@ -378,6 +439,7 @@ function enqueueBatch({ batchId, boardId, items }, ctx) {
         input: video.input, videoPrompt: video.videoPrompt, refs: video.refs || [], dependsOn: image ? key + '-image' : undefined });
     }
   }
+  for (const job of jobs) Object.assign(job, { owner, boardTitle });
   state.jobs.push(...jobs);
   write(ctx, state);
   advance(ctx, state);
@@ -385,6 +447,7 @@ function enqueueBatch({ batchId, boardId, items }, ctx) {
 }
 
 function enqueue(job, ctx) {
+  const owner = accountId(ctx);
   if (!ctx.runWorkflow) throw Error('请更新并重启 Flow Spaces 服务端以启用后台生成');
   if (!job?.id || !job.boardId || !job.input?.prompt?.trim()) throw Error('缺少生成参数');
   const video = job.kind === 'video';
@@ -396,13 +459,15 @@ function enqueue(job, ctx) {
     throw Error('该片段已在生成队列中');
   }
   if (video && job.clip) state.jobs = state.jobs.filter(j => !(j.kind !== 'image' && j.status === 'failed' && j.clip === job.clip && j.boardId === job.boardId));
-  state.jobs.push({ ...job, status: 'queued' });
+  state.jobs.push({ ...job, owner, usage: undefined, status: 'queued' });
   write(ctx, state);
   advance(ctx, state);
   return state;
 }
 
 export default {
+  getSharedStats,
+  setCredits,
   saveSettings,
   setQueueConcurrency: saveSettings,
   enqueueBatch,
@@ -415,8 +480,8 @@ export default {
   },
   enqueueVideo: (job, ctx) => enqueue({ ...job, kind: 'video' }, ctx),
   enqueueImage: (job, ctx) => enqueue({ ...job, kind: 'image' }, ctx),
-  enqueueAudio({ id, boardId, name, input, promptId, speakerName, referenceTarget }, ctx) {
-    return enqueue({ id, boardId, name, promptId, speakerName, referenceTarget, kind: 'audio', refs: [], input: audioParams(input) }, ctx);
+  enqueueAudio({ id, boardId, boardTitle, name, input, promptId, speakerName, referenceTarget }, ctx) {
+    return enqueue({ id, boardId, boardTitle, name, promptId, speakerName, referenceTarget, kind: 'audio', refs: [], input: audioParams(input) }, ctx);
   },
   dismissVideoError({ id }, ctx) {
     const state = read(ctx);

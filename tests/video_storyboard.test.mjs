@@ -98,6 +98,7 @@ function harness() {
   const running = new Map();
   const calls = [], controls = [];
   const ctx = {
+    user: { id: 'alice', role: 'root' },
     readConfig: () => structuredClone(state),
     writeConfig: (_, next) => { state = structuredClone(next); },
     listRunningTasks: () => [...running.keys()].map(taskId => ({ taskId })),
@@ -115,7 +116,7 @@ function harness() {
     input: { duration: '5', prompt: 'test' },
   }, ctx);
   async function finish(id, step) {
-    running.get(id)({ steps: [step] });
+    running.get(id)({ steps: [step].flat() });
     await new Promise(resolve => setImmediate(resolve));
   }
   const control = (action, ...ids) => service.controlQueue({ action, ids, boardId: 'board' }, ctx);
@@ -130,6 +131,70 @@ function serialHarness() {
 
 const url = 'https://example.org/out.mp4';
 const endStep = result => ({ nodeId: 'node_1782272191524_rvv1lk', output: { result } });
+
+test('按会话归属和完成时间统计，一次多图只记一笔，非 LibTV 仅展示素材', async () => {
+  const q = serialHarness();
+  const range = { start: 0, end: Number.MAX_SAFE_INTEGER };
+  const bob = { ...q.ctx, user: { id: 'bob', role: 'user' } };
+  const guest = { ...q.ctx, user: { id: null, role: 'guest' } };
+  const image = { id: 'pic', mode: 'text_to_image', name: '海岸', boardId: 'A', boardTitle: '试片',
+    input: { prompt: '私密提示词', model: 'libtv+lib-prism' }, owner: 'bob', usage: { credits: 500 } };
+  assert.throws(() => service.enqueueImage(image, guest), /登录/);
+  assert.throws(() => service.getSharedStats(range, guest), /登录/);
+  assert.throws(() => service.getSharedStats({ start: 5, end: 5 }, bob), /日期/);
+  service.enqueueImage(image, q.ctx);
+  service.enqueueImage({ ...image, id: 'other', input: { prompt: '清晨', model: 'imgapi+gpt-image-2.6' } }, q.ctx);
+  service.enqueueAudio({ id: 'voice', boardId: 'B', name: '对白', input: audioInput({ prompt: '台词' }) }, bob);
+  await q.finish('pic', [{ nodeType: 'libtv_generate_image', status: 'skipped', output: { creditsUsed: 77 } },
+    { nodeType: 'libtv_upload', output: { creditsUsed: 99 } },
+    { nodeType: 'libtv_generate_image', output: { data: { creditsUsed: 6 } } },
+    endStep(['https://example.org/1.jpg', 'https://example.org/2.jpg'])]);
+  await q.finish('other', endStep(['https://example.org/3.jpg']));
+  await q.finish('voice', endStep(['https://example.org/voice.mp3']));
+  const alice = service.getSharedStats({ ...range, owner: 'bob' }, q.ctx);
+  assert.deepEqual(alice.counts, { image: 3, video: 0, audio: 0 });
+  assert.equal(alice.credits, 6);
+  assert.equal(alice.unknown, 0);
+  assert.equal(alice.rows[1].title, '试片');
+  assert.deepEqual(alice.rows[1].assets.map(a => a.name), ['海岸 · 1', '海岸 · 2']);
+  assert.doesNotMatch(JSON.stringify(alice), /私密提示词|example.org/);
+  assert.deepEqual(service.getSharedStats({ start: alice.rows[1].generatedAt, end: alice.rows[0].generatedAt }, q.ctx).rows, [alice.rows[1]]);
+  const report = () => service.getSharedStats(range, bob);
+  assert.equal(report().rows.length, 1);
+  assert.equal(report().unknown, 1);
+  assert.throws(() => service.setCredits({ id: 'voice', credits: 1 }, q.ctx), /补录/);
+  assert.throws(() => service.setCredits({ id: 'pic', credits: 1 }, q.ctx), /补录/);
+  assert.throws(() => service.setCredits({ id: 'other', credits: 1 }, q.ctx), /补录/);
+  assert.throws(() => service.setCredits({ id: 'voice', credits: -1 }, bob), /非负/);
+  service.setCredits({ id: 'voice', credits: 0 }, bob);
+  assert.equal(report().unknown, 0);
+  service.setCredits({ id: 'voice', credits: 8 }, bob);
+  assert.equal(report().credits, 8);
+  assert.equal(report().rows[0].manual, true);
+});
+
+test('批量视频失败不计，重试归重新提交者，零积分回执和无账号旧记录区别处理', async () => {
+  const q = harness();
+  const range = { start: 0, end: Number.MAX_SAFE_INTEGER };
+  const batch = { boardId: 'board', batchId: 'batch', items: [{ clip: 'c', name: '追逐',
+    video: { input: { images: [], plugin: 'libtv', model: 'star-video2.5', prompt: '你好' } } }] };
+  service.enqueueBatch(batch, q.ctx);
+  const id = q.calls[0].id;
+  await q.finish(id, { error: '失败' });
+  assert.equal(service.getSharedStats(range, q.ctx).rows.length, 0);
+  const bob = { ...q.ctx, user: { id: 'bob', role: 'root' } };
+  service.controlQueue({ boardId: 'board', action: 'retry', ids: [id] }, bob);
+  await q.finish(id, [{ nodeType: 'libtv_generate_video', output: { creditsUsed: 0 } }, endStep(url)]);
+  const report = service.getSharedStats(range, bob);
+  assert.equal(report.counts.video, 1);
+  assert.equal(report.unknown, 0);
+  assert.equal(report.rows[0].credits, 0);
+  assert.equal(service.getSharedStats(range, q.ctx).rows.length, 0);
+  const old = q.read();
+  delete old.jobs[0].owner;
+  q.ctx.writeConfig('', old);
+  assert.equal(service.getSharedStats(range, bob).rows.length, 0);
+});
 
 test('单素材重新生成优先使用实际提示词，仅回退至同类型设定，空白和普通上传无入口', () => {
   const presets = [{ id: 'a', type: 'voice', prompt: '试音' }, { id: 'b', type: 'scene', prompt: '街道' }];

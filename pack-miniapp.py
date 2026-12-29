@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent
 FIELDS = {
     "id", "name", "description", "version", "type", "tags", "mainFile",
     "enabledPlugins", "enabledWorkflows", "pagedConfigs", "devices",
-    "enableAgents", "agentChatPlacement", "icon", "avatarUrl", "backgroundUrl",
+    "requireLogin", "enableAgents", "agentChatPlacement", "icon", "avatarUrl", "backgroundUrl",
 }
 AGENT_FIELDS = {"id", "name", "avatar", "systemPrompt", "suggestions", "tools"}
 ASSETS = {"icon.png", "icon.svg", "avatar.png", "background.png", "cover.jpg", "cover.png"}

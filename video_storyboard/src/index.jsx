@@ -23,10 +23,31 @@ import AudioDialog, { AudioPreview } from './AudioDialog.jsx';
 import { audioInput, voicePreset } from './audio.js';
 import Timeline from './Timeline.jsx';
 import Workspace, { layoutFile } from './Workspace.jsx';
+import { AccountButton, Stats } from './Stats.jsx';
 import styles from './styles.js';
 
 const tabsFile = 'project-tabs.json';
-export default function App() {
+export default function App({ getSharedStats } = {}) {
+  const [user, setUser] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const account = await window.AgentSpacesAPI.getCurrentUser();
+        if (!account?.id || account.role === 'guest') throw Error('请先登录后使用视频分镜');
+        if (active) setUser(account);
+      } catch (e) { if (active) setError(e.message || '无法读取登录账号'); }
+    }
+    load();
+    return () => { active = false; };
+  }, []);
+  if (!user) return <p role="status">{error || '正在读取登录账号…'}</p>;
+  if (getSharedStats) return <div className="vs-app"><style>{styles}</style><Stats {...{ user, getSharedStats }}/></div>;
+  return <Editor user={user}/>;
+}
+
+function Editor({ user }) {
   const histories = useRef(new Map());
   const [tabs, setTabs] = useState([]);
   const [switching, setSwitching] = useState(false);
@@ -102,12 +123,12 @@ export default function App() {
     else if (history) histories.current.set(history.project.boardId, history);
     setInitial({ ...initial, project, layout });
   }
-  if (!initial.project) return <EmptyProjects store={initial.store} switchTo={switchTo} defaultModel={queue.defaultModels?.video}/>;
-  return <Studio {...{ queue, receive, exports, tabs, switching, setSwitching, changeTabs, switchTo }} histories={histories.current}
+  if (!initial.project) return <EmptyProjects user={user} store={initial.store} switchTo={switchTo} defaultModel={queue.defaultModels?.video}/>;
+  return <Studio {...{ user, queue, receive, exports, tabs, switching, setSwitching, changeTabs, switchTo }} histories={histories.current}
     key={initial.project.boardId} initial={initial.project} layout={initial.layout} store={initial.store} />;
 }
 
-function EmptyProjects({ store, switchTo, defaultModel }) {
+function EmptyProjects({ user, store, switchTo, defaultModel }) {
   const [modal, open] = useState(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
@@ -122,15 +143,17 @@ function EmptyProjects({ store, switchTo, defaultModel }) {
     <style>{styles}</style>
     <section className="empty-projects">
       <strong>暂无打开的项目</strong>
+      <AccountButton {...{ user, open }}/>
       <div><ProjectActions navigate={create} open={open} disabled={busy}/></div>
       {failure && <small role="alert" className="danger">{failure}</small>}
     </section>
+    {modal === 'stats' && <Stats user={user} close={close}/>}
     {modal === 'history' && <ProjectHistory list={store.list} choose={choose} close={close}/>}
     {modal === 'import' && <ImportDialog close={close} apply={async raw => switchTo(await store.create(raw, defaultModel))}/>}
   </div>;
 }
 
-function Studio({ queue, receive, exports, initial, layout, store, switchTo, tabs, changeTabs, histories, switching, setSwitching }) {
+function Studio({ user, queue, receive, exports, initial, layout, store, switchTo, tabs, changeTabs, histories, switching, setSwitching }) {
   const [history, dispatch] = useReducer(edit, initial, p => {
     const cached = histories.get(p.boardId);
     if (!cached) return historyFor(p);
@@ -472,7 +495,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
       // 入队前写入当前分镜并上传本地素材。服务端确认后不再依赖页面。
       const [input] = await Promise.all([preparation, persist(project)]);
       const service = job.kind === 'image' ? 'enqueueImage' : job.kind === 'audio' ? 'enqueueAudio' : 'enqueueVideo';
-      receive(await window.AgentSpaces.invokeService(service, { ...job, input }));
+      receive(await window.AgentSpaces.invokeService(service, { ...job, boardTitle: project.title, input }));
       return job.id;
     } catch (e) {
       refreshQueue();
@@ -484,7 +507,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
   async function submitBatch(batchId, items, selectClips = true) {
     await persist(project);
     try {
-      receive(await window.AgentSpaces.invokeService('enqueueBatch', { batchId, boardId: project.boardId, items }));
+      receive(await window.AgentSpaces.invokeService('enqueueBatch', { batchId, boardId: project.boardId, boardTitle: project.title, items }));
       if (selectClips) setPicked(items.map(item => item.clip));
     } catch (e) {
       refreshQueue();
@@ -570,6 +593,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
     {tracks.music && project.music && <audio ref={audio} src={project.music.url} preload="auto" />}
     <header>
       <ProjectTabs {...{ project, tabs, navigate, open }} disabled={switching || uploading || !!preparing.length} />
+      <AccountButton {...{ user, open }}/>
       <Button className="secondary" icon="clock" onClick={() => open('queue')}
         title={summary.active ? '队列管理 · 生成中 ' + summary.counts.running + '，排队中 ' + summary.counts.queued : '队列管理'}>
         队列管理{summary.active > 0 && <span className="queue-badge">{summary.active}</span>}
@@ -609,6 +633,7 @@ function Studio({ queue, receive, exports, initial, layout, store, switchTo, tab
         {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, createVideo, select, createImage, createAudio, regenerateAsset, jobs }} busy={videoBusy} />
     </Workspace>
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
+    {modal === 'stats' && <Stats user={user} lastGeneratedAt={queue.lastGeneratedAt} close={() => setModal(null)}/>}
     {modal === 'settings' && <QueueSettings notifications={queue.notifications} concurrency={queue.concurrency} defaultModels={defaultModels} save={saveSettings} close={() => setModal(null)} />}
     {modal === 'queue' && <QueueDialog {...{ summary, control, retry, retryAll, reorder, dismiss }} close={() => setModal(null)} />}
     {modal === 'batch' && <BatchDialog defaultModel={defaultModels.image} {...{ project, selection, jobs }} ready={queue.revision >= 0}
