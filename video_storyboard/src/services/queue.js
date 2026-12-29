@@ -202,7 +202,13 @@ async function run(ctx, job) {
     if (job.kind === 'audio') {
       // text_to_voice 只有一个 prompt。保留队列原文，重试时不会重复拼接。
       const { voicePrompt, ...input } = job.input;
-      if (voicePrompt) input.prompt = voicePrompt.replace(/[，。,.]+$/, '') + '，说：“' + input.prompt + '”';
+      if (input.plugin === 'libtv') {
+        input.audioPurpose = job.promptId ? 'voiceSample' : 'speech';
+        const style = voicePrompt?.replace(/[，。,.]+$/, '');
+        if (job.promptId && input.model.startsWith('seed-audio-')) {
+          input.prompt = (style ? style + '，' : '') + '单人干声，无配乐、无音效，只说：“' + input.prompt + '”';
+        } else if (style) input.prompt = style + '，说：“' + input.prompt + '”';
+      }
       const result = await ctx.runWorkflow(job.id, audioWorkflowId, input, paused, progress);
       outcome = { status: 'completed', audio: audioResult(result, job) };
     } else if (job.kind === 'image') {

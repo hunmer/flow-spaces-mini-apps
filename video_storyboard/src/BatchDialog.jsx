@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import { generationDuration, imagePresetLabels, number, uid } from './model.js';
 import { imageModels, imageSizes } from './images.js';
 import { batchOptions, batchPlan, imageDescription, prepareBatch, presetBatch, presetKey } from './batch.js';
-import { audioModels, supportsVoicePrompt } from './audio.js';
+import { audioModels, sampleModel, supportsVoicePrompt, voiceDescription } from './audio.js';
 import { Button, Modal, Thumb } from './ui.jsx';
 
 export function PresetBatchDialog({ presets, defaultModel, submit, close, ready }) {
   const [batchId] = useState(uid);
   const [models, setModels] = useState([]);
   const [choice, setChoice] = useState(defaultModel);
-  const [voiceModel, setVoiceModel] = useState(audioModels.libtv[0]);
+  const [voiceModel, setVoiceModel] = useState(sampleModel);
   const [voiceIds, setVoiceIds] = useState(new Map());
   const [voicePrompts, setVoicePrompts] = useState(new Map());
   const [error, setError] = useState('');
@@ -38,7 +38,7 @@ export function PresetBatchDialog({ presets, defaultModel, submit, close, ready 
           {!model && <option value="">{error ? '加载失败' : '读取模型中…'}</option>}
           {models.map(m => <option key={m}>{m}</option>)}
         </select></label>}
-        {!!voices && <label>LibTV 音色模型<select value={voiceModel} onChange={e => setVoiceModel(e.target.value)}>
+        {!!voices && <label>LibTV 音色样本 · 2 秒<select value={voiceModel} onChange={e => setVoiceModel(e.target.value)}>
           {audioModels.libtv.map(m => <option key={m}>{m}</option>)}
         </select></label>}
       </div>
@@ -50,7 +50,7 @@ export function PresetBatchDialog({ presets, defaultModel, submit, close, ready 
               {supportsVoicePrompt('libtv', voiceModel) ? <>
                 <small>音频提示词（选填）</small>
                 <textarea aria-label={p.name + '音频提示词'} rows={2} placeholder="描述音色、语气和语速"
-                  value={voicePrompts.get(p.id) ?? p.description ?? ''}
+                  value={voicePrompts.get(p.id) ?? voiceDescription(p.description)}
                   onChange={e => setVoicePrompts(new Map(voicePrompts).set(p.id, e.target.value))}/>
               </> : <small>当前模型只提交语音文本</small>}
               <input aria-label={p.name + '音色 ID'} placeholder="音色 ID，留空用模型默认音色"

@@ -2,7 +2,7 @@ import { exportStatus } from './agentExport.js';
 import { aspects, end, insert, remove, reorderClips, resize, resolution, videoModels, videoForm, qualities, videoDurations, uid } from './model.js';
 import { imageModels, imageRatios, imageSizes } from './images.js';
 import { batchPlan, imageDescription, prepareBatch } from './batch.js';
-import { audioModels, audioInput, voicePreset } from './audio.js';
+import { audioModels, audioInput, voiceDescription, voicePreset } from './audio.js';
 
 function check(ok, message) {
   if (!ok) throw Error(message);
@@ -161,7 +161,7 @@ export async function runTool(name, input, ui) {
     }
     case 'generate_audio': {
       const voice = voicePreset(project, input.speakerId);
-      const form = audioInput({ ...input, prompt: input.prompt ?? voice?.prompt, voicePrompt: input.voicePrompt ?? voice?.description });
+      const form = audioInput({ ...input, prompt: input.prompt ?? voice?.prompt, voicePrompt: input.voicePrompt ?? voiceDescription(voice?.description) });
       const jobId = await ui.submitAudio(voice ? { ...form, speakerId: voice.id } : form);
       return { submitted: true, jobId };
     }

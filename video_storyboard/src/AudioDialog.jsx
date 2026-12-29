@@ -1,19 +1,20 @@
 import { useState } from 'react';
 import { Button, Modal } from './ui.jsx';
-import { audioModels, supportsVoicePrompt } from './audio.js';
+import { audioModels, sampleModel, supportsVoicePrompt, voiceDescription } from './audio.js';
 
 const services = { libtv: 'LibTV', minimax: 'MiniMax', 'fish-audio': 'Fish Audio', qianyin: '千音' };
 
 export default function AudioDialog({ initialPrompt = '', initialVoicePrompt, voice, bindVoice = false, referenceTarget, close, submit }) {
   const [prompt, setPrompt] = useState(initialPrompt);
-  const [voicePrompt, setVoicePrompt] = useState(initialVoicePrompt ?? voice?.description ?? '');
+  const [voicePrompt, setVoicePrompt] = useState(() => voiceDescription(initialVoicePrompt ?? voice?.description));
   const [plugin, setPlugin] = useState('libtv');
-  const [model, setModel] = useState(audioModels.libtv[0]);
+  const [model, setModel] = useState(bindVoice ? sampleModel : audioModels.libtv[0]);
   const [voiceId, setVoiceId] = useState('');
   const [bind, setBind] = useState(bindVoice);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const supportsStyle = supportsVoicePrompt(plugin, model);
+  const sample = bind && voice;
   async function generate() {
     setPending(true);
     try {
@@ -21,16 +22,17 @@ export default function AudioDialog({ initialPrompt = '', initialVoicePrompt, vo
       close();
     } catch (e) { setError(e.message); setPending(false); }
   }
-  return <Modal title="AI 生成音频" close={() => { if (!pending) close(); }}>
+  return <Modal title={sample ? '生成角色音色样本 · ' + voice.name : 'AI 生成音频'} close={() => { if (!pending) close(); }}>
     <fieldset className="image-form" disabled={pending}>
-      <label>语音文本<textarea autoFocus name="prompt" rows={3} placeholder="输入要朗读的内容"
+      <label>{sample ? '试音短句' : '语音文本'}<textarea autoFocus name="prompt" rows={sample ? 2 : 3} placeholder="输入要朗读的内容"
         value={prompt} onChange={e => setPrompt(e.target.value)}/></label>
       <div>
         <label>音频提示词 <small>（选填）</small>
           <textarea name="voicePrompt" rows={3} disabled={!supportsStyle} placeholder="例如，成年男声，嗓音低沉，语速缓慢，句末收轻"
             value={voicePrompt} onChange={e => setVoicePrompt(e.target.value)}/>
         </label>
-        <small>{supportsStyle ? 'Seed Audio 会将音色、语气描述和台词合成一条提示词。' : '当前模型仅提交语音文本。切换到 LibTV Seed Audio 可使用音频提示词。'}</small>
+        <small>{sample && plugin === 'libtv' ? '截取或补齐为 2 秒干声样本。视频生成时只参考声线，实际对白来自片段提示词。'
+          : supportsStyle ? 'Seed Audio 会将音色、语气描述和台词合成一条提示词。' : '当前模型仅提交语音文本。切换到 LibTV Seed Audio 可使用音频提示词。'}</small>
       </div>
       {voice && !referenceTarget && <label className="replace-original">
         <input type="checkbox" checked={bind} onChange={e => setBind(e.target.checked)}/>
@@ -41,7 +43,7 @@ export default function AudioDialog({ initialPrompt = '', initialVoicePrompt, vo
         <div role="group" aria-label="语音服务">
           {Object.entries(services).map(([id, label]) => <Button key={id} aria-pressed={id === plugin} onClick={() => {
             if (id === plugin) return;
-            setPlugin(id); setModel(audioModels[id][0]); setVoiceId('');
+            setPlugin(id); setModel(sample && id === 'libtv' ? sampleModel : audioModels[id][0]); setVoiceId('');
           }}>{label}</Button>)}
         </div>
         {model && <div role="group" aria-label="语音模型">
@@ -51,9 +53,10 @@ export default function AudioDialog({ initialPrompt = '', initialVoicePrompt, vo
       </details>
     </fieldset>
     {error && <div role="alert" className="danger">{error}</div>}
-    <small>通过 text_to_voice 生成，可能产生费用。{referenceTarget ? '新音频仅替换当前片段的这条引用，原素材保留。' : '完成后可在素材库试听、下载或设为配乐。'}</small>
+    <small>通过 text_to_voice 生成，可能产生费用。{referenceTarget ? '新音频仅替换当前片段的这条引用，原素材保留。'
+      : sample ? '已有音色引用会保留。试听后可点「应用角色音色」统一更新。' : '完成后可在素材库试听、下载或设为配乐。'}</small>
     <Button icon="music" className="primary" disabled={pending || !prompt.trim()} onClick={generate}>
-      {pending ? '提交中…' : '生成音频'}
+      {pending ? '提交中…' : sample ? '生成音色样本' : '生成音频'}
     </Button>
   </Modal>;
 }

@@ -4,7 +4,7 @@
   "type": "react",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.30.1",
+  "version": "1.31.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -14,8 +14,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "546d12adfe05e792b66cae808ced03a4",
-  "updatedAt": "2026-12-29T03:45:55.374Z",
+  "md5": "c6ffe8ffd3435ffc4da970c4f2f93599",
+  "updatedAt": "2026-12-29T03:51:24.756Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -23,7 +23,7 @@
     },
     {
       "path": "README.md",
-      "md5": "9e5613433726a76b7481db0e6d658dd6"
+      "md5": "eab09e336bd46125fcc9896e04cf8f6b"
     },
     {
       "path": "agents.json",
@@ -31,15 +31,15 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "ffdbfe293cff02dda2f4e7df8379f5d0"
+      "md5": "ef1933306b69030f6d5f597fc53327eb"
     },
     {
       "path": "manifest.json",
-      "md5": "239efeeed21ff8624c8acd4429a353a2"
+      "md5": "167b7bb407c7fd7b3f8e49edae8787ce"
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
-      "md5": "7753d6c1ac1406ebea2a9a0563e7fc61"
+      "md5": "eaa304468bb41506c8bde19109f838b3"
     },
     {
       "path": "skills/video-to-storyboard/check.mjs",
@@ -51,11 +51,11 @@
     },
     {
       "path": "src/AudioDialog.jsx",
-      "md5": "43b5375820c8d498232c12b77b7bcd43"
+      "md5": "2c4ac97820eaf5a3c46796c819f88261"
     },
     {
       "path": "src/BatchDialog.jsx",
-      "md5": "6f3e4abb8ff2bf1809d85b81a25d6ded"
+      "md5": "c09727261f2e9750047b3260fe79b1f4"
     },
     {
       "path": "src/Exports.jsx",
@@ -95,7 +95,7 @@
     },
     {
       "path": "src/agent.js",
-      "md5": "c02633e284fe452161267fec8550a620"
+      "md5": "c4f517c0faf8a392cb7dbc4982db8639"
     },
     {
       "path": "src/agentExport.js",
@@ -107,11 +107,11 @@
     },
     {
       "path": "src/audio.js",
-      "md5": "bf475f298d748a12aa7dfc99a9439a92"
+      "md5": "58d5df386b20049291c45f0e1b713aa8"
     },
     {
       "path": "src/batch.js",
-      "md5": "d4955f75e6306d74bbd7cfdf404ddbf1"
+      "md5": "f813c82287f29eca42a01c965bcf91ec"
     },
     {
       "path": "src/ffmpeg.js",
@@ -151,7 +151,7 @@
     },
     {
       "path": "src/services/queue.js",
-      "md5": "126a04b8d2aef82ce0b359b8343bbe0d"
+      "md5": "6bba338918c86e18b7fc2393ad4b3c0c"
     },
     {
       "path": "src/storage.js",
@@ -163,7 +163,7 @@
     },
     {
       "path": "src/tools.js",
-      "md5": "32ce7635a3c09d48299898195be35c7a"
+      "md5": "c7d539210607fb063ea3fc80d3857d11"
     },
     {
       "path": "src/ui.jsx",

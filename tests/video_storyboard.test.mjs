@@ -5,7 +5,7 @@ import { protectedClipIds, queueRows, queueSummary, timelineJobs } from '../vide
 import { appendReferences, assignVoice, normalize, generation, mergeGenerated, end, insert, remove, removeAssets, reorderClips, reorderReferences, boundary } from '../video_storyboard/src/model.js';
 import { sample } from '../video_storyboard/src/sample.js';
 import { readFileSync } from 'node:fs';
-import { audioInput, clipAudioPrompts } from '../video_storyboard/src/audio.js';
+import { audioInput, clipAudioPrompts, voiceDescription } from '../video_storyboard/src/audio.js';
 import { assetGeneration, editVideoForm, libraryByType, referenceSlots, regenerateVideo } from '../video_storyboard/src/model.js';
 import { imageTitle, presetFields } from '../video_storyboard/src/images.js';
 
@@ -279,7 +279,7 @@ test('角色音色只关联发声片段，图音双参考可重开、替换和�
     service.enqueueAudio({ id, boardId, input, promptId: 'S1', speakerName: '阿岚', name: '音色基准 · 阿岚' }, q.ctx);
     await q.finish(id, endStep(['https://example.org/' + id + '.mp3']));
   }
-  assert.deepEqual(q.calls[0].input, input);
+  assert.deepEqual(q.calls[0].input, { ...input, audioPurpose: 'voiceSample', prompt: '单人干声，无配乐、无音效，只说：“这到底是怎么一回事？”' });
   service.enqueueImage({ id: 'face', boardId, promptId: 'C1', name: '阿岚', mode: 'text_to_image', input: { prompt: '三视图' } }, q.ctx);
   await q.finish('face', endStep(['https://example.org/face.png']));
   const { jobs } = q.read();
@@ -357,7 +357,7 @@ test('语音任务按固定工作流串行执行，重试、入库、删除与�
   submit('a'); submit('a'); submit('b');
   assert.equal(q.calls.length, 1);
   assert.equal(q.calls[0].workflow, '820bf3b7-9d50-4f6d-966d-8e442960a233');
-  assert.deepEqual(q.calls[0].input, { plugin: 'libtv', model: 'seed-audio-1.0', prompt: '早上好。', voiceId: '' });
+  assert.deepEqual(q.calls[0].input, { plugin: 'libtv', model: 'seed-audio-1.0', audioPurpose: 'speech', prompt: '早上好。', voiceId: '' });
   const audio = 'https://example.org/sound.mp3';
   await q.finish('a', endStep([audio]));
   assert.equal(q.calls[1].id, 'b');
@@ -387,7 +387,7 @@ test('分镜清单授权语音工作流，LibTV Seed Audio 1.5 保留模型与�
   service.enqueueAudio({ id: 'seed15', boardId: 'board', name: '旁白', input }, q.ctx);
   assert.ok(manifest.enabledPlugins.includes('@flow-spaces/builtin'));
   assert.ok(manifest.enabledWorkflows.includes(q.calls[0].workflow));
-  assert.deepEqual(q.calls[0].input, { plugin: 'libtv', model: 'seed-audio-1.5', prompt: '试音', voiceId: 'voice-test' });
+  assert.deepEqual(q.calls[0].input, { plugin: 'libtv', model: 'seed-audio-1.5', audioPurpose: 'speech', prompt: '试音', voiceId: 'voice-test' });
   await q.finish('seed15', endStep(['https://example.org/seed15.mp3']));
   assert.equal(q.read().jobs[0].status, 'completed');
 });
@@ -396,7 +396,7 @@ test('Seed Audio 单次与重试只拼接一次音频提示词，重开项目后
   const q = harness();
   const input = audioInput({ prompt: ' 你好。 ', voicePrompt: ' 中低男声，语速慢。 ' });
   service.enqueueAudio({ id: 'voice', boardId: 'board', name: '旁白', input }, q.ctx);
-  assert.deepEqual(q.calls[0].input, { model: 'seed-audio-1.0', plugin: 'libtv', voiceId: '', prompt: '中低男声，语速慢，说：“你好。”' });
+  assert.deepEqual(q.calls[0].input, { model: 'seed-audio-1.0', plugin: 'libtv', audioPurpose: 'speech', voiceId: '', prompt: '中低男声，语速慢，说：“你好。”' });
   await q.finish('voice', endStep([]));
   q.control('retry', 'voice');
   assert.deepEqual(q.calls[1].input, q.calls[0].input);
@@ -547,10 +547,12 @@ test('素材批量生成一次入队，四类设定及独立参考图乱序完�
   service.enqueueBatch(batch, q.ctx);
   assert.equal(q.calls.length, 5);
   assert.deepEqual(q.calls.map(c => c.input.aspect), ['9:16','4:3','4:3',undefined,'4:3']);
-  assert.deepEqual(q.calls[3].input, { plugin: 'libtv', model: 'seed-audio-1.5',
-    prompt: '成年中低男声，语速缓慢，句末收轻，说：“这到底是怎么一回事？”', voiceId: 'vendor' });
+  assert.deepEqual(q.calls[3].input, { plugin: 'libtv', model: 'seed-audio-1.5', audioPurpose: 'voiceSample',
+    prompt: '成年中低男声，语速缓慢，句末收轻，单人干声，无配乐、无音效，只说：“这到底是怎么一回事？”', voiceId: 'vendor' });
+  assert.equal(voiceDescription('成年中低男声，语速缓慢，句末收轻。第一镜开口与口型吻合，第二镜画外声与前句音色一致。'), '成年中低男声，语速缓慢，句末收轻。');
   const [cleared] = presetBatch([presets[3]], { voiceIds: new Map(), voicePrompts: new Map([['S1', '']]) });
   assert.equal(cleared.audio.voicePrompt, undefined);
+  assert.equal(cleared.audio.model, 'seed-audio-1.5');
   assert.equal(q.calls[3].workflow, '820bf3b7-9d50-4f6d-966d-8e442960a233');
   assert.ok(presets.every(p => presetJob(p, q.read().jobs)));
   assert.throws(() => service.enqueueBatch({ ...batch, batchId: 'duplicate' }, q.ctx), /已在队列/);

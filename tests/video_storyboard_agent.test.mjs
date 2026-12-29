@@ -61,6 +61,7 @@ test('助手区分发音人设定和服务商音色 ID，允许音频引用且�
     assert.equal(args.voiceId, 'vendor-id');
     assert.equal(args.prompt, '同学们好。');
     assert.equal(args.voicePrompt, '语速轻快');
+    assert.equal(args.model, 'seed-audio-1.5');
     return 'speech-job';
   };
   const call = speakerId => runTool('generate_audio', { editor: 'here', speakerId, voiceId: 'vendor-id' }, ui);

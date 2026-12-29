@@ -8,11 +8,17 @@ export const audioModels = {
 };
 
 export const supportsVoicePrompt = (plugin, model) => plugin === 'libtv' && model.startsWith('seed-audio-');
+export const sampleModel = 'seed-audio-1.5';
 
-export function audioInput({ prompt, plugin = 'libtv', model, voiceId = '', voicePrompt = '' }) {
+// 兼容旧版分镜把镜头和口型判断写进音色备注的情况。只清理预填值。
+export function voiceDescription(text = '') {
+  return text.split(/(?<=[。！？；\n])/).filter(s => !/第[一二三四五六七八九十\d]+镜|口型吻合|辨识依据|与前句音色一致/.test(s)).join('').trim();
+}
+
+export function audioInput({ prompt, plugin = 'libtv', model, voiceId = '', voicePrompt = '', speakerId }) {
   if (typeof prompt !== 'string' || !prompt.trim()) throw Error('请输入语音文本');
   if (!Object.hasOwn(audioModels, plugin)) throw Error('请选择语音服务');
-  model ??= audioModels[plugin][0];
+  model ??= speakerId && plugin === 'libtv' ? sampleModel : audioModels[plugin][0];
   if (!audioModels[plugin].includes(model)) throw Error('语音服务与模型不匹配');
   const style = supportsVoicePrompt(plugin, model) && voicePrompt.trim();
   return { plugin, model, prompt: prompt.trim(), voiceId: voiceId.trim(), ...(style && { voicePrompt: style }) };

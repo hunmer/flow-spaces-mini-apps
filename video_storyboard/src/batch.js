@@ -1,7 +1,7 @@
 import { aspects, generation, number } from './model.js';
 import { prepareImage, prepareVideo } from './media.js';
 import { imageInput, presetFields } from './images.js';
-import { audioInput } from './audio.js';
+import { audioInput, voiceDescription } from './audio.js';
 
 export const presetKey = p => p.clip ? 'clip-' + p.clip.id : 'preset-' + p.id;
 export const presetJob = (p, jobs) => jobs.find(j => p.clip ? j.clip === p.clip.id : j.promptId === p.id);
@@ -10,7 +10,8 @@ export function presetBatch(presets, { model, voiceModel, voiceIds, voicePrompts
   return presets.map(p => {
     if (p.type === 'voice') {
       return { promptId: p.id, name: p.name, audio: audioInput({
-        prompt: p.prompt, voicePrompt: voicePrompts?.get(p.id) ?? p.description, model: voiceModel, voiceId: voiceIds.get(p.id),
+        prompt: p.prompt, speakerId: p.id, voicePrompt: voicePrompts?.get(p.id) ?? voiceDescription(p.description),
+        model: voiceModel, voiceId: voiceIds.get(p.id),
       }) };
     }
     const fields = presetFields(p);
