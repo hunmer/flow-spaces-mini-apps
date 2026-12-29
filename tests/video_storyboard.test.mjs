@@ -1940,6 +1940,25 @@ async function storageFixture(t, old = null, creator = 'alice', database, copyTe
   }, creator);
 }
 
+test('仅桌面端打开当前项目目录，自动创建空目录并隔离不同项目', async t => {
+  const { openProjectFolder } = await import('../video_storyboard/src/storage.js');
+  const { statSync } = await import('node:fs');
+  const projectDir = mkdtempSync(join(tmpdir(), '分镜 目录-'));
+  t.after(() => rmSync(projectDir, { recursive: true, force: true }));
+  const ctx = { projectDir, user: { id: 'alice' } };
+  const opened = [];
+  const api = {
+    invokeService: (name, args) => service[name](args, ctx),
+    revealAbsolutePath: path => opened.push(path),
+  };
+  const desktop = { electronAPI: { isElectron: true }, AgentSpaces: api };
+  await assert.rejects(openProjectFolder('a', { AgentSpaces: api }), /桌面端/);
+  await assert.rejects(service.ensureStoryboardDirectory({ directory: 'storyboards/../db' }, ctx), /无效/);
+  for (const id of ['a', 'a', 'b']) await openProjectFolder(id, desktop);
+  assert.deepEqual(opened, ['a', 'a', 'b'].map(id => join(projectDir, 'data', 'storyboards', id)));
+  assert.ok(opened.every(path => statSync(path).isDirectory()));
+});
+
 test('复制项目信息按当前分镜定位真实数据库，区分草稿，不复制素材地址和提示词', async t => {
   const { DatabaseSync } = await import('node:sqlite');
   const { mkdirSync } = await import('node:fs');

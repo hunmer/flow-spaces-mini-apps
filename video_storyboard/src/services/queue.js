@@ -668,6 +668,15 @@ function enqueue(job, ctx) {
 }
 
 export default {
+  async ensureStoryboardDirectory({ directory }, ctx) {
+    accountId(ctx);
+    if (typeof directory !== 'string' || !/^storyboards\/[\w-]{1,80}$/.test(directory)) throw Error('无效的分镜目录');
+    const { mkdir } = await import('node:fs/promises');
+    const { join } = await import('node:path');
+    const folder = join(ctx.projectDir, 'data', directory);
+    await mkdir(folder, { recursive: true });
+    return folder;
+  },
   uploadCover,
   selectCover,
   getSharedStats,

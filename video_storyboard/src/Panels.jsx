@@ -4,6 +4,7 @@ import { assetGeneration, clipVideoHistory, editVideoForm, end, generationDurati
 import { videoHistoryLinks } from './libtv.js';
 import { queueLabels, regeneratingAssetIds } from './queueView.js';
 import { imageDescription, presetJob, presetKey } from './batch.js';
+import { openProjectFolder } from './storage.js';
 import { downloadAssets } from './media.js';
 import Prompt, { VideoSettings } from './Prompt.jsx';
 import { removeMention } from './mentions.js';
@@ -514,6 +515,10 @@ export function Inspector({ cover, showVideoInfo, uploadClipVideo, uploading, co
       <div className="bar"><small>总时长</small><b>{timecode(end(clips.at(-1)))}</b></div>
       <div className="bar"><small>片段</small><b>{clips.length}</b><small>素材</small><b>{assets.length}</b></div>
       <CopyProjectInfo copy={() => copyProjectInfo(project)} error={error}/>
+      {window.electronAPI?.isElectron && <Button className="secondary" icon="folder"
+        onClick={() => openProjectFolder(project.boardId).catch(e => error('打开项目文件夹失败 · ' + e.message))}>
+        打开项目文件夹
+      </Button>}
       <small>生成工作流 · video_generator</small>
       <div className="bar"><small>LibTV 画布</small>
         <Button className="secondary" onClick={unbindCanvas}>解除绑定</Button>

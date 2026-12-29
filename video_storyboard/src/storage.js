@@ -5,6 +5,13 @@ import { boardDirectory, previewDirectory } from './filmstrip.js';
 
 export const blank = { title: '新项目', resolution: '1920x1080', assets: [], clips: [] };
 
+export async function openProjectFolder(boardId, host = window) {
+  const api = host.AgentSpaces;
+  if (!host.electronAPI?.isElectron || !api?.revealAbsolutePath) throw Error('请使用支持打开文件夹的桌面端');
+  const folder = await api.invokeService('ensureStoryboardDirectory', { directory: boardDirectory(boardId) });
+  await api.revealAbsolutePath(folder);
+}
+
 function base64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
