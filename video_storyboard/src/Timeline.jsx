@@ -3,6 +3,7 @@ import { boundary, end, insert, number, remove, reorderClips, timecode } from '.
 import { ActionMenu, Button, Icon, Loader, Thumb } from './ui.jsx';
 import { progressOf, timelineJobs } from './queueView.js';
 import { drawFilmstrip, filmstripStore } from './filmstrip.js';
+import { edgeScroller, followTime, trackX } from './timelineScroll.js';
 
 const projectBadges = {
   draft: ['clock', '添加片段后保存'],
@@ -52,7 +53,7 @@ function TimelineHelp() {
 
 const clampZoom = value => Math.max(1, Math.min(64, value));
 
-function useTimelineZoom(timeline, viewport, setDrag) {
+function useTimelineZoom(timeline, viewport, cancelDrag) {
   const [zoom, setZoom] = useState(1);
   const anchor = useRef(null);
   const pinch = useRef(null);
@@ -87,7 +88,7 @@ function useTimelineZoom(timeline, viewport, setDrag) {
         return;
       }
       e.preventDefault();
-      if (e.type === 'touchstart') setDrag(null);
+      if (e.type === 'touchstart') cancelDrag();
       const [a, b] = e.touches;
       const distance = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
       const x = (a.clientX + b.clientX) / 2;
@@ -159,7 +160,23 @@ export default function Timeline({ togglePlay, mark, range, clearRange, project,
   const timeline = useRef(null);
   const [drag, setDrag] = useState(null);
   const viewport = useRef(null);
-  const { zoom, changeZoom, pinch } = useTimelineZoom(timeline, viewport, setDrag);
+  const scroller = useMemo(() => edgeScroller(), []);
+  const scrubbing = useRef(false);
+  const scrubTime = useRef(null);
+  function cancelDrag() {
+    scroller.stop();
+    scrubbing.current = false;
+    setDrag(null);
+    setSlot(null);
+  }
+  const { zoom, changeZoom, pinch } = useTimelineZoom(timeline, viewport, cancelDrag);
+  useEffect(() => {
+    window.addEventListener('blur', cancelDrag);
+    return () => {
+      window.removeEventListener('blur', cancelDrag);
+      scroller.stop();
+    };
+  }, []);
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
     observer.observe(viewport.current);
@@ -167,6 +184,12 @@ export default function Timeline({ togglePlay, mark, range, clearRange, project,
   }, []);
   const zoomLabel = Math.round(zoom * 100) + '%';
   const scale = drag?.scale ?? Math.max(width / (total || 15), 12) * zoom;
+  useLayoutEffect(() => {
+    // 最后一帧的 seek 可能在松手后才渲染，保留指针落点，避免再次补滚。
+    if (scrubbing.current) return;
+    if (time !== scrubTime.current && !drag && !pinch.current) followTime(viewport.current, time * scale);
+    scrubTime.current = null;
+  }, [time]);
   const length = Math.max(width, total * scale);
   const interval = Math.max([0.5, 1, 2, 5, 10].find(n => n * scale > 47), Math.floor(total / 1000));
   const position = c => ({ left: c.start * scale, width: c.duration * scale });
@@ -180,9 +203,24 @@ export default function Timeline({ togglePlay, mark, range, clearRange, project,
     update({ clips: next });
     select(next[Math.min(index, next.length - 1)]);
   }
-  function scrub(event) {
-    const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
-    seek(Math.max(0, Math.min(x / scale, total)));
+  function scrub(x) {
+    scrubTime.current = Math.max(0, Math.min(x / scale, total));
+    seek(scrubTime.current);
+  }
+  function insertionSlot(x) {
+    const t = x / scale;
+    const index = clips.findIndex(c => t < c.start + c.duration / 2);
+    return index < 0 ? clips.length : index;
+  }
+  function dragClip(e) {
+    if (!e.dataTransfer.types.includes(clipType)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    scroller.drag(viewport.current, e.clientX, x => setSlot(insertionSlot(x)));
+  }
+  function endReorder() {
+    scroller.stop();
+    setSlot(null);
   }
   return <div ref={timeline} className="timeline" tabIndex={-1} onPointerDownCapture={e => {
     if (!e.target.closest('button,input,textarea,select,[contenteditable=true]')) e.currentTarget.focus({ preventScroll: true });
@@ -225,32 +263,30 @@ export default function Timeline({ togglePlay, mark, range, clearRange, project,
           if (e.target === e.currentTarget || e.target.classList.contains('track')) select(null);
         }}>
           <div className="ruler" onPointerDown={e => {
-            if (!e.isPrimary || pinch.current) return;
+            if (!e.isPrimary || e.button !== 0 || pinch.current) return;
             e.currentTarget.setPointerCapture(e.pointerId);
+            scrubbing.current = true;
             select(null);
-            scrub(e);
-          }} onPointerMove={e => { if (!pinch.current && e.isPrimary && e.currentTarget.hasPointerCapture(e.pointerId)) scrub(e); }}>
+            scrub(trackX(viewport.current, e.clientX));
+          }} onPointerMove={e => {
+            if (scrubbing.current && e.isPrimary && e.currentTarget.hasPointerCapture(e.pointerId)) {
+              scroller.drag(viewport.current, e.clientX, scrub);
+            }
+          }} onLostPointerCapture={cancelDrag}>
             {Array.from({ length: Math.ceil(length / scale / interval) }, (_, i) =>
               <span key={i} style={{ left: i * interval * scale }}>{timecode(i * interval).slice(0, interval < 1 ? 7 : 5)}</span>)}
           </div>
           <div className="track caption" data-muted={!tracks.subtitles}>{clips.map(c => <button key={c.id} style={position(c)} onClick={e => select(c, e)}>
             {c.subtitle || '＋ 字幕'}</button>)}</div>
           <div className="track film" data-muted={!tracks.video}
-            onDragOver={e => {
-              if (!e.dataTransfer.types.includes(clipType)) return;
-              e.preventDefault();
-              e.dataTransfer.dropEffect = 'move';
-              const t = (e.clientX - e.currentTarget.getBoundingClientRect().left) / scale;
-              const index = clips.findIndex(c => t < c.start + c.duration / 2);
-              setSlot(index < 0 ? clips.length : index);
-            }}
-            onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setSlot(null); }}
+            onDragEnter={dragClip} onDragOver={dragClip}
+            onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) endReorder(); }}
             onDrop={e => {
               if (!e.dataTransfer.types.includes(clipType)) return;
               e.preventDefault();
               const id = e.dataTransfer.getData(clipType);
-              const next = reorderClips(clips, id, slot);
-              setSlot(null);
+              const next = reorderClips(clips, id, insertionSlot(trackX(viewport.current, e.clientX)));
+              endReorder();
               if (next === clips) return;
               update({ clips: next });
               select(next.find(c => c.id === id));
@@ -281,7 +317,7 @@ export default function Timeline({ togglePlay, mark, range, clearRange, project,
                 pause();
                 e.dataTransfer.effectAllowed = 'move';
                 e.dataTransfer.setData(clipType, c.id);
-              }} onDragEnd={() => setSlot(null)} title={'片段 ' + number(i) + ' · ' + title} aria-pressed={selection.includes(c.id)}
+              }} onDragEnd={endReorder} title={'片段 ' + number(i) + ' · ' + title} aria-pressed={selection.includes(c.id)}
                 onClick={e => select(selected === c.id && selection.length === 1 && !e.shiftKey ? null : c, e)}>
                 {asset?.type === 'video'
                   ? <VideoStrip key={asset.url} boardId={project.boardId} asset={asset} duration={c.duration} load={loadStrip}>
@@ -306,17 +342,23 @@ export default function Timeline({ togglePlay, mark, range, clearRange, project,
                 title={paired ? '调整相邻片段时长比例，双击退出' : next ? '拖动调时，双击调整相邻片段比例' : '调整末段时长'}
                 onDoubleClick={() => { if (next) setRatio(paired ? null : c.id); }}
                 onPointerDown={e => {
-                  if (!e.isPrimary || pinch.current) return;
+                  if (!e.isPrimary || e.button !== 0 || pinch.current) return;
                   e.currentTarget.setPointerCapture(e.pointerId);
                   pause();
-                  setDrag({ clips, scale, x: e.clientX, i, group: Symbol() });
+                  const view = viewport.current;
+                  // 固定原滚动上限，避免拖长末段时滚动范围随之无限增长。
+                  setDrag({ clips, scale, x: e.clientX + view.scrollLeft, limit: view.scrollWidth - view.clientWidth, i, group: Symbol() });
                 }}
                 onPointerMove={e => {
                   if (pinch.current || !e.isPrimary || drag?.i !== i || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
-                  const delta = Math.round((e.clientX - drag.x) / drag.scale * 10) / 10;
-                  update({ clips: boundary(drag.clips, i, adjusting, delta) }, drag.group);
+                  const view = viewport.current, x = e.clientX;
+                  scroller.drag(view, x, () => {
+                    // 手柄允许越过视口继续拉长末段，计算时计入滚动量。
+                    const delta = Math.round((x + view.scrollLeft - drag.x) / drag.scale * 10) / 10;
+                    update({ clips: boundary(drag.clips, i, adjusting, delta) }, drag.group);
+                  }, drag.limit);
                 }}
-                onLostPointerCapture={() => setDrag(null)}
+                onLostPointerCapture={cancelDrag}
                 onKeyDown={e => {
                   if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
                   e.preventDefault();

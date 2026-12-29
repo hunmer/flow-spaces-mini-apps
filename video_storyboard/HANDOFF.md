@@ -1,6 +1,6 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.41.0](manifest.json)。顶部账号可查个人生成统计，登录与 LibTV 积分口径见 [README](README.md)。项目和片段分辨率、模型下拉框共用 ui.jsx 中的 GroupedSelect。包含这些控件的弹窗使用 SelectDialog，避免原生模态框遮挡菜单。右键和「…」共用素材菜单，可删除单个素材。多选只管理已有素材，计数左侧为全选框，右侧为下载、删除和取消图标。批量生成从「AI 生成」进入。对白直接写入视频提示词。旧项目读取时把发音人转为音色设定引用，保存后不再写入逐句配音数据。筛选菜单顶部可一键清空条件，保留当前标签和排序。素材库的筛选和排序已移到标签右侧的图标菜单，底部「AI 生成」整合生图、生视频、生音频和批量生成。当前没有待执行的生成、重试或导入请求。
+当前版本为 [1.41.1](manifest.json)。时间线播放、定位及拖动时的视口跟随见 [timelineScroll.js](src/timelineScroll.js)。顶部账号可查个人生成统计，登录与 LibTV 积分口径见 [README](README.md)。项目和片段分辨率、模型下拉框共用 ui.jsx 中的 GroupedSelect。包含这些控件的弹窗使用 SelectDialog，避免原生模态框遮挡菜单。右键和「…」共用素材菜单，可删除单个素材。多选只管理已有素材，计数左侧为全选框，右侧为下载、删除和取消图标。批量生成从「AI 生成」进入。对白直接写入视频提示词。旧项目读取时把发音人转为音色设定引用，保存后不再写入逐句配音数据。筛选菜单顶部可一键清空条件，保留当前标签和排序。素材库的筛选和排序已移到标签右侧的图标菜单，底部「AI 生成」整合生图、生视频、生音频和批量生成。当前没有待执行的生成、重试或导入请求。
 
 ## 从哪里接手
 
@@ -28,7 +28,7 @@
 
 ## 已验证和未验证
 
-- 本次在 Miniapp 仓库根目录运行 `node --test "tests/video_storyboard*.test.mjs"`，97 项通过。运行 `node video_storyboard/skills/video-to-storyboard/check.mjs video_storyboard/skills/video-to-storyboard/example.json` 校验通过，示例为 3 秒和 5 秒两段。
+- 本次在 Miniapp 仓库根目录运行 `node --test "tests/video_storyboard*.test.mjs"`，102 项通过。运行 `node video_storyboard/skills/video-to-storyboard/check.mjs video_storyboard/skills/video-to-storyboard/example.json` 校验通过，示例为 3 秒和 5 秒两段。
 - 1.38.0 已用隔离项目验证旧版音色引用迁移和重开，用 Chromium 检查片段面板的字幕、视频提示词、原声和音色试音。未提交生成任务。
 - 1.37.0 用 Chromium 和隔离样例验证了组合筛选、历史来源、排序方向、键盘操作、220 像素窄栏和四个 AI 菜单项。生成回调使用模拟实现，未提交真实任务。
 - 1.36.0 已用真实 FFmpeg 插件和 Chromium 验证。3 秒换色视频取到 6 帧，重复引用、缩放和重新挂载均复用缓存。60.8 秒竖屏素材得到 122 帧、两页拼图，移除第二页后仅重建缺页。未发起真实付费生成。

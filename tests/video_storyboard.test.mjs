@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { protectedClipIds, queueRows, queueSummary, timelineJobs } from '../video_storyboard/src/queueView.js';
 import { appendReferences, assignVoice, normalize, generation, mergeGenerated, end, insert, remove, removeAssets, reorderClips, reorderReferences, boundary } from '../video_storyboard/src/model.js';
 import { sample } from '../video_storyboard/src/sample.js';
+import { edgeScroller, followTime } from '../video_storyboard/src/timelineScroll.js';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -1327,6 +1328,65 @@ test('服务重启后不自动重发挂起的工作流，取消和重试互不�
   control('retry', 'a', 'b');
   assert.deepEqual(read().jobs.map(j => j.status), ['running', 'cancelled']);
   assert.deepEqual(calls.map(c => c.id), ['a', 'a']);
+});
+
+function timelineView() {
+  let scroll = 0;
+  return {
+    get scrollLeft() { return scroll; },
+    set scrollLeft(x) { scroll = Math.max(0, Math.min(x, this.scrollWidth - this.clientWidth)); },
+    clientWidth: 400, scrollWidth: 1000,
+    getBoundingClientRect: () => ({ left: 80, right: 480, width: 400 }),
+    firstElementChild: { getBoundingClientRect: () => ({ left: 87 - scroll }) },
+  };
+}
+
+test('时间线播放与跳转双向跟随，视口内不偏移，首尾不会越界', () => {
+  const view = timelineView();
+  followTime(view, 810);
+  const right = view.scrollLeft;
+  assert.ok(right > 417 && right < 600);
+  followTime(view, 620);
+  assert.equal(view.scrollLeft, right);
+  followTime(view, 100);
+  assert.ok(view.scrollLeft < 107 && view.scrollLeft > 0);
+  followTime(view, 0);
+  assert.equal(view.scrollLeft, 0);
+  followTime(view, 986);
+  assert.equal(view.scrollLeft, 600);
+});
+
+test('时间线边缘停留连续滚动并重算落点，回到中间、松手或达到调时上限后停止', () => {
+  const view = timelineView();
+  let tick, x;
+  const move = value => { x = value; };
+  const scroller = edgeScroller({
+    requestAnimationFrame(fn) { tick = fn; return 1; },
+    cancelAnimationFrame() { tick = null; },
+  });
+  function frame(now) { const run = tick; tick = null; run(now); }
+  scroller.drag(view, 500, move, 45);
+  assert.equal(x, 393);
+  frame(0);
+  frame(16);
+  assert.ok(view.scrollLeft > 16);
+  assert.equal(x, 393 + view.scrollLeft);
+  frame(32);
+  frame(48);
+  assert.equal(view.scrollLeft, 45);
+  assert.equal(tick, null);
+  scroller.drag(view, 70, move);
+  frame(64);
+  assert.ok(view.scrollLeft < 45);
+  assert.equal(x, view.scrollLeft - 7);
+  scroller.drag(view, 300, move);
+  assert.equal(tick, null);
+  scroller.drag(view, 479, move);
+  scroller.stop();
+  assert.equal(tick, null);
+  view.scrollWidth = view.clientWidth;
+  scroller.drag(view, 479, move);
+  assert.equal(tick, null);
 });
 
 test('拖动时间线片段保留分界空档、时长和字幕，一次撤销或重做整个排序', async () => {
