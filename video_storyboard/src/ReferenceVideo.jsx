@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { dragReferenceVideo, syncReferenceVideo } from './media.js';
+import { dragReferenceVideo, loadReferenceVolume, saveReferenceVolume, syncReferenceVideo } from './media.js';
 import { ActionMenu, Button, Icon } from './ui.jsx';
 
 export const PlaybackContext = createContext({});
@@ -11,13 +11,18 @@ export default function ReferenceVideo({ file, time, playing, onDuration, close 
   const moved = useRef(false);
   const [position, setPosition] = useState({});
   const [ratio, setRatio] = useState(null);
-  const [volume, setVolume] = useState(0);
-  const lastVolume = useRef(100);
+  const [initial] = useState(loadReferenceVolume);
+  const [volume, setVolume] = useState(initial.volume);
+  const lastVolume = useRef(initial.lastVolume);
   const [error, setError] = useState('');
 
   useLayoutEffect(() => {
     video.current.volume = volume / 100;
   }, [volume]);
+  function changeVolume(next) {
+    setVolume(next);
+    saveReferenceVolume(next, lastVolume.current);
+  }
   function rememberVolume() {
     if (volume) lastVolume.current = volume;
   }
@@ -91,9 +96,9 @@ export default function ReferenceVideo({ file, time, playing, onDuration, close 
             <output>{volume}%</output>
             <input type="range" min={0} max={100} value={volume} aria-label="参考视频音量" aria-orientation="vertical"
               onPointerDown={rememberVolume} onKeyDown={rememberVolume}
-              onChange={e => setVolume(e.target.valueAsNumber)}/>
+              onChange={e => changeVolume(e.target.valueAsNumber)}/>
             <Button icon={volume ? 'volume' : 'muted'} title={volume ? '静音' : '取消静音'}
-              onClick={() => { rememberVolume(); setVolume(volume ? 0 : lastVolume.current); }}/>
+              onClick={() => { rememberVolume(); changeVolume(volume ? 0 : lastVolume.current); }}/>
           </div>
         </ActionMenu>
         <Button icon="close" title="关闭参考视频" onClick={close}/>

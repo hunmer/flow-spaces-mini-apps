@@ -2521,6 +2521,33 @@ test('参考视频四角等比缩放固定对角，横竖屏都保留标题栏�
   }
 });
 
+test('参考视频重开恢复音量，静音保留上次音量，存储异常时默认静音', async t => {
+  const { loadReferenceVolume, saveReferenceVolume } = await import('../video_storyboard/src/media.js');
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+    else delete globalThis.localStorage;
+  });
+  const data = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value),
+  } });
+  const defaults = { volume: 0, lastVolume: 100 };
+  assert.deepEqual(loadReferenceVolume(), defaults);
+  saveReferenceVolume(36, 100);
+  assert.deepEqual(loadReferenceVolume(), { volume: 36, lastVolume: 36 });
+  saveReferenceVolume(0, 36);
+  assert.deepEqual(loadReferenceVolume(), { volume: 0, lastVolume: 36 });
+  const [key] = data.keys();
+  for (const invalid of ['{', '{"level":101,"muted":false}', '{"level":-1,"muted":false}']) {
+    data.set(key, invalid);
+    assert.deepEqual(loadReferenceVolume(), defaults);
+  }
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw Error('拒绝访问'); } });
+  assert.doesNotThrow(() => saveReferenceVolume(25, 36));
+  assert.deepEqual(loadReferenceVolume(), defaults);
+});
+
 test('参考视频跟随项目时间，播放时校正漂移，暂停后精确定位，越过末尾后可回放', async () => {
   const { syncReferenceVideo } = await import('../video_storyboard/src/media.js');
   const events = [];

@@ -277,6 +277,24 @@ export function dragReferenceVideo(box, bounds, corner, ratio, dx, dy) {
   return corner ? { ...position, width } : position;
 }
 
+const referenceVolumeKey = 'video_storyboard.referenceVolume';
+
+export function loadReferenceVolume() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(referenceVolumeKey));
+    if (Number.isInteger(saved?.level) && saved.level > 0 && saved.level <= 100 && typeof saved.muted === 'boolean') {
+      return { volume: saved.muted ? 0 : saved.level, lastVolume: saved.level };
+    }
+  } catch { /* 存储不可用或旧值损坏时保持默认静音。 */ }
+  return { volume: 0, lastVolume: 100 };
+}
+
+export function saveReferenceVolume(volume, lastVolume) {
+  try {
+    localStorage.setItem(referenceVolumeKey, JSON.stringify({ level: volume || lastVolume, muted: !volume }));
+  } catch { /* 存储受限时仍可调节本次播放的音量。 */ }
+}
+
 // 参考片按项目绝对时间对齐，连续播放时只校正明显漂移，避免每帧触发解码跳转。
 export function syncReferenceVideo(video, time, playing) {
   const run = playing && time < video.duration;
