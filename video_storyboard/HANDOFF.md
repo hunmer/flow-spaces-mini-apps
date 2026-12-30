@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.87.1](manifest.json)。片段信息的分辨率按管理员开放的清晰度和五种比例列出，选择时同步视频生成清晰度。项目尺寸独立。
+当前版本为 [1.87.2](manifest.json)。片段历史版本中的 WebP 缩略图和回退视频使用相同尺寸，避免挤压版本信息。
+
+1.87.1 起，片段信息的分辨率按管理员开放的清晰度和五种比例列出，选择时同步视频生成清晰度。项目尺寸独立。
 
 1.87.0 起，宿主通过 manifest.adminView 加载 [管理界面](src/admin.html)，root 和可访问应用的 admin 可修改全局生成选项。默认 HappyWan、Wan 3.0 仅 480p，ImgAPI 三种图片模型仅 1K。图片候选取两个工作流选项，队列入队、重试和执行前校验，见 [queue.js](src/services/queue.js)。依赖新版宿主的 adminView 和服务端 getWorkflowParameterOptions。
 

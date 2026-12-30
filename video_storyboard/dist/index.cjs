@@ -498,12 +498,12 @@ var Na=Object.defineProperty;var ml=Object.getOwnPropertyDescriptor;var fl=Objec
 .vs-app .clip-version:has([aria-pressed=true]) {background:light-dark(#3972090a,#c0f4770a);border-color:light-dark(#39720966,#c0f47766)}
 .vs-app .clip-version>button[aria-pressed] {gap:9px;padding:7px;text-align:left}
 .vs-app .clip-version .version-info {margin-right:5px;color:var(--accent);font-size:12px;padding:8px 5px}
-.vs-app .clip-version video {width:68px;height:42px;object-fit:cover;border-radius:5px;background:#0d0e11;flex:none}
+.vs-app .clip-version>button>:is(img,video) {width:68px;height:42px;object-fit:cover;border-radius:5px;background:#0d0e11;flex:none}
 .vs-app .clip-version span {flex:1;min-width:0}
 .vs-app .clip-version span small {display:block;overflow:hidden;text-overflow:ellipsis;margin-top:3px;font-size:11px}
 .vs-app .clip-version em {margin-left:7px;font-style:normal;font-size:11px;color:var(--accent)}
 @container (max-width:305px) {
-  .vs-app .clip-version video {width:48px}
+  .vs-app .clip-version>button>:is(img,video) {width:48px}
   .vs-app .clip-version button>small {display:none}
 }
 .vs-app dialog.video-info {width:580px}
