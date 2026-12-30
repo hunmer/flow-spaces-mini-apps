@@ -529,6 +529,8 @@ export default `
 .vs-app .queue-row[data-checked=true] {border-color:light-dark(#39720954,#c0f47754);background:light-dark(#39720908,#c0f47708)}
 .vs-app .queue-row label {cursor:pointer}
 .vs-app .queue-row input {width:16px;height:16px;flex:none}
+.vs-app .queue-lookup {display:grid;gap:6px;margin-top:6px}
+.vs-app .queue-lookup input {width:100%;height:34px;min-width:0}
 .vs-app .queue-steps {color:var(--muted);font-size:12px;line-height:1.8}
 .vs-app .queue-steps :is([data-status=running],[data-status=completed]) {color:var(--accent)}
 .vs-app .queue-steps :is([data-status=pausing],[data-status=paused]) {color:light-dark(#835409,#efd18e)}

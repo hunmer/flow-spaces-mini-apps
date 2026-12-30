@@ -18,7 +18,7 @@ export function jobInfo(job) {
   return { id, clip, kind, status, name, batchId, dependsOn, promptId, cover, progress: progressOf([job]),
     error: error && String(error).replace(/https?:\/\/\S+/gi, '[地址]').slice(0, 500),
     canQuery: status === 'failed' && kind === 'video' && !job.pendingSave && job.input?.plugin === 'libtv'
-      && !!job.videoTask?.executionId && job.videoTask.status !== 'not_submitted',
+      && !!(job.videoTask?.executionId || job.videoTask?.nodeKey) && job.videoTask.status !== 'not_submitted',
     queryOnly: !!job.queryOnly, saving: !!job.pendingSave,
     edit: edit && { start: edit.start, stop: edit.stop, sourceId: job.sourceId },
     resultIds: audio ? [audio.id] : video ? [video.id] : images?.map(a => a.id) };

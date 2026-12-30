@@ -107,8 +107,8 @@ function harness() {
       controls.push([id, action]);
       return running.has(id);
     },
-    runWorkflow: (id, workflow, input, paused, progress) => {
-      calls.push({ id, workflow, input, paused, progress });
+    runWorkflow: (id, workflow, input, paused, progress, onEvent) => {
+      calls.push({ id, workflow, input, paused, progress, onEvent });
       return new Promise(resolve => running.set(id, resolve)).finally(() => running.delete(id));
     },
   };
@@ -3110,6 +3110,47 @@ test('视频失败展示 LibTV 下载错误，忽略未执行分支', async () =
   await q.finish('fail', [{ status: 'skipped', error: 'Inactive branch' },
     { nodeId: 'node_1794936170449_a961b1', output: { success: false, message } }, endStep([])]);
   assert.equal(q.read().jobs[0].error, message);
+});
+
+test('视频受理即保存执行 ID，重启和再次回查中断均保留原执行', () => {
+  const q = harness();
+  const executionId = '10000000-0000-4000-8000-000000000001';
+  service.enqueueVideo({ id: 'v', clip: 'c', boardId: 'board', boardTitle: '海岸',
+    input: { plugin: 'libtv', prompt: 'test' } }, q.ctx);
+  q.calls[0].onEvent({ type: 'workflow:accepted', executionId });
+  q.calls[0].onEvent({ type: 'node:start', executionId, nodeId: 'a' });
+  assert.deepEqual(q.read().jobs[0].videoTask, { executionId, videoNodePrefix: '海岸-alice' });
+  for (let i = 1; i <= 2; i++) {
+    q.restart();
+    const [job] = service.videoQueue({}, q.ctx).jobs;
+    assert.equal(job.status, 'failed');
+    assert.match(job.error, /回查视频/);
+    q.control('query', 'v');
+    assert.deepEqual(q.calls[i].input, { queryTask: executionId, projectUuid: '', videoNodePrefix: '海岸-alice' });
+    assert.equal(q.calls[i].onEvent, undefined);
+  }
+});
+
+test('旧视频手动回查仅传节点和画布，拒绝错配并保留更正入口', async () => {
+  const q = harness();
+  service.enqueueVideo({ id: 'v', clip: 'c', boardId: 'board', boardTitle: '海岸',
+    input: { plugin: 'libtv', prompt: 'test' } }, q.ctx);
+  q.restart();
+  service.videoQueue({}, q.ctx);
+  const lookup = queryTask => service.controlQueue({ boardId: 'board', ids: ['v'], action: 'query',
+    replacement: { queryTask, projectUuid: 'https://www.libtv.com/canvas?spaceId=123&projectId=abc' } }, q.ctx);
+  assert.throws(() => lookup(''), /执行 ID/);
+  assert.throws(() => lookup('20261230112803855645225'), /执行 ID/);
+  lookup('v-old');
+  assert.deepEqual(q.calls[1].input, { queryTask: 'v-old', projectUuid: 'abc' });
+  const reply = { nodeType: 'libtv_query_video', output: { success: true, urls: [url],
+    task: { status: 'completed', projectUuid: 'abc', nodeKey: 'v-right', nodeName: '旧片' } } };
+  await q.finish('v', reply);
+  assert.match(q.read().jobs[0].error, /回查结果与原视频任务不符/);
+  lookup('v-right');
+  await q.finish('v', reply);
+  assert.equal(q.read().jobs[0].video.videoTask.nodeKey, 'v-right');
+  assert.equal(q.read().jobs[0].video.videoTask.executionId, undefined);
 });
 
 test('失败视频回查只传原执行和画布，进度未完成时保留原标识，取回后落盘', async t => {

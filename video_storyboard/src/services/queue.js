@@ -71,10 +71,28 @@ function videoNodePrefix(title, owner) {
   return project + '-' + shorten(owner, 10 - project.length);
 }
 
+function manualVideoTask(job, source) {
+  const id = String(source?.queryTask || '').trim();
+  let projectUuid = String(source?.projectUuid || '').trim();
+  if (/^https?:\/\//i.test(projectUuid)) {
+    projectUuid = new URL(projectUuid).searchParams.get('projectId') || '';
+    if (!projectUuid) throw Error('画布链接缺少 projectId');
+  }
+  if (projectUuid && !/^[a-z0-9][\w-]*$/i.test(projectUuid)) throw Error('画布 ID 格式错误');
+  const task = { manual: id, projectUuid };
+  if (/^v-[\w-]+$/.test(id)) return { ...task, nodeKey: id };
+  const match = /^(工作流生成视频-)?([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/i.exec(id);
+  if (!match) throw Error('请输入原工作流执行 ID 或 v- 开头的 LibTV 视频节点 ID');
+  return { ...task, executionId: match[2].toLowerCase(),
+    videoNodePrefix: match[1] ? '' : videoNodePrefix(job.boardTitle, job.owner) };
+}
+
 function videoWorkflowInput(job) {
   if (job.queryOnly) {
-    const { executionId, projectUuid, videoNodePrefix } = job.videoTask;
-    return { queryTask: executionId, projectUuid: projectUuid || '', ...(videoNodePrefix && { videoNodePrefix }) };
+    const { executionId, nodeKey, projectUuid, videoNodePrefix } = job.videoTask;
+    const queryTask = executionId || nodeKey;
+    if (!queryTask) throw Error('缺少原视频任务标识');
+    return { queryTask, projectUuid: projectUuid || '', ...(videoNodePrefix && { videoNodePrefix }) };
   }
   if (job.input.plugin !== 'libtv') return job.input;
   // 宿主的账号 ID 即登录用户名。排队后可能由其他会话推进，使用提交时的归属。
@@ -92,7 +110,7 @@ function queriedVideo(result, original) {
   }
   const expected = original.videoNodePrefix ? original.videoNodePrefix + '-' + original.executionId.slice(0, 8)
     : '工作流生成视频-' + original.executionId;
-  if (task.nodeName !== expected || (original.nodeName && task.nodeName !== original.nodeName) ||
+  if ((original.executionId && task.nodeName !== expected) || (original.nodeName && task.nodeName !== original.nodeName) ||
     (original.projectUuid && task.projectUuid !== original.projectUuid) ||
     (original.nodeKey && task.nodeKey !== original.nodeKey) ||
     (original.taskId && String(task.taskId) !== String(original.taskId))) throw Error('回查结果与原视频任务不符');
@@ -325,7 +343,10 @@ function advance(ctx, state, recover = true) {
   let changed = false;
   for (const job of state.jobs) {
     if (live && executing(job) && !live.has(job.id) && !saving.has(job.id)) {
-      fail(state, job, job.pendingSave ? '保存中断，重试仅下载已生成的素材' : '服务已重启，请核对工作流记录后再重试');
+      const query = job.kind === 'video' && job.input?.plugin === 'libtv';
+      delete job.queryOnly;
+      fail(state, job, job.pendingSave ? '保存中断，重试仅下载已生成的素材'
+        : query ? '服务已重启，请先回查视频，避免重复生成' : '服务已重启，请核对工作流记录后再重试');
       changed = true;
     } else if (job.status === 'running' || job.status === 'pausing') {
       active[kind(job)]++;
@@ -430,7 +451,17 @@ async function run(ctx, job) {
         throw Error('修改任务缺少裁剪后的选区视频，请重试');
       }
       const input = videoWorkflowInput(job);
-      result = await ctx.runWorkflow(job.id, workflowId, input, paused, progress);
+      // 工作流受理时就落盘。回查本身也有执行 ID，不能覆盖原生成记录。
+      const onEvent = !job.queryOnly && input.plugin === 'libtv' ? event => {
+        if (event.type !== 'workflow:accepted' || !event.executionId) return;
+        const state = read(ctx);
+        const current = state.jobs.find(j => j.id === job.id);
+        if (!current || !executing(current) || current.queryOnly) return;
+        current.videoTask = { executionId: event.executionId, videoNodePrefix: input.videoNodePrefix,
+          ...(input.projectUuid && { projectUuid: input.projectUuid }) };
+        write(ctx, state);
+      } : undefined;
+      result = await ctx.runWorkflow(job.id, workflowId, input, paused, progress, onEvent);
       if (!job.queryOnly && input.plugin === 'libtv' && result?.executionId) {
         const step = result.steps?.find(s => s.nodeType === 'libtv_generate_video' && s.status !== 'skipped');
         videoTask = { ...step?.output?.task, executionId: result.executionId };
@@ -444,9 +475,12 @@ async function run(ctx, job) {
       }
       const query = job.queryOnly ? queriedVideo(result, job.videoTask) : null;
       const url = query?.url ?? resultUrl(result);
-      if (query) videoTask = { ...job.videoTask, ...query.task, executionId: job.videoTask.executionId };
+      if (query) {
+        videoTask = { ...job.videoTask, ...query.task, executionId: job.videoTask.executionId };
+        delete videoTask.progressPercent;
+      }
       // 在下载替换 url 前记录生成来源。回查属于原生成执行，不使用查询工作流的执行 ID。
-      const origin = { plugin: job.input.plugin, workflowId, executionId: videoTask?.executionId || result?.executionId };
+      const origin = { plugin: job.input.plugin, workflowId, executionId: videoTask ? videoTask.executionId : result?.executionId };
       for (const key of ['projectUuid', 'taskId', 'nodeKey', 'nodeName']) {
         if (videoTask?.[key] != null) origin[key] = String(videoTask[key]);
       }
@@ -560,9 +594,11 @@ function controlQueue({ boardId, ids, action, replacement }, ctx) {
     accountId(ctx);
     const [job] = selected;
     if (ids.length !== 1 || job?.kind !== 'video' || job.status !== 'failed' || job.pendingSave ||
-      job.input?.plugin !== 'libtv' || !job.videoTask?.executionId || job.videoTask.status === 'not_submitted') {
+      job.input?.plugin !== 'libtv' || job.videoTask?.status === 'not_submitted') {
       throw Error('该任务没有可回查的 LibTV 视频记录');
     }
+    if (replacement && (!job.videoTask || job.videoTask.manual)) job.videoTask = manualVideoTask(job, replacement);
+    if (!job.videoTask?.executionId && !job.videoTask?.nodeKey) throw Error('该任务没有可回查的 LibTV 视频记录');
     if (job.clip && jobs.some(j => pending(j) && j.clip === job.clip)) throw Error('该片段已在队列中');
     job.queryOnly = true;
     job.status = 'queued';

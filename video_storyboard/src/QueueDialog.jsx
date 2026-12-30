@@ -64,6 +64,7 @@ export function QueueSettings({ concurrency, defaultModels, notifications, save,
 }
 
 export function QueueDialog({ summary, control, retry, retryAll, reorder, dismiss, close }) {
+  const [lookup, setLookup] = useState(null);
   const [picked, setPicked] = useState([]);
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
@@ -87,8 +88,10 @@ export function QueueDialog({ summary, control, retry, retryAll, reorder, dismis
       if (action === 'retryAll') {
         const skipped = await retryAll();
         if (skipped) setError(skipped + ' 项已有任务或缺少参数，请检查失败记录');
-      } else if (action === 'query') await control('query', [job.id]);
-      else if (action === 'retry') await retry(job);
+      } else if (action === 'query') {
+        await control('query', [job.id], lookup?.id === job.id ? lookup : undefined);
+        setLookup(null);
+      } else if (action === 'retry') await retry(job);
       else if (action === 'dismiss') await dismiss(job.id);
       else if (action === 'move') await reorder(job.id, job.targetId, job.after);
       else await control(action, selected.map(row => row.id));
@@ -123,7 +126,9 @@ export function QueueDialog({ summary, control, retry, retryAll, reorder, dismis
       {visible.map(row => {
         const { id, job, name, steps, status, progress } = row;
         const failed = status === 'failed';
-        const canQuery = !job.pendingSave && job.videoTask?.executionId && job.videoTask.status !== 'not_submitted';
+        const canQuery = job.kind === 'video' && job.input?.plugin === 'libtv' && !job.pendingSave && job.videoTask?.status !== 'not_submitted';
+        const source = job.videoTask;
+        const manual = source?.manual || !(source?.executionId || source?.nodeKey);
         const checked = selectable(row) && picked.includes(id);
         const movable = !pending && status === 'queued';
         return <div className="queue-row" data-checked={checked} data-status={status} key={id}
@@ -164,8 +169,20 @@ export function QueueDialog({ summary, control, retry, retryAll, reorder, dismis
             </div>
             {job.progress && selectable(row) && <small>节点 {job.progress.done} / {job.progress.total}　{job.progress.label}</small>}
             {failed && <div className="danger">{job.error}</div>}
-            {failed && canQuery && <Button className="secondary" disabled={pending} onClick={() => apply('query', job)}
-              title={'原执行 ID ' + job.videoTask.executionId}>回查视频</Button>}
+            {failed && canQuery && (lookup?.id === job.id ? <div className="queue-lookup">
+              <small>核对片段后取回原视频，不重新生成。旧版节点可粘贴完整的「工作流生成视频-…」名称。</small>
+              <input type="text" aria-label="原视频任务" placeholder="工作流执行 ID 或视频节点 ID（v-…）" value={lookup.queryTask}
+                onChange={e => setLookup({ ...lookup, queryTask: e.target.value })}/>
+              <input type="text" aria-label="原画布" placeholder="画布链接或 ID，留空使用当前绑定" value={lookup.projectUuid}
+                onChange={e => setLookup({ ...lookup, projectUuid: e.target.value })}/>
+              <div className="bar">
+                <Button disabled={pending} onClick={() => setLookup(null)}>取消</Button>
+                <Button className="primary" disabled={pending || !lookup.queryTask.trim()} onClick={() => apply('query', job)}>查询并取回</Button>
+              </div>
+            </div> : <Button className="secondary" disabled={pending}
+              aria-label="回查视频" title={manual ? '填写原任务标识，仅查询已有视频' : '原执行 ID ' + (source.executionId || source.nodeKey)}
+              onClick={() => manual ? setLookup({ id: job.id, projectUuid: source?.projectUuid || '', queryTask: source?.manual || '' })
+                : apply('query', job)}>回查视频</Button>)}
             {failed && job.dependsOn && <small>重试将复用已生成的参考图</small>}
           </div>
           {status === 'queued' && <Button className="secondary" disabled={!movable || row === first} onClick={() => apply('move', { id })}>置顶</Button>}
