@@ -61,6 +61,19 @@ function setCredits({ id, credits }, ctx) {
   return { ok: true };
 }
 
+function videoWorkflowInput(job) {
+  if (job.queryOnly) {
+    const { executionId, projectUuid, videoNodePrefix } = job.videoTask;
+    return { queryTask: executionId, projectUuid: projectUuid || '', ...(videoNodePrefix && { videoNodePrefix }) };
+  }
+  if (job.input.plugin !== 'libtv') return job.input;
+  // 宿主的账号 ID 即登录用户名。排队后可能由其他会话推进，使用提交时的归属。
+  const title = typeof job.boardTitle === 'string'
+    ? job.boardTitle.replace(/[\x00-\x1f\x7f]/g, ' ').trim().replace(/^-+/, '').trim() : '';
+  const videoNodePrefix = title && job.owner ? title + '-' + job.owner : '';
+  return { ...job.input, videoNodePrefix };
+}
+
 function queriedVideo(result, original) {
   const step = result?.steps?.find(s => s.nodeType === 'libtv_query_video' && s.status !== 'skipped');
   const output = step?.output;
@@ -70,7 +83,9 @@ function queriedVideo(result, original) {
     const progress = Number.isFinite(task?.progressPercent) ? '（' + task.progressPercent + '%）' : '';
     throw Error((output.message || '没有可取回的视频') + progress);
   }
-  if (task.nodeName !== '工作流生成视频-' + original.executionId ||
+  const expected = original.videoNodePrefix ? original.videoNodePrefix + '-' + original.executionId.slice(0, 8)
+    : '工作流生成视频-' + original.executionId;
+  if (task.nodeName !== expected || (original.nodeName && task.nodeName !== original.nodeName) ||
     (original.projectUuid && task.projectUuid !== original.projectUuid) ||
     (original.nodeKey && task.nodeKey !== original.nodeKey) ||
     (original.taskId && String(task.taskId) !== String(original.taskId))) throw Error('回查结果与原视频任务不符');
@@ -407,15 +422,18 @@ async function run(ctx, job) {
       if (job.edit && !job.queryOnly && (!job.edit.cropped || job.input?.videos?.length !== 1)) {
         throw Error('修改任务缺少裁剪后的选区视频，请重试');
       }
-      // 回查只传原执行标识，绝不重放提示词和参考素材。
-      const input = job.queryOnly ? { queryTask: job.videoTask.executionId, projectUuid: job.videoTask.projectUuid || '' } : job.input;
+      const input = videoWorkflowInput(job);
       result = await ctx.runWorkflow(job.id, workflowId, input, paused, progress);
       if (!job.queryOnly && input.plugin === 'libtv' && result?.executionId) {
         const step = result.steps?.find(s => s.nodeType === 'libtv_generate_video' && s.status !== 'skipped');
         videoTask = { ...step?.output?.task, executionId: result.executionId };
         // 旧版插件只返回 urls，仍可用实际执行入参补齐画布与节点名。
         if (!videoTask.projectUuid && step?.input?.projectUuid) videoTask.projectUuid = step.input.projectUuid;
-        if (!videoTask.nodeName && step?.input?.nodeName) videoTask.nodeName = step.input.nodeName;
+        // 有前缀时插件会改写默认节点名，回查保留首次提交的前缀。
+        if (!videoTask.nodeName && !step?.input?.videoNodePrefix && step?.input?.nodeName) videoTask.nodeName = step.input.nodeName;
+        if (input.videoNodePrefix && videoTask.nodeName !== '工作流生成视频-' + result.executionId) {
+          videoTask.videoNodePrefix = input.videoNodePrefix;
+        }
       }
       const query = job.queryOnly ? queriedVideo(result, job.videoTask) : null;
       const url = query?.url ?? resultUrl(result);

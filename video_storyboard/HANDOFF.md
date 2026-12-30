@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.80.1](manifest.json)。时间线批量生成视频时，弹窗提醒确认所选片段的参考素材是否可用，打开 5 秒后才允许提交。
+当前版本为 [1.81.0](manifest.json)。队列将项目名和提交账号通过 videoNodePrefix 传给视频工作流，LibTV 1.7.0 在节点名末尾追加执行 ID 前 8 位。回查复用原前缀和完整执行 ID，兼容旧任务。
+
+1.80.1 起，时间线批量生成视频时，弹窗提醒确认所选片段的参考素材是否可用，打开 5 秒后才允许提交。
 
 1.80.0 起，分镜助手开放 31 项工具，声明见 [tools.js](src/tools.js)，队列状态和控制见 [agentQueue.js](src/agentQueue.js)。新生成任务保留图片比例、语音服务和音色 ID，用于重新生成。旧记录只复用可用参数。
 
@@ -64,7 +66,7 @@
 
 - CV00–CV06 旧交付记录为 7 份主项目和 CV05 的 3 份分段文件。CV05 两个战后结局互斥。CV07–CV09 保持之前的首尾帧版本。本次核对未在旧位置 `E:\cv00_cv09_cutscenes\cv00_cv06_storyboards.zip` 找到压缩包，恢复交付前需核实实际位置。
 - 用户选择以绝对路径引用本地 MP4。压缩包不包含视频文件。换机或移动目录后，先检查宿主能否访问原片。没有采用大 JSON 分块保存方案。排查时区分 [视频读取](src/sample.js)、[生成引用](src/model.js) 和 [导出暂存](src/ffmpeg.js)，不要把带鉴权信息的运行时地址写回 JSON。
-- LibTV 并发重名问题已在 [工作流模板](../../flow-spaces-workflows/video-generator.json) 和 [本地工作流](../../flow-spaces-workflows/5130958f-a78e-4c36-8f03-1f2f733b87d7/workflow.json) 修复，见工作流仓库 `efdab0f`。若再次出现，先核对实际执行的节点名是否包含执行 ID。
+- 排查 LibTV 节点重名时，核对[工作流模板](../../flow-spaces-workflows/video-generator.json)和[本地工作流](../../flow-spaces-workflows/5130958f-a78e-4c36-8f03-1f2f733b87d7/workflow.json)是否传入 videoNodePrefix，并检查插件返回的 task.nodeName。
 
 ## 已验证和未验证
 

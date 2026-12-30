@@ -174,17 +174,32 @@ test('按会话归属和完成时间统计，一次多图只记一笔，非 LibT
   assert.equal(report().rows[0].manual, true);
 });
 
+test('LibTV 视频使用项目名和入队账号，忽略伪造署名和调度者身份', async () => {
+  const q = serialHarness();
+  q.enqueue('first');
+  const bob = { ...q.ctx, user: { id: 'bob', username: 'bob', displayName: '小明', role: 'user' } };
+  service.enqueueVideo({ id: 'second', boardId: 'board', boardTitle: '  海边 日出  ', clip: 'second', owner: 'other',
+    input: { plugin: 'libtv', prompt: 'test', videoNodePrefix: 'other' } }, bob);
+  assert.equal(q.calls.length, 1);
+  await q.finish('first', endStep(url));
+  assert.equal(q.calls[0].input.videoNodePrefix, undefined);
+  assert.equal(q.calls[1].input.videoNodePrefix, '海边 日出-bob');
+  await q.finish('second', endStep(url));
+});
+
 test('批量视频失败不计，重试归重新提交者，零积分回执和无账号旧记录区别处理', async () => {
   const q = harness();
   const range = { start: 0, end: Number.MAX_SAFE_INTEGER };
-  const batch = { boardId: 'board', batchId: 'batch', items: [{ clip: 'c', name: '追逐',
+  const batch = { boardId: 'board', boardTitle: '追逐', batchId: 'batch', items: [{ clip: 'c', name: '追逐',
     video: { input: { images: [], plugin: 'libtv', model: 'star-video2.5', prompt: '你好' } } }] };
   service.enqueueBatch(batch, q.ctx);
   const id = q.calls[0].id;
+  assert.equal(q.calls[0].input.videoNodePrefix, '追逐-alice');
   await q.finish(id, { error: '失败' });
   assert.equal(service.getSharedStats(range, q.ctx).rows.length, 0);
   const bob = { ...q.ctx, user: { id: 'bob', role: 'root' } };
   service.controlQueue({ boardId: 'board', action: 'retry', ids: [id] }, bob);
+  assert.equal(q.calls[1].input.videoNodePrefix, '追逐-bob');
   await q.finish(id, [{ nodeType: 'libtv_generate_video', output: { creditsUsed: 0 } }, endStep(url)]);
   const report = service.getSharedStats(range, bob);
   assert.equal(report.counts.video, 1);
@@ -3109,6 +3124,34 @@ test('失败视频回查只传原执行和画布，进度未完成时保留原�
   assert.equal(readFileSync(completed.video.url, 'utf8'), 'movie');
   assert.deepEqual(calls.slice(1), Array(2).fill({ queryTask: executionId, projectUuid: 'board123' }));
   assert.throws(() => q.control('query', 'video'), /没有可回查/);
+});
+
+test('项目视频回查沿用原账号前缀和完整执行 ID，拒绝不同节点的结果', async () => {
+  const q = harness();
+  const executionId = '10000000-0000-4000-8000-000000000001';
+  const task = { nodeName: '海岸-alice-10000000', projectUuid: 'canvas', taskId: '123' };
+  const calls = [];
+  q.ctx.runWorkflow = async (_, __, input) => {
+    calls.push(input);
+    if (!input.queryTask) return { executionId, steps: [
+      { nodeType: 'libtv_generate_video', output: { success: false, task } },
+    ] };
+    const nodeName = calls.length === 2 ? '海岸-bob-10000000' : task.nodeName;
+    return { steps: [{ nodeType: 'libtv_query_video', output: {
+      success: true, task: { ...task, nodeName, status: 'completed' }, urls: [url],
+    } }] };
+  };
+  service.enqueueVideo({ id: 'v', clip: 'c', boardId: 'board', boardTitle: '海岸',
+    input: { plugin: 'libtv', prompt: 'test' } }, q.ctx);
+  await new Promise(resolve => setImmediate(resolve));
+  q.ctx.user = { id: 'bob', role: 'user' };
+  q.control('query', 'v');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(q.read().jobs[0].error, /回查结果与原视频任务不符/);
+  q.control('query', 'v');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls.slice(1), Array(2).fill({ queryTask: executionId, projectUuid: 'canvas', videoNodePrefix: '海岸-alice' }));
+  assert.equal(q.read().jobs[0].video.videoTask.nodeName, task.nodeName);
 });
 
 test('参考图下载失败时禁止回查未提交的任务', async () => {
