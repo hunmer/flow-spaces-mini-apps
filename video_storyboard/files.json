@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.91.0",
+  "version": "1.91.1",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,16 +16,16 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "fcbc5a97b89dc077742792448d734a69",
-  "updatedAt": "2026-12-30T12:45:30.701Z",
+  "md5": "42ccf1e5570615574ecd77f25e784832",
+  "updatedAt": "2026-12-30T12:52:03.369Z",
   "files": [
     {
       "path": "HANDOFF.md",
-      "md5": "62d319c3ef796f4b794c53fa8751abf7"
+      "md5": "4bf1925f9db642bc4ccc402732332c08"
     },
     {
       "path": "README.md",
-      "md5": "321b4450a70ce7148bfeb24ee1788fc7"
+      "md5": "6ba2554b05eb91190e039c2985c1322d"
     },
     {
       "path": "agents.json",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "408b3902c6b3bf61e02a4a5d841247fe"
+      "md5": "d3e127b22e50deeab3bd97093fee9c85"
     },
     {
       "path": "icon.png",
@@ -45,7 +45,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "81c3b6c410c4146fc1b3ea6da5882d89"
+      "md5": "532afcede7cc11497728ca7aa1496832"
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
@@ -165,7 +165,7 @@
     },
     {
       "path": "src/ffmpeg.js",
-      "md5": "94bc810148e3ea2a4fd008cdc19ce813"
+      "md5": "135ea20d707a5a667a1b87c11872617e"
     },
     {
       "path": "src/filmstrip.js",

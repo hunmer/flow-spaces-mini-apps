@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.91.0](manifest.json)。[资产库](src/AssetLibrary.jsx) 的成片库复用导出历史，按 boardId 关联项目创建人和当前封面，缺封面时显示视频首帧。导出记录未区分选区和全片，均按有文件的已完成记录展示。
+当前版本为 [1.91.1](manifest.json)。成片库按项目只显示创建时间最新且已成功保存文件的导出。播放进度跳转依赖宿主 data/file 的 HTTP Range 支持。
+
+1.91.0 起，[资产库](src/AssetLibrary.jsx) 的成片库复用导出历史，按 boardId 关联项目创建人和当前封面，缺封面时显示视频首帧。导出记录未区分选区和全片，两者都参与最新版本筛选。
 
 1.90.0 起，分享页通过 [shared.js](src/services/shared.js) 限定工作区操作和媒体范围，授权账号共用原项目、素材、队列，标签页、当前项目和布局按账号保存。项目查询见 [boards.js](src/services/boards.js)。分享页使用浏览器录制选区和导出，不开放任意本地路径、桌面插件或管理设置。需要宿主支持 sharedWorkspace、sharedMedia 和服务上下文 db、invokeService。
 
@@ -103,6 +105,8 @@
 - 排查 LibTV 节点重名时，核对[工作流模板](../../flow-spaces-workflows/video-generator.json)和[本地工作流](../../flow-spaces-workflows/5130958f-a78e-4c36-8f03-1f2f733b87d7/workflow.json)是否传入 videoNodePrefix，并检查插件返回的 task.nodeName。
 
 ## 已验证和未验证
+
+- 1.91.1 通过成片去重、筛选及排序等 7 项测试。宿主接口验证 206、416 和完整下载，Chromium 通过实际 data/file 路由播放临时 WebM，跳至 42 秒再回到 4 秒后继续播放。
 
 - 1.91.0 通过 7 项相关测试。隔离 Chromium 使用宿主 Masonry、模拟导出记录及临时 WebM 验证按项目查看、横竖封面、封面回退、弹窗播放及关闭。未读取正式导出文件。
 

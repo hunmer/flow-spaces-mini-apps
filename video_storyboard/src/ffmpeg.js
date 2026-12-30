@@ -16,9 +16,16 @@ export async function hasFFmpeg(host = window) {
 
 export function finishedMovies(jobs, projects, { boardId, creator, oldest } = {}) {
   const owners = new Map(projects.map(p => [p.id, p.createdBy]));
-  return jobs.filter(job => job.status === 'completed' && job.file
-      && (!boardId || job.boardId === boardId) && (!creator || owners.get(job.boardId) === creator))
-    .map(job => ({ ...job, creator: owners.get(job.boardId) }))
+  const latest = new Map();
+  for (const job of jobs) {
+    if (job.status !== 'completed' || !job.file || !job.boardId) continue;
+    if (boardId && job.boardId !== boardId) continue;
+    const author = owners.get(job.boardId);
+    if (creator && author !== creator) continue;
+    const previous = latest.get(job.boardId);
+    if (!previous || job.createdAt > previous.createdAt) latest.set(job.boardId, { ...job, creator: author });
+  }
+  return [...latest.values()]
     .sort((a, b) => oldest ? a.createdAt - b.createdAt : b.createdAt - a.createdAt);
 }
 

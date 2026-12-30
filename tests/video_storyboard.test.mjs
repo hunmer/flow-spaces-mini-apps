@@ -2169,15 +2169,18 @@ test('工程地址保留宿主路由，分享只携带应用和工程 ID，优�
   assert.equal(projectShareUrl('a & b', 'https://host/mini-apps/app%2B1?token=secret'), 'https://host/mini-apps-preview?id=app%2B1&boardId=a+%26+b');
 });
 
-test('成片库只展示已完成且有文件的导出，按项目 ID 关联创作人、筛选和排序', async () => {
+test('成片库按项目 ID 取最新有文件的成功导出，筛选和排序不改变版本', async () => {
   const { finishedMovies } = await import('../video_storyboard/src/ffmpeg.js');
   const projects = [{ id: 'a', createdBy: '甲' }, { id: 'b', createdBy: '乙' }];
   const job = { title: '同名', boardId: 'a', file: 'video-output/a.mp4', status: 'completed', createdAt: 10 };
-  const jobs = [job, { ...job, status: 'failed' }, { ...job, status: 'running' }, { ...job, file: '' },
-    { ...job, boardId: 'b', createdAt: 30 }, { ...job, createdAt: 20 }];
+  const newer = { ...job, createdAt: 40 };
+  const jobs = [job, { ...newer, status: 'failed' }, { ...newer, status: 'running' }, { ...newer, file: '' },
+    { ...job, boardId: 'b', createdAt: 30 }, { ...job, createdAt: 20, file: 'video-output/final.mp4' },
+    { ...job, boardId: 'b', createdAt: 15 }];
   const list = query => finishedMovies(jobs, projects, query);
-  assert.deepEqual(list().map(m => m.creator), ['乙', '甲', '甲']);
-  assert.deepEqual(list({ boardId: 'a', oldest: true }).map(m => m.createdAt), [10, 20]);
+  assert.deepEqual(list().map(m => m.creator), ['乙', '甲']);
+  assert.deepEqual(list({ oldest: true }).map(m => m.createdAt), [20, 30]);
+  assert.deepEqual(list({ boardId: 'a' }).map(m => m.file), ['video-output/final.mp4']);
   assert.deepEqual(list({ creator: '乙' }).map(m => m.boardId), ['b']);
   assert.deepEqual(list({ boardId: 'b', creator: '甲' }), []);
   assert.equal(finishedMovies(jobs, [])[0].creator, undefined);
