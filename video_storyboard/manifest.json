@@ -1,8 +1,9 @@
 {
   "id": "video_storyboard",
   "name": "视频分镜",
-  "version": "1.86.2",
+  "version": "1.87.0",
   "requireLogin": true,
+  "adminView": { "file": "admin.html", "actions": ["generationSettings", "saveGenerationSettings"] },
   "type": "react",
   "mainFile": "index.jsx",
   "icon": "🎬",

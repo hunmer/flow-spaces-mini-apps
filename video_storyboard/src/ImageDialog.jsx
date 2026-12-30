@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button, Choices, SelectDialog } from './ui.jsx';
 import { AssetButton } from './AssetCard.jsx';
 import { imageModels, imageRatios, imageSizes, presetFields } from './images.js';
-import { coverCharacters, regenerationNote } from './model.js';
+import { coverCharacters, generationOptions, regenerationNote } from './model.js';
 
 export default function ImageDialog({ coverPreset, project, clip, imageId, preset, initialPrompt = '', referenceTarget, close, submit, defaultModel }) {
   const [mode, setMode] = useState(coverPreset?.mode || (imageId ? 'image_to_image' : 'text_to_image'));
@@ -35,7 +35,7 @@ export default function ImageDialog({ coverPreset, project, clip, imageId, prese
     imageModels(mode).then(values => { if (live) setModels(values); })
       .catch(e => { if (live) setError(e.message); });
     return () => { live = false; };
-  }, [mode, attempt]);
+  }, [mode, attempt, generationOptions]);
   const model = models.includes(form.model) ? form.model : models[0] || '';
   const sizes = imageSizes(model);
   const ratios = imageRatios(mode, model);

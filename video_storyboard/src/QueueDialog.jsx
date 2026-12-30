@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { imageModels } from './images.js';
-import { videoModelGroups } from './model.js';
+import { generationOptions, videoModelGroups } from './model.js';
 import { Button, GroupedSelect, Icon, ImageModelSelect, Modal, SelectDialog } from './ui.jsx';
 import { queueLabels } from './queueView.js';
 
@@ -16,8 +16,12 @@ export function QueueSettings({ concurrency, defaultModels, notifications, save,
     let live = true;
     Promise.all(['text_to_image', 'image_to_image'].map(mode => imageModels(mode).catch(() => [])))
       .then(lists => { if (live) setImages([...new Set(lists.flat())]); });
+    setModels(prev => ({
+      image: generationOptions.imageModels.includes(prev.image) ? prev.image : '',
+      video: generationOptions.videoModels.includes(prev.video) ? prev.video : generationOptions.videoModels[0],
+    }));
     return () => { live = false; };
-  }, []);
+  }, [generationOptions]);
   const [limits, setLimits] = useState(concurrency || { image: 5, video: 3 });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');

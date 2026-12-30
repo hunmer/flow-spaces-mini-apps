@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.86.2](manifest.json)。LibTV 视频按提交的生成秒数估算，HappyWan 每秒 9 积分、Wan 3.0 每秒 4 积分、Kling 4.5 每秒 12 积分，每积分 0.012 元。所有画质同价，历史记录按相同公式重算，不使用回执或旧补录金额。其他模型只显示生成数量，不计入花费。
+当前版本为 [1.87.0](manifest.json)。宿主通过 manifest.adminView 加载 [管理界面](src/admin.html)，root 和可访问应用的 admin 可修改全局生成选项。默认 HappyWan、Wan 3.0 仅 480p，ImgAPI 三种图片模型仅 1K。图片候选取两个工作流选项，队列入队、重试和执行前校验，见 [queue.js](src/services/queue.js)。依赖新版宿主的 adminView 和服务端 getWorkflowParameterOptions。
+
+1.86.2 起，LibTV 视频按提交的生成秒数估算，HappyWan 每秒 9 积分、Wan 3.0 每秒 4 积分、Kling 4.5 每秒 12 积分，每积分 0.012 元。所有画质同价，历史记录按相同公式重算，不使用回执或旧补录金额。其他模型只显示生成数量，不计入花费。
 
 1.86.1 起，手动上传的成片也优先读取同名缩略图。旧版生成链接和宿主上传的补图按所属项目读取 `thumbnails/<素材 ID>.webp`，不修改原始链接。
 

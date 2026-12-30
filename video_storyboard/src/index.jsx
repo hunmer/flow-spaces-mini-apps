@@ -3,7 +3,7 @@ import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
 import { projectJobs, protectedClipIds, queueSummary, videoDialogJob } from './queueView.js';
 import { useState, useEffect, useEffectEvent, useMemo, useRef, useReducer, useSyncExternalStore } from 'react';
-import { appendReferences, canvasAspects, exportSize, assetGeneration, assignVoice, clipIndexAt, editVideoForm, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
+import { configureGeneration, generationOptions, appendReferences, canvasAspects, exportSize, assetGeneration, assignVoice, clipIndexAt, editVideoForm, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
 import { presetJob, presetKey } from './batch.js';
 import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, mergeClipVideo, prepareEditVideo, importLocalAssets, prepareImage, prepareVideo, preview, previewSize, upload } from './media.js';
 import { completedSince, notifyCompletion } from './notifications.js';
@@ -45,7 +45,11 @@ export default function App({ getSharedStats, hostConfig } = {}) {
       try {
         const account = await window.AgentSpacesAPI.getCurrentUser();
         if (!account?.id || account.role === 'guest') throw Error('请先登录后使用视频分镜');
-        if (active) setUser(account);
+        const options = getSharedStats ? null : await window.AgentSpaces.invokeService('generationOptions');
+        if (active) {
+          if (options) configureGeneration(options);
+          setUser(account);
+        }
       } catch (e) { if (active) setError(e.message || '无法读取登录账号'); }
     }
     load();
@@ -58,6 +62,7 @@ export default function App({ getSharedStats, hostConfig } = {}) {
 
 function Editor({ user }) {
   const histories = useRef(new Map());
+  const [, setOptions] = useState(generationOptions);
   const [tabs, setTabs] = useState([]);
   const [switching, setSwitching] = useState(false);
   const exports = useExports();
@@ -68,6 +73,10 @@ function Editor({ user }) {
   const previous = useRef({});
   useEffect(() => window.AgentSpaces?.onConfigChanged?.((path, snapshot) => {
     if (path === 'generation-queue.json') receive(snapshot);
+    if (path === 'generation-options.json') {
+      configureGeneration(snapshot);
+      setOptions(snapshot);
+    }
   }), []);
   useEffect(() => {
     if (queue.revision < 0) return;
@@ -222,7 +231,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const [reference, setReference] = useState(null);
   const referenceFile = reference?.enabled ? reference.file : null;
   const referenceInput = useRef(null);
-  const defaultModels = { image: queue.defaultModels?.image || '',
+  const defaultModels = { image: generationOptions.imageModels.includes(queue.defaultModels?.image) ? queue.defaultModels.image : '',
     video: videoModels.includes(queue.defaultModels?.video) ? queue.defaultModels.video : videoModels[0] };
   const [preparing, setPreparing] = useState([]);
   const clipIndices = useMemo(() => new Map(project.clips.map((clip, i) => [clip.id, i])), [project.clips]);

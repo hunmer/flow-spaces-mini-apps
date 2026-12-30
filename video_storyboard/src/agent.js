@@ -1,7 +1,7 @@
 import { requireIds, jobAt, jobInfo, controlJobs } from './agentQueue.js';
 import { fillEmptySubtitles } from './shotTimes.js';
 import { archiveAssets, downloadAssets } from './media.js';
-import { aspects, end, insert, remove, reorderClips, resize, resolution, videoModels, videoForm, qualities, videoDurations, uid,
+import { generationForm, generationOptions, aspects, end, insert, remove, reorderClips, resize, resolution, videoModels, videoForm, qualities, videoDurations, uid,
   assignVoice, assetGeneration, canvasAspects, clipVideoHistory, libraryByType, normalizePresets,
   regenerateVideo, regenerationTarget, setCurrentVersion, versionGroups, versionRoot } from './model.js';
 import { exportStatus } from './agentExport.js';
@@ -84,6 +84,8 @@ export function editClips(project, edits, busy, defaultModel) {
     if (edit.resolution !== undefined) next.resolution = resolution(edit.resolution);
     if (next.sourceId) visual(project.assets, next.sourceId);
     if (edit.videoPrompt) {
+      if (edit.videoPrompt.model) check(videoModels.includes(edit.videoPrompt.model), '视频模型未开放');
+      if (edit.videoPrompt.quality) check(qualities.includes(String(edit.videoPrompt.quality)), '视频清晰度未开放');
       const form = videoForm({ ...next.videoPrompt, ...edit.videoPrompt }, defaultModel);
       if (edit.videoPrompt.duration) form.manualDuration = true;
       check(Array.isArray(form.assetIds), '参考素材需为 ID 数组');
@@ -119,7 +121,7 @@ export async function runTool(name, input, ui) {
   const busy = new Set(jobs.map(j => j.clip));
   const total = end(clips.at(-1));
   if (name === 'get_storyboard') {
-    const models = { defaults: defaultModels, videoModels, audioModels, aspects, qualities, videoDurations };
+    const models = { defaults: defaultModels, imageSizes: generationOptions?.imageSizes, videoModels, audioModels, aspects, qualities, videoDurations };
     if (input.includeImageModels) {
       for (const mode of ['text_to_image', 'image_to_image']) models[mode] = await imageModels(mode).catch(() => []);
     }
@@ -291,7 +293,7 @@ export async function runTool(name, input, ui) {
       return controlJobs(input.action, input, ui);
     case 'edit_video_segment': {
       const clip = clipAt(clips, input.clipId);
-      const { start, stop, note, model = clip.videoPrompt.model } = input;
+      const { start, stop, note, model = generationForm(clip.videoPrompt).model } = input;
       check(!busy.has(clip.id) && assetAt(assets, clip.sourceId).type === 'video', '请指定空闲的视频片段');
       check(Number.isFinite(start) && Number.isFinite(stop) && start >= 0 && stop <= clip.duration && start < stop &&
         note?.trim() && videoModels.includes(model), '请检查区间、修改意见与模型');
@@ -362,9 +364,10 @@ async function generateBatch(action, input, ui) {
     check(!busy.has(clip.id), '片段已有生成任务');
     prompts[clip.id] = imageDescription(clip, assets);
   }
-  const { imageMode: mode = 'text_to_image', resolution = '1k' } = input;
+  const { imageMode: mode = 'text_to_image' } = input;
   check(['text_to_image','image_to_image'].includes(mode), '无效图片模式');
   const model = action === 'video' ? '' : await imageModel(mode, input.imageModel, defaultModels.image);
+  const resolution = input.resolution || (model && imageSizes(model)[0]);
   if (model) check(imageSizes(model).includes(resolution), '无效的图片尺寸');
   const rows = batchPlan(project, selected.map(c => c.id), { action, mode, model, resolution, prompts });
   // 预检不调用 prepareBatch，避免上传参考素材。
@@ -390,7 +393,8 @@ async function generateSingle(name, input, ui) {
     if (input.assetIds !== undefined) {
       check(Array.isArray(input.assetIds) && input.assetIds.every(id => assets.some(a => a.id === id)), '视频引用素材不存在');
     }
-    const form = video.videoPrompt;
+    if (input.model) check(videoModels.includes(input.model), '视频模型未开放');
+    const form = generationForm(video.videoPrompt);
     video.videoPrompt = videoForm({ ...form, model: input.model ?? form.model,
       prompt: input.prompt ?? form.prompt, assetIds: input.assetIds ?? form.assetIds });
     check(video.videoPrompt.prompt.trim(), '缺少视频提示词');
@@ -420,12 +424,13 @@ async function generateSingle(name, input, ui) {
   check(Array.isArray(assetIds) && assetIds.length <= 4 && assetIds.every(id => assetAt(assets, id).type === 'image'), '请最多选择四张参考图');
   check(prompt?.trim(), '请检查图片提示词');
   const mode = assetIds.length ? 'image_to_image' : 'text_to_image';
-  const model = await imageModel(mode, input.model ?? previous?.usage?.model, defaultModels.image);
+  const savedModel = previous?.usage?.model;
+  const model = await imageModel(mode, input.model, savedModel || defaultModels.image);
   const [w, h] = (clip || project).resolution.split('x').map(Number);
   const ratio = input.ratio || previous?.settings?.aspect || (cover ? '3:4' : w === h ? '1:1' : w > h ? '16:9' : '9:16');
   check(imageRatios(mode, model).includes(ratio), '图片比例不可用');
   const sizes = imageSizes(model);
-  const resolution = input.resolution || previous?.usage?.quality || sizes[0];
+  const resolution = input.resolution || (sizes.includes(previous?.usage?.quality) ? previous.usage.quality : sizes[0]);
   check(sizes.includes(resolution), '图片尺寸可选 ' + sizes.join('、'));
   const jobId = await ui.submitImage({ title: input.title, negativePrompt: input.negativePrompt, prompt, promptId,
     mode, assetIds, model, ratio, resolution, cover }, asset ? undefined : clip, target || undefined);

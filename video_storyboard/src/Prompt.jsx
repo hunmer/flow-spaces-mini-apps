@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { EditorContent, HoverCard, HoverCardContent, Mention, Placeholder, StarterKit, useEditor } from '@flow-spaces/ui';
-import { aspects, attachPreset, clipIndexAt, editVideoForm, generationDuration, number, qualities, references, regenerationNote, round, videoDurations, videoModelGroups, withClipDuration } from './model.js';
+import { generationForm, aspects, attachPreset, clipIndexAt, editVideoForm, generationDuration, number, qualities, references, regenerationNote, round, videoDurations, videoModelGroups, withClipDuration } from './model.js';
 import { editPrompt, mentionAction, mentionOptions, promptDocument } from './mentions.js';
 import { Button, Choices, GroupedSelect, Icon, SelectDialog, usePortalTheme } from './ui.jsx';
 import AssetCard, { AssetButton, AssetPreview } from './AssetCard.jsx';
@@ -271,14 +271,14 @@ export default function Prompt({ clip, clips, clipIndex, select, assets, presets
 }
 
 export function VideoSettings({ clip, change, hasAudio }) {
-  const form = clip.videoPrompt;
+  const form = generationForm(clip.videoPrompt);
   return <details className="video-settings">
     <summary>视频生成参数 · {form.model}</summary>
     <GroupedSelect label="LibTV 模型" groups={videoModelGroups} value={form.model} onChange={model => change({ model })}/>
     <Choices label="参考模式" values={['', 'frames2video']} labels={{ frames2video: '首尾帧（按引用顺序）' }}
       value={form.mode || ''} change={mode => change({ mode })}/>
     <Choices label="比例" values={['', ...aspects]} value={form.aspect} change={aspect => change({ aspect })}/>
-    <Choices label="清晰度" values={['', ...qualities]} value={form.quality} change={quality => change({ quality })}/>
+    <Choices label="清晰度" values={qualities} labels={Object.fromEntries(qualities.map(q => [q, q + 'p']))} value={form.quality} change={quality => change({ quality })}/>
     <Choices label="生成原声" values={['off','on']} labels={{ off: '关闭', on: '开启' }} disabled={hasAudio}
       value={form.enableSound} change={enableSound => change({ enableSound })}/>
     <div className="generation-duration">

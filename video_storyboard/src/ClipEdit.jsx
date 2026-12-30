@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { generationDuration, round, videoModelGroups } from './model.js';
+import { generationForm, generationDuration, round, videoModelGroups } from './model.js';
 import { queueLabels, progressOf } from './queueView.js';
 import { source } from './sample.js';
 import { Button, GroupedSelect, Modal, SelectDialog } from './ui.jsx';
@@ -26,7 +26,8 @@ export function VideoEditDialog({ clip, asset, filmstrip, submit, close, busy })
   const [start, setStart] = useState(0);
   const [stop, setStop] = useState(clip.duration);
   const [note, setNote] = useState('');
-  const [model, setModel] = useState(clip.videoPrompt.model);
+  const [choice, setModel] = useState(clip.videoPrompt.model);
+  const model = generationForm({ model: choice }).model;
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const duration = round(stop - start);

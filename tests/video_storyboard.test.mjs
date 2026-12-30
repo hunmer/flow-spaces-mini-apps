@@ -95,13 +95,17 @@ test('Mixed 序号跟随 LibTV 的实际素材顺序，重复引用保持相同�
 });
 
 function harness() {
-  let state;
+  let state, options;
   const running = new Map();
   const calls = [], controls = [];
   const ctx = {
     user: { id: 'alice', role: 'root' },
-    readConfig: () => structuredClone(state),
-    writeConfig: (_, next) => { state = structuredClone(next); },
+    getWorkflowParameterOptions: () => ['libtv+lib-prism'],
+    readConfig: path => structuredClone(path === 'generation-options.json' ? options : state),
+    writeConfig: (path, next) => {
+      if (path === 'generation-options.json') options = structuredClone(next);
+      else state = structuredClone(next);
+    },
     listRunningTasks: () => [...running.keys()].map(taskId => ({ taskId })),
     controlWorkflow(id, action) {
       controls.push([id, action]);
@@ -133,6 +137,55 @@ function serialHarness() {
 const url = 'https://example.org/out.mp4';
 const endStep = result => ({ nodeId: 'node_1782272191524_rvv1lk', output: { result } });
 
+test('只有管理员可配置生成选项，服务端校验模型、分辨率、批量和队列重试', async () => {
+  const { ctx, calls, finish, control } = harness();
+  const user = { ...ctx, user: { id: 'alice', role: 'user' } };
+  const admin = { ...ctx, user: { id: 'bob', role: 'admin' } };
+  const { choices, defaults } = service.generationSettings(null, ctx);
+  assert.deepEqual(defaults.videoModels, ['happywan', 'wanx3.0']);
+  assert.deepEqual(defaults.qualities, ['480']);
+  assert.deepEqual(defaults.imageSizes, ['1k']);
+  assert.equal(defaults.imageModels.length, 3);
+  assert.throws(() => service.generationSettings(null, user), /管理员/);
+  assert.throws(() => service.saveGenerationSettings(choices, user), /管理员/);
+  assert.throws(() => service.saveGenerationSettings({ ...defaults, videoModels: [] }, admin), /至少/);
+  assert.throws(() => service.saveGenerationSettings({ ...defaults, imageSizes: ['4k'] }, admin), /分辨率/);
+  const job = { boardId: 'board', clip: 'c', id: 'v', input: { prompt: 'test', model: 'kling-v4-5', quality: '720', images: [] } };
+  assert.throws(() => service.enqueueVideo(job, user), /未开放该模型/);
+  assert.throws(() => service.enqueueVideo({ ...job, input: { ...job.input, model: 'wanx3.0' } }, user), /分辨率/);
+  assert.throws(() => service.enqueueBatch({ batchId: 'batch', boardId: 'board', items: [{ clip: 'c', video: job }] }, user), /未开放/);
+  assert.throws(() => service.enqueueImage({ ...job, mode: 'text_to_image', input: { prompt: '图', model: defaults.imageModels[1], size: '2k' } }, user), /分辨率/);
+  assert.equal(calls.length, 0);
+  service.saveGenerationSettings(choices, admin);
+  service.enqueueVideo(job, user);
+  await finish('v', { error: '失败' });
+  service.saveGenerationSettings(defaults, ctx);
+  assert.throws(() => control('retry', 'v'), /未开放/);
+  assert.equal(calls.length, 1);
+});
+
+test('旧项目保留原始参数，生成时只用已开放的模型、清晰度和图片尺寸', async t => {
+  const model = await import('../video_storyboard/src/model.js');
+  const images = await import('../video_storyboard/src/images.js');
+  const { ctx } = harness();
+  const { defaults, choices } = service.generationSettings(null, ctx);
+  assert.deepEqual([...model.videoModels].sort(), [...choices.videoModels].sort());
+  const before = globalThis.window;
+  t.after(() => { model.configureGeneration(null); globalThis.window = before; });
+  globalThis.window = { AgentSpaces: { getWorkflowParameterOptions: async () => choices.imageModels } };
+  model.configureGeneration(defaults);
+  const { clips } = normalize({ clips: [{ duration: 35, videoPrompt: { prompt: '风', model: 'star-video2', quality: '1080' } }] });
+  assert.equal(clips[0].videoPrompt.model, 'star-video2');
+  const { input } = generation(clips[0], []);
+  assert.deepEqual([input.model, input.quality, input.duration], ['happywan', '480', '35']);
+  assert.deepEqual(Object.values(model.videoModelGroups).flat(), defaults.videoModels);
+  assert.deepEqual(await images.imageModels('text_to_image'), defaults.imageModels);
+  assert.deepEqual(images.imageSizes(defaults.imageModels[1]), ['1k']);
+  model.configureGeneration({ ...defaults, videoModels: ['wanx3.0'], qualities: ['720'], imageSizes: ['2k'] });
+  assert.equal(generation(clips[0], []).input.quality, '720');
+  assert.equal(images.imageInput({ model: defaults.imageModels[1], prompt: '云' }).size, '2k');
+});
+
 test('按会话归属和完成时间统计，一次多图只记一笔，图片按张计费', async () => {
   const q = serialHarness();
   const range = { start: 0, end: Number.MAX_SAFE_INTEGER };
@@ -143,6 +196,7 @@ test('按会话归属和完成时间统计，一次多图只记一笔，图片�
   assert.throws(() => service.enqueueImage(image, guest), /登录/);
   assert.throws(() => service.getSharedStats(range, guest), /登录/);
   assert.throws(() => service.getSharedStats({ start: 5, end: 5 }, bob), /日期/);
+  service.saveGenerationSettings(service.generationSettings(null, q.ctx).choices, q.ctx);
   service.enqueueImage(image, q.ctx);
   service.enqueueImage({ ...image, id: 'other', input: { prompt: '清晨', model: 'imgapi+gpt-image-2.6' } }, q.ctx);
   service.enqueueAudio({ id: 'voice', boardId: 'B', name: '对白', input: audioInput({ prompt: '台词' }) }, bob);
@@ -273,6 +327,7 @@ test('音频、视频重开后保留原文，素材库重新生成不占用片�
   service.enqueueAudio({ id: 'a', boardId, name: '旁白', input: audioInput({ prompt: '清晨' }) }, q.ctx);
   await q.finish('a', endStep(['https://example.org/a.mp3']));
   const input = generation(clip, project.assets).input;
+  service.saveGenerationSettings(service.generationSettings(null, q.ctx).choices, q.ctx);
   service.enqueueVideo({ id: 'v', boardId, name: '视频', regenerateId: 'old', refs: ['i'],
     videoPrompt: clip.videoPrompt, input }, q.ctx);
   await q.finish('v', endStep(url));
@@ -1055,6 +1110,7 @@ test('多发音人按设定顺序引用，按台词归属过滤旁白，批量�
   assert.deepEqual(input.audios, ['https://example.org/S0.wav','https://example.org/S1.wav']);
   assert.ok(input.prompt.includes('{{Mixed 2}} 是甲的音色参考') && input.prompt.includes('{{Mixed 3}} 是旁白的音色参考'));
   const q = serialHarness(), item = batchItem('a');
+  service.saveGenerationSettings(service.generationSettings(null, q.ctx).choices, q.ctx);
   item.video = { input, refs: project.clips[0].videoPrompt.assetIds };
   service.enqueueBatch({ batchId: 'dual', boardId: 'board', items: [item] }, q.ctx);
   await q.finish(q.calls[0].id, endStep(['https://example.org/new.png']));
@@ -1529,6 +1585,7 @@ function batchItem(clip) {
 
 test('默认模型保存在应用设置中，只为新建和未指定视频模型的片段填入默认值', () => {
   const { ctx, read } = harness();
+  service.saveGenerationSettings(service.generationSettings(null, ctx).choices, ctx);
   const defaultModels = { video: 'kling-v4-5', image: 'imgapi+seedream-5.5' };
   service.saveSettings({ concurrency: null, defaultModels }, ctx);
   assert.equal(read().concurrency, null);
@@ -3440,7 +3497,7 @@ test('失败视频回查只传原执行和画布，进度未完成时保留原�
   const calls = [];
   q.ctx.runWorkflow = async (_, __, input) => { calls.push(input); return replies.shift(); };
   service.enqueueVideo({ id: 'video', boardId: 'board', clip: 'clip', name: '场景',
-    input: { plugin: 'libtv', prompt: '提示词', model: 'mock', duration: '5', images: ['ref.png'] } }, q.ctx);
+    input: { plugin: 'libtv', prompt: '提示词', model: 'happywan', duration: '5', images: ['ref.png'] } }, q.ctx);
   const original = await q.wait('video', 'failed');
   assert.equal(original.videoTask.executionId, executionId);
   q.control('query', 'video');

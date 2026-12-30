@@ -1,0 +1,105 @@
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light dark;--line:light-dark(#dde3e9,#3c424b);--muted:light-dark(#586572,#afb9c6);--accent:light-dark(#146458,#8bddc7);--wash:light-dark(#edf8f4,#163932);font:14px/1.45 system-ui,sans-serif}
+body{margin:0;height:100vh;display:flex;flex-direction:column;gap:10px;color:light-dark(#19242d,#edf2f6)}
+header,footer,.bar,.sizes{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button,input{font:inherit;color:inherit}
+button,.sizes label,input[type=search]{padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:none}
+button,label{cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+button[aria-pressed=true],.sizes label:has(:checked){background:var(--wash);color:var(--accent);border-color:var(--accent)}
+input[type=checkbox]{accent-color:#167568;inline-size:15px;block-size:15px;margin:0;flex-shrink:0}
+label{display:flex;align-items:center;gap:7px;overflow-wrap:anywhere}
+small,output{color:var(--muted);font-size:12px}
+header small,footer output{margin-inline-end:auto}
+#models{min-height:0;flex:1;overflow:auto;border-block:1px solid var(--line);padding-block:5px}
+#models label{padding:7px;border-radius:6px}
+#models label:hover{background:var(--wash)}
+#models small{margin-inline-start:auto}
+#search{min-width:0;flex:1;width:110px}
+#save{background:#146458;color:white;border-color:transparent}
+output{flex:1;min-width:90px}
+output.error{color:light-dark(#b3261e,#ffaca8)}
+[hidden]{display:none}
+</style>
+<header><small>生成选项 · 对所有项目和账号生效</small><button id="video" aria-pressed="true">视频</button><button id="image" aria-pressed="false">图片</button></header>
+<div class="sizes" id="sizes"></div>
+<div class="bar"><strong id="count">模型</strong><input type="search" id="search" placeholder="搜索模型或服务商" aria-label="搜索模型或服务商"><button id="only" aria-pressed="false">仅已选</button></div>
+<div id="models"></div>
+<footer><output role="status" id="message">正在加载…</output><button disabled id="reset">恢复默认</button><button disabled id="save">保存设置</button></footer>
+<script>
+const el = id => document.getElementById(id);
+let data, selected, kind = 'video', only = false;
+function status(text, error = false) {
+  el('message').textContent = text;
+  el('message').className = error ? 'error' : '';
+}
+function changed() {
+  el('count').textContent = '模型 · 已选 ' + selected[kind + 'Models'].length;
+  const valid = Object.values(selected).every(values => values.length);
+  el('save').disabled = !valid || JSON.stringify(selected) === JSON.stringify(data.selected);
+  status(!valid ? '每组至少保留一项' : el('save').disabled ? '' : '有未保存的更改', !valid);
+}
+function option(key, value, title, group) {
+  const label = document.createElement('label');
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.checked = selected[key].includes(value);
+  input.onchange = () => {
+    selected[key] = data.choices[key].filter(v => v === value ? input.checked : selected[key].includes(v));
+    changed();
+    if (only && group && !input.checked) label.remove();
+  };
+  label.append(input, title);
+  if (group) {
+    const tag = document.createElement('small');
+    tag.textContent = group;
+    label.append(tag);
+  }
+  return label;
+}
+function models() {
+  if (!data) return;
+  const key = kind + 'Models', query = el('search').value.trim().toLowerCase();
+  const list = data.choices[key].filter(v => (!only || selected[key].includes(v)) && v.toLowerCase().includes(query));
+  el('models').replaceChildren(...list.map(v => {
+    const i = v.indexOf('+');
+    return option(key, v, v.slice(i + 1), i < 0 ? 'LibTV' : v.slice(0, i));
+  }));
+  if (!list.length) el('models').textContent = '没有匹配的模型';
+}
+function render() {
+  if (!data) return;
+  const video = kind === 'video', key = video ? 'qualities' : 'imageSizes';
+  el('video').setAttribute('aria-pressed', String(video));
+  el('image').setAttribute('aria-pressed', String(!video));
+  el('sizes').replaceChildren('分辨率', ...data.choices[key].map(v => option(key, v, video ? v + 'p' : v.toUpperCase())));
+  el('search').value = '';
+  models();
+  changed();
+}
+for (const tab of ['video','image']) el(tab).onclick = () => { kind = tab; render(); };
+el('search').oninput = models;
+el('only').onclick = () => { only = !only; el('only').setAttribute('aria-pressed', String(only)); models(); };
+el('reset').onclick = () => { selected = structuredClone(data.defaults); render(); status('已恢复两组默认值，保存后生效'); };
+el('save').onclick = async () => {
+  const controls = [...document.querySelectorAll('button,input')];
+  controls.forEach(control => control.disabled = true);
+  status('保存中…');
+  try {
+    data.selected = await flowPlugin.call('saveGenerationSettings', selected);
+    selected = structuredClone(data.selected);
+    status('已保存');
+  } catch (e) { status(e.message, true); }
+  finally {
+    controls.forEach(control => control.disabled = false);
+    el('save').disabled = JSON.stringify(selected) === JSON.stringify(data.selected);
+  }
+};
+flowPlugin.call('generationSettings').then(result => {
+  data = result;
+  selected = structuredClone(data.selected);
+  el('reset').disabled = false;
+  render();
+}).catch(e => status(e.message, true));
+</script>

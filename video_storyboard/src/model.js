@@ -57,15 +57,17 @@ function unique(items, label) {
   return items;
 }
 
-export const videoModelGroups = {
+const allVideoGroups = {
   Seedance: ['star-video2.5', 'star-video2.5-draft', 'star-video2.5-flash', 'star-video2', 'star-video2-fast', 'star-video2-mini'],
   '可灵 Kling': ['kling-v4-5', 'kling-v4', 'kling-v4-flash', 'kling-v3-omni', 'kling-video-o3'],
   Magi: ['magi-2'],
   '海螺 MiniMax': ['MiniMax-Hailuo-H3', 'MiniMax-Hailuo-H3-Max', 'minimax-h3-hs'],
-  '万相 Wan': ['wanx3.0', 'wanx3.0-prime'],
+  '万相 Wan': ['happywan', 'wanx3.0', 'wanx3.0-prime'],
   Vidu: ['vidu-q4'],
 };
-export const videoModels = Object.values(videoModelGroups).flat();
+const allVideoModels = Object.values(allVideoGroups).flat();
+export let videoModelGroups = allVideoGroups;
+export let videoModels = allVideoModels;
 export const aspects = ['16:9', '9:16', '1:1', '4:3', '3:4'];
 export const canvasAspects = [...aspects, '3:2', '2:3', '21:9'];
 
@@ -87,7 +89,7 @@ export const videoDurations = Array.from({ length: 45 - 2 + 1 }, (_, i) => Strin
 
 // 与 LibTV 的模型时长范围一致。剪辑保留毫秒，自动生成按整数秒向上取整。
 const durationRanges = {
-  'wanx3.0': [2, 30], 'wanx3.0-prime': [2, 30],
+  'happywan': [2, 45], 'wanx3.0': [2, 30], 'wanx3.0-prime': [2, 30],
   'star-video2.5': [4, 30], 'star-video2.5-draft': [4, 30], 'star-video2.5-flash': [4, 30],
   'star-video2': [4, 15], 'star-video2-fast': [4, 15], 'star-video2-mini': [4, 15],
   'kling-v4-5': [3, 45], 'kling-v4': [3, 30], 'kling-v4-flash': [3, 20],
@@ -99,7 +101,7 @@ function automaticDuration(duration, model) {
   return String(Math.max(min, Math.min(max, Math.ceil(duration))));
 }
 
-export const generationDuration = clip => clip.videoPrompt?.duration || automaticDuration(clip.duration, clip.videoPrompt?.model);
+export const generationDuration = clip => clip.videoPrompt?.duration || automaticDuration(clip.duration, clip.videoPrompt && generationForm(clip.videoPrompt).model);
 
 // 调整剪辑长度后恢复自动生成，单纯移动片段不清除用户选定的秒数。
 export function withClipDuration(clip, duration) {
@@ -110,7 +112,26 @@ export function withClipDuration(clip, duration) {
   return { ...clip, duration, videoPrompt };
 }
 
-export const qualities = ['480', '720', '1080', '512', '768'];
+const allQualities = ['480', '720', '1080', '512', '768'];
+export let qualities = allQualities;
+export let generationOptions;
+
+// 只约束生成参数，读取旧工程和历史素材时保留原始模型、清晰度。
+export function configureGeneration(options) {
+  generationOptions = options;
+  videoModels = options?.videoModels ?? allVideoModels;
+  qualities = options?.qualities ?? allQualities;
+  videoModelGroups = Object.fromEntries(Object.entries(allVideoGroups)
+    .map(([group, models]) => [group, models.filter(m => videoModels.includes(m))])
+    .filter(([, models]) => models.length));
+}
+
+export function generationForm(form) {
+  if (!generationOptions) return form;
+  const model = videoModels.includes(form.model) ? form.model : videoModels[0];
+  const quality = qualities.includes(form.quality) ? form.quality : qualities[0];
+  return { ...form, model, quality };
+}
 
 export function videoForm(value = {}, defaultModel = videoModels[0]) {
   const form = typeof value === 'string' ? { prompt: value } : value;
@@ -121,8 +142,8 @@ export function videoForm(value = {}, defaultModel = videoModels[0]) {
   };
   return {
     prompt: String(form.prompt ?? form.text ?? ''), assetIds: form.assetIds ?? form.references ?? form.assets ?? [],
-    model: option('model', videoModels, defaultModel), enableSound: [true, 'on'].includes(form.enableSound) ? 'on' : 'off',
-    aspect: option('aspect', aspects), quality: option('quality', qualities), duration: option('duration', videoDurations),
+    model: option('model', allVideoModels, videoModels.includes(defaultModel) ? defaultModel : videoModels[0]), enableSound: [true, 'on'].includes(form.enableSound) ? 'on' : 'off',
+    aspect: option('aspect', aspects), quality: option('quality', allQualities), duration: option('duration', videoDurations),
     ...(form.duration && form.manualDuration && { manualDuration: true }),
     ...(form.mode === 'frames2video' ? { mode: 'frames2video', ...(form.tailOnly && { tailOnly: true }) } : {}),
   };
@@ -587,7 +608,7 @@ function mixedPrompt(clip, form, refs, mode) {
 
 export function generation(clip, assets) {
   const refs = references(clip, assets);
-  const form = clip.videoPrompt ?? videoForm(clip.prompt);
+  const form = generationForm(clip.videoPrompt ?? videoForm(clip.prompt));
   let mode = refs.length ? 'mixed2video' : 'text2video';
   if (form.mode === 'frames2video') {
     if (form.tailOnly && refs.length === 1) throw Error('请先补充首帧图片');

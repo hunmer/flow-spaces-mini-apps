@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { generationDuration, imagePresetLabels, number, uid } from './model.js';
+import { generationDuration, generationForm, generationOptions, imagePresetLabels, number, uid } from './model.js';
 import { imageModels } from './images.js';
 import { batchOptions, batchPlan, prepareBatch, presetBatch, presetKey } from './batch.js';
 import { libtvVoiceGroups, sampleModel, supportsVoicePrompt, voiceDescription } from './audio.js';
@@ -24,7 +24,7 @@ export function PresetBatchDialog({ presets, defaultModel, submit, close, ready 
     imageModels('text_to_image').then(list => { if (live) setModels(list); })
       .catch(e => { if (live) setError(e.message); });
     return () => { live = false; };
-  }, [images]);
+  }, [images, generationOptions]);
   async function start() {
     setPending(true);
     try {
@@ -127,7 +127,7 @@ export default function BatchDialog({ project, selection, jobs, ready, submit, c
         {clips.map((clip, i) => {
           const id = clip.id, locked = busy.has(id), checked = !locked && checkedIds.has(id);
           const asset = byId.get(clip.sourceId);
-          const form = clip.videoPrompt;
+          const form = generationForm(clip.videoPrompt);
           return <div key={id} className="batch-row" data-checked={checked}>
             <div className="batch-choice">
               <input id={'batch-' + id} type="checkbox" checked={checked} disabled={locked} onChange={() => toggle(id)}

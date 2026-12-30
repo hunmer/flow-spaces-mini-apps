@@ -13,6 +13,67 @@ function accountId(ctx) {
   return ctx.user.id;
 }
 
+const optionsFile = 'generation-options.json';
+const defaults = {
+  videoModels: ['happywan', 'wanx3.0'], qualities: ['480'],
+  imageModels: ['imgapi+gpt-image-2.6', 'imgapi+nano-banana-3', 'imgapi+seedream-5.5'], imageSizes: ['1k'],
+};
+
+function generationOptions(_, ctx) {
+  return ctx.readConfig(optionsFile) ?? defaults;
+}
+
+function generationSettings(_, ctx) {
+  if (!['admin', 'root'].includes(ctx.user?.role)) throw Error('需要管理员权限');
+  const available = Object.values(imageWorkflows).flatMap(id => ctx.getWorkflowParameterOptions(id, 'model'));
+  const choices = {
+    videoModels: [...defaults.videoModels, 'wanx3.0-prime', 'star-video2.5', 'star-video2.5-draft',
+      'star-video2.5-flash', 'star-video2', 'star-video2-fast', 'star-video2-mini', 'kling-v4-5',
+      'kling-v4', 'kling-v4-flash', 'kling-v3-omni', 'kling-video-o3', 'magi-2', 'MiniMax-Hailuo-H3',
+      'MiniMax-Hailuo-H3-Max', 'minimax-h3-hs', 'vidu-q4'],
+    qualities: ['480', '720', '1080', '512', '768'],
+    imageModels: [...new Set([...defaults.imageModels, ...available.filter(v => /^[^+]+\+.+$/.test(v))])],
+    imageSizes: ['1k', '1.5k', '2k', '4k'],
+  };
+  return { choices, defaults, selected: generationOptions(null, ctx) };
+}
+
+function sizesFor(model) {
+  if (model === 'imgapi+gpt-image-2.6') return ['1k'];
+  if (model === 'imgapi+seedream-5.5') return ['1k', '1.5k', '2k'];
+  return model === 'imgapi+seedream-5.0-pro' ? ['1k', '2k'] : ['1k', '2k', '4k'];
+}
+
+function saveGenerationSettings(input, ctx) {
+  const { choices } = generationSettings(null, ctx);
+  const selected = {};
+  for (const [key, values] of Object.entries(choices)) {
+    const list = input?.[key];
+    if (!Array.isArray(list) || !list.length || list.some(v => !values.includes(v))) throw Error('每组至少选择一项有效选项');
+    selected[key] = values.filter(v => list.includes(v));
+  }
+  for (const model of selected.imageModels) {
+    if (!sizesFor(model).some(size => selected.imageSizes.includes(size))) throw Error(model + ' 没有可用的分辨率');
+  }
+  ctx.writeConfig(optionsFile, selected);
+  return selected;
+}
+
+// 入队时校验，执行前再次检查，防止旧队列和重试沿用已关闭的模型。
+function checkGeneration(job, options) {
+  if (job.kind === 'audio') return;
+  const video = job.kind === 'video';
+  const models = video ? options.videoModels : options.imageModels;
+  const input = job.input;
+  if (video && input.plugin && input.plugin !== 'libtv') throw Error('管理员未开放该视频服务');
+  input.model ||= models[0];
+  if (!models.includes(input.model)) throw Error('管理员未开放该模型：' + input.model);
+  const key = video ? 'quality' : 'size';
+  const sizes = video ? options.qualities : options.imageSizes.filter(s => sizesFor(input.model).includes(s));
+  input[key] ||= sizes[0];
+  if (!sizes.length || !sizes.includes(input[key])) throw Error('管理员未开放该分辨率：' + input[key]);
+}
+
 function usageFor(job, generatedAt) {
   const { model = '', duration, quality, size } = job.input;
   return { generatedAt, model, duration, quality: quality || size };
@@ -451,6 +512,8 @@ function saveSettings({ concurrency, defaultModels, notifications }, ctx) {
   if (defaultModels) {
     const { image, video } = defaultModels;
     if (typeof image !== 'string' || typeof video !== 'string' || !video.trim()) throw Error('无效的默认模型');
+    const options = generationOptions(null, ctx);
+    if ((image && !options.imageModels.includes(image)) || !options.videoModels.includes(video)) throw Error('管理员未开放该模型');
     state.defaultModels = { image, video };
   }
   state.concurrency = concurrency && { image: concurrency.image, video: concurrency.video };
@@ -480,6 +543,7 @@ async function run(ctx, job) {
   };
   let outcome, result, partial, videoTask;
   try {
+    if (!job.pendingSave && !job.queryOnly) checkGeneration(job, generationOptions(null, ctx));
     if (job.pendingSave) outcome = job.pendingSave;
     else if (job.kind === 'audio') {
       // text_to_voice 只有一个 prompt。保留队列原文，重试时不会重复拼接。
@@ -681,6 +745,9 @@ function controlQueue({ boardId, ids, action, replacement }, ctx) {
         if (ids.length === 1) throw Error(job.name + ' 已在队列中');
         continue;
       }
+      const options = generationOptions(null, ctx);
+      if (!job.pendingSave) checkGeneration(job, options);
+      if (child) checkGeneration(child, options);
       delete job.error;
       delete job.progress;
       const owner = accountId(ctx);
@@ -775,7 +842,11 @@ function enqueueBatch({ batchId, boardId, boardTitle, items }, ctx) {
         input: video.input, videoPrompt: video.videoPrompt, refs: video.refs || [], dependsOn: image ? key + '-image' : undefined });
     }
   }
-  for (const job of jobs) Object.assign(job, { owner, boardTitle });
+  const options = generationOptions(null, ctx);
+  for (const job of jobs) {
+    checkGeneration(job, options);
+    Object.assign(job, { owner, boardTitle });
+  }
   state.jobs.push(...jobs);
   write(ctx, state);
   advance(ctx, state);
@@ -796,6 +867,7 @@ function enqueue(job, ctx) {
   if (video && job.clip && state.jobs.some(j => j.kind !== 'image' && j.boardId === job.boardId && j.clip === job.clip && pending(j))) {
     throw Error('该片段已在生成队列中');
   }
+  checkGeneration(job, generationOptions(null, ctx));
   if (video && job.clip) state.jobs = state.jobs.filter(j => !(!!j.edit === !!job.edit && j.kind !== 'image' && j.status === 'failed' && j.clip === job.clip && j.boardId === job.boardId));
   state.jobs.push({ ...job, owner, usage: undefined, pendingSave: undefined, queryOnly: undefined, videoTask: undefined, status: 'queued' });
   write(ctx, state);
@@ -804,6 +876,7 @@ function enqueue(job, ctx) {
 }
 
 export default {
+  generationOptions, generationSettings, saveGenerationSettings,
   async ensureStoryboardDirectory({ directory }, ctx) {
     accountId(ctx);
     if (typeof directory !== 'string' || !/^storyboards\/[\w-]{1,80}$/.test(directory)) throw Error('无效的分镜目录');

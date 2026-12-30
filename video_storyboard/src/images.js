@@ -1,3 +1,5 @@
+import { generationOptions } from './model.js';
+
 // 与 ai_image_video 的工作流输入保持一致。可用模型由当前宿主的工作流决定。
 export const workflows = {
   text_to_image: 'd88dcb7c-7f5f-47c8-962c-89217a2c0ad6',
@@ -62,6 +64,10 @@ function coverForm(job, project) {
 }
 
 export function imageSizes(model) {
+  return supportedSizes(model).filter(size => !generationOptions || generationOptions.imageSizes.includes(size));
+}
+
+function supportedSizes(model) {
   if (model === 'imgapi+gpt-image-2.6') return ['1k'];
   if (model === 'imgapi+seedream-5.5') return ['1k', '1.5k', '2k'];
   return model === 'imgapi+seedream-5.0-pro' ? ['1k', '2k'] : ['1k', '2k', '4k'];
@@ -89,12 +95,19 @@ export async function imageModels(mode) {
   const options = await window.AgentSpaces.getWorkflowParameterOptions(workflows[mode], 'model');
   const models = options.filter(v => /^[^+]+\+.+$/.test(v));
   if (!models.length) throw Error('请检查图片工作流的 model 选项');
+  if (generationOptions) {
+    const enabled = generationOptions.imageModels.filter(m => models.includes(m) && imageSizes(m).length);
+    if (!enabled.length) throw Error('当前工作流没有管理员开放的图片模型');
+    return enabled;
+  }
   const defaults = ['imgapi+gpt-image-2.6', 'imgapi+nano-banana-3', 'imgapi+seedream-5.5'];
   return [...new Set([...defaults.filter(v => models.includes(v)), ...models])];
 }
 
 export function imageInput({ prompt, negativePrompt, model, ratio, resolution }) {
   if (!prompt.trim() || !model) throw Error('请填写图片提示词并选择模型');
+  const sizes = imageSizes(model);
+  if (!sizes.length || (generationOptions && !generationOptions.imageModels.includes(model))) throw Error('该图片模型或分辨率未开放');
   return { model, prompt: prompt.trim() + (negativePrompt?.trim() ? '\n\n请避免：' + negativePrompt.trim() : ''),
-    aspect: ratio, size: imageSizes(model).includes(resolution) ? resolution : '1k' };
+    aspect: ratio, size: sizes.includes(resolution) ? resolution : sizes[0] };
 }
