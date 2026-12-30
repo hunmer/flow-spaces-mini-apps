@@ -46,6 +46,7 @@ const paths = {
   image: 'M3 4h18v16H3zM4 17l5-5 4 4 3-3 5 5M16 9a1 1 0 1 0 0 .01',
   text: 'M5 8V5h14v3m-7-3v14m-4 0h8',
   grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  masonry: 'M3 3h7v11H3zM3 18h7v3H3zM14 3h7v4h-7zM14 11h7v10h-7z',
   filter: 'M3 4h18l-7 8v7l-4 2v-9z',
   sort: 'M7 20V4L3 8m4-4 4 4m6-4v16l-4-4m4 4 4-4',
   up: 'M6 15l6-6 6 6',

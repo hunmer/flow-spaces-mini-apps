@@ -340,6 +340,8 @@ export default `
 .vs-app .asset-library>.bar strong {flex:1;gap:4px;font-size:13px}
 .vs-app .asset-library>.bar button,.vs-app .asset-types>button {color:var(--muted);font-weight:500}
 .vs-app .asset-library button[aria-pressed=true] {color:var(--text);font-weight:600}
+.vs-app .asset-views {display:inline-flex;gap:2px;background:var(--soft);padding:3px;border-radius:9px;margin-inline-end:4px}
+.vs-app .asset-views button[aria-pressed=true] {background:light-dark(#fff,#46474a);box-shadow:0 1px 3px #0002}
 .vs-app .asset-types {display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .vs-app .asset-types>button {border-radius:18px;padding:7px 12px;gap:5px}
 .vs-app .asset-types>button[aria-pressed=true],.vs-app .asset-types>.view-settings {background:light-dark(#edf0f4,#2b2b2b)}
@@ -372,6 +374,7 @@ export default `
 .vs-app .asset-scroll .asset-tile {position:relative;width:100%;height:100%;border-radius:15px;padding:0;background:light-dark(#e8eaef,#2b2b2b);color:var(--muted);overflow:hidden}
 .vs-app .asset-tile :is(img,video) {width:100%;height:100%;object-fit:cover;transition:transform .2s}
 .vs-app .asset-tile:hover :is(img,video) {transform:scale(1.04)}
+.vs-app .asset-masonry .asset-tile :is(img,video) {object-fit:contain;transform:none}
 .vs-app .asset-tile span {position:absolute;bottom:9px;left:10px;background:#111a;color:white;border-radius:6px;font-size:12px;padding:1px 4px;font-weight:600}
 .vs-app .asset-tile b {position:absolute;inset:0 0 auto;overflow:hidden;text-overflow:ellipsis;padding:10px 10px 20px;text-align:left;font-weight:500;font-size:12px;color:white;background:linear-gradient(#000b,transparent);opacity:0}
 .vs-app .asset-tile:is(:hover,:focus-visible) b {opacity:1}
