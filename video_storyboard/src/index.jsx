@@ -159,13 +159,13 @@ function Editor({ user }) {
     else if (history) histories.current.set(history.project.boardId, history);
     setInitial({ ...initial, project, layout });
   }
-  if (!initial.project) return <EmptyProjects user={user} store={initial.store} switchTo={switchTo}
+  if (!initial.project) return <EmptyProjects exports={exports} covers={queue.covers} user={user} store={initial.store} switchTo={switchTo}
     defaultModel={queue.defaultModels?.video} lastGeneratedAt={queue.lastGeneratedAt}/>;
   return <Studio {...{ user, queue, receive, exports, tabs, switching, setSwitching, changeTabs, switchTo }} histories={histories.current}
     key={initial.project.boardId} initial={initial.project} layout={initial.layout} store={initial.store} />;
 }
 
-function EmptyProjects({ user, store, switchTo, defaultModel, lastGeneratedAt }) {
+function EmptyProjects({ exports, covers, user, store, switchTo, defaultModel, lastGeneratedAt }) {
   const [modal, open] = useState(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
@@ -189,7 +189,7 @@ function EmptyProjects({ user, store, switchTo, defaultModel, lastGeneratedAt })
     </section>
     {modal === 'stats' && <Stats user={user} close={close}/>}
     {modal === 'history' && <ProjectHistory list={store.list} choose={choose} close={close}/>}
-    {modal === 'assets' && <AssetLibrary user={user} lastGeneratedAt={lastGeneratedAt} list={store.assetPage} close={close}/>}
+    {modal === 'assets' && <AssetLibrary user={user} lastGeneratedAt={lastGeneratedAt} store={store} exports={exports} covers={covers} close={close}/>}
     {modal === 'import' && <ImportDialog close={close} apply={async raw => switchTo(await store.create(raw, defaultModel))}/>}
   </div>;
 }
@@ -928,7 +928,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     {modal?.type === 'project-edit' && <ProjectEditor project={modal.project} save={editInfo} close={() => setModal(null)} />}
     {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}
     {modal?.type === 'assets' && <AssetLibrary user={user} lastGeneratedAt={queue.lastGeneratedAt}
-      project={modal.project} list={store.assetPage} close={() => setModal(null)}/>}
+      project={modal.project} store={store} exports={exports} covers={queue.covers} close={() => setModal(null)}/>}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
     {detail?.type === 'createAudio' && <AudioDialog initialPrompt={detail.initialPrompt} initialVoicePrompt={detail.initialVoicePrompt} voice={detail.voice}
       referenceTarget={detail.referenceTarget} submit={submitAudio} close={closeDetail}/>}

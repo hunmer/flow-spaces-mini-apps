@@ -352,7 +352,18 @@ export default `
 .vs-app .asset-types .asset-options select {background:transparent;border:0;max-width:112px;padding:4px;margin:0;cursor:pointer;text-align:right;text-overflow:ellipsis}
 .vs-app .asset-types option {background:var(--panel)}
 .vs-app .asset-scroll {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 4px 18px 0;margin-right:-6px}
-.vs-app .asset-group {height:100%;padding:0 3px;display:grid;align-content:center;gap:6px;container-type:inline-size;grid-template-columns:minmax(0,1fr);color:var(--muted);white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}
+.vs-app .asset-group .view-movies {position:absolute;inset-inline-end:2px;top:50%;transform:translateY(-50%);background:var(--soft);color:var(--text)}
+.vs-app .asset-group .view-movies:hover {color:var(--accent)}
+.vs-app .asset-library>.bar .movie-scope {max-width:35%}
+.vs-app .movie-scope bdi {overflow:hidden;text-overflow:ellipsis}
+.vs-app .movie-grid {margin-bottom:26px}
+.vs-app .asset-scroll .movie-tile {position:relative;width:100%;height:100%;padding:0;border-radius:15px;background:var(--soft)}
+.vs-app .movie-tile :is(img,video) {width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.vs-app .movie-tile:hover :is(img,video) {filter:brightness(.9)}
+.vs-app .movie-tile span {position:absolute;right:8px;bottom:8px;background:#111b;color:white;border-radius:6px;font-size:12px;padding:1px 5px;font-variant-numeric:tabular-nums}
+.vs-app .movie-tile small {position:absolute;top:100%;left:2px;right:2px;display:flex;justify-content:space-between;gap:6px;line-height:26px}
+.vs-app .movie-tile bdi {color:var(--text);overflow:hidden;text-overflow:ellipsis}
+.vs-app .asset-group {position:relative;height:100%;padding:0 3px;padding-inline-end:44px;display:grid;align-content:center;gap:6px;container-type:inline-size;grid-template-columns:minmax(0,1fr);color:var(--muted);white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}
 .vs-app .asset-owner,.vs-app .asset-totals,.vs-app .asset-totals>div {display:flex;align-items:center;gap:14px}
 .vs-app .asset-owner :is(h3,span) {overflow:hidden;text-overflow:ellipsis}
 .vs-app .asset-project {margin:0;font-size:15px;font-weight:600;color:var(--text)}

@@ -14,6 +14,14 @@ export async function hasFFmpeg(host = window) {
   }
 }
 
+export function finishedMovies(jobs, projects, { boardId, creator, oldest } = {}) {
+  const owners = new Map(projects.map(p => [p.id, p.createdBy]));
+  return jobs.filter(job => job.status === 'completed' && job.file
+      && (!boardId || job.boardId === boardId) && (!creator || owners.get(job.boardId) === creator))
+    .map(job => ({ ...job, creator: owners.get(job.boardId) }))
+    .sort((a, b) => oldest ? a.createdAt - b.createdAt : b.createdAt - a.createdAt);
+}
+
 export async function exportQueue(operation = 'list', params = {}) {
   const result = await window.AgentSpaces.executePluginTool(plugin, 'ffmpeg_export_queue', { operation, ...params });
   if (!result?.success || !Array.isArray(result.jobs)) {

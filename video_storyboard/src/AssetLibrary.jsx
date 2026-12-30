@@ -3,6 +3,8 @@ import { HoverCard, HoverCardContent, HoverCardTrigger, Masonry } from '@flow-sp
 import { AssetPreview } from './AssetCard.jsx';
 import { money } from './Stats.jsx';
 import { ActionMenu, Button, Icon, Loader, Modal, Thumb } from './ui.jsx';
+import { finishedMovies } from './ffmpeg.js';
+import { boardDirectory } from './filmstrip.js';
 import { source } from './sample.js';
 
 const filters = { all: '全部', image: '图片', video: '视频', audio: '音频',
@@ -24,7 +26,7 @@ function groupByProject(rows) {
 
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short', hour12: false });
 
-function ProjectHeading({ project, costs }) {
+function ProjectHeading({ project, costs, viewMovies }) {
   const { createdBy, createdAt, assetCount, images, videos, audios, clipCount, videoClips, imageClips } = project;
   const title = project.title || '未命名项目';
   const usage = costs.projects?.get(project.boardId);
@@ -40,6 +42,7 @@ function ProjectHeading({ project, costs }) {
         {usage?.unknown > 0 && <Icon name="warning" size={14}/>}
       </div>
     </div>
+    <Button className="view-movies" title="查看成片" icon="play" onClick={viewMovies}/>
     <div className="asset-totals">
       <div><b>素材 {assetCount}</b><span>图片 {images}</span><span>视频 {videos}</span><span>音频 {audios}</span></div>
       <div><b>片段 {clipCount}</b><span>视频 {videoClips}</span><span>静帧 {imageClips}</span><span>无画面 {clipCount - videoClips - imageClips}</span></div>
@@ -73,6 +76,41 @@ function AssetTile({ asset, preview, all, open, setHovered, hoverLayer, measure 
   </HoverCard>;
 }
 
+const movieDate = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' });
+
+function MovieTile({ movie, cover, measure, preview }) {
+  const [failed, setFailed] = useState(false);
+  const [videoError, setVideoError] = useState(false);
+  const { title, creator, createdAt, duration, boardId, file } = movie;
+  const name = title || '未命名项目';
+  const date = movieDate.format(createdAt);
+  const seconds = Math.round(duration);
+  const length = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  const author = creator || '未记录';
+  const url = window.AgentSpaces.dataFileUrl(file);
+  return <button type="button" className="movie-tile" title={name}
+    aria-label={[name, author, date, length].join(' · ')}
+    onClick={() => preview({ name, title: author + ' · ' + date, type: 'video', url })}>
+    {cover && !failed ? <img alt="" src={window.AgentSpaces.dataFileUrl(boardDirectory(boardId) + '/cover.webp') + '&v=' + encodeURIComponent(cover)}
+      onLoad={e => measure(e.currentTarget)} onError={() => setFailed(true)}/> :
+      videoError ? '无法加载' : <video muted playsInline preload="metadata" src={url + '#t=0.001'} onError={() => setVideoError(true)}/>}
+    <span>{length}</span>
+    <small><bdi>{author}</bdi><time>{date}</time></small>
+  </button>;
+}
+
+function MovieGrid({ movies, covers, density, preview }) {
+  const [aspects, setAspects] = useState({});
+  return <Masonry className="movie-grid" data={movies} columns={{ base: 2, sm: density, md: density + 1, lg: density + 2 }}
+    gap={36} getKey={movie => movie.id} enterAnimation={false} exitAnimation={false} layoutTransition={false}
+    getMeta={movie => ({ aspect: aspects[movie.boardId] || movie.width + ':' + movie.height, lazy: true })}
+    renderItem={movie => <MovieTile movie={movie} cover={covers?.[movie.boardId]} preview={preview}
+      measure={img => {
+        const aspect = img.naturalWidth + ':' + img.naturalHeight;
+        setAspects(prev => prev[movie.boardId] === aspect ? prev : { ...prev, [movie.boardId]: aspect });
+      }}/>}/>;
+}
+
 function PreviewDialog({ asset, close }) {
   const [failed, setFailed] = useState(false);
   const { name, type, title, url } = asset;
@@ -85,7 +123,19 @@ function PreviewDialog({ asset, close }) {
   </Modal>;
 }
 
-export default function AssetLibrary({ project, user, lastGeneratedAt, list, close }) {
+export default function AssetLibrary({ project, user, lastGeneratedAt, store, exports, covers, close }) {
+  const list = store.assetPage;
+  const [movieView, setMovieView] = useState(null);
+  const [projects, setProjects] = useState([]);
+  const [projectError, setProjectError] = useState('');
+  const hasMovies = exports.jobs.some(job => job.status === 'completed' && job.file);
+  useEffect(() => {
+    if (!hasMovies) return;
+    let live = true;
+    store.list().then(rows => { if (live) setProjects(rows); })
+      .catch(e => { if (live) setProjectError(e.message); });
+    return () => { live = false; };
+  }, [store, hasMovies]);
   const [query, setQuery] = useState({ all: true, type: 'all', oldest: false, creator: '', offset: 0 });
   const [rows, setRows] = useState([]);
   const [counts, setCounts] = useState({});
@@ -101,6 +151,14 @@ export default function AssetLibrary({ project, user, lastGeneratedAt, list, clo
   const [failure, setFailure] = useState('');
   const scroll = useRef(null);
   const { all, type, oldest, creator, offset } = query;
+  const boardId = movieView?.boardId || (!all && project?.boardId);
+  const movies = useMemo(() => finishedMovies(exports.jobs, projects, { boardId, creator, oldest }),
+    [exports.jobs, projects, boardId, creator, oldest]);
+  function showMovies(scope) {
+    setHovered(null);
+    scroll.current.scrollTop = 0;
+    setMovieView({ boardId: scope.boardId, title: scope.title });
+  }
   const data = useMemo(() => groupByProject(rows), [rows]);
   useEffect(() => {
     let live = true;
@@ -121,6 +179,8 @@ export default function AssetLibrary({ project, user, lastGeneratedAt, list, clo
   function change(patch) {
     setHovered(null);
     scroll.current.scrollTop = 0;
+    if (patch.type) setMovieView(null);
+    if ('all' in patch && movieView) setMovieView({});
     setRows([]);
     setLoading(true);
     setQuery({ ...query, ...patch, offset: 0 });
@@ -141,20 +201,22 @@ export default function AssetLibrary({ project, user, lastGeneratedAt, list, clo
     return () => { live = false; };
   }, [query, project, list]);
   const scopes = <>
-    <Button aria-pressed={all} onClick={() => change({ all: true, creator: '' })}>全部项目</Button>
-    {project && <Button aria-pressed={!all} onClick={() => change({ all: false, creator: '' })}>本项目</Button>}
+    <Button aria-pressed={all && !movieView?.boardId} onClick={() => change({ all: true, creator: '' })}>全部项目</Button>
+    {project && <Button aria-pressed={!all && !movieView?.boardId} onClick={() => change({ all: false, creator: '' })}>本项目</Button>}
     <span className="spacer"/>
-    <span className="asset-views" role="group" aria-label="资产视图">
+    {movieView?.boardId && <Button className="movie-scope" title="取消项目筛选" icon="close" onClick={() => showMovies({})}><bdi>{movieView.title || '未命名项目'}</bdi></Button>}
+    {!movieView && <span className="asset-views" role="group" aria-label="资产视图">
       <Button title="网格视图" icon="grid" aria-pressed={!masonry} onClick={() => setMasonry(false)}/>
       <Button title="瀑布流视图" icon="masonry" aria-pressed={masonry} onClick={() => setMasonry(true)}/>
-    </span>
+    </span>}
     <Button title={full ? '还原大小' : '全屏'} icon="expand" aria-pressed={full} onClick={() => setFull(!full)}/>
   </>;
   return <Modal className={'asset-library' + (full ? ' maximized' : '')} title={scopes} close={close}>
     <div className="asset-types" role="group" aria-label="资产类型">
-      {Object.entries(filters).map(([key, label]) => <Button key={key} aria-pressed={type === key}
+      {Object.entries(filters).map(([key, label]) => <Button key={key} aria-pressed={!movieView && type === key}
         onClick={() => change({ type: key })}>{label}<small>{counts[key] || 0}</small></Button>)}
       <span className="spacer"/>
+      <Button aria-pressed={!!movieView} onClick={() => showMovies({})}>成片库<small>{movies.length}</small></Button>
       <ActionMenu title="资产视图设置" width={226} icon="settings" className="view-settings" closeOnClick={false}>
         <div className="asset-options">
           <small>视图密度</small>
@@ -162,29 +224,36 @@ export default function AssetLibrary({ project, user, lastGeneratedAt, list, clo
             onChange={e => setDensity(+e.target.value)}/><Icon name="grid" size={12}/></label>
         </div>
         <div className="asset-options">
-          <label>项目内排序<select value={oldest ? 'asc' : 'desc'} onChange={e => change({ oldest: e.target.value === 'asc' })}>
+          <label>{movieView ? '成片排序' : '项目内排序'}<select value={oldest ? 'asc' : 'desc'} onChange={e => change({ oldest: e.target.value === 'asc' })}>
             <option value="desc">时间倒序</option><option value="asc">时间正序</option>
           </select></label>
-          {all && <label>项目创建人<select value={creator} onChange={e => change({ creator: e.target.value })}>
+          {all && !movieView?.boardId && <label>项目创建人<select value={creator} onChange={e => change({ creator: e.target.value })}>
             <option value="">全部</option>{creators.map(id => <option key={id}>{id}</option>)}
           </select></label>}
         </div>
       </ActionMenu>
     </div>
     <div className="asset-scroll" ref={scroll} aria-busy={loading} onScroll={() => setHovered(null)}>
-      <Masonry data={data} columns={{ base: 2, sm: density + 1, md: density + 3, lg: density + 4, xl: density + 5 }}
-        className={masonry ? 'asset-masonry' : undefined} gap={12} getKey={item => item.key}
-        getMeta={item => item.heading ? { colSpan: 100, height: 72 } :
-          { aspect: masonry && item.type !== 'audio' ? item.resolution || item.aspect || '1:1' : '1:1', lazy: true }}
-        enterAnimation={false} exitAnimation={false} layoutTransition={false} scrollContainerRef={scroll}
-        loading={loading} loader={<Loader/>} hasMore={!failure && rows.length > offset && rows.length < counts[type]}
-        onLoadMore={() => { setLoading(true); setQuery({ ...query, offset: rows.length }); }}
-        renderItem={item => item.heading ? <ProjectHeading project={item.heading} costs={costs}/> :
-          <AssetTile asset={item} all={all} open={!preview && hovered === item.key} setHovered={setHovered} hoverLayer={hoverLayer}
-            measure={!item.resolution && !item.aspect && item.type !== 'audio' ? e => measure(item, e.target) : undefined}
-            preview={() => { setHovered(null); setPreview(item); }}/>}/>
-      {failure && <div role="alert">{failure} <Button onClick={() => setQuery({ ...query })}>重试</Button></div>}
-      {!failure && !loading && !rows.length && <div className="empty">暂无{type === 'all' ? '资产' : filters[type]}</div>}
+      {movieView ? <>
+        {(exports.error || projectError) && <div role="alert">{exports.error || projectError}</div>}
+        <MovieGrid movies={movies} covers={covers} density={density} preview={setPreview}/>
+        {!movies.length && <div className="empty">{exports.ready === null ? '正在读取导出记录…' :
+          exports.ready === false ? '暂无成片，查看后台导出记录需启用桌面版 FFmpeg 插件' : '暂无成片'}</div>}
+      </> : <>
+        <Masonry data={data} columns={{ base: 2, sm: density + 1, md: density + 3, lg: density + 4, xl: density + 5 }}
+          className={masonry ? 'asset-masonry' : undefined} gap={12} getKey={item => item.key}
+          getMeta={item => item.heading ? { colSpan: 100, height: 72 } :
+            { aspect: masonry && item.type !== 'audio' ? item.resolution || item.aspect || '1:1' : '1:1', lazy: true }}
+          enterAnimation={false} exitAnimation={false} layoutTransition={false} scrollContainerRef={scroll}
+          loading={loading} loader={<Loader/>} hasMore={!failure && rows.length > offset && rows.length < counts[type]}
+          onLoadMore={() => { setLoading(true); setQuery({ ...query, offset: rows.length }); }}
+          renderItem={item => item.heading ? <ProjectHeading project={item.heading} costs={costs} viewMovies={() => showMovies(item.heading)}/> :
+            <AssetTile asset={item} all={all} open={!preview && hovered === item.key} setHovered={setHovered} hoverLayer={hoverLayer}
+              measure={!item.resolution && !item.aspect && item.type !== 'audio' ? e => measure(item, e.target) : undefined}
+              preview={() => { setHovered(null); setPreview(item); }}/>}/>
+        {failure && <div role="alert">{failure} <Button onClick={() => setQuery({ ...query })}>重试</Button></div>}
+        {!failure && !loading && !rows.length && <div className="empty">暂无{type === 'all' ? '资产' : filters[type]}</div>}
+      </>}
     </div>
     {/* 原生模态框盖住 body 上的浮层，预览挂在弹窗内、滚动区外。 */}
     <div className="asset-hover-layer" ref={hoverLayer}/>

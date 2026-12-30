@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.90.0](manifest.json)。分享页通过 [shared.js](src/services/shared.js) 限定工作区操作和媒体范围，授权账号共用原项目、素材、队列，标签页、当前项目和布局按账号保存。项目查询见 [boards.js](src/services/boards.js)。分享页使用浏览器录制选区和导出，不开放任意本地路径、桌面插件或管理设置。需要宿主支持 sharedWorkspace、sharedMedia 和服务上下文 db、invokeService。
+当前版本为 [1.91.0](manifest.json)。[资产库](src/AssetLibrary.jsx) 的成片库复用导出历史，按 boardId 关联项目创建人和当前封面，缺封面时显示视频首帧。导出记录未区分选区和全片，均按有文件的已完成记录展示。
+
+1.90.0 起，分享页通过 [shared.js](src/services/shared.js) 限定工作区操作和媒体范围，授权账号共用原项目、素材、队列，标签页、当前项目和布局按账号保存。项目查询见 [boards.js](src/services/boards.js)。分享页使用浏览器录制选区和导出，不开放任意本地路径、桌面插件或管理设置。需要宿主支持 sharedWorkspace、sharedMedia 和服务上下文 db、invokeService。
 
 1.89.0 起，资产库分组右侧显示本人在该项目的历史累计预估花费。[getSharedStats](src/services/queue.js) 在 byProject 模式下仅返回当前账号按 boardId 汇总的金额和缺少时长的笔数。打开资产库或有新任务生成成功时刷新。
 
@@ -101,6 +103,8 @@
 - 排查 LibTV 节点重名时，核对[工作流模板](../../flow-spaces-workflows/video-generator.json)和[本地工作流](../../flow-spaces-workflows/5130958f-a78e-4c36-8f03-1f2f733b87d7/workflow.json)是否传入 videoNodePrefix，并检查插件返回的 task.nodeName。
 
 ## 已验证和未验证
+
+- 1.91.0 通过 7 项相关测试。隔离 Chromium 使用宿主 Masonry、模拟导出记录及临时 WebM 验证按项目查看、横竖封面、封面回退、弹窗播放及关闭。未读取正式导出文件。
 
 - 1.85.0 通过 196 项分镜测试。隔离 Chromium 验证跨页标题、类型和创建人筛选、390 像素窄窗、图音视频悬浮和点击预览，快速划过不请求原件，移开及滚动关闭预览。
 
