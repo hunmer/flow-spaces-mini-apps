@@ -412,7 +412,8 @@ export function normalize(raw, defaultModel) {
   });
   return { title: String(raw.title ?? raw.项目标题 ?? '未命名项目'), notes: String(raw.notes ?? raw.comment ?? raw.注释 ?? ''),
     tracks: { subtitles: raw.tracks?.subtitles !== false, video: raw.tracks?.video !== false, music: raw.tracks?.music !== false },
-    resolution: size, ...(canvasAspects.includes(raw.exportAspect) && { exportAspect: raw.exportAspect }),
+    resolution: size, ...(raw.frameFit === 'cover' && { frameFit: 'cover' }),
+    ...(canvasAspects.includes(raw.exportAspect) && { exportAspect: raw.exportAspect }),
     assets, clips: repairSharedVersions(clips, assets), music, ...(assetPrompts.length && { assetPrompts }),
     deletedAssetIds: Array.isArray(raw.deletedAssetIds) ? raw.deletedAssetIds.filter(id => typeof id === 'string') : [] };
 }

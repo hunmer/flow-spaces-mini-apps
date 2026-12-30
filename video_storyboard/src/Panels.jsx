@@ -539,6 +539,8 @@ export function Inspector({ editQueue, cover, showVideoInfo, uploadClipVideo, up
       <Choices label="导出比例" values={['', ...canvasAspects]} value={project.exportAspect || ''}
         change={exportAspect => update({ exportAspect })}/>
       <div className="bar"><small>导出分辨率</small><b>{exportSize(project).join(' × ')}</b></div>
+      <Choices label="画面适配方式" values={['contain', 'cover']} labels={{ contain: '等比留边', cover: '裁剪填充' }}
+        value={project.frameFit || 'contain'} change={frameFit => update({ frameFit })}/>
       <div className="bar"><small>总时长</small><b>{timecode(end(clips.at(-1)))}</b></div>
       <div className="bar"><small>片段</small><b>{clips.length}</b><small>素材</small><b>{assets.length}</b></div>
       <CopyProjectInfo copy={() => copyProjectInfo(project)} error={error}/>

@@ -36,8 +36,10 @@ export async function enqueueExport(project, clips, music, frame, status, signal
   }
   for (const { asset } of clips) if (asset?.type === 'video') collect(asset);
   if (music) collect(music);
-  if (needsRange || local.size) {
+  const crop = project.frameFit === 'cover' && clips.some(c => c.asset?.type === 'video');
+  if (needsRange || local.size || crop) {
     const result = await api.executePluginTool(plugin, 'ffmpeg_export_queue', { operation: 'list' });
+    if (crop && !result?.supportsCrop) throw Error('裁剪填充需要 FFmpeg 插件 1.4.0 或更高版本，请更新并重启服务端，或勾选浏览器实时录制');
     if (!result?.supportsProjectAssets) local.clear();
     if (needsRange && !result?.supportsRange) throw Error('请更新 FFmpeg 插件至 1.2.0 并重启服务端，或勾选浏览器实时录制');
   }
@@ -73,6 +75,7 @@ export async function enqueueExport(project, clips, music, frame, status, signal
       const item = { start, duration };
       if (asset?.type === 'video') {
         item.video = true;
+        if (crop) item.crop = true;
         if (clip.offset) item.offset = clip.offset;
         item.path = await mediaPath(asset);
         if (subtitle) item.overlay = await stage(await frame(null, subtitle, true), 'png');

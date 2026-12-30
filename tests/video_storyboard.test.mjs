@@ -2722,6 +2722,31 @@ test('播放比例自动沿用项目尺寸，手动切换计算等比画布', as
   assert.ok(w > 0 && w <= 1280 && h > 0 && h <= 720 && w * 9 === h * 21);
 });
 
+test('画面适配随项目保存，预览从等比留边切换到中心裁剪，定位完成后仍生效', async () => {
+  const { preview } = await import('../video_storyboard/src/media.js');
+  const project = normalize({ frameFit: 'cover', clips: [{ duration: 1 }] });
+  assert.equal(normalize(JSON.parse(JSON.stringify(project))).frameFit, 'cover');
+  const asset = { url: 'shot.mp4', type: 'video' };
+  const media = { videoWidth: 160, videoHeight: 90, currentTime: 0, duration: 1, pause() {} };
+  const cache = { ticket: 0, url: asset.url, ready: Promise.resolve(media) };
+  const frames = [];
+  const canvas = { width: 90, height: 90, getContext: () => ({
+    fillRect() {}, drawImage(_, ...rect) { frames.push(rect); },
+  }) };
+  const render = fit => preview(canvas, asset, 0, '', false, cache, null, false, fit);
+  await render();
+  await render(project.frameFit);
+  assert.deepEqual(frames, [[0, 19.6875, 90, 50.625], [-35, 0, 160, 90]]);
+  media.seeking = true;
+  canvas.width = 160;
+  media.videoWidth = 90;
+  media.videoHeight = 160;
+  await render('cover');
+  media.onseeked();
+  assert.ok(frames.at(-1)[1] < 0);
+  assert.equal(frames.at(-1)[2], 160);
+});
+
 test('主播放器静音在播放前生效，切换音量不重新加载视频或改变进度', async () => {
   const { preview } = await import('../video_storyboard/src/media.js');
   const asset = { type: 'video', url: 'test.webm' };
@@ -3166,7 +3191,7 @@ test('新版 FFmpeg 直读项目视频和音频，只暂存字幕及静帧，旧
     localFileUrl(url) { reads.push(url); return 'data:application/octet-stream;base64,QUJD'; },
     async saveDataFile(name) { saved.push(name); },
     async executePluginTool(plugin, tool, args) {
-      if (args.operation === 'list') { lists++; return { supportsRange: true, supportsProjectAssets: direct }; }
+      if (args.operation === 'list') { lists++; return { supportsRange: true, supportsCrop: direct, supportsProjectAssets: direct }; }
       task = args;
       return { success: true, jobs: [] };
     },
@@ -3179,7 +3204,13 @@ test('新版 FFmpeg 直读项目视频和音频，只暂存字幕及静帧，旧
   assert.equal(task.clips[0].path, 'storyboards/a/assets/video-1.mp4');
   assert.equal(task.clips[0].offset, .2);
   assert.equal(task.music, 'storyboards/a/assets/audio-1.wav');
+  assert.equal(task.clips[0].crop, undefined);
+  project.frameFit = 'cover';
+  await submit();
+  assert.deepEqual(task.clips.map(c => c.crop), [true, true, undefined]);
   direct = false;
+  await assert.rejects(submit(), /裁剪填充需要 FFmpeg/);
+  project.frameFit = 'contain';
   await submit();
   assert.deepEqual(reads, [asset.url, music.url]);
   assert.match(task.clips[0].path, /^tmp-.*\.media$/);

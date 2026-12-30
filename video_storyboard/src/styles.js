@@ -170,7 +170,7 @@ export default `
   .vs-app .reference-title {justify-content:flex-end}
 }
 .vs-app .reference-window [role=alert] {padding:18px 12px;color:#ffaba0;font-size:12px}
-.vs-app .stage {flex:1;min-height:0;display:grid;place-items:center;position:relative;margin:20px 22px 0}
+.vs-app button.stage {flex:1;padding:0;background:none;opacity:1;min-height:0;display:grid;place-items:center;position:relative;margin:20px 22px 0}
 .vs-app .stage canvas {position:absolute;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
 .vs-app .stage span {position:absolute;color:#c9cbd1;font-size:12px}
 .vs-app .controls {height:57px;flex-shrink:0;position:relative;justify-content:center}

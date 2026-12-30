@@ -236,7 +236,7 @@ function captionLines(canvas, ctx, subtitle) {
   return lines;
 }
 
-function draw(canvas, media, subtitle, transparent = false) {
+function draw(canvas, media, subtitle, frameFit, transparent = false) {
   const ctx = canvas.getContext('2d');
   const { width: w, height: h } = canvas;
   if (transparent) ctx.clearRect(0, 0, w, h);
@@ -246,7 +246,7 @@ function draw(canvas, media, subtitle, transparent = false) {
   }
   if (media) {
     const mw = media.videoWidth || media.naturalWidth, mh = media.videoHeight || media.naturalHeight;
-    const scale = Math.min(w / mw, h / mh);
+    const scale = (frameFit === 'cover' ? Math.max : Math.min)(w / mw, h / mh);
     ctx.drawImage(media, (w - mw * scale) / 2, (h - mh * scale) / 2, mw * scale, mh * scale);
   }
   if (!subtitle) return;
@@ -339,7 +339,7 @@ export function syncReferenceVideo(video, time, playing) {
 }
 
 // 预览和导出共享绘制、补帧及字幕换行规则。
-export async function preview(canvas, asset, offset, subtitle, playing, cache, nextAsset, muted = false) {
+export async function preview(canvas, asset, offset, subtitle, playing, cache, nextAsset, muted = false, frameFit) {
   if (!asset) {
     cache.ticket++;
     cache.media?.pause?.();
@@ -384,12 +384,12 @@ export async function preview(canvas, asset, offset, subtitle, playing, cache, n
     if (!playing || offset >= media.duration) media.pause();
     if (media.seeking) {
       media.onseeked = () => {
-        if (ticket === cache.ticket) draw(canvas, media, subtitle);
+        if (ticket === cache.ticket) draw(canvas, media, subtitle, frameFit);
       };
       return;
     }
   }
-  draw(canvas, media, subtitle);
+  draw(canvas, media, subtitle, frameFit);
 }
 
 export function exportClips(project, range, subtitles) {
@@ -427,7 +427,7 @@ export async function prepareEditVideo(boardId, request, original, offset) {
 
 export async function mergeClipVideo(project, segments, ffmpeg, progress, signal) {
   const jobId = uid();
-  const result = await exportMovie({ ...project, exportAspect: undefined }, { segments, jobId, ffmpeg }, progress, signal, () => {});
+  const result = await exportMovie({ ...project, exportAspect: undefined, frameFit: undefined }, { segments, jobId, ffmpeg }, progress, signal, () => {});
   let movie = result;
   if (ffmpeg) {
     let job = result.find(j => j.id === jobId);
@@ -459,7 +459,7 @@ export async function exportMovie(project, { subtitles, music, ffmpeg, range, jo
   const soundtrack = music && project.music;
   if (ffmpeg) {
     async function frame(asset, subtitle, transparent) {
-      draw(canvas, asset ? await openMedia(asset) : null, subtitle, transparent);
+      draw(canvas, asset ? await openMedia(asset) : null, subtitle, project.frameFit, transparent);
       return new Promise((resolve, reject) => canvas.toBlob(blob =>
         blob ? resolve(blob) : reject(Error('无法生成画面')), 'image/png'));
     }
@@ -526,7 +526,7 @@ export async function exportMovie(project, { subtitles, music, ffmpeg, range, jo
             clip?.media?.play?.().catch(stop);
             active = clip;
           }
-          draw(canvas, clip?.media, clip?.subtitle);
+          draw(canvas, clip?.media, clip?.subtitle, project.frameFit);
           const next = Math.floor(t / total * 100);
           if (next !== percent) {
             percent = next;

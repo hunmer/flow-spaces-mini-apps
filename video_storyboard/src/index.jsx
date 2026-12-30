@@ -161,7 +161,7 @@ function Counter({ clock, total }) {
   return <div className="counter">{timecode(time)}<small> / {timecode(total)}</small></div>;
 }
 
-function Stage({ clock, clips, byId, tracks, total, canApply, w, h, playing, mainMuted, pause, error }) {
+function Stage({ clock, clips, byId, tracks, total, canApply, w, h, playing, mainMuted, frameFit, togglePlay, pause, error }) {
   const screen = useRef(null);
   const cache = useRef({ ticket: 0 });
   const time = useSyncExternalStore(clock.subscribe, clock.getTime);
@@ -173,14 +173,15 @@ function Stage({ clock, clips, byId, tracks, total, canApply, w, h, playing, mai
   const offset = asset?.type === 'video' ? time - current.start : 0;
   const subtitle = tracks.subtitles && current?.subtitle;
   useEffect(() => {
-    preview(screen.current, asset, offset, subtitle, playing, cache.current, next, mainMuted)
+    preview(screen.current, asset, offset, subtitle, playing, cache.current, next, mainMuted, frameFit)
       .catch(e => { pause(); error(e.message); });
-  }, [offset, playing, asset, next, w, h, subtitle, mainMuted]);
+  }, [offset, playing, asset, next, w, h, subtitle, mainMuted, frameFit]);
   useEffect(() => () => { cache.current.ticket++; cache.current.media?.pause?.(); }, []);
-  return <div className="stage">
+  return <button type="button" className="stage" aria-label={playing ? '暂停预览' : '播放预览'}
+    disabled={!total} onClick={togglePlay}>
     <canvas ref={screen} width={w} height={h} style={{ aspectRatio: w + '/' + h }} />
     {tracks.video && !asset && <span>{current && canApply ? '从素材菜单设置画面，或生成视频' : '暂无画面'}</span>}
-  </div>;
+  </button>;
 }
 
 function Studio({ user, queue, receive, exports, initial, layout, store, switchTo, tabs, changeTabs, histories, switching, setSwitching }) {
@@ -791,7 +792,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         upload={files => files ? uploadFiles(files) : addFiles(false)}
         useAsset={a => a.type === 'audio' ? open(a) : replace(selected, a)} />
       <div className="viewer">
-        <Stage {...{ clock, clips, byId, tracks, total, canApply, w, h, playing, mainMuted, pause, error }}/>
+        <Stage frameFit={project.frameFit} togglePlay={togglePlay} {...{ clock, clips, byId, tracks, total, canApply, w, h, playing, mainMuted, pause, error }}/>
         <div className="controls">
           <Counter clock={clock} total={total}/>
           <Button title="上一片段" icon="back" onClick={() => seek(clips.findLast(c => c.start < getTime() - .05)?.start || 0)} />
