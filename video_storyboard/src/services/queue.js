@@ -87,34 +87,47 @@ const videoCreditsPerSecond = new Map([
   ['happywan', 9], ['wanx3.0', 4], ['kling-v4-5', 12],
 ]);
 
-function getSharedStats({ start, end }, ctx) {
+function getSharedStats({ start, end, byProject = false }, ctx) {
   const owner = accountId(ctx);
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= end) throw Error('请选择有效的起止日期');
   const rows = [];
+  const projects = new Map();
   const counts = { image: 0, video: 0, audio: 0 };
   let total = 0, unknown = 0;
   for (const job of read(ctx).jobs) {
     const usage = job.usage;
     if (job.owner !== owner || job.status !== 'completed' || !usage
       || usage.generatedAt < start || usage.generatedAt >= end) continue;
-    const assets = (job.kind === 'image' ? job.images : [job[job.kind]]).map(({ id, name }) => ({ id, name }));
-    counts[job.kind] += assets.length;
+    const assets = job.kind === 'image' ? job.images : [job[job.kind]];
     const { generatedAt, model, quality } = usage;
     const key = String(model).toLowerCase().split('+').at(-1);
     const duration = usage.duration ?? job.input?.duration ?? job.video?.duration;
-    let mills = null;
+    let mills = null, missing = 0;
     if (job.kind === 'image' && imageRates.has(key)) {
       mills = imageRates.get(key) * assets.length;
     } else if (job.kind === 'video' && videoCreditsPerSecond.has(key)) {
       const seconds = Number(duration);
       if (Number.isFinite(seconds) && seconds > 0) {
         mills = Math.round(seconds * videoCreditsPerSecond.get(key) * libtvMillsPerCredit);
-      } else unknown++;
+      } else missing = 1;
     }
+    // 资产库只需要按项目汇总的金额，不传输全量生成明细。
+    if (byProject) {
+      const summary = projects.get(job.boardId) || { mills: 0, unknown: 0 };
+      summary.mills += mills ?? 0;
+      summary.unknown += missing;
+      projects.set(job.boardId, summary);
+      continue;
+    }
+    counts[job.kind] += assets.length;
+    unknown += missing;
     total += mills ?? 0;
-    rows.push({ id: job.id, boardId: job.boardId, title: job.boardTitle, kind: job.kind, assets,
+    rows.push({ id: job.id, boardId: job.boardId, title: job.boardTitle, kind: job.kind,
+      assets: assets.map(({ id, name }) => ({ id, name })),
       generatedAt, model, quality, duration, cost: mills == null ? null : mills / 1000 });
   }
+  if (byProject) return { owner, projects: Array.from(projects, ([boardId, { mills, unknown }]) =>
+    ({ boardId, cost: mills / 1000, unknown })) };
   rows.sort((a, b) => b.generatedAt - a.generatedAt);
   return { owner, rows, counts, cost: total / 1000, unknown };
 }

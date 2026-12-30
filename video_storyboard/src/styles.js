@@ -358,6 +358,8 @@ export default `
 .vs-app .asset-project {margin:0;font-size:15px;font-weight:600;color:var(--text)}
 .vs-app .asset-owner span:first-of-type {max-width:30%;flex-shrink:0}
 .vs-app .asset-owner span:last-of-type {flex:none}
+.vs-app .asset-cost {display:flex;align-items:center;gap:6px;margin-inline-start:auto;flex:none}
+.vs-app .asset-cost b {color:var(--accent);font-size:14px;font-weight:600}
 .vs-app .asset-totals b {font-weight:600;color:var(--text)}
 .vs-app .asset-totals>div+div {padding-left:14px;border-left:1px solid var(--line)}
 @container (max-width:580px) {
@@ -365,9 +367,10 @@ export default `
   .vs-app .asset-totals {display:grid;gap:0}
   .vs-app .asset-totals>div+div {padding:0;border:0}
 }
-@container (max-width:440px) {
+@container (max-width:640px) {
   .vs-app .asset-owner {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;line-height:16px}
-  .vs-app .asset-project {grid-column:1/-1;font-size:13px}
+  .vs-app .asset-project {font-size:13px}
+  .vs-app .asset-cost {grid-column:2;grid-row:1}
   .vs-app .asset-owner span:first-of-type {max-width:none}
   .vs-app .asset-totals {line-height:16px}
 }

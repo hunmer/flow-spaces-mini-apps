@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.88.0](manifest.json)。[资产库](src/AssetLibrary.jsx) 用宿主 Masonry 切换方形网格和原比例瀑布流。缺少分辨率时从已加载的媒体读取比例，仅保留在弹窗内。悬浮预览使用宿主 HoverCard 默认开启延迟。
+当前版本为 [1.89.0](manifest.json)。资产库分组右侧显示本人在该项目的历史累计预估花费。[getSharedStats](src/services/queue.js) 在 byProject 模式下仅返回当前账号按 boardId 汇总的金额和缺少时长的笔数。打开资产库或有新任务生成成功时刷新。
+
+1.88.0 起，[资产库](src/AssetLibrary.jsx) 用宿主 Masonry 切换方形网格和原比例瀑布流。缺少分辨率时从已加载的媒体读取比例，仅保留在弹窗内。悬浮预览使用宿主 HoverCard 默认开启延迟。
 
 1.87.2 起，片段历史版本中的 WebP 缩略图和回退视频使用相同尺寸，避免挤压版本信息。
 

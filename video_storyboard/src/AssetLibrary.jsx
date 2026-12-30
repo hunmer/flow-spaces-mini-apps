@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { HoverCard, HoverCardContent, HoverCardTrigger, Masonry } from '@flow-spaces/ui';
 import { AssetPreview } from './AssetCard.jsx';
+import { money } from './Stats.jsx';
 import { ActionMenu, Button, Icon, Loader, Modal, Thumb } from './ui.jsx';
 import { source } from './sample.js';
 
@@ -23,14 +24,21 @@ function groupByProject(rows) {
 
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short', hour12: false });
 
-function ProjectHeading({ project }) {
+function ProjectHeading({ project, costs }) {
   const { createdBy, createdAt, assetCount, images, videos, audios, clipCount, videoClips, imageClips } = project;
   const title = project.title || '未命名项目';
+  const usage = costs.projects?.get(project.boardId);
+  const hint = costs.error || '当前账号在本项目的历史累计预估花费，与生成统计口径一致。'
+    + (usage?.unknown ? '有 ' + usage.unknown + ' 笔视频缺少时长，未计入合计。' : '');
   return <div className="asset-group">
     <div className="asset-owner">
       <h3 className="asset-project" title={title}>{title}</h3>
       <span title={createdBy}>创建人 <bdi>{createdBy || '未记录'}</bdi></span>
       <span>创建时间 {createdAt == null ? '未记录' : dateFormat.format(createdAt)}</span>
+      <div className="asset-cost" title={hint}>我的预估花费
+        <b>{costs.projects ? money(usage?.cost ?? 0) : costs.error ? '—' : '…'}</b>
+        {usage?.unknown > 0 && <Icon name="warning" size={14}/>}
+      </div>
     </div>
     <div className="asset-totals">
       <div><b>素材 {assetCount}</b><span>图片 {images}</span><span>视频 {videos}</span><span>音频 {audios}</span></div>
@@ -77,11 +85,12 @@ function PreviewDialog({ asset, close }) {
   </Modal>;
 }
 
-export default function AssetLibrary({ project, list, close }) {
+export default function AssetLibrary({ project, user, lastGeneratedAt, list, close }) {
   const [query, setQuery] = useState({ all: true, type: 'all', oldest: false, creator: '', offset: 0 });
   const [rows, setRows] = useState([]);
   const [counts, setCounts] = useState({});
   const [creators, setCreators] = useState([]);
+  const [costs, setCosts] = useState({});
   const [density, setDensity] = useState(3);
   const [masonry, setMasonry] = useState(false);
   const [full, setFull] = useState(false);
@@ -93,6 +102,15 @@ export default function AssetLibrary({ project, list, close }) {
   const scroll = useRef(null);
   const { all, type, oldest, creator, offset } = query;
   const data = useMemo(() => groupByProject(rows), [rows]);
+  useEffect(() => {
+    let live = true;
+    window.AgentSpaces.invokeService('getSharedStats', { start: 0, end: Number.MAX_SAFE_INTEGER, byProject: true })
+      .then(result => {
+        if (result.owner !== user.id) throw Error('登录账号已变更，请刷新页面');
+        if (live) setCosts({ projects: new Map(result.projects.map(row => [row.boardId, row])) });
+      }).catch(e => { if (live) setCosts({ error: e.message || '花费加载失败' }); });
+    return () => { live = false; };
+  }, [user.id, lastGeneratedAt]);
   // 缺少分辨率时只取已加载媒体的比例，缩略图尺寸不写回项目。
   function measure(item, media) {
     const width = media.naturalWidth || media.videoWidth;
@@ -161,7 +179,7 @@ export default function AssetLibrary({ project, list, close }) {
         enterAnimation={false} exitAnimation={false} layoutTransition={false} scrollContainerRef={scroll}
         loading={loading} loader={<Loader/>} hasMore={!failure && rows.length > offset && rows.length < counts[type]}
         onLoadMore={() => { setLoading(true); setQuery({ ...query, offset: rows.length }); }}
-        renderItem={item => item.heading ? <ProjectHeading project={item.heading}/> :
+        renderItem={item => item.heading ? <ProjectHeading project={item.heading} costs={costs}/> :
           <AssetTile asset={item} all={all} open={!preview && hovered === item.key} setHovered={setHovered} hoverLayer={hoverLayer}
             measure={!item.resolution && !item.aspect && item.type !== 'audio' ? e => measure(item, e.target) : undefined}
             preview={() => { setHovered(null); setPreview(item); }}/>}/>

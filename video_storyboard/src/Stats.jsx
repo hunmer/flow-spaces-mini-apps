@@ -16,7 +16,7 @@ export function AccountButton({ user, open }) {
   </Button>;
 }
 
-const money = value => value.toLocaleString('zh-CN', {
+export const money = value => value.toLocaleString('zh-CN', {
   style: 'currency', currency: 'CNY', minimumFractionDigits: 2, maximumFractionDigits: 3,
 });
 

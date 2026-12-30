@@ -256,6 +256,26 @@ test('按实际张数计算三种图片费用，未定价模型不计入花费',
   assert.equal(report().unknown, 0);
 });
 
+test('资产库按项目 ID 汇总本人成功任务，金额和缺失时长笔数与生成统计一致', () => {
+  const { ctx } = serialHarness();
+  const job = { boardId: 'A', boardTitle: '同名', owner: 'alice', status: 'completed', kind: 'video',
+    video: { id: 'v' }, usage: { model: 'happywan', duration: 1, generatedAt: 2 } };
+  const missing = { ...job, usage: { ...job.usage, duration: undefined } };
+  const jobs = [job, { ...job, kind: 'image', images: [{ id: '1' }, { id: '2' }],
+    usage: { model: 'imgapi+nano-banana-3', generatedAt: 3 } },
+    { ...job, boardId: 'B' }, { ...missing, boardId: 'B' }, { ...job, status: 'failed' },
+    { ...job, owner: 'bob' }, { ...job, usage: undefined }, { ...job, usage: { ...job.usage, generatedAt: 4 } }];
+  ctx.writeConfig('', { jobs, revision: 1 });
+  const range = { start: 2, end: 4 };
+  const stats = service.getSharedStats(range, ctx);
+  const report = service.getSharedStats({ ...range, byProject: true, owner: 'bob' }, ctx);
+  assert.deepEqual(report, { owner: 'alice', projects: [
+    { boardId: 'A', cost: 0.268, unknown: 0 }, { boardId: 'B', cost: 0.108, unknown: 1 },
+  ] });
+  assert.equal(report.projects.reduce((sum, p) => sum + p.cost, 0), stats.cost);
+  assert.equal(report.projects.reduce((sum, p) => sum + p.unknown, 0), stats.unknown);
+});
+
 test('仅指定视频按生成秒数估算，忽略画质、历史回执和补录金额', () => {
   const { ctx } = serialHarness();
   const jobs = ['happywan', 'wanx3.0', 'kling-v4-5', 'happywan', 'wanx3.0-prime', 'kling-v4', 'wanx3.0']
