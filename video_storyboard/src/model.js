@@ -133,6 +133,26 @@ export function generationForm(form) {
   return { ...form, model, quality };
 }
 
+// 片段按开放的生成清晰度列出尺寸，长边取最近的偶数像素。
+export function clipSizeOptions(clip) {
+  const [width, height] = clip.resolution.split('x').map(Number);
+  const groups = {};
+  let value = '';
+  for (const aspect of aspects) {
+    const [x, y] = aspect.split(':').map(Number);
+    const sizes = qualities.map(q => {
+      const long = Math.round(Number(q) * Math.max(x, y) / Math.min(x, y) / 2) * 2;
+      return x >= y ? long + 'x' + q : q + 'x' + long;
+    });
+    groups[aspect] = sizes;
+    if (Math.abs(width / height - x / y) < 0.01) {
+      const quality = generationForm(clip.videoPrompt).quality;
+      value = sizes[qualities.indexOf(quality)] ?? sizes[0];
+    }
+  }
+  return { groups, value };
+}
+
 export function videoForm(value = {}, defaultModel = videoModels[0]) {
   const form = typeof value === 'string' ? { prompt: value } : value;
   const option = (key, allowed, fallback = '') => {

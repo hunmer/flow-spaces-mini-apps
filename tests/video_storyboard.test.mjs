@@ -164,6 +164,26 @@ test('只有管理员可配置生成选项，服务端校验模型、分辨率�
   assert.equal(calls.length, 1);
 });
 
+test('片段分辨率仅列出开放清晰度，旧尺寸按原比例回退，不修改项目', async t => {
+  const model = await import('../video_storyboard/src/model.js');
+  const defaults = service.generationSettings(null, harness().ctx).defaults;
+  t.after(() => model.configureGeneration(null));
+  model.configureGeneration(defaults);
+  const project = normalize({ clips: [{ duration: 5, resolution: '1080x1920', videoPrompt: { quality: '1080' } }] });
+  const clip = project.clips[0];
+  assert.deepEqual(model.clipSizeOptions(clip), {
+    value: '480x854',
+    groups: { '16:9': ['854x480'], '9:16': ['480x854'], '1:1': ['480x480'], '4:3': ['640x480'], '3:4': ['480x640'] },
+  });
+  assert.equal(clip.resolution, '1080x1920');
+  assert.equal(project.resolution, '1920x1080');
+  model.configureGeneration({ ...defaults, qualities: ['720', '1080'] });
+  assert.equal(model.clipSizeOptions(clip).value, '1080x1920');
+  assert.deepEqual(model.clipSizeOptions(clip).groups['16:9'], ['1280x720', '1920x1080']);
+  model.configureGeneration({ ...defaults, qualities: ['512', '768'] });
+  assert.deepEqual(model.clipSizeOptions(clip).groups['9:16'], ['512x910', '768x1366']);
+});
+
 test('旧项目保留原始参数，生成时只用已开放的模型、清晰度和图片尺寸', async t => {
   const model = await import('../video_storyboard/src/model.js');
   const images = await import('../video_storyboard/src/images.js');

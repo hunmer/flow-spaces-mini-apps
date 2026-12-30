@@ -1,6 +1,6 @@
 import { createContext, memo, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Masonry } from '@flow-spaces/ui';
-import { assetGeneration, canvasAspects, exportSize, clipVideoHistory, editVideoForm, end, generationDuration, imagePresetLabels, isLocalVideo, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode, versionGroups, versionRoot } from './model.js';
+import { assetGeneration, canvasAspects, clipSizeOptions, exportSize, clipVideoHistory, editVideoForm, end, generationDuration, imagePresetLabels, isLocalVideo, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode, versionGroups, versionRoot } from './model.js';
 import { videoHistoryLinks } from './libtv.js';
 import { queueLabels, regeneratingAssetIds } from './queueView.js';
 import { imageDescription, presetFailures, presetJob, presetKey } from './batch.js';
@@ -9,7 +9,7 @@ import { downloadAssets } from './media.js';
 import Prompt, { VideoSettings } from './Prompt.jsx';
 import { removeMention } from './mentions.js';
 import { ExportHistory } from './Exports.jsx';
-import { ActionMenu, Button, Choices, Icon, Loader, Modal, openContextMenu, Size } from './ui.jsx';
+import { ActionMenu, Button, Choices, GroupedSelect, Icon, Loader, Modal, openContextMenu, Size } from './ui.jsx';
 import AssetCard, { AssetButton } from './AssetCard.jsx';
 
 const assetType = 'application/x-storyboard-asset';
@@ -564,7 +564,11 @@ export function Inspector({ editQueue, cover, showVideoInfo, uploadClipVideo, up
         {editQueue}
         <div className="fields" key={selected.id}>
           <label>时长（秒）<Duration value={selected.duration} change={v => update({ clips: resize(clips, i, v) })} /></label>
-          <Size label="分辨率" value={selected.resolution} onChange={resolution => change({ resolution })}/>
+          <GroupedSelect label="分辨率" {...clipSizeOptions(selected)} placeholder="选择分辨率"
+            format={size => size.replace('x', ' × ')} onChange={resolution => {
+              const quality = String(Math.min(...resolution.split('x').map(Number)));
+              change({ resolution, videoPrompt: { ...form, quality } });
+            }}/>
         </div>
         <div><div className="field-title">视频提示词</div><Prompt clip={selected} clips={clips} clipIndex={i} select={select}
           presets={project.assetPrompts} assets={assets} change={change} onError={error} onMention={onMention}/></div>
