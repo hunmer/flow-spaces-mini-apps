@@ -359,8 +359,9 @@ function Duration({ value, change }) {
 
 const referenceType = 'application/x-storyboard-reference';
 
-function CopyProjectInfo({ copy, error }) {
+function CopyProjectInfo({ copy, error, share }) {
   const [status, setStatus] = useState('');
+  const label = share ? '工程地址' : '项目信息';
   useEffect(() => {
     if (status !== 'copied') return;
     const timer = setTimeout(() => setStatus(''), 1800);
@@ -369,11 +370,11 @@ function CopyProjectInfo({ copy, error }) {
   async function handleCopy() {
     setStatus('copying');
     try { await copy(); setStatus('copied'); }
-    catch (e) { setStatus(''); error('复制项目信息失败 · ' + e.message); }
+    catch (e) { setStatus(''); error('复制' + label + '失败 · ' + e.message); }
   }
   return <Button className="secondary" disabled={status === 'copying'} onClick={handleCopy}
-    icon={status === 'copied' ? 'check' : 'copy'} aria-live="polite">
-    {status === 'copied' ? '已复制项目信息' : status === 'copying' ? '正在复制…' : '复制项目信息'}
+    icon={status === 'copied' ? 'check' : share ? 'external' : 'copy'} aria-live="polite">
+    {status === 'copied' ? '已复制' + label : status === 'copying' ? '正在复制…' : share ? '分享工程地址' : '复制项目信息'}
   </Button>;
 }
 
@@ -448,7 +449,7 @@ function ClipVideoHistory({ assets, clip, change, showVideoInfo, uploadClipVideo
   </div>;
 }
 
-export function Inspector({ editQueue, cover, showVideoInfo, uploadClipVideo, uploading, copyProjectInfo, unbindCanvas, subtitleFocus, dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
+export function Inspector({ editQueue, cover, showVideoInfo, uploadClipVideo, uploading, copyProjectInfo, shareProject, unbindCanvas, subtitleFocus, dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
   const subtitleInput = useRef(null);
   useLayoutEffect(() => {
     const input = subtitleInput.current;
@@ -536,6 +537,7 @@ export function Inspector({ editQueue, cover, showVideoInfo, uploadClipVideo, up
       <button className={tab === i ? 'active' : ''} key={name} onClick={() => setTab(i)}>{name}</button>)}</div>
     {tab === 0 ? <div className="form">
       <label>项目标题<input value={project.title} onChange={e => update({ title: e.target.value }, 'title')}/></label>
+      <CopyProjectInfo share copy={shareProject} error={error}/>
       {cover}
       <label>注释<textarea rows={4} value={project.notes} onChange={e => update({ notes: e.target.value }, 'notes')}/></label>
       <Size value={project.resolution} onChange={resolution => update({ resolution })}/>

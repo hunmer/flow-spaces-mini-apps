@@ -5,6 +5,22 @@ import { boardDirectory, previewDirectory } from './filmstrip.js';
 
 export const blank = { title: '新项目', resolution: '1920x1080', assets: [], clips: [] };
 
+export function syncProjectUrl(boardId, host = window) {
+  const url = new URL(host.location.href);
+  if (boardId) url.searchParams.set('boardId', boardId);
+  else url.searchParams.delete('boardId');
+  if (url.href !== host.location.href) host.history.replaceState(host.history.state, '', url.href);
+}
+
+export function projectShareUrl(boardId, href = window.location.href) {
+  const current = new URL(href);
+  const pathId = current.pathname.match(/^\/mini-apps(?:-preview)?\/([^/]+)/)?.[1];
+  const url = new URL('/mini-apps-preview', current);
+  url.searchParams.set('id', current.searchParams.get('id') || (pathId && decodeURIComponent(pathId)) || 'video_storyboard');
+  url.searchParams.set('boardId', boardId);
+  return url.href;
+}
+
 export async function openProjectFolder(boardId, host = window) {
   const api = host.AgentSpaces;
   if (!host.electronAPI?.isElectron || !api?.revealAbsolutePath) throw Error('请使用支持打开文件夹的桌面端');
@@ -95,7 +111,7 @@ export function projectStore(api, creatorId) {
     drafts.delete(boardId);
   }
 
-  async function start(restore = true) {
+  async function start(restore = true, boardId) {
     await db.exec(`CREATE TABLE IF NOT EXISTS projects (
       id TEXT PRIMARY KEY, title TEXT NOT NULL, resolution TEXT NOT NULL, clipCount INTEGER NOT NULL,
       assetCount INTEGER NOT NULL, duration REAL NOT NULL, updatedAt INTEGER NOT NULL,
@@ -114,6 +130,7 @@ export function projectStore(api, creatorId) {
       CREATE INDEX IF NOT EXISTS projects_opened ON projects(opened);
       CREATE INDEX IF NOT EXISTS projects_creator ON projects(createdBy, createdAt);
       CREATE INDEX IF NOT EXISTS projects_created ON projects(createdAt)`);
+    if (boardId) return open(boardId);
     if (!restore) return null;
     const row = await db.get('SELECT id, body FROM projects ORDER BY opened DESC LIMIT 1');
     if (row) return decode(row);
@@ -191,5 +208,58 @@ export function projectStore(api, creatorId) {
     return { rows, creatorId, total: count.total, pages: Math.ceil(count.total / size),
       creators: creators?.map(row => row.createdBy ?? ':unknown') };
   }
-  return { start, create, read, open, save, list, tabs, drafts, copyProjectInfo, saveClipVideo, uploadCover };
+  // 当前项目取打开弹窗时的快照，只传排序、分类字段，避免回传内嵌媒体或尚未保存的正文。
+  async function assetPage(project, { all, type = 'all', oldest, creator = '', offset = 0 }) {
+    const { boardId, title, assets, assetPrompts } = project;
+    const current = JSON.stringify({
+      assets: assets.map(({ id, type, promptId, versionRootId, generatedAt }) => ({ id, type, promptId, versionRootId, generatedAt })),
+      assetPrompts: assetPrompts?.map(({ id, type }) => ({ id, type })),
+    });
+    const owner = drafts.has(boardId) ? creatorId : null;
+    const params = [boardId, title, current, boardId, owner, all ? 1 : 0, boardId, creator, creator];
+    const catalog = `WITH boards AS (
+        SELECT ? AS id, ? AS title, ? AS body,
+          COALESCE((SELECT createdBy FROM projects WHERE id = ?), ?) AS owner
+        UNION ALL SELECT id, title, body, createdBy FROM projects WHERE ? AND id <> ?
+      ), selected AS (
+        SELECT * FROM boards WHERE ? = '' OR owner = ?
+      ), presets AS MATERIALIZED (
+        SELECT b.id AS boardId, p.value->>'id' AS promptId, p.value->>'type' AS kind
+        FROM selected b, json_each(b.body, '$.assetPrompts') p
+      ), media AS MATERIALIZED (
+        SELECT b.id AS boardId, b.title, a.key AS position, a.value->>'id' AS id,
+          a.value->>'type' AS type, a.value->>'promptId' AS promptId, a.value->>'versionRootId' AS root,
+          a.value->>'generatedAt' AS stamp
+        FROM selected b, json_each(b.body, '$.assets') a
+      ), tagged AS (
+        SELECT m.*, p.kind FROM media m
+        LEFT JOIN media original ON original.boardId = m.boardId AND original.id = m.root AND original.type = m.type
+        LEFT JOIN presets p ON p.boardId = m.boardId AND p.promptId = COALESCE(m.promptId, original.promptId)
+          AND m.type = CASE WHEN p.kind = 'voice' THEN 'audio' ELSE 'image' END
+      )`;
+    const counts = { all: 0 };
+    let creators;
+    if (!offset) {
+      const groups = await db.all(catalog + ' SELECT type, kind, COUNT(*) AS n FROM tagged GROUP BY type, kind', params);
+      for (const { type, kind, n } of groups) {
+        counts.all += n;
+        counts[type] = (counts[type] || 0) + n;
+        if (kind) counts[kind] = (counts[kind] || 0) + n;
+      }
+      if (all) creators = (await db.all('SELECT DISTINCT createdBy FROM projects WHERE createdBy IS NOT NULL ORDER BY createdBy')).map(r => r.createdBy);
+    }
+    // 排序后才提取当页的媒体地址，跨项目同 ID 用 boardId 区分。
+    const order = `ORDER BY stamp ${oldest ? 'ASC' : 'DESC'} NULLS LAST, boardId, position`;
+    const rows = await db.all(catalog + `, page AS MATERIALIZED (
+        SELECT * FROM tagged WHERE ? = 'all' OR type = ? OR kind = ?
+        ${order} LIMIT 48 OFFSET ?
+      )
+      SELECT page.*, json_extract(p.body, '$.assets[' || page.position || '].url') AS url,
+        json_extract(p.body, '$.assets[' || page.position || '].name') AS name,
+        json_extract(p.body, '$.assets[' || page.position || '].duration') AS duration
+      FROM page LEFT JOIN projects p ON p.id = page.boardId AND p.id <> ?
+      ${order}`, [...params, type, type, type, offset, boardId]);
+    return { counts, creators, rows: rows.map(row => row.boardId === boardId ? { ...row, ...assets[row.position] } : row) };
+  }
+  return { start, create, read, open, save, list, tabs, drafts, copyProjectInfo, saveClipVideo, uploadCover, assetPage };
 }

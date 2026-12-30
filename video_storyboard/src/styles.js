@@ -333,6 +333,33 @@ export default `
 .vs-app .cover-versions span {position:absolute;right:2px;bottom:2px;display:grid;place-items:center;width:17px;height:17px;border-radius:50%;color:light-dark(#fff,#182109);background:var(--accent)}
 .vs-app .cover-preview img {max-height:72vh;object-fit:contain}
 .vs-app dialog.preset-library {width:540px}
+.vs-app dialog.asset-library {width:min(1180px,95vw);height:88vh;padding:14px 16px 0;overflow:hidden;gap:12px;background:light-dark(#fff,#161616)}
+.vs-app dialog.asset-library.maximized {width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;border-radius:0}
+.vs-app .asset-library>.bar {gap:4px}
+.vs-app .asset-library>.bar strong {flex:1;gap:4px;font-size:13px}
+.vs-app .asset-library>.bar button,.vs-app .asset-types>button {color:var(--muted);font-weight:500}
+.vs-app .asset-library button[aria-pressed=true] {color:var(--text);font-weight:600}
+.vs-app .asset-types {display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.vs-app .asset-types>button {border-radius:18px;padding:7px 12px;gap:5px}
+.vs-app .asset-types>button[aria-pressed=true],.vs-app .asset-types>.view-settings {background:light-dark(#edf0f4,#2b2b2b)}
+.vs-app .asset-types>.view-settings {border-radius:8px;padding:8px;color:var(--text)}
+.vs-app .asset-types small {font-variant-numeric:tabular-nums}
+.vs-app .asset-types .asset-options label {justify-content:space-between;padding:9px;color:var(--text)}
+.vs-app .asset-types input[type=range] {flex:1;min-width:0;accent-color:var(--text);margin:0;padding:0;border:0}
+.vs-app .asset-types .asset-options select {background:transparent;border:0;max-width:112px;padding:4px;margin:0;cursor:pointer;text-align:right;text-overflow:ellipsis}
+.vs-app .asset-types option {background:var(--panel)}
+.vs-app .asset-scroll {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 4px 18px 0;margin-right:-6px}
+.vs-app .asset-date {height:100%;display:flex;align-items:end;padding-left:3px;font-weight:600;color:var(--muted)}
+.vs-app .asset-scroll .asset-tile {position:relative;width:100%;height:100%;border-radius:15px;padding:0;background:light-dark(#e8eaef,#2b2b2b);color:var(--muted);overflow:hidden}
+.vs-app .asset-tile :is(img,video) {width:100%;height:100%;object-fit:cover;transition:transform .2s}
+.vs-app .asset-tile:hover :is(img,video) {transform:scale(1.04)}
+.vs-app .asset-tile span {position:absolute;bottom:9px;left:10px;background:#111a;color:white;border-radius:6px;font-size:12px;padding:1px 4px;font-weight:600}
+.vs-app .asset-tile b {position:absolute;inset:0 0 auto;overflow:hidden;text-overflow:ellipsis;padding:10px 10px 20px;text-align:left;font-weight:500;font-size:12px;color:white;background:linear-gradient(#000b,transparent);opacity:0}
+.vs-app .asset-tile:is(:hover,:focus-visible) b {opacity:1}
+.vs-app dialog.library-preview {width:fit-content;min-width:min(380px,90vw);max-width:90vw}
+.vs-app .library-preview strong {display:block;max-width:70vw;overflow:hidden;text-overflow:ellipsis}
+.vs-app .library-preview :is(video,img) {max-height:68vh;max-width:82vw;object-fit:contain;align-self:center}
+.vs-app .library-preview audio {width:100%}
 .vs-app .preset-library .tabs {height:36px}
 .vs-app .preset-library .tabs button {flex:none;padding:0 16px}
 .vs-app .preset-library section {display:grid;gap:14px}

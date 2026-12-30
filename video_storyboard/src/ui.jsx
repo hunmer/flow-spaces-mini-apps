@@ -188,7 +188,7 @@ export function Modal({ title, close, children, className }) {
     node.showModal();
     return () => node.close();
   }, []);
-  return <dialog className={className} ref={dialog} onCancel={e => { e.preventDefault(); close(); }}>
+  return <dialog className={className} ref={dialog} onCancel={e => { e.preventDefault(); e.stopPropagation(); close(); }}>
     <div className="bar"><strong>{title}</strong><Button title="关闭" icon="close" onClick={close} /></div>
     {children}
   </dialog>;

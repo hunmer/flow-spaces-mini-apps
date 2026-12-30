@@ -1995,6 +1995,73 @@ async function storageFixture(t, old = null, creator = 'alice', database, copyTe
   }, creator);
 }
 
+test('工程地址保留宿主路由，分享只携带应用和工程 ID，优先打开指定工程', async t => {
+  const { projectShareUrl, syncProjectUrl } = await import('../video_storyboard/src/storage.js');
+  const store = await storageFixture(t);
+  await store.start(false);
+  const first = await store.create(sample);
+  const next = await store.create(sample);
+  const location = new URL('https://host/mini-apps-preview?id=app%2B1&embedded=1&token=secret#/route');
+  const history = { state: { idx: 2 }, replaceState(state, _, url) {
+    assert.equal(state, this.state);
+    location.href = url;
+  } };
+  syncProjectUrl(first.boardId, { location, history });
+  assert.equal(location.searchParams.get('boardId'), first.boardId);
+  assert.equal(location.hash, '#/route');
+  assert.equal(location.searchParams.get('embedded'), '1');
+  const shared = new URL(projectShareUrl(first.boardId, location.href));
+  assert.deepEqual([...shared.searchParams], [['id', 'app+1'], ['boardId', first.boardId]]);
+  assert.equal(shared.hash, '');
+  assert.equal((await store.start(false, shared.searchParams.get('boardId'))).boardId, first.boardId);
+  assert.equal((await store.start()).boardId, first.boardId);
+  await assert.rejects(store.start(true, 'missing'), /未找到该项目/);
+  syncProjectUrl(next.boardId, { location, history });
+  assert.deepEqual(location.searchParams.getAll('boardId'), [next.boardId]);
+  syncProjectUrl(null, { location, history });
+  assert.equal(location.searchParams.has('boardId'), false);
+  assert.equal(projectShareUrl('a & b', 'https://host/mini-apps/app%2B1?token=secret'), 'https://host/mini-apps-preview?id=app%2B1&boardId=a+%26+b');
+});
+
+test('资产库按工程匹配人物、场景、音色和历史版本，包含本地草稿，分页不重不漏', async t => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const store = await storageFixture(t, null, 'alice', db);
+  const other = await storageFixture(t, null, 'bob', db);
+  await store.start(false);
+  const preset = (id, type) => ({ id, type, name: id, prompt: 'test' });
+  const img = { id: 'img', promptId: 'p', url: 'sample:0', generatedAt: 1 };
+  const scene = await other.create({ clips: [], title: '场景', assetPrompts: [preset('p', 'scene')], assets: [
+    { ...img, url: 'sample:1' }, ...Array.from({ length: 60 }, (_, i) => ({ ...img, id: 's' + i, url: 'sample:1', generatedAt: 10 })),
+  ] });
+  await other.save(scene, false, true);
+  const project = await store.create({ clips: [], title: '人物', assetPrompts: [preset('p', 'character'), preset('v', 'voice')], assets: [
+    img, { id: 'version', versionRootId: 'img', url: 'sample:2', generatedAt: 5 },
+    { id: 'voice', type: 'audio', promptId: 'v', url: 'https://example.org/test.wav' },
+    { id: 'music', type: 'audio', url: 'https://example.org/bgm.mp3' },
+    { id: 'video', type: 'video', promptId: 'p', url: 'https://example.org/film.mp4' },
+  ] });
+  const local = await store.assetPage(project, { type: 'all' });
+  assert.deepEqual(local.counts, { all: 5, image: 2, character: 2, voice: 1, audio: 2, video: 1 });
+  assert.equal(local.rows[0].id, 'version');
+  const page = query => store.assetPage(project, { all: true, type: 'all', ...query });
+  const first = await page({});
+  assert.equal(first.rows.length, 48);
+  assert.equal(first.counts.scene, 61);
+  assert.equal(first.counts.all, 66);
+  assert.equal(first.rows[0].url, 'sample:1');
+  const rows = first.rows.concat((await page({ offset: 48 })).rows);
+  assert.equal(rows.length, 66);
+  assert.equal(new Set(rows.map(r => r.boardId + ':' + r.id)).size, 66);
+  assert.deepEqual((await page({ type: 'character', oldest: true })).rows.map(r => r.id), ['img', 'version']);
+  assert.deepEqual((await page({ type: 'voice' })).rows.map(r => r.id), ['voice']);
+  assert.equal((await page({ type: 'scene', oldest: true })).rows[0].id, 'img');
+  assert.equal((await page({ creator: 'bob' })).counts.all, 61);
+  await store.save(project, false, true);
+  assert.equal((await page({})).counts.all, 66);
+});
+
 test('仅桌面端打开当前项目目录，自动创建空目录并隔离不同项目', async t => {
   const { openProjectFolder } = await import('../video_storyboard/src/storage.js');
   const { statSync } = await import('node:fs');

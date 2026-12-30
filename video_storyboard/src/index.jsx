@@ -10,8 +10,9 @@ import { completedSince, notifyCompletion } from './notifications.js';
 import { useExports } from './Exports.jsx';
 import { source } from './sample.js';
 import { unbindLibTVCanvas } from './libtv.js';
-import { blank, projectStore } from './storage.js';
+import { blank, projectShareUrl, projectStore, syncProjectUrl } from './storage.js';
 import ProjectHistory from './ProjectHistory.jsx';
+import AssetLibrary from './AssetLibrary.jsx';
 import { ProjectActions, ProjectTabs, ProjectEditor } from './ProjectTabs.jsx';
 import { Button, Loader, Modal, StoryboardTheme } from './ui.jsx';
 import { Inspector, Library, VideoInfo } from './Panels.jsx';
@@ -92,7 +93,8 @@ function Editor({ user }) {
           Promise.resolve(window.AgentSpaces?.readConfigJson(layoutFile)).catch(() => null),
           Promise.resolve(window.AgentSpaces?.readConfigJson(tabsFile)).catch(() => null),
         ]);
-        const project = await store.start(!Array.isArray(ids) || ids.length > 0);
+        const boardId = new URLSearchParams(window.location.search).get('boardId');
+        const project = await store.start(!Array.isArray(ids) || ids.length > 0, boardId);
         if (!project) window.AgentSpaces.invokeService('videoQueue').then(receive).catch(() => {});
         const opened = Array.isArray(ids) ? await store.tabs(ids) : [];
         if (project && !opened.some(tab => tab.id === project.boardId)) opened.push({ id: project.boardId, title: project.title });
@@ -105,7 +107,13 @@ function Editor({ user }) {
     load();
     return () => { live = false; };
   }, []);
-  if (!initial) return failure ? <p>无法读取项目，请刷新后重试 · {failure}</p> :
+  const activeId = initial?.project?.boardId;
+  const savedId = initial?.store.drafts.has(activeId) ? null : activeId;
+  useEffect(() => {
+    if (initial) syncProjectUrl(savedId);
+  }, [initial, savedId]);
+  if (!initial) return failure ? <p role="alert">无法读取项目 · {failure}
+    <button onClick={() => { syncProjectUrl(null); window.location.reload(); }}>返回分镜</button></p> :
     <div className="vs-app startup" role="status"><style>{styles}</style><Loader/>正在载入分镜…</div>;
   async function changeTabs(next, force = false) {
     const savedIds = list => list.map(tab => tab.id).filter(id => !initial.store.drafts.has(id));
@@ -326,7 +334,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       }
       return;
     }
-    if (target.closest('.clip-editor')) return;
+    if (target.closest('.clip-editor,.asset-library')) return;
     if (![' ', 'ArrowLeft', 'ArrowRight'].includes(key) || !total) return;
     if (target !== document.body && !root.current?.contains(target) && !target.closest('.prompt-dialog')) return;
     if (target.isContentEditable || target.closest('.video-info,.version-info,input,textarea,select,.reference-clear,[role=textbox],[role=combobox],.shot-menu')) return;
@@ -402,6 +410,10 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     await persist(latest.current);
     return store.list(query);
   }
+  async function shareProject() {
+    await persist(latest.current, true);
+    await window.AgentSpaces.copyText(projectShareUrl(project.boardId));
+  }
   async function chooseProject(id, closing) {
     pause();
     await persist(latest.current);
@@ -464,7 +476,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       const firstSave = (includeDraft || snapshot.clips.length) && store.drafts.has(snapshot.boardId);
       if (snapshot === savedProject.current && !firstSave) return;
       await store.save(snapshot, false, includeDraft);
-      if (firstSave) await changeTabs(tabs, true);
+      if (firstSave) await changeTabs([...tabs], true);
       savedProject.current = snapshot;
     });
     saveQueue.current = write.catch(() => {});
@@ -784,6 +796,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     <header>
       <ProjectTabs {...{ project, tabs, navigate, open }} disabled={switching || uploading || !!preparing.length} />
       <AccountButton {...{ user, open }}/>
+      <Button className="secondary" icon="folder" onClick={() => open({ type: 'assets', project })}>资产库</Button>
       <Button className="secondary" icon="grid" onClick={() => open('presets')}>预设库</Button>
       <Button className="secondary" icon="clock" onClick={() => open('queue')}
         title={summary.active ? '队列管理 · 生成中 ' + summary.counts.running + '，排队中 ' + summary.counts.queued : '队列管理'}>
@@ -838,7 +851,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
           changeCover={changeCover} onDownload={onDownload}
           onEdit={coverPreset => createImage({ coverPreset })}
           generate={() => open('presets')} generating={coverBusy} uploading={uploading}/>}
-        uploadClipVideo={uploadClipVideo} uploading={uploading} copyProjectInfo={store.copyProjectInfo} unbindCanvas={() => open('unbindCanvas')} subtitleFocus={subtitleFocus} locateImage={id => locateRef.current(id)} dropReference={dropReference} onMention={openMention}
+        uploadClipVideo={uploadClipVideo} uploading={uploading} copyProjectInfo={store.copyProjectInfo} shareProject={shareProject} unbindCanvas={() => open('unbindCanvas')} subtitleFocus={subtitleFocus} locateImage={id => locateRef.current(id)} dropReference={dropReference} onMention={openMention}
         upload={(files, slot) => files ? uploadFiles(files, selected.id, false, '', slot) : addFiles(false, selected.id, '', slot)}
         {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, createVideo, select, createImage, createAudio, regenerateAsset, jobs }} busy={videoBusy} />
     </Workspace>
@@ -875,6 +888,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       }}/>}
     {modal?.type === 'project-edit' && <ProjectEditor project={modal.project} save={editInfo} close={() => setModal(null)} />}
     {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}
+    {modal?.type === 'assets' && <AssetLibrary project={modal.project} list={store.assetPage} close={() => setModal(null)}/>}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
     {detail?.type === 'createAudio' && <AudioDialog initialPrompt={detail.initialPrompt} initialVoicePrompt={detail.initialVoicePrompt} voice={detail.voice}
       referenceTarget={detail.referenceTarget} submit={submitAudio} close={closeDetail}/>}
