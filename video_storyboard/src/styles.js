@@ -422,6 +422,7 @@ export default `
 .vs-app .ref-preset[data-type=scene],.vs-app .prompt [data-kind=scene] {--tint:#69dfbd}
 .vs-app .ref-preset[data-type=prop],.vs-app .prompt [data-kind=prop] {--tint:#ffc36e}
 .vs-app .ref-preset[data-type=voice],.vs-app .prompt [data-kind=voice] {--tint:#ff98bc}
+.vs-app .ref-preset[data-status=failed] {--tint:#ffaba0}
 .vs-app .ref-preset:where(:enabled):hover {background:color-mix(in srgb,var(--tint) 15%,transparent);border-color:var(--tint)}
 .vs-app .ref-preset small {display:flex;align-items:center;gap:4px;color:var(--tint);font-size:11px}
 .vs-app .ref-preset b {max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:500}

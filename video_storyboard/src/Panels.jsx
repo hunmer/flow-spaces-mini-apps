@@ -3,7 +3,7 @@ import { Masonry } from '@flow-spaces/ui';
 import { assetGeneration, canvasAspects, exportSize, clipVideoHistory, editVideoForm, end, generationDuration, imagePresetLabels, isLocalVideo, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode, versionGroups, versionRoot } from './model.js';
 import { videoHistoryLinks } from './libtv.js';
 import { queueLabels, regeneratingAssetIds } from './queueView.js';
-import { imageDescription, presetJob, presetKey } from './batch.js';
+import { imageDescription, presetFailures, presetJob, presetKey } from './batch.js';
 import { openProjectFolder } from './storage.js';
 import { downloadAssets } from './media.js';
 import Prompt, { VideoSettings } from './Prompt.jsx';
@@ -117,7 +117,8 @@ const CardLayout = memo(function CardLayout({ layout, highlight }) {
   (prev.layout === next.layout || prev.layout.every(({ key, aspect }, i) =>
     key === next.layout[i].key && aspect === next.layout[i].aspect)));
 
-export function Library({ locateRef, replaceImage, project, selected, canApply, jobs, openQueue, upload, useAsset, applyVersion, previewMedia, onInfo, select, createImage, createAudio, createVideo, regenerateAsset, busy, generatePresets, onDownload, confirmDelete, error }) {
+export function Library({ locateRef, replaceImage, project, selected, canApply, jobs, records, openQueue, upload, useAsset, applyVersion, previewMedia, onInfo, select, createImage, createAudio, createVideo, regenerateAsset, busy, generatePresets, onDownload, confirmDelete, error }) {
+  const failed = useMemo(() => presetFailures(records), [records]);
   const [filter, setFilter] = useState('全部');
   const { clips } = project;
   const [type, setType] = useState('');
@@ -211,15 +212,17 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
     const audio = p.type === 'voice';
     const job = presetJob(p, jobs);
     const key = presetKey(p);
+    const statusJob = job || failed.get(key);
     const action = audio ? '生成音色' : '生成' + (imagePresetLabels[p.type] || '参考') + '图';
     return <div className="preset-card" key={key}>
-      <button className="ref-preset" data-type={p.type} title={p.prompt} disabled={!!job || managing} aria-busy={job && job.status === 'running'}
-        aria-label={(job ? queueLabels[job.status] : action) + ' · ' + p.name}
+      <button className="ref-preset" data-type={p.type} data-status={statusJob?.status}
+        title={statusJob?.error || p.prompt} disabled={!!job || managing} aria-busy={job && job.status === 'running'}
+        aria-label={(statusJob ? queueLabels[statusJob.status] : action) + ' · ' + p.name}
         aria-pressed={generating ? picked.has(key) : undefined}
         onClick={() => generating ? toggle(key) : audio ? createAudio(p)
           : createImage({ clip: p.clip, preset: p.clip ? undefined : p, initialPrompt: p.prompt })}>
         {job?.status === 'running' && <Loader/>}
-        <PresetLabel type={p.type} job={job} size={16}>{action}</PresetLabel>
+        <PresetLabel type={p.type} job={statusJob} size={16}>{action}</PresetLabel>
         <b>{p.name}</b>
       </button>
       {generating && !job && <input type="checkbox" aria-label={'选择' + action.slice(2) + ' · ' + p.name}

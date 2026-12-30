@@ -1239,6 +1239,27 @@ test('素材库按设定筛选人物、场景和道具，改名、多图和 JSON
   assert.deepEqual(libraryByType({ assets: copy.assets }, 'prop'), { media: [], pending: [], usedBy: new Map() });
 });
 
+test('素材占位保留最近的生成失败，视频失败不影响参考图，重试后清除旧失败', async () => {
+  const { presetFailures, presetKey, presetJob } = await import('../video_storyboard/src/batch.js');
+  const failures = [
+    { kind: 'image', promptId: 'a', status: 'failed' },
+    { kind: 'audio', promptId: 'b', status: 'failed' },
+    { kind: 'image', clip: 'a', status: 'failed' },
+    { kind: 'video', clip: 'a', status: 'failed' },
+    { kind: 'video', clip: 'c', status: 'failed' },
+  ];
+  const failed = presetFailures(failures);
+  assert.equal(failed.size, 3);
+  assert.equal(failed.get(presetKey({ id: 'a' })), failures[0]);
+  assert.equal(failed.get(presetKey({ id: 'b' })), failures[1]);
+  assert.equal(failed.get(presetKey({ clip: { id: 'a' } })), failures[2]);
+  const retry = { ...failures[0], status: 'queued' };
+  assert.equal(presetJob({ id: 'a' }, [retry]), retry);
+  for (const status of ['queued', 'running', 'completed', 'cancelled']) {
+    assert.equal(presetFailures([...failures, { ...retry, status }]).has('preset-a'), false);
+  }
+});
+
 test('素材库默认展示共享设定、音色和独立片段占位，可组合筛选状态、类型与引用', () => {
   const board = normalize({
     assetPrompts: [

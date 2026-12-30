@@ -4,6 +4,19 @@ import { imageInput, presetFields } from './images.js';
 import { audioInput, voiceDescription } from './audio.js';
 
 export const presetKey = p => p.clip ? 'clip-' + p.clip.id : 'preset-' + p.id;
+
+// 队列按提交顺序追加。只显示同一素材最近一次生成的失败，片段视频不代表参考图。
+export function presetFailures(records) {
+  const failed = new Map();
+  for (const job of records) {
+    if (job.kind !== 'image' && job.kind !== 'audio') continue;
+    if (!job.promptId && !(job.kind === 'image' && job.clip)) continue;
+    const key = job.promptId ? 'preset-' + job.promptId : 'clip-' + job.clip;
+    if (job.status === 'failed') failed.set(key, job);
+    else failed.delete(key);
+  }
+  return failed;
+}
 export const presetJob = (p, jobs) => jobs.find(j => p.clip ? j.clip === p.clip.id : j.promptId === p.id);
 
 export function presetBatch(presets, { model, voiceModel, voiceIds, voicePrompts }) {
