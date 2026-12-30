@@ -145,8 +145,8 @@ export async function runTool(name, input, ui) {
   if (name === 'get_usage_stats') {
     const { start = 0, end = Date.now() + 1 } = input;
     check(Number.isSafeInteger(start) && Number.isSafeInteger(end) && start >= 0 && start < end, '无效统计区间');
-    const { counts, credits, unknown } = await ui.getStats({ start, end });
-    return { start, end, counts, credits, unknown };
+    const { counts, cost, unknown } = await ui.getStats({ start, end });
+    return { start, end, counts, cost, unknown };
   }
   if (name === 'get_export_status') {
     if (ui.exports.ready === null) throw Error('正在读取导出任务，请稍后再试');

@@ -16,27 +16,31 @@ export function AccountButton({ user, open }) {
   </Button>;
 }
 
-function CreditEntry({ row, refresh }) {
+const money = value => value.toLocaleString('zh-CN', {
+  style: 'currency', currency: 'CNY', minimumFractionDigits: 2, maximumFractionDigits: 3,
+});
+
+function CostEntry({ row, refresh }) {
   const [editing, edit] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function save(event) {
     event.preventDefault();
-    const credits = event.currentTarget.elements.credits.valueAsNumber;
+    const cost = event.currentTarget.elements.cost.valueAsNumber;
     setBusy(true);
     try {
-      await window.AgentSpaces.invokeService('setCredits', { id: row.id, credits });
+      await window.AgentSpaces.invokeService('setCost', { id: row.id, cost });
       refresh();
       edit(false);
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
   return editing ? <form onSubmit={save}>
-    <input aria-label="本次任务的 LibTV 积分" name="credits" type="number" min="0" step="1" defaultValue={row.credits} required autoFocus/>
-    <button disabled={busy} title="保存积分"><Icon name="check"/></button>
+    <input aria-label="本次任务花费（元）" name="cost" type="number" min="0" step="0.001" defaultValue={row.cost} required autoFocus/>
+    <button disabled={busy} title="保存金额"><Icon name="check"/></button>
     <Button icon="close" title="取消" disabled={busy} onClick={() => edit(false)}/>
     {error && <small className="danger" role="alert">{error}</small>}
-  </form> : <Button className="secondary" onClick={() => { edit(true); setError(''); }}>{row.manual ? '修改' : '补录积分'}</Button>;
+  </form> : <Button className="secondary" onClick={() => { edit(true); setError(''); }}>{row.manual ? '修改' : '补录金额'}</Button>;
 }
 
 export function Stats({ user, close, getSharedStats, lastGeneratedAt }) {
@@ -75,9 +79,9 @@ export function Stats({ user, close, getSharedStats, lastGeneratedAt }) {
     {error ? <span className="danger" role="alert">{error}</span> : !result ? <Loader/> : <>
       <div className="usage-summary">
         {Object.entries(kinds).map(([key, label]) => <div key={key}><small>{label}</small><strong>{result.counts[key]}</strong></div>)}
-        <div><small>LibTV 已记录积分</small><strong>{result.unknown && !result.credits ? '待核对' : result.credits.toLocaleString()}</strong></div>
+        <div><small>预估总花费</small><strong>{result.rows.length && result.unknown === result.rows.length ? '待核对' : money(result.cost)}</strong></div>
       </div>
-      <small>按本地完成日期统计所有项目，只计成功任务。{result.unknown > 0 && <b>还有 {result.unknown} 笔 LibTV 任务未返回积分，未计入合计。</b>}</small>
+      <small>按本地完成日期统计所有项目，只计成功任务。{result.unknown > 0 && <b>还有 {result.unknown} 笔任务待核对，未计入合计。</b>}</small>
       {!result.rows.length ? <p>所选日期内没有生成记录</p> :
         <div className="usage-list">{result.rows.map(row => <div key={row.id} className="usage-row">
           <Icon name={row.kind === 'audio' ? 'music' : row.kind}/>
@@ -87,9 +91,9 @@ export function Stats({ user, close, getSharedStats, lastGeneratedAt }) {
               row.quality, row.duration && row.duration + ' 秒'].filter(Boolean).join(' · ')}</small>
           </div>
           <div>
-            {row.libtv ? row.credits == null ? '待核对' : row.credits + ' 积分' : <small>非 LibTV</small>}
+            {row.cost == null ? '待核对' : money(row.cost)}
             {row.manual && <small>手动补录</small>}
-            {!getSharedStats && row.libtv && (row.credits == null || row.manual) && <CreditEntry row={row} refresh={refresh}/>}
+            {!getSharedStats && (row.cost == null || row.manual) && <CostEntry row={row} refresh={refresh}/>}
           </div>
         </div>)}</div>}
     </>}

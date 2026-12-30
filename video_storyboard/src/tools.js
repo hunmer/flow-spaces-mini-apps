@@ -72,5 +72,5 @@ export default [
   tool('generate_cover', '生成项目封面，默认 3:4，可引用图片，可能计费。', image, ['prompt']),
   tool('reorder_generation', '将排队任务及关联步骤移到目标之前或之后，省略目标置顶。', { jobId: text, targetId: text, after: flag }, ['jobId']),
   tool('export_assets', '在编辑器发起素材 ZIP 下载，含项目 JSON。默认全部，可仅导出引用项。', { referencedOnly: flag }),
-  tool('get_usage_stats', '本人跨项目生成数量与 LibTV 积分汇总，毫秒时间戳，左闭右开，默认至今全部。', { start: seconds, end: seconds }),
+  tool('get_usage_stats', '本人跨项目生成数量与 预估花费汇总（cost 单位为元，unknown 为未计价任务数），毫秒时间戳，左闭右开，默认至今全部。', { start: seconds, end: seconds }),
 ];

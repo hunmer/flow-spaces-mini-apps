@@ -6,6 +6,7 @@ const imageWorkflows = {
   image_to_image: '19f5f8a9-305d-43a6-9b05-584597213a8f',
 };
 const file = 'generation-queue.json';
+const libtvMillsPerCredit = 12;
 
 function accountId(ctx) {
   if (!ctx.user?.id || ctx.user.role === 'guest') throw Error('请登录并确认已更新 Flow Spaces 服务端');
@@ -22,9 +23,23 @@ function usageFor(job, result, generatedAt) {
   if (libtv) {
     const output = generation?.output;
     const value = output?.creditsUsed ?? output?.data?.creditsUsed ?? output?.data?.data?.creditsUsed;
-    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) usage.credits = value;
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) usage.cost = Math.round(value * libtvMillsPerCredit) / 1000;
   }
   return usage;
+}
+
+// 按厘汇总，避免逐笔舍入到分。旧任务在读取时折算。
+const imageRates = new Map([
+  ['gpt-image-2.6', 30], ['nano-banana-3', 80], ['seedream-5.5', 180], ['seedream5.5', 180],
+]);
+function costMills(job) {
+  const { model, credits, libtv, cost } = job.usage;
+  if (cost != null) return Math.round(cost * 1000);
+  if (!libtv && job.kind === 'image') {
+    const rate = imageRates.get(String(model).toLowerCase().split('+').at(-1));
+    if (rate != null) return rate * job.images.length;
+  }
+  return libtv && credits != null ? Math.round(credits * libtvMillsPerCredit) : null;
 }
 
 function getSharedStats({ start, end }, ctx) {
@@ -32,30 +47,32 @@ function getSharedStats({ start, end }, ctx) {
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= end) throw Error('请选择有效的起止日期');
   const rows = [];
   const counts = { image: 0, video: 0, audio: 0 };
-  let credits = 0, unknown = 0;
+  let total = 0, unknown = 0;
   for (const job of read(ctx).jobs) {
     const usage = job.usage;
     if (job.owner !== owner || job.status !== 'completed' || !usage
       || usage.generatedAt < start || usage.generatedAt >= end) continue;
     const assets = (job.kind === 'image' ? job.images : [job[job.kind]]).map(({ id, name }) => ({ id, name }));
     counts[job.kind] += assets.length;
-    if (usage.libtv) {
-      if (usage.credits == null) unknown++;
-      else credits += usage.credits;
-    }
-    rows.push({ id: job.id, boardId: job.boardId, title: job.boardTitle, kind: job.kind, assets, ...usage });
+    const mills = costMills(job);
+    if (mills == null) unknown++;
+    else total += mills;
+    const { credits, ...details } = usage;
+    rows.push({ id: job.id, boardId: job.boardId, title: job.boardTitle, kind: job.kind, assets,
+      ...details, cost: mills == null ? null : mills / 1000 });
   }
   rows.sort((a, b) => b.generatedAt - a.generatedAt);
-  return { owner, rows, counts, credits: Number(credits.toFixed(6)), unknown };
+  return { owner, rows, counts, cost: total / 1000, unknown };
 }
 
-function setCredits({ id, credits }, ctx) {
+function setCost({ id, cost }, ctx) {
   const owner = accountId(ctx);
   const state = read(ctx);
   const job = state.jobs.find(j => j.id === id && j.owner === owner && j.status === 'completed');
-  if (!job?.usage?.libtv || (job.usage.credits != null && !job.usage.manual)) throw Error('无法补录此任务');
-  if (!Number.isSafeInteger(credits) || credits < 0) throw Error('积分必须是非负整数');
-  job.usage.credits = credits;
+  if (!job?.usage || (!job.usage.manual && costMills(job) != null)) throw Error('无法补录此任务');
+  const mills = Math.round(cost * 1000);
+  if (!Number.isSafeInteger(mills) || cost < 0 || mills / 1000 !== cost) throw Error('金额必须为非负数，最多三位小数');
+  job.usage.cost = cost;
   job.usage.manual = true;
   write(ctx, state);
   return { ok: true };
@@ -819,7 +836,7 @@ export default {
   uploadCover,
   selectCover,
   getSharedStats,
-  setCredits,
+  setCost,
   saveSettings,
   setQueueConcurrency: saveSettings,
   enqueueBatch,

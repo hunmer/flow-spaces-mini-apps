@@ -381,9 +381,9 @@ test('版本切换与重新生成保留目标，封面独立选择，统计仅�
   };
   await call('generate_cover', { prompt: '山水' });
   await call('regenerate_asset', { assetId: 'next', clipId: 'a' });
-  ui.getStats = () => ({ credits: 5, unknown: 0, counts: { image: 2 }, rows: ['private'] });
+  ui.getStats = () => ({ cost: 0.06, unknown: 0, counts: { image: 2 }, rows: ['private'] });
   assert.deepEqual(await call('get_usage_stats', { start: 1, end: 2 }),
-    { start: 1, end: 2, credits: 5, unknown: 0, counts: { image: 2 } });
+    { start: 1, end: 2, cost: 0.06, unknown: 0, counts: { image: 2 } });
 });
 
 test('局部修改只提交，应用时按任务定位片段并拒绝原片变化', async () => {

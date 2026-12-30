@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.85.0](manifest.json)。[资产库](src/AssetLibrary.jsx) 分组头显示创建人、创建时间和全项目统计。[assetPage](src/storage.js) 按素材类型及片段 sourceId 对应的画面统计本页涉及的项目，筛选和翻页不影响总数。卡片悬停 1 秒后在原生弹窗内用宿主 HoverCard 预览，移开、滚动或点击即关闭。
+当前版本为 [1.86.0](manifest.json)。[生成统计](src/Stats.jsx) 和助手按元展示花费。图片按实际张数计价，LibTV 统一按每积分 0.012 元估算，历史消耗在读取时折算，缺失金额可补录。
+
+1.85.0 起，[资产库](src/AssetLibrary.jsx) 分组头显示创建人、创建时间和全项目统计。[assetPage](src/storage.js) 按素材类型及片段 sourceId 对应的画面统计本页涉及的项目，筛选和翻页不影响总数。卡片悬停 1 秒后在原生弹窗内用宿主 HoverCard 预览，移开、滚动或点击即关闭。
 
 1.84.0 起，[后台队列](src/services/queue.js) 在图片和视频原件落盘后生成最长边 480 像素的 WebP，图片使用宿主 sharp，视频用服务端 FFmpeg 提取首帧、ffprobe 读取原始尺寸和时长。缩略图失败不改变任务结果。[Thumb](src/ui.jsx) 从实际原件路径推导同项目 thumbnails 目录，缺失时加载原件，不新增数据库字段。旧项目没有批量补图。
 
