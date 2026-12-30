@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.83.0](manifest.json)。「项目信息 → 分享工程地址」先保存草稿再复制预览链接。启动优先打开 URL 的 boardId，切换时同步已入库项目 ID。顶部[资产库](src/AssetLibrary.jsx)复用宿主 Masonry，按日期分组懒加载。[assetPage](src/storage.js) 用当前项目快照和其他已保存项目，按项目和设定 ID 关联人物、场景、道具和音色，每页 48 项。
+当前版本为 [1.83.1](manifest.json)。顶部和空白页的[资产库](src/AssetLibrary.jsx)默认展示全部项目，按项目名分组，同名项目按 boardId 分开。时间排序仅在项目内生效。[assetPage](src/storage.js) 直接读取当前项目快照和其他项目的 projects.body，不单独保存资产，按项目和设定 ID 关联人物、场景、道具和音色。宿主 Masonry 每页懒加载 48 项。
+
+1.83.0 起，「项目信息 → 分享工程地址」先保存草稿再复制预览链接。启动优先打开 URL 的 boardId，切换时同步已入库项目 ID。
 
 1.82.1 起，[生成视频弹窗](src/Prompt.jsx) 打开时按片段或重生成素材匹配原任务，自动回查未确认的 LibTV 视频。提交按钮在等待、回查和保存期间禁用，重开可再次回查。
 
@@ -75,6 +77,8 @@
 - 排查 LibTV 节点重名时，核对[工作流模板](../../flow-spaces-workflows/video-generator.json)和[本地工作流](../../flow-spaces-workflows/5130958f-a78e-4c36-8f03-1f2f733b87d7/workflow.json)是否传入 videoNodePrefix，并检查插件返回的 task.nodeName。
 
 ## 已验证和未验证
+
+- 1.83.1 通过 191 项分镜测试。隔离 Chromium 验证两项目共 115 项资产分三页加载，跨页项目标题唯一，空白页可直接查看全部项目，类型及创建人筛选可用。
 
 - 1.83.0 通过 190 项分镜测试。隔离 Chromium 加载构建产物、宿主 Masonry 和模拟宿主 API，使用内存 SQLite 验证指定工程打开、标签切换和关闭、草稿分享、无效地址、跨项目分类筛选、视图密度及图音视频预览。113 项素材首屏挂载 22 项，三页加载完成。未写入正式项目库。
 

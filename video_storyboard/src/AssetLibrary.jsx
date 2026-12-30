@@ -5,16 +5,16 @@ import { source } from './sample.js';
 
 const filters = { all: '全部', image: '图片', video: '视频', audio: '音频',
   character: '人物资产图', scene: '场景图', prop: '道具图', voice: '音色' };
-const day = new Intl.DateTimeFormat('sv-SE');
 const itemKey = row => JSON.stringify([row.boardId, row.id]);
 
-function groupByDate(rows) {
+function groupByProject(rows) {
   const items = [];
   let last;
   for (const row of rows) {
-    const date = row.stamp != null && Number.isFinite(new Date(row.stamp).getTime()) ? day.format(row.stamp) : '未记录日期';
-    if (last !== date) items.push({ date, key: date });
-    last = date;
+    if (last !== row.boardId) {
+      items.push({ heading: row.title || '未命名项目', key: 'project:' + row.boardId });
+      last = row.boardId;
+    }
     items.push({ ...row, key: itemKey(row) });
   }
   return items;
@@ -35,7 +35,7 @@ function AssetTile({ asset, preview, all }) {
       <img loading="lazy" alt="" src={source(url)} onError={() => setFailed(true)}/>}
     {type === 'audio' && !duration && <audio preload="metadata" src={source(url)} onLoadedMetadata={e => setDuration(e.currentTarget.duration)}/>}
     {type !== 'image' && <span>{duration > 0 && Number.isFinite(duration) ? duration.toFixed(1) + 's' : <Icon name={type === 'audio' ? 'music' : 'play'}/>}</span>}
-    <b>{all && (title || '未命名项目') + ' · '}{name}</b>
+    <b>{name}</b>
   </button>;
 }
 
@@ -52,7 +52,7 @@ function AssetPreview({ asset, close }) {
 }
 
 export default function AssetLibrary({ project, list, close }) {
-  const [query, setQuery] = useState({ all: false, type: 'all', oldest: false, creator: '', offset: 0 });
+  const [query, setQuery] = useState({ all: true, type: 'all', oldest: false, creator: '', offset: 0 });
   const [rows, setRows] = useState([]);
   const [counts, setCounts] = useState({});
   const [creators, setCreators] = useState([]);
@@ -63,7 +63,7 @@ export default function AssetLibrary({ project, list, close }) {
   const [failure, setFailure] = useState('');
   const scroll = useRef(null);
   const { all, type, oldest, creator, offset } = query;
-  const data = useMemo(() => groupByDate(rows), [rows]);
+  const data = useMemo(() => groupByProject(rows), [rows]);
   function change(patch) {
     scroll.current.scrollTop = 0;
     setRows([]);
@@ -86,8 +86,8 @@ export default function AssetLibrary({ project, list, close }) {
     return () => { live = false; };
   }, [query, project, list]);
   const scopes = <>
-    {['本项目', '全部项目'].map((label, i) => <Button key={label} aria-pressed={all === !!i}
-      onClick={() => change({ all: !!i, creator: '' })}>{label}</Button>)}
+    <Button aria-pressed={all} onClick={() => change({ all: true, creator: '' })}>全部项目</Button>
+    {project && <Button aria-pressed={!all} onClick={() => change({ all: false, creator: '' })}>本项目</Button>}
     <span className="spacer"/>
     <Button title={full ? '还原大小' : '全屏'} icon="expand" aria-pressed={full} onClick={() => setFull(!full)}/>
   </>;
@@ -103,7 +103,7 @@ export default function AssetLibrary({ project, list, close }) {
             onChange={e => setDensity(+e.target.value)}/><Icon name="grid" size={12}/></label>
         </div>
         <div className="asset-options">
-          <label>排序<select value={oldest ? 'asc' : 'desc'} onChange={e => change({ oldest: e.target.value === 'asc' })}>
+          <label>项目内排序<select value={oldest ? 'asc' : 'desc'} onChange={e => change({ oldest: e.target.value === 'asc' })}>
             <option value="desc">时间倒序</option><option value="asc">时间正序</option>
           </select></label>
           {all && <label>项目创建人<select value={creator} onChange={e => change({ creator: e.target.value })}>
@@ -114,11 +114,11 @@ export default function AssetLibrary({ project, list, close }) {
     </div>
     <div className="asset-scroll" ref={scroll} aria-busy={loading}>
       <Masonry data={data} columns={{ base: 2, sm: density + 1, md: density + 3, lg: density + 4, xl: density + 5 }}
-        gap={12} getKey={item => item.key} getMeta={item => item.date ? { colSpan: 100, height: 34 } : { aspect: '1:1', lazy: true }}
+        gap={12} getKey={item => item.key} getMeta={item => item.heading ? { colSpan: 100, height: 34 } : { aspect: '1:1', lazy: true }}
         enterAnimation={false} exitAnimation={false} layoutTransition={false} scrollContainerRef={scroll}
         loading={loading} loader={<Loader/>} hasMore={!failure && rows.length > offset && rows.length < counts[type]}
         onLoadMore={() => { setLoading(true); setQuery({ ...query, offset: rows.length }); }}
-        renderItem={item => item.date ? <div className="asset-date">{item.date}</div> :
+        renderItem={item => item.heading ? <h3 className="asset-project" title={item.heading}>{item.heading}</h3> :
           <AssetTile asset={item} all={all} preview={() => setPreview(item)}/>}/>
       {failure && <div role="alert">{failure} <Button onClick={() => setQuery({ ...query })}>重试</Button></div>}
       {!failure && !loading && !rows.length && <div className="empty">暂无{type === 'all' ? '资产' : filters[type]}</div>}

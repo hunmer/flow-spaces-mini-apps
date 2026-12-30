@@ -349,7 +349,7 @@ export default `
 .vs-app .asset-types .asset-options select {background:transparent;border:0;max-width:112px;padding:4px;margin:0;cursor:pointer;text-align:right;text-overflow:ellipsis}
 .vs-app .asset-types option {background:var(--panel)}
 .vs-app .asset-scroll {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 4px 18px 0;margin-right:-6px}
-.vs-app .asset-date {height:100%;display:flex;align-items:end;padding-left:3px;font-weight:600;color:var(--muted)}
+.vs-app .asset-project {margin:0;padding:12px 3px 0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vs-app .asset-scroll .asset-tile {position:relative;width:100%;height:100%;border-radius:15px;padding:0;background:light-dark(#e8eaef,#2b2b2b);color:var(--muted);overflow:hidden}
 .vs-app .asset-tile :is(img,video) {width:100%;height:100%;object-fit:cover;transition:transform .2s}
 .vs-app .asset-tile:hover :is(img,video) {transform:scale(1.04)}

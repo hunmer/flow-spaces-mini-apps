@@ -2042,17 +2042,20 @@ test('资产库按工程匹配人物、场景、音色和历史版本，包含�
     { id: 'music', type: 'audio', url: 'https://example.org/bgm.mp3' },
     { id: 'video', type: 'video', promptId: 'p', url: 'https://example.org/film.mp4' },
   ] });
-  const local = await store.assetPage(project, { type: 'all' });
+  const local = await store.assetPage(project, { all: false });
   assert.deepEqual(local.counts, { all: 5, image: 2, character: 2, voice: 1, audio: 2, video: 1 });
   assert.equal(local.rows[0].id, 'version');
   const page = query => store.assetPage(project, { all: true, type: 'all', ...query });
-  const first = await page({});
+  const first = await store.assetPage(project);
   assert.equal(first.rows.length, 48);
   assert.equal(first.counts.scene, 61);
   assert.equal(first.counts.all, 66);
-  assert.equal(first.rows[0].url, 'sample:1');
   const rows = first.rows.concat((await page({ offset: 48 })).rows);
   assert.equal(rows.length, 66);
+  assert.deepEqual(rows.slice(0, 5).map(r => r.title), Array(5).fill('人物'));
+  assert.ok(rows.slice(5).every(r => r.title === '场景' && r.url === 'sample:1'));
+  assert.equal(rows[5].stamp, 10);
+  assert.equal(rows.at(-1).stamp, 1);
   assert.equal(new Set(rows.map(r => r.boardId + ':' + r.id)).size, 66);
   assert.deepEqual((await page({ type: 'character', oldest: true })).rows.map(r => r.id), ['img', 'version']);
   assert.deepEqual((await page({ type: 'voice' })).rows.map(r => r.id), ['voice']);
@@ -2060,6 +2063,25 @@ test('资产库按工程匹配人物、场景、音色和历史版本，包含�
   assert.equal((await page({ creator: 'bob' })).counts.all, 61);
   await store.save(project, false, true);
   assert.equal((await page({})).counts.all, 66);
+});
+
+test('未打开项目时资产库只读全部已存项目，同名项目独立分组，改名和删除素材即时生效', async t => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const store = await storageFixture(t, null, 'alice', db);
+  await store.start(false);
+  assert.deepEqual((await store.assetPage()).rows, []);
+  const make = (boardId, stamps) => ({ boardId, title: '同名', resolution: '1920x1080', clips: [],
+    assets: stamps.map((generatedAt, i) => ({ id: String(i), url: 'sample:' + i, type: 'image', generatedAt })) });
+  await store.save(make('b', [2, 4]));
+  await store.save(make('a', [1, 3]));
+  const before = db.prepare('SELECT total_changes() AS n').get().n;
+  const rows = (await store.assetPage()).rows;
+  assert.deepEqual(rows.map(r => [r.boardId, r.stamp]), [['a', 3], ['a', 1], ['b', 4], ['b', 2]]);
+  assert.equal(db.prepare('SELECT total_changes() AS n').get().n, before);
+  await store.save({ ...make('b', [2]), title: 'B' });
+  assert.deepEqual((await store.assetPage()).rows.map(r => r.title), ['B', '同名', '同名']);
 });
 
 test('仅桌面端打开当前项目目录，自动创建空目录并隔离不同项目', async t => {

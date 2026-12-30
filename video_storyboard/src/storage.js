@@ -209,8 +209,8 @@ export function projectStore(api, creatorId) {
       creators: creators?.map(row => row.createdBy ?? ':unknown') };
   }
   // 当前项目取打开弹窗时的快照，只传排序、分类字段，避免回传内嵌媒体或尚未保存的正文。
-  async function assetPage(project, { all, type = 'all', oldest, creator = '', offset = 0 }) {
-    const { boardId, title, assets, assetPrompts } = project;
+  async function assetPage(project, { all = true, type = 'all', oldest, creator = '', offset = 0 } = {}) {
+    const { boardId = null, title, assets, assetPrompts } = project || blank;
     const current = JSON.stringify({
       assets: assets.map(({ id, type, promptId, versionRootId, generatedAt }) => ({ id, type, promptId, versionRootId, generatedAt })),
       assetPrompts: assetPrompts?.map(({ id, type }) => ({ id, type })),
@@ -220,7 +220,7 @@ export function projectStore(api, creatorId) {
     const catalog = `WITH boards AS (
         SELECT ? AS id, ? AS title, ? AS body,
           COALESCE((SELECT createdBy FROM projects WHERE id = ?), ?) AS owner
-        UNION ALL SELECT id, title, body, createdBy FROM projects WHERE ? AND id <> ?
+        UNION ALL SELECT id, title, body, createdBy FROM projects WHERE ? AND id IS NOT ?
       ), selected AS (
         SELECT * FROM boards WHERE ? = '' OR owner = ?
       ), presets AS MATERIALIZED (
@@ -248,17 +248,17 @@ export function projectStore(api, creatorId) {
       }
       if (all) creators = (await db.all('SELECT DISTINCT createdBy FROM projects WHERE createdBy IS NOT NULL ORDER BY createdBy')).map(r => r.createdBy);
     }
-    // 排序后才提取当页的媒体地址，跨项目同 ID 用 boardId 区分。
-    const order = `ORDER BY stamp ${oldest ? 'ASC' : 'DESC'} NULLS LAST, boardId, position`;
+    // 分页前按项目聚拢，同名项目用 ID 区分。时间排序只影响项目内的资产。
+    const order = `title COLLATE NOCASE, boardId, stamp ${oldest ? 'ASC' : 'DESC'} NULLS LAST, position`;
     const rows = await db.all(catalog + `, page AS MATERIALIZED (
         SELECT * FROM tagged WHERE ? = 'all' OR type = ? OR kind = ?
-        ${order} LIMIT 48 OFFSET ?
+        ORDER BY ${order} LIMIT 48 OFFSET ?
       )
       SELECT page.*, json_extract(p.body, '$.assets[' || page.position || '].url') AS url,
         json_extract(p.body, '$.assets[' || page.position || '].name') AS name,
         json_extract(p.body, '$.assets[' || page.position || '].duration') AS duration
-      FROM page LEFT JOIN projects p ON p.id = page.boardId AND p.id <> ?
-      ${order}`, [...params, type, type, type, offset, boardId]);
+      FROM page LEFT JOIN projects p ON p.id = page.boardId AND p.id IS NOT ?
+      ORDER BY page.${order}`, [...params, type, type, type, offset, boardId]);
     return { counts, creators, rows: rows.map(row => row.boardId === boardId ? { ...row, ...assets[row.position] } : row) };
   }
   return { start, create, read, open, save, list, tabs, drafts, copyProjectInfo, saveClipVideo, uploadCover, assetPage };

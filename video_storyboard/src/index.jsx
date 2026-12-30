@@ -155,11 +155,15 @@ function EmptyProjects({ user, store, switchTo, defaultModel }) {
     <section className="empty-projects">
       <strong>暂无打开的项目</strong>
       <AccountButton {...{ user, open }}/>
-      <div><ProjectActions navigate={create} open={open} disabled={busy}/></div>
+      <div>
+        <ProjectActions navigate={create} open={open} disabled={busy}/>
+        <Button icon="folder" disabled={busy} onClick={() => open('assets')}>资产库</Button>
+      </div>
       {failure && <small role="alert" className="danger">{failure}</small>}
     </section>
     {modal === 'stats' && <Stats user={user} close={close}/>}
     {modal === 'history' && <ProjectHistory list={store.list} choose={choose} close={close}/>}
+    {modal === 'assets' && <AssetLibrary list={store.assetPage} close={close}/>}
     {modal === 'import' && <ImportDialog close={close} apply={async raw => switchTo(await store.create(raw, defaultModel))}/>}
   </div>;
 }
