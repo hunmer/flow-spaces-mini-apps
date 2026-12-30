@@ -333,7 +333,8 @@ export default `
 .vs-app .cover-versions span {position:absolute;right:2px;bottom:2px;display:grid;place-items:center;width:17px;height:17px;border-radius:50%;color:light-dark(#fff,#182109);background:var(--accent)}
 .vs-app .cover-preview img {max-height:72vh;object-fit:contain}
 .vs-app dialog.preset-library {width:540px}
-.vs-app dialog.asset-library {width:min(1180px,95vw);height:88vh;padding:14px 16px 0;overflow:hidden;gap:12px;background:light-dark(#fff,#161616)}
+.vs-app dialog.asset-library {width:min(1180px,95vw);height:88vh;padding:14px 16px 0;overflow:visible;gap:12px;background:light-dark(#fff,#161616)}
+.vs-app .asset-hover-layer {position:absolute;inset:0;pointer-events:none}
 .vs-app dialog.asset-library.maximized {width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;border-radius:0}
 .vs-app .asset-library>.bar {gap:4px}
 .vs-app .asset-library>.bar strong {flex:1;gap:4px;font-size:13px}
@@ -349,7 +350,25 @@ export default `
 .vs-app .asset-types .asset-options select {background:transparent;border:0;max-width:112px;padding:4px;margin:0;cursor:pointer;text-align:right;text-overflow:ellipsis}
 .vs-app .asset-types option {background:var(--panel)}
 .vs-app .asset-scroll {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 4px 18px 0;margin-right:-6px}
-.vs-app .asset-project {margin:0;padding:12px 3px 0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vs-app .asset-group {height:100%;padding:0 3px;display:grid;align-content:center;gap:6px;container-type:inline-size;grid-template-columns:minmax(0,1fr);color:var(--muted);white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}
+.vs-app .asset-owner,.vs-app .asset-totals,.vs-app .asset-totals>div {display:flex;align-items:center;gap:14px}
+.vs-app .asset-owner :is(h3,span) {overflow:hidden;text-overflow:ellipsis}
+.vs-app .asset-project {margin:0;font-size:15px;font-weight:600;color:var(--text)}
+.vs-app .asset-owner span:first-of-type {max-width:30%;flex-shrink:0}
+.vs-app .asset-owner span:last-of-type {flex:none}
+.vs-app .asset-totals b {font-weight:600;color:var(--text)}
+.vs-app .asset-totals>div+div {padding-left:14px;border-left:1px solid var(--line)}
+@container (max-width:580px) {
+  .vs-app .asset-owner,.vs-app .asset-totals>div {gap:8px}
+  .vs-app .asset-totals {display:grid;gap:0}
+  .vs-app .asset-totals>div+div {padding:0;border:0}
+}
+@container (max-width:440px) {
+  .vs-app .asset-owner {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;line-height:16px}
+  .vs-app .asset-project {grid-column:1/-1;font-size:13px}
+  .vs-app .asset-owner span:first-of-type {max-width:none}
+  .vs-app .asset-totals {line-height:16px}
+}
 .vs-app .asset-scroll .asset-tile {position:relative;width:100%;height:100%;border-radius:15px;padding:0;background:light-dark(#e8eaef,#2b2b2b);color:var(--muted);overflow:hidden}
 .vs-app .asset-tile :is(img,video) {width:100%;height:100%;object-fit:cover;transition:transform .2s}
 .vs-app .asset-tile:hover :is(img,video) {transform:scale(1.04)}

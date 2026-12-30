@@ -2092,6 +2092,28 @@ test('资产库按工程匹配人物、场景、音色和历史版本，包含�
   assert.equal((await page({})).counts.all, 66);
 });
 
+test('资产库按工程统计全量素材和片段画面，跨页和类型筛选保持创建信息及数量', async t => {
+  const store = await storageFixture(t);
+  await store.start(false);
+  const project = await store.create({ title: '夜航', assets: [
+    ...Array.from({ length: 49 }, (_, i) => ({ id: 'i' + i, url: 'sample:0' })),
+    { id: 'v', url: 'https://example.org/movie.mp4' }, { id: 'a', url: 'https://example.org/music.mp3' },
+  ], clips: ['i1', 'v', 'v', ''].map(sourceId => ({ duration: 2, sourceId })) });
+  const [{ createdAt }] = await store.list();
+  const summary = ({ createdBy, createdAt, assetCount, images, videos, audios, clipCount, videoClips, imageClips }) =>
+    [createdBy, createdAt, assetCount, images, videos, audios, clipCount, videoClips, imageClips];
+  const expected = ['alice', createdAt, 51, 49, 1, 1, 4, 2, 1];
+  for (const query of [{}, { type: 'audio' }, { offset: 48 }]) {
+    assert.deepEqual(summary((await store.assetPage(null, query)).rows[0]), expected);
+  }
+  const edited = { ...project, clips: project.clips.slice(0, 2) };
+  const current = await store.assetPage(edited, { all: false, type: 'video' });
+  assert.deepEqual(summary(current.rows[0]), ['alice', createdAt, 51, 49, 1, 1, 2, 1, 1]);
+  const draft = await store.create({ clips: [], assets: ['sample:0'] });
+  const local = await store.assetPage(draft, { all: false });
+  assert.deepEqual(summary(local.rows[0]), ['alice', null, 1, 1, 0, 0, 0, 0, 0]);
+});
+
 test('未打开项目时资产库只读全部已存项目，同名项目独立分组，改名和删除素材即时生效', async t => {
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(':memory:');

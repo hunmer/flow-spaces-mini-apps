@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Masonry } from '@flow-spaces/ui';
+import { HoverCard, HoverCardContent, Masonry } from '@flow-spaces/ui';
+import { AssetPreview } from './AssetCard.jsx';
 import { ActionMenu, Button, Icon, Loader, Modal, Thumb } from './ui.jsx';
 import { source } from './sample.js';
 
@@ -12,7 +13,7 @@ function groupByProject(rows) {
   let last;
   for (const row of rows) {
     if (last !== row.boardId) {
-      items.push({ heading: row.title || '未命名项目', key: 'project:' + row.boardId });
+      items.push({ heading: row, key: 'project:' + row.boardId });
       last = row.boardId;
     }
     items.push({ ...row, key: itemKey(row) });
@@ -20,12 +21,31 @@ function groupByProject(rows) {
   return items;
 }
 
-function AssetTile({ asset, preview, all }) {
+const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short', hour12: false });
+
+function ProjectHeading({ project }) {
+  const { createdBy, createdAt, assetCount, images, videos, audios, clipCount, videoClips, imageClips } = project;
+  const title = project.title || '未命名项目';
+  return <div className="asset-group">
+    <div className="asset-owner">
+      <h3 className="asset-project" title={title}>{title}</h3>
+      <span title={createdBy}>创建人 <bdi>{createdBy || '未记录'}</bdi></span>
+      <span>创建时间 {createdAt == null ? '未记录' : dateFormat.format(createdAt)}</span>
+    </div>
+    <div className="asset-totals">
+      <div><b>素材 {assetCount}</b><span>图片 {images}</span><span>视频 {videos}</span><span>音频 {audios}</span></div>
+      <div><b>片段 {clipCount}</b><span>视频 {videoClips}</span><span>静帧 {imageClips}</span><span>无画面 {clipCount - videoClips - imageClips}</span></div>
+    </div>
+  </div>;
+}
+
+function AssetTile({ asset, preview, all, hover, leave }) {
   const [duration, setDuration] = useState(asset.duration);
   const [failed, setFailed] = useState(false);
   const { type, name, url, title } = asset;
   const label = [all && (title || '未命名项目'), filters[asset.kind] || filters[type], name].filter(Boolean).join(' · ');
-  return <button type="button" className="asset-tile" title={label} aria-label={label} onClick={preview}>
+  return <button type="button" className="asset-tile" aria-label={label} onClick={preview}
+    onPointerEnter={e => hover(e, asset)} onPointerLeave={leave} onPointerDown={leave} onPointerCancel={leave}>
     {failed ? <small>无法加载</small> : type === 'audio' ?
       <svg viewBox="0 0 48 48" width="48" height="48" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" aria-hidden="true">
         <path d="M4 19v10M14 5v38M24 15v18M34 9v30M44 19v10"/>
@@ -37,7 +57,7 @@ function AssetTile({ asset, preview, all }) {
   </button>;
 }
 
-function AssetPreview({ asset, close }) {
+function PreviewDialog({ asset, close }) {
   const [failed, setFailed] = useState(false);
   const { name, type, title, url } = asset;
   const media = { src: source(url), onError: () => setFailed(true) };
@@ -57,12 +77,34 @@ export default function AssetLibrary({ project, list, close }) {
   const [density, setDensity] = useState(3);
   const [full, setFull] = useState(false);
   const [preview, setPreview] = useState(null);
+  const [hovered, setHovered] = useState(null);
+  const anchor = useRef(null);
+  const hoverLayer = useRef(null);
+  const timer = useRef(null);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState('');
   const scroll = useRef(null);
   const { all, type, oldest, creator, offset } = query;
   const data = useMemo(() => groupByProject(rows), [rows]);
+  function leave() {
+    clearTimeout(timer.current);
+    setHovered(null);
+  }
+  // 每次移入都重新计时，避免连续悬停时宿主直接打开下一张卡片。
+  function hover(event, asset) {
+    if (event.pointerType === 'touch' || event.buttons || preview) return;
+    leave();
+    const node = event.currentTarget;
+    timer.current = setTimeout(() => {
+      if (!node.isConnected || !node.matches(':hover')) return;
+      anchor.current = node;
+      const rect = node.getBoundingClientRect();
+      setHovered({ asset, side: rect.left + rect.width / 2 > window.innerWidth / 2 ? 'left' : 'right' });
+    }, 1000);
+  }
+  useEffect(() => () => clearTimeout(timer.current), []);
   function change(patch) {
+    leave();
     scroll.current.scrollTop = 0;
     setRows([]);
     setLoading(true);
@@ -110,17 +152,25 @@ export default function AssetLibrary({ project, list, close }) {
         </div>
       </ActionMenu>
     </div>
-    <div className="asset-scroll" ref={scroll} aria-busy={loading}>
+    <div className="asset-scroll" ref={scroll} aria-busy={loading} onScroll={leave}>
       <Masonry data={data} columns={{ base: 2, sm: density + 1, md: density + 3, lg: density + 4, xl: density + 5 }}
-        gap={12} getKey={item => item.key} getMeta={item => item.heading ? { colSpan: 100, height: 34 } : { aspect: '1:1', lazy: true }}
+        gap={12} getKey={item => item.key} getMeta={item => item.heading ? { colSpan: 100, height: 72 } : { aspect: '1:1', lazy: true }}
         enterAnimation={false} exitAnimation={false} layoutTransition={false} scrollContainerRef={scroll}
         loading={loading} loader={<Loader/>} hasMore={!failure && rows.length > offset && rows.length < counts[type]}
         onLoadMore={() => { setLoading(true); setQuery({ ...query, offset: rows.length }); }}
-        renderItem={item => item.heading ? <h3 className="asset-project" title={item.heading}>{item.heading}</h3> :
-          <AssetTile asset={item} all={all} preview={() => setPreview(item)}/>}/>
+        renderItem={item => item.heading ? <ProjectHeading project={item.heading}/> :
+          <AssetTile asset={item} all={all} hover={hover} leave={leave} preview={() => { leave(); setPreview(item); }}/>}/>
       {failure && <div role="alert">{failure} <Button onClick={() => setQuery({ ...query })}>重试</Button></div>}
       {!failure && !loading && !rows.length && <div className="empty">暂无{type === 'all' ? '资产' : filters[type]}</div>}
     </div>
-    {preview && <AssetPreview asset={preview} close={() => setPreview(null)}/>}
+    {/* 原生模态框盖住 body 上的浮层，预览挂在弹窗内、滚动区外。 */}
+    <div className="asset-hover-layer" ref={hoverLayer}/>
+    {hovered && <HoverCard open onOpenChange={open => { if (!open) leave(); }}>
+      <HoverCardContent triggerRef={anchor} side={hovered.side} sideOffset={10} className="vs-asset-preview"
+        UNSTABLE_portalContainer={hoverLayer.current}>
+        <AssetPreview key={hovered.asset.key} asset={hovered.asset}/>
+      </HoverCardContent>
+    </HoverCard>}
+    {preview && <PreviewDialog asset={preview} close={() => setPreview(null)}/>}
   </Modal>;
 }

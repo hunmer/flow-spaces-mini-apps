@@ -210,17 +210,18 @@ export function projectStore(api, creatorId) {
   }
   // 当前项目取打开弹窗时的快照，只传排序、分类字段，避免回传内嵌媒体或尚未保存的正文。
   async function assetPage(project, { all = true, type = 'all', oldest, creator = '', offset = 0 } = {}) {
-    const { boardId = null, title, assets, assetPrompts } = project || blank;
+    const { boardId = null, title, assets, assetPrompts, clips } = project || blank;
     const current = JSON.stringify({
       assets: assets.map(({ id, type, promptId, versionRootId, generatedAt }) => ({ id, type, promptId, versionRootId, generatedAt })),
       assetPrompts: assetPrompts?.map(({ id, type }) => ({ id, type })),
+      clips: clips.map(({ sourceId }) => ({ sourceId })),
     });
     const owner = drafts.has(boardId) ? creatorId : null;
-    const params = [boardId, title, current, boardId, owner, all ? 1 : 0, boardId, creator, creator];
+    const params = [owner, boardId, title, current, all ? 1 : 0, boardId, creator, creator];
     const catalog = `WITH boards AS (
-        SELECT ? AS id, ? AS title, ? AS body,
-          COALESCE((SELECT createdBy FROM projects WHERE id = ?), ?) AS owner
-        UNION ALL SELECT id, title, body, createdBy FROM projects WHERE ? AND id IS NOT ?
+        SELECT active.*, COALESCE(p.createdBy, ?) AS owner, p.createdAt
+        FROM (SELECT ? AS id, ? AS title, ? AS body) active LEFT JOIN projects p ON p.id = active.id
+        UNION ALL SELECT id, title, body, createdBy, createdAt FROM projects WHERE ? AND id IS NOT ?
       ), selected AS (
         SELECT * FROM boards WHERE ? = '' OR owner = ?
       ), presets AS MATERIALIZED (
@@ -250,16 +251,32 @@ export function projectStore(api, creatorId) {
     }
     // 分页前按项目聚拢，同名项目用 ID 区分。时间排序只影响项目内的资产。
     const order = `title COLLATE NOCASE, boardId, stamp ${oldest ? 'ASC' : 'DESC'} NULLS LAST, position`;
+    // 只为本页出现的项目统计完整分布，类型筛选和翻页不改变项目总数。
     const rows = await db.all(catalog + `, page AS MATERIALIZED (
         SELECT * FROM tagged WHERE ? = 'all' OR type = ? OR kind = ?
         ORDER BY ${order} LIMIT 48 OFFSET ?
+      ), assetStats AS (
+        SELECT boardId, COUNT(*) AS assetCount, SUM(type = 'image') AS images,
+          SUM(type = 'video') AS videos, SUM(type = 'audio') AS audios
+        FROM media WHERE boardId IN (SELECT boardId FROM page) GROUP BY boardId
+      ), clipStats AS (
+        SELECT b.id AS boardId, COUNT(*) AS clipCount,
+          COUNT(*) FILTER (WHERE m.type = 'video') AS videoClips,
+          COUNT(*) FILTER (WHERE m.type = 'image') AS imageClips
+        FROM selected b JOIN json_each(b.body, '$.clips') c
+        LEFT JOIN media m ON m.boardId = b.id AND m.id = c.value->>'sourceId'
+        WHERE b.id IN (SELECT boardId FROM page) GROUP BY b.id
       )
-      SELECT page.*, json_extract(p.body, '$.assets[' || page.position || '].url') AS url,
+      SELECT page.*, p.owner AS createdBy, p.createdAt, assetCount, images, videos, audios,
+        COALESCE(clipCount, 0) AS clipCount, COALESCE(videoClips, 0) AS videoClips, COALESCE(imageClips, 0) AS imageClips,
+        json_extract(p.body, '$.assets[' || page.position || '].url') AS url,
         json_extract(p.body, '$.assets[' || page.position || '].name') AS name,
+        json_extract(p.body, '$.assets[' || page.position || '].resolution') AS resolution,
         json_extract(p.body, '$.assets[' || page.position || '].uploadedClipId') AS uploadedClipId,
         json_extract(p.body, '$.assets[' || page.position || '].duration') AS duration
-      FROM page LEFT JOIN projects p ON p.id = page.boardId AND p.id IS NOT ?
-      ORDER BY page.${order}`, [...params, type, type, type, offset, boardId]);
+      FROM page JOIN selected p ON p.id = page.boardId
+      JOIN assetStats USING (boardId) LEFT JOIN clipStats USING (boardId)
+      ORDER BY page.${order}`, [...params, type, type, type, offset]);
     return { counts, creators, rows: rows.map(row => row.boardId === boardId ? { ...row, ...assets[row.position] } : row) };
   }
   return { start, create, read, open, save, list, tabs, drafts, copyProjectInfo, saveClipVideo, uploadCover, assetPage };
