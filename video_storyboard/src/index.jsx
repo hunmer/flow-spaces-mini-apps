@@ -14,7 +14,7 @@ import { blank, projectShareUrl, projectStore, syncProjectUrl } from './storage.
 import ProjectHistory from './ProjectHistory.jsx';
 import AssetLibrary from './AssetLibrary.jsx';
 import { ProjectActions, ProjectTabs, ProjectEditor } from './ProjectTabs.jsx';
-import { Button, Loader, Modal, StoryboardTheme } from './ui.jsx';
+import { Button, Loader, Modal, StoryboardTheme, ThumbnailBoard } from './ui.jsx';
 import { Inspector, Library, VideoInfo } from './Panels.jsx';
 import { QueueDialog, QueueSettings } from './QueueDialog.jsx';
 import BatchDialog, { PresetBatchDialog } from './BatchDialog.jsx';
@@ -793,7 +793,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       finally { agentBusy.current = false; }
     });
   }, [editor]);
-  return <PlaybackContext.Provider value={{ layer: referenceLayer, togglePlay, playShot, promptEdits, savePrompts,
+  return <ThumbnailBoard.Provider value={project.boardId}>
+    <PlaybackContext.Provider value={{ layer: referenceLayer, togglePlay, playShot, promptEdits, savePrompts,
     followPrompt, setFollowPrompt, clock, playing }}><div ref={root} className="vs-app">
     <style>{styles}</style>
     <input hidden ref={input} type="file" onChange={handleFiles} />
@@ -948,7 +949,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       update(id ? assignVoice(project, detail.id, id) : { music: detail });
       closeDetail();
     }}/>}
-  </div></PlaybackContext.Provider>;
+  </div></PlaybackContext.Provider></ThumbnailBoard.Provider>;
 }
 
 function UnbindCanvasDialog({ close }) {

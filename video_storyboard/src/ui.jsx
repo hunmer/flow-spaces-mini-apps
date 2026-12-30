@@ -5,6 +5,7 @@ import { source, thumbnailSource } from './sample.js';
 
 // 主界面继承预览容器的 color-scheme，挂到 body 的浮层需要单独传递。
 export const StoryboardTheme = createContext();
+export const ThumbnailBoard = createContext();
 export function usePortalTheme() {
   const mode = useContext(StoryboardTheme);
   return mode === 'light' ? 'vs-light' : mode === 'dark' ? 'vs-dark' : '';
@@ -124,7 +125,7 @@ export function ActionMenu({ title, children, icon = 'more', className = 'action
 
 export function Thumb({ asset, onInfo, onError, loading }) {
   const [missing, setMissing] = useState(null);
-  const thumb = thumbnailSource(asset);
+  const thumb = thumbnailSource(asset, useContext(ThumbnailBoard));
   // 命中缩略图时不挂载原视频，也不把缩略图尺寸写回原素材。
   if (thumb && thumb !== missing) return <img key={thumb} src={thumb} alt={asset.name} draggable={false}
     loading={loading} onError={() => setMissing(thumb)}/>;

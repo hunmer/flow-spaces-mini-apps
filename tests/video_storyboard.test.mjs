@@ -3190,7 +3190,7 @@ function diskQueue(t) {
   return { ...q, wait, folder: join(root, 'data', 'storyboards', 'board', 'assets') };
 }
 
-test('缩略图从原文件推导，跨项目和换图后不依赖卡片 ID，上传、外部和音频素材走原件', async t => {
+test('缩略图从原文件推导，兼容跨项目、换图、上传和旧版生成链接，普通外链和音频走原件', async t => {
   const { thumbnailSource } = await import('../video_storyboard/src/sample.js');
   const previous = globalThis.window;
   t.after(() => { if (previous === undefined) delete globalThis.window; else globalThis.window = previous; });
@@ -3199,7 +3199,15 @@ test('缩略图从原文件推导，跨项目和换图后不依赖卡片 ID，�
   const video = { type: 'video', url: '/app/data/storyboards/b/assets/video-1.mp4' };
   assert.equal(thumbnailSource(image), 'preview:storyboards/a/thumbnails/image-new-0.webp');
   assert.equal(thumbnailSource(video), 'preview:storyboards/b/thumbnails/video-1.webp');
-  assert.equal(thumbnailSource({ ...video, uploadedClipId: 'clip' }), undefined);
+  assert.equal(thumbnailSource({ ...video, uploadedClipId: 'clip' }), 'preview:storyboards/b/thumbnails/video-1.webp');
+  const legacy = { ...image, generated: true, url: 'https://example.org/image.jpg' };
+  assert.equal(thumbnailSource(legacy, 'a'), 'preview:storyboards/a/thumbnails/old.webp');
+  assert.equal(thumbnailSource({ ...legacy, boardId: 'b' }, 'a'), 'preview:storyboards/b/thumbnails/old.webp');
+  assert.equal(thumbnailSource({ ...video, id: 'up', url: 'http://localhost/static/uploads/1.mp4' }, 'a'),
+    'preview:storyboards/a/thumbnails/up.webp');
+  assert.equal(thumbnailSource({ ...legacy, id: '../other' }, 'a'), undefined);
+  assert.equal(thumbnailSource(legacy, '../other'), undefined);
+  assert.equal(thumbnailSource({ ...legacy, generated: false }, 'a'), undefined);
   assert.equal(thumbnailSource({ ...image, url: 'https://example.org/data/storyboards/a/assets/image-new-0.jpg' }), undefined);
   assert.equal(thumbnailSource({ type: 'audio', url: '/app/data/storyboards/b/assets/audio-1.wav' }), undefined);
   assert.equal(thumbnailSource({ ...video, url: '/other/video-1.mp4' }), undefined);

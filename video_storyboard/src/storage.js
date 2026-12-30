@@ -272,7 +272,7 @@ export function projectStore(api, creatorId) {
         json_extract(p.body, '$.assets[' || page.position || '].url') AS url,
         json_extract(p.body, '$.assets[' || page.position || '].name') AS name,
         json_extract(p.body, '$.assets[' || page.position || '].resolution') AS resolution,
-        json_extract(p.body, '$.assets[' || page.position || '].uploadedClipId') AS uploadedClipId,
+        json_extract(p.body, '$.assets[' || page.position || '].generated') AS generated,
         json_extract(p.body, '$.assets[' || page.position || '].duration') AS duration
       FROM page JOIN selected p ON p.id = page.boardId
       JOIN assetStats USING (boardId) LEFT JOIN clipStats USING (boardId)

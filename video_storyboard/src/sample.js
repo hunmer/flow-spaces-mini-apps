@@ -58,10 +58,19 @@ function scene(i) {
 }
 
 // 替换图片可能保留原素材 ID，缩略图以实际落盘的文件名为准。
-export function thumbnailSource({ type, url, uploadedClipId }) {
-  if (type === 'audio' || uploadedClipId || !isProjectAsset(url)) return;
-  const match = url.replaceAll('\\', '/').match(/\/(storyboards\/[\w-]+)\/assets\/((?:image|video)-[\w-]+)\.[^.]+$/i);
-  if (match) return window.AgentSpaces?.dataFileUrl?.(match[1] + '/thumbnails/' + match[2] + '.webp');
+export function thumbnailSource({ type, url, id, boardId, generated }, currentBoardId) {
+  if (type !== 'image' && type !== 'video') return;
+  if (isProjectAsset(url)) {
+    const match = url.replaceAll('\\', '/').match(/\/(storyboards\/[\w-]+)\/assets\/((?:image|video)-[\w-]+)\.[^.]+$/i);
+    if (match) return window.AgentSpaces?.dataFileUrl?.(match[1] + '/thumbnails/' + match[2] + '.webp');
+    return;
+  }
+  // 旧版生成链接和宿主上传没有项目文件路径，补图按所属项目和素材 ID 存放。
+  const board = boardId ?? currentBoardId;
+  if (!board || !id || !/^[\w-]{1,80}$/.test(board) || !/^[\w-]{1,160}$/.test(id)) return;
+  if ((generated && /^https?:\/\//i.test(url)) || /^(?:https?:\/\/[^/]+)?\/static\/uploads\//i.test(url)) {
+    return window.AgentSpaces?.dataFileUrl?.('storyboards/' + board + '/thumbnails/' + id + '.webp');
+  }
 }
 
 const scenes = new Map();
