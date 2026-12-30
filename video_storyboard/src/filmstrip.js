@@ -1,3 +1,4 @@
+import { boardClient } from './boardClient.js';
 import { openMedia } from './media.js';
 import { isLocalVideo } from './model.js';
 
@@ -125,10 +126,10 @@ export function filmstripStore(api) {
   const pending = new Map();
   let queue = Promise.resolve(), ready;
   async function read(path, asset) {
-    const db = api.db('storyboards');
-    ready ??= db.exec('CREATE TABLE IF NOT EXISTS filmstrips (path TEXT PRIMARY KEY, frames INTEGER, width INTEGER)');
+    const request = boardClient(api);
+    ready ??= request('initStrip');
     await ready;
-    const cached = await db.get('SELECT frames, width FROM filmstrips WHERE path = ?', [path]);
+    const cached = await request('strip', { path });
     const decoded = new Map();
     async function pages(info, build) {
       const images = [];
@@ -158,7 +159,7 @@ export function filmstripStore(api) {
       if (existing) return existing;
     }
     const result = await generate(api, asset, pages);
-    await db.run('INSERT OR REPLACE INTO filmstrips (path, frames, width) VALUES (?, ?, ?)', [path, result.frames, result.width]);
+    await request('saveStrip', { path, frames: result.frames, width: result.width });
     return result;
   }
   return (boardId, asset, active = () => true) => {

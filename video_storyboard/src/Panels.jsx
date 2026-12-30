@@ -549,14 +549,14 @@ export function Inspector({ editQueue, cover, showVideoInfo, uploadClipVideo, up
       <div className="bar"><small>总时长</small><b>{timecode(end(clips.at(-1)))}</b></div>
       <div className="bar"><small>片段</small><b>{clips.length}</b><small>素材</small><b>{assets.length}</b></div>
       <CopyProjectInfo copy={() => copyProjectInfo(project)} error={error}/>
-      {window.electronAPI?.isElectron && <Button className="secondary" icon="folder"
+      {!window.AgentSpaces.shared && window.electronAPI?.isElectron && <Button className="secondary" icon="folder"
         onClick={() => openProjectFolder(project.boardId).catch(e => error('打开项目文件夹失败 · ' + e.message))}>
         打开项目文件夹
       </Button>}
       <small>生成工作流 · video_generator</small>
-      <div className="bar"><small>LibTV 画布</small>
+      {!window.AgentSpaces.shared && <div className="bar"><small>LibTV 画布</small>
         <Button className="secondary" onClick={unbindCanvas}>解除绑定</Button>
-      </div>
+      </div>}
       <ExportHistory exports={exports} boardId={project.boardId} />
     </div> : !selected ? <div className="empty">在时间线上选择片段{clips.length > 0 && <button onClick={() => select(clips[0])}>选择第一个片段</button>}</div>
       : <><div className="form">

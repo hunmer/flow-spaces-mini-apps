@@ -3914,3 +3914,59 @@ test('旧修改任务携带整片引用时后台拒绝直接执行', async () =>
   assert.equal(q.calls.length, 0);
   assert.match(q.read().jobs[0].error, /裁剪/);
 });
+
+test('分享页复用分镜库和队列，账号独立保存视图，不能转发管理操作或本地路径', async t => {
+  const { default: shared } = await import('../video_storyboard/src/services/shared.js');
+  const { default: boards } = await import('../video_storyboard/src/services/boards.js');
+  const { projectStore, projectShareUrl } = await import('../video_storyboard/src/storage.js');
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const root = await storageFixture(t, null, 'root', db);
+  await root.start(false);
+  const project = await root.create({ title: '原项目', assets: [], clips: [] });
+  await root.save(project, false, true);
+  const configs = new Map(), queue = { revision: 5, jobs: [] };
+  function session(id) {
+    const ctx = {
+      user: { id, role: 'user' }, projectDir: '/workspace',
+      readConfig: key => configs.get(key), writeConfig: (key, value) => configs.set(key, value),
+      db: () => ({
+        exec: sql => db.exec(sql),
+        get: (sql, args = []) => db.prepare(sql).get(...args),
+        all: (sql, args = []) => db.prepare(sql).all(...args),
+        run: (sql, args) => db.prepare(sql).run(...args),
+      }),
+      invokeService: (name, params) => {
+        if (name === 'videoQueue') return queue;
+        assert.equal(name, 'boardQuery');
+        return boards.boardQuery(params, ctx);
+      },
+    };
+    return (action, params) => shared.sharedWorkspace({ action, params }, ctx);
+  }
+  const alice = session('alice'), bob = session('bob');
+  const store = projectStore({ shared: true, invokeService: alice }, 'root');
+  const opened = await store.start(true, project.boardId);
+  await store.save({ ...opened, title: '修改后' });
+  assert.equal((await root.read(project.boardId)).title, '修改后');
+  await store.save({ ...opened, boardId: 'new' });
+  assert.equal((await root.list()).find(p => p.id === 'new').createdBy, 'alice');
+  assert.equal(await alice('videoQueue'), queue);
+  for (const path of ['project-tabs.json', 'layout.json', 'active-board.json']) {
+    await alice('writeConfig', { path, value: 'a' });
+    assert.equal(await alice('readConfig', { path }), 'a');
+    assert.equal(await bob('readConfig', { path }), undefined);
+  }
+  assert.equal(projectShareUrl('new', 'https://example.org/share/abc'), 'https://example.org/share/abc?boardId=new');
+  for (const action of ['saveGenerationSettings', 'generationSettings', 'executePluginTool', 'db']) {
+    await assert.rejects(alice(action, {}), /不支持/);
+  }
+  await assert.rejects(alice('writeConfig', { path: 'generation-options.json' }), /无权/);
+  await assert.rejects(alice('enqueueVideo', { input: { videos: ['/private.mp4'] } }), /仅可读取/);
+  const media = 'storyboards/demo/assets/video-1.mp4';
+  assert.equal(shared.sharedMedia('/workspace/data/' + media, { projectDir: '/workspace' }), media);
+  for (const path of ['db/storyboards.sqlite', '../configs/layout.json', '/other/data/' + media]) {
+    assert.throws(() => shared.sharedMedia(path, { projectDir: '/workspace' }), /仅可读取/);
+  }
+});

@@ -7,14 +7,15 @@ const stamp = value => value == null ? '未记录' : new Date(value).toLocaleStr
 const creatorLabels = new Map([[':me', '我创建的'], [':all', '全部创建人'], [':unknown', '未记录']]);
 
 export default function ProjectHistory({ current, list, choose, close }) {
-  const [query, setQuery] = useState(initial);
+  const defaultCreator = window.AgentSpaces?.shared ? ':all' : initial.creator;
+  const [query, setQuery] = useState({ ...initial, creator: defaultCreator });
   const [creators, setCreators] = useState(null);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { creator, title, modified, from, to, page } = query;
-  const filtered = creator !== initial.creator || !!(title || from || to);
+  const filtered = creator !== defaultCreator || !!(title || from || to);
   function change(patch) {
     setQuery({ ...query, page: 1, ...patch });
   }
@@ -50,7 +51,7 @@ export default function ProjectHistory({ current, list, choose, close }) {
         disabled={busy} onChange={value => change({ modified: value === '修改时间' })}/>
       <label>开始日期<input type="date" disabled={busy} value={from} onChange={e => change({ from: e.target.value })}/></label>
       <label>结束日期<input type="date" disabled={busy} value={to} onChange={e => change({ to: e.target.value })}/></label>
-      <Button disabled={busy || (!filtered && !modified)} onClick={() => setQuery(initial)}>重置</Button>
+      <Button disabled={busy || (!filtered && !modified)} onClick={() => setQuery({ ...initial, creator: defaultCreator })}>重置</Button>
     </div>
     <div className="bar" style={{ flexWrap: 'wrap' }}>
       <input type="search" aria-label="搜索项目名称" placeholder="搜索项目名称" value={title} disabled={busy}

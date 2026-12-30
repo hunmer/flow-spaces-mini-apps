@@ -70,6 +70,15 @@ function Editor({ user }) {
   function receive(snapshot) {
     if (snapshot) setQueue(prev => snapshot.revision > prev.revision ? snapshot : prev);
   }
+  useEffect(() => {
+    if (!window.AgentSpaces.shared) return;
+    const refresh = () => window.AgentSpaces.invokeService('generationOptions').then(options => {
+      configureGeneration(options);
+      setOptions(options);
+    }).catch(e => console.warn('刷新生成选项失败', e));
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, []);
   const previous = useRef({});
   useEffect(() => window.AgentSpaces?.onConfigChanged?.((path, snapshot) => {
     if (path === 'generation-queue.json') receive(snapshot);
@@ -98,15 +107,20 @@ function Editor({ user }) {
     async function load() {
       try {
         const store = projectStore(window.AgentSpaces, user.id);
-        const [layout, ids] = await Promise.all([
+        const [layout, ids, lastActive] = await Promise.all([
           Promise.resolve(window.AgentSpaces?.readConfigJson(layoutFile)).catch(() => null),
-          Promise.resolve(window.AgentSpaces?.readConfigJson(tabsFile)).catch(() => null),
+          window.AgentSpaces.readConfigJson(tabsFile),
+          window.AgentSpaces.readConfigJson('active-board.json'),
         ]);
-        const boardId = new URLSearchParams(window.location.search).get('boardId');
+        const boardId = new URLSearchParams(window.location.search).get('boardId')
+          || (Array.isArray(ids) && ids.length ? (ids.includes(lastActive) ? lastActive : ids[0]) : null);
         const project = await store.start(!Array.isArray(ids) || ids.length > 0, boardId);
         if (!project) window.AgentSpaces.invokeService('videoQueue').then(receive).catch(() => {});
         const opened = Array.isArray(ids) ? await store.tabs(ids) : [];
         if (project && !opened.some(tab => tab.id === project.boardId)) opened.push({ id: project.boardId, title: project.title });
+        if (live && project && !store.drafts.has(project.boardId) && !ids?.includes(project.boardId)) {
+          await window.AgentSpaces.writeConfigJson(tabsFile, opened.map(tab => tab.id));
+        }
         if (live) {
           setTabs(opened);
           setInitial({ project, layout, store });
@@ -120,6 +134,8 @@ function Editor({ user }) {
   const savedId = initial?.store.drafts.has(activeId) ? null : activeId;
   useEffect(() => {
     if (initial) syncProjectUrl(savedId);
+    if (savedId) window.AgentSpaces.writeConfigJson('active-board.json', savedId)
+      .catch(e => console.warn('记录当前分镜失败', e));
   }, [initial, savedId]);
   if (!initial) return failure ? <p role="alert">无法读取项目 · {failure}
     <button onClick={() => { syncProjectUrl(null); window.location.reload(); }}>返回分镜</button></p> :
@@ -472,8 +488,10 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   }
 
   const hasActiveJobs = queue.jobs.some(j => ['running', 'queued', 'pausing'].includes(j.status));
+  const revision = useRef(queue.revision);
+  revision.current = queue.revision;
   async function refreshQueue() {
-    try { receive(await window.AgentSpaces.invokeService('videoQueue')); }
+    try { receive(await window.AgentSpaces.invokeService('videoQueue', { revision: revision.current })); }
     catch (e) { error('读取后台队列失败 · ' + e.message); }
   }
   useEffect(() => {
@@ -482,7 +500,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     return () => window.removeEventListener('focus', refreshQueue);
   }, []);
   useEffect(() => {
-    if (!hasActiveJobs) return;
+    if (!hasActiveJobs && !window.AgentSpaces.shared) return;
     const timer = setInterval(refreshQueue, 5000);
     return () => clearInterval(timer);
   }, [hasActiveJobs]);
@@ -657,7 +675,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     open({ type, clip });
   }
   function submitEdit(clip, edit) {
-    if (!exports.ready) throw Error('视频编辑需要 FFmpeg 裁剪选区，请启用插件并等待初始化完成');
+    if (!exports.ready && !window.AgentSpaces.shared) throw Error('视频编辑需要 FFmpeg 裁剪选区，请启用插件并等待初始化完成');
     const original = byId.get(clip.sourceId);
     if (original?.type !== 'video') throw Error('找不到原视频');
     const request = editRequest(clip, edit);

@@ -412,13 +412,13 @@ export function exportClips(project, range, subtitles) {
   return clips;
 }
 
-// 仅上传 FFmpeg 的选区输出。原片只用来构造本地裁剪任务，不经过 workflowSource。
+// 仅上传选区输出。原片只用来构造本地裁剪任务，不经过 workflowSource。
 export async function prepareEditVideo(boardId, request, original, offset) {
   const { input } = generation(request, [original]);
   const segments = [{ start: 0, offset, duration: request.duration, asset: original }];
-  const file = await mergeClipVideo({ boardId, resolution: request.resolution, title: '视频编辑选区' },
-    segments, true, () => {}, new AbortController().signal);
-  if (!file.size) throw Error('FFmpeg 未输出选区视频');
+  const file = await mergeClipVideo({ boardId, resolution: request.resolution, title: '视频编辑选区', tracks: { video: true } },
+    segments, !window.AgentSpaces.shared, () => {}, new AbortController().signal);
+  if (!file.size) throw Error('未输出选区视频');
   const saved = await window.AgentSpaces.uploadFile(file);
   const path = saved.path || saved.httpPath;
   if (!path) throw Error('选区视频上传失败');

@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.89.0](manifest.json)。资产库分组右侧显示本人在该项目的历史累计预估花费。[getSharedStats](src/services/queue.js) 在 byProject 模式下仅返回当前账号按 boardId 汇总的金额和缺少时长的笔数。打开资产库或有新任务生成成功时刷新。
+当前版本为 [1.90.0](manifest.json)。分享页通过 [shared.js](src/services/shared.js) 限定工作区操作和媒体范围，授权账号共用原项目、素材、队列，标签页、当前项目和布局按账号保存。项目查询见 [boards.js](src/services/boards.js)。分享页使用浏览器录制选区和导出，不开放任意本地路径、桌面插件或管理设置。需要宿主支持 sharedWorkspace、sharedMedia 和服务上下文 db、invokeService。
+
+1.89.0 起，资产库分组右侧显示本人在该项目的历史累计预估花费。[getSharedStats](src/services/queue.js) 在 byProject 模式下仅返回当前账号按 boardId 汇总的金额和缺少时长的笔数。打开资产库或有新任务生成成功时刷新。
 
 1.88.0 起，[资产库](src/AssetLibrary.jsx) 用宿主 Masonry 切换方形网格和原比例瀑布流。缺少分辨率时从已加载的媒体读取比例，仅保留在弹窗内。悬浮预览使用宿主 HoverCard 默认开启延迟。
 
