@@ -1,7 +1,12 @@
+import { requireIds, jobAt, jobInfo, controlJobs } from './agentQueue.js';
+import { fillEmptySubtitles } from './shotTimes.js';
+import { archiveAssets, downloadAssets } from './media.js';
+import { aspects, end, insert, remove, reorderClips, resize, resolution, videoModels, videoForm, qualities, videoDurations, uid,
+  assignVoice, assetGeneration, canvasAspects, clipVideoHistory, libraryByType, normalizePresets,
+  regenerateVideo, regenerationTarget, setCurrentVersion, versionGroups, versionRoot } from './model.js';
 import { exportStatus } from './agentExport.js';
-import { aspects, end, insert, remove, reorderClips, resize, resolution, videoModels, videoForm, qualities, videoDurations, uid } from './model.js';
-import { imageModels, imageRatios, imageSizes } from './images.js';
-import { batchPlan, imageDescription, prepareBatch } from './batch.js';
+import { coverHistory, imageModels, imageRatios, imageSizes } from './images.js';
+import { batchOptions, presetBatch, presetJob, batchPlan, imageDescription, prepareBatch } from './batch.js';
 import { audioModels, audioInput, voiceDescription, voicePreset } from './audio.js';
 
 function check(ok, message) {
@@ -14,6 +19,33 @@ function clipAt(clips, id) {
 }
 function visual(assets, id) {
   check(assets.some(a => a.id === id && a.type !== 'audio'), '无效的画面素材 ' + id);
+}
+
+function assetAt(assets, id) {
+  const asset = assets.find(a => a.id === id);
+  check(asset, '找不到素材 ' + id);
+  return asset;
+}
+
+function coverInfo(ui) {
+  const { versions, currentId } = coverHistory(ui.coverVersion, ui.records, ui.project);
+  return { currentId, imageIds: versions.map(a => a.id) };
+}
+
+function versionInfo(assets, assetId) {
+  const groups = versionGroups(assets);
+  const root = assetId === undefined ? undefined : versionRoot(assetAt(assets, assetId));
+  for (const asset of assets) {
+    const group = groups.get(versionRoot(asset));
+    (group.assetIds ??= []).push(asset.id);
+  }
+  return root ? [groups.get(root)] : [...groups.values()];
+}
+
+function markValue(mark) {
+  if (mark?.color === '') return undefined;
+  check(/^#[0-9a-f]{6}$/i.test(mark?.color), '标记颜色需为 #RRGGBB');
+  return { color: mark.color, note: String(mark.note ?? '') };
 }
 
 export function editClips(project, edits, busy, defaultModel) {
@@ -43,6 +75,11 @@ export function editClips(project, edits, busy, defaultModel) {
         check(typeof edit[key] === 'string', key + ' 必须是文本');
         next[key] = edit[key];
       }
+    }
+    if (edit.mark !== undefined) next.mark = markValue(edit.mark);
+    if (edit.promptIds !== undefined) {
+      check(Array.isArray(edit.promptIds) && edit.promptIds.every(id => project.assetPrompts?.some(p => p.id === id)), '无效的设定 ID');
+      next.promptIds = [...new Set(edit.promptIds)];
     }
     if (edit.resolution !== undefined) next.resolution = resolution(edit.resolution);
     if (next.sourceId) visual(project.assets, next.sourceId);
@@ -87,14 +124,30 @@ export async function runTool(name, input, ui) {
       for (const mode of ['text_to_image', 'image_to_image']) models[mode] = await imageModels(mode).catch(() => []);
     }
     return { editor, boardId, title, notes, tracks, resolution: project.resolution, musicId: music?.id,
+      exportAspect: project.exportAspect || '', frameFit: project.frameFit || 'contain', canvasAspects,
+      cover: coverInfo(ui), versions: versionInfo(assets), playing: ui.playing,
       selection: ui.selection, time: ui.time, range: ui.range, total, clips, models,
       assets: assets.map(({ id, name, type, duration, resolution, promptId }) => ({ id, name, type, duration, resolution, ...(promptId && { promptId }) })),
       assetPrompts: project.assetPrompts,
-      jobs: records.map(({ id, clip, kind, status, name, video, images, audio }) => ({
-        id, clip, kind, status, name, resultIds: audio ? [audio.id] : video ? [video.id] : images?.map(a => a.id),
-      })) };
+      jobs: records.map(jobInfo) };
   }
   check(editor === input.editor, '编辑器已切换，请重新读取分镜');
+  if (name === 'get_generation_status') {
+    const selected = records.filter(j => (input.jobId === undefined || j.id === input.jobId)
+      && (input.batchId === undefined || j.batchId === input.batchId));
+    return { boardId, jobs: selected.map(jobInfo) };
+  }
+  if (name === 'list_asset_versions') {
+    const clip = input.clipId && clipAt(clips, input.clipId);
+    return { versions: versionInfo(assets, input.assetId), ...(clip && { sourceId: clip.sourceId,
+      videoIds: clipVideoHistory(assets, clip.id).map(a => a.id) }) };
+  }
+  if (name === 'get_usage_stats') {
+    const { start = 0, end = Date.now() + 1 } = input;
+    check(Number.isSafeInteger(start) && Number.isSafeInteger(end) && start >= 0 && start < end, '无效统计区间');
+    const { counts, credits, unknown } = await ui.getStats({ start, end });
+    return { start, end, counts, credits, unknown };
+  }
   if (name === 'get_export_status') {
     if (ui.exports.ready === null) throw Error('正在读取导出任务，请稍后再试');
     const result = exportStatus(ui.exports.jobs, boardId, input.jobId);
@@ -104,7 +157,52 @@ export async function runTool(name, input, ui) {
   if (name === 'list_projects') return [...await ui.listProjects(),
     ...Array.from(ui.store.drafts.values(), p => ({ id: p.boardId, title: p.title, draft: true }))];
   check(!ui.blocked, '请先结束弹窗操作或等待当前提交完成');
+  for (const key of ['dryRun', 'missingOnly', 'referencedOnly', 'clipVideo', 'after']) {
+    if (input[key] !== undefined) check(typeof input[key] === 'boolean', key + ' 必须是布尔值');
+  }
   switch (name) {
+    case 'manage_presets': {
+      check(Array.isArray(input.presets) && input.presets.length, '请提供设定');
+      const presets = normalizePresets(input.presets);
+      const map = new Map(project.assetPrompts?.map(p => [p.id, p]));
+      for (const preset of presets) {
+        check(!map.has(preset.id) || map.get(preset.id).type === preset.type, '不能修改设定类型');
+        check(!presetJob(preset, jobs), '设定正在生成');
+        map.set(preset.id, preset);
+      }
+      ui.update({ assetPrompts: [...map.values()] });
+      return { promptIds: presets.map(p => p.id) };
+    }
+    case 'assign_voice':
+      ui.update(assignVoice(project, input.assetId, input.speakerId));
+      return { ok: true };
+    case 'set_asset_version': {
+      const asset = assetAt(assets, input.assetId);
+      const clip = input.clipId && clipAt(clips, input.clipId);
+      check(!clip || !busy.has(clip.id), '片段正在生成');
+      if (input.clipVideo) {
+        check(clip && clipVideoHistory(assets, clip.id).includes(asset), '找不到对应片段历史成片');
+        ui.update({ clips: clips.map(c => c === clip ? { ...c, sourceId: asset.id } : c) });
+      } else ui.update(setCurrentVersion(project, asset, clip));
+      return { assetId: asset.id };
+    }
+    case 'fill_subtitles': {
+      const selected = input.clipIds === undefined ? clips : requireIds(input.clipIds).map(id => clipAt(clips, id));
+      const filled = fillEmptySubtitles(selected);
+      const changed = new Map(filled.filter((c, i) => c !== selected[i]).map(c => [c.id, c]));
+      if (changed.size) ui.update({ clips: clips.map(c => changed.get(c.id) || c) });
+      return { clipIds: [...changed.keys()] };
+    }
+    case 'set_project_cover':
+      check(coverInfo(ui).imageIds.includes(input.imageId), '找不到封面版本');
+      await ui.saveCover({ imageId: input.imageId });
+      return { imageId: input.imageId };
+    case 'export_assets': {
+      const items = archiveAssets(project, input.referencedOnly);
+      check(items.length, '没有可导出的素材');
+      await downloadAssets(items, () => {}, project.title, project);
+      return { downloadRequested: true, count: items.length };
+    }
     case 'import_assets': {
       check((input.path !== undefined) !== (input.paths !== undefined), '请提供 path 或 paths 其中一项');
       const paths = input.path !== undefined ? [input.path] : input.paths;
@@ -117,8 +215,11 @@ export async function runTool(name, input, ui) {
       return ui.exports.start(project, ui.range, input);
     case 'create_project': {
       check(input.title?.trim(), '请填写项目名');
-      const rows = (input.clips || []).map(({ duration = 5, subtitle, imagePrompt, prompt }) => ({ duration, subtitle, imagePrompt, prompt }));
-      const created = await ui.importProject({ title: input.title, notes: input.notes, resolution: input.resolution, clips: rows });
+      const rows = (input.clips || []).map(({ duration = 5, subtitle, imagePrompt, prompt, videoPrompt, sourceId, promptIds, resolution, mark }) =>
+        ({ duration, subtitle, imagePrompt, prompt, videoPrompt, sourceId, promptIds, resolution, mark: mark && markValue(mark) }));
+      const selected = (input.assetIds || []).map(id => assetAt(assets, id));
+      const created = await ui.importProject({ title: input.title, notes: input.notes, resolution: input.resolution,
+        assetPrompts: input.assetPrompts, assets: selected, clips: rows });
       return { boardId: created, message: '已新建，请重新读取分镜' };
     }
     case 'open_project':
@@ -129,6 +230,14 @@ export async function runTool(name, input, ui) {
       const patch = {};
       for (const key of ['title', 'notes']) if (typeof input[key] === 'string') patch[key] = input[key];
       if (input.resolution !== undefined) patch.resolution = resolution(input.resolution);
+      if (input.exportAspect !== undefined) {
+        check(['', ...canvasAspects].includes(input.exportAspect), '无效的导出比例');
+        patch.exportAspect = input.exportAspect;
+      }
+      if (input.frameFit !== undefined) {
+        check(['contain','cover'].includes(input.frameFit), '无效的画面适配方式');
+        patch.frameFit = input.frameFit;
+      }
       if (input.tracks) {
         patch.tracks = { ...tracks };
         for (const key of Object.keys(tracks)) if (typeof input.tracks[key] === 'boolean') patch.tracks[key] = input.tracks[key];
@@ -148,7 +257,18 @@ export async function runTool(name, input, ui) {
     }
     case 'timeline_control': {
       const { action, time, start, stop } = input;
-      if (action === 'select') ui.select(clipAt(clips, input.clipId));
+      if (action === 'select' && input.clipIds !== undefined) {
+        check(input.clipId === undefined, '请提供 clipId 或 clipIds 其中一项');
+        ui.selectMany(requireIds(input.clipIds).map(id => clipAt(clips, id).id));
+      } else if (action === 'select') ui.select(clipAt(clips, input.clipId));
+      else if (action === 'play') ui.play();
+      else if (action === 'pause') ui.pause();
+      else if (action === 'unfinished') {
+        const [id] = batchOptions(project, jobs).missing;
+        check(id, '没有待补视频的空闲片段');
+        ui.select(clipAt(clips, id));
+        return { clipId: id };
+      }
       else if (action === 'seek') {
         check(Number.isFinite(time) && time >= 0 && time <= total, '播放位置越界');
         ui.seek(time);
@@ -160,50 +280,154 @@ export async function runTool(name, input, ui) {
       else throw Error('未知的时间线操作');
       return { ok: true };
     }
-    case 'generate_audio': {
-      const voice = voicePreset(project, input.speakerId);
-      const form = audioInput({ ...input, prompt: input.prompt ?? voice?.prompt, voicePrompt: input.voicePrompt ?? voiceDescription(voice?.description) });
-      const jobId = await ui.submitAudio(voice ? { ...form, speakerId: voice.id } : form);
+    case 'reorder_generation': {
+      const root = id => jobAt(records, id).dependsOn || id;
+      await ui.reorder(root(input.jobId), input.targetId && root(input.targetId), !!input.after);
+      return { ok: true };
+    }
+    case 'query_generation':
+      return controlJobs('query', { jobId: input.jobId }, ui);
+    case 'control_generation':
+      return controlJobs(input.action, input, ui);
+    case 'edit_video_segment': {
+      const clip = clipAt(clips, input.clipId);
+      const { start, stop, note, model = clip.videoPrompt.model } = input;
+      check(!busy.has(clip.id) && assetAt(assets, clip.sourceId).type === 'video', '请指定空闲的视频片段');
+      check(Number.isFinite(start) && Number.isFinite(stop) && start >= 0 && stop <= clip.duration && start < stop &&
+        note?.trim() && videoModels.includes(model), '请检查区间、修改意见与模型');
+      const jobId = await ui.submitEdit(clip, { start, stop, note: note.trim(), model, duration: clip.duration });
       return { submitted: true, jobId };
     }
-    case 'generate_image': {
-      const clip = input.clipId ? clipAt(clips, input.clipId) : null;
-      const assetIds = input.assetIds ?? [];
-      check(assetIds.length <= 4, '请最多选择四张参考图');
-      check(Array.isArray(assetIds) && input.prompt?.trim(), '请检查图片提示词和引用');
-      const mode = assetIds.length ? 'image_to_image' : 'text_to_image';
-      const model = await imageModel(mode, input.model, defaultModels.image);
-      const [w, h] = (clip || project).resolution.split('x').map(Number);
-      const ratio = input.ratio || (w === h ? '1:1' : w > h ? '16:9' : '9:16');
-      check(imageRatios(mode, model).includes(ratio), '图片比例不可用');
-      const sizes = imageSizes(model);
-      check(!input.resolution || sizes.includes(input.resolution), '图片尺寸可选 ' + sizes.join('、'));
-      const jobId = await ui.submitImage({ ...input, mode, assetIds, model, ratio, resolution: input.resolution || sizes[0] }, clip);
-      return { submitted: true, jobId };
+    case 'apply_video_edit': {
+      const job = jobAt(records, input.jobId);
+      check(job.edit && job.status === 'completed' && job.video, '需要已完成的修改任务');
+      const clip = clipAt(clips, job.clip);
+      check(!busy.has(clip.id) && clip.sourceId === job.sourceId && clip.duration === job.edit.duration, '片段忙碌或原片已改变');
+      return { assetId: await ui.mergeEdit(job, clip) };
     }
-    case 'generate_video': {
-      const { clipIds, withImages = false } = input;
-      check(typeof withImages === 'boolean', 'withImages 必须是布尔值');
-      check(Array.isArray(clipIds) && clipIds.length, '请选择片段');
-      const prompts = {};
-      for (const id of clipIds) {
-        const clip = clipAt(clips, id);
-        check(!busy.has(id), '片段已有生成任务');
-        prompts[id] = imageDescription(clip, assets);
-      }
-      const model = withImages ? await imageModel('text_to_image', input.imageModel, defaultModels.image) : '';
-      const rows = batchPlan(project, clipIds, { action: withImages ? 'both' : 'video', mode: 'text_to_image', model, prompts, resolution: '1k' });
-      const items = await prepareBatch(rows, assets, () => {});
-      const batchId = uid();
-      await ui.submitBatch(batchId, items);
-      return { submitted: true, batchId, count: items.length };
-    }
-    case 'control_generation': {
-      const job = records.find(j => j.id === input.jobId);
-      check(job, '找不到任务');
-      const state = await ui.control(input.action, [job.id]);
-      return { jobId: job.id, status: state.jobs.find(j => j.id === job.id)?.status };
-    }
+    case 'generate_presets':
+      return generatePresets(input, ui);
+    case 'generate_video':
+      check(input.withImages === undefined || typeof input.withImages === 'boolean', 'withImages 必须是布尔值');
+      return generateBatch(input.withImages ? 'both' : 'video', input, ui);
+    case 'generate_batch':
+      return generateBatch(input.action, input, ui);
+    case 'generate_audio':
+    case 'generate_cover':
+    case 'generate_image':
+    case 'regenerate_asset':
+      return generateSingle(name, input, ui);
     default: throw Error('未知的分镜工具');
   }
+}
+
+async function generatePresets(input, ui) {
+  const pending = libraryByType(ui.project, '', { status: 'pending' }).pending;
+  const presets = requireIds(input.promptIds).map(id => {
+    const preset = pending.find(p => !p.clip && p.id === id);
+    check(preset && !presetJob(preset, ui.jobs), '设定不存在、已生成或已入队 ' + id);
+    return preset;
+  });
+  const voiceIds = new Map(), voicePrompts = new Map();
+  for (const { speakerId, voiceId, voicePrompt } of input.voices || []) {
+    check(presets.some(p => p.id === speakerId && p.type === 'voice') && !voiceIds.has(speakerId), '无效或重复的发音人');
+    voiceIds.set(speakerId, voiceId);
+    voicePrompts.set(speakerId, voicePrompt);
+  }
+  const model = presets.some(p => p.type !== 'voice')
+    ? await imageModel('text_to_image', input.imageModel, ui.defaultModels.image) : '';
+  const items = presetBatch(presets, { model, voiceModel: input.voiceModel, voiceIds, voicePrompts });
+  return submitPlan(ui, input.dryRun, items, false);
+}
+
+async function submitPlan(ui, dryRun, items, selectClips) {
+  const plan = { count: items.length, taskCount: items.reduce((sum, i) => sum + (i.image && i.video ? 2 : 1), 0),
+    ids: items.map(i => i.promptId || i.clip) };
+  if (dryRun || !items.length) return { submitted: false, ...plan };
+  const batchId = uid();
+  await ui.submitBatch(batchId, items, selectClips);
+  return { submitted: true, batchId, ...plan };
+}
+
+async function generateBatch(action, input, ui) {
+  const { project, jobs, defaultModels } = ui;
+  const { assets, clips } = project;
+  check(['image', 'video', 'both'].includes(action), '请选择生成类型');
+  check(!input.missingOnly || action !== 'image', '仅补缺视频不适用于单独生图');
+  const { busy, missing } = batchOptions(project, jobs);
+  const selected = requireIds(input.clipIds).map(id => clipAt(clips, id)).filter(c => !input.missingOnly || missing.includes(c.id));
+  if (!selected.length) return submitPlan(ui, input.dryRun, [], true);
+  const prompts = Object.create(null);
+  for (const clip of selected) {
+    check(!busy.has(clip.id), '片段已有生成任务');
+    prompts[clip.id] = imageDescription(clip, assets);
+  }
+  const { imageMode: mode = 'text_to_image', resolution = '1k' } = input;
+  check(['text_to_image','image_to_image'].includes(mode), '无效图片模式');
+  const model = action === 'video' ? '' : await imageModel(mode, input.imageModel, defaultModels.image);
+  if (model) check(imageSizes(model).includes(resolution), '无效的图片尺寸');
+  const rows = batchPlan(project, selected.map(c => c.id), { action, mode, model, resolution, prompts });
+  // 预检不调用 prepareBatch，避免上传参考素材。
+  if (input.dryRun) return submitPlan(ui, true, rows.map(r => ({ clip: r.clip.id, image: r.form, video: r.video })), true);
+  return submitPlan(ui, false, await prepareBatch(rows, assets, () => {}), true);
+}
+
+async function generateSingle(name, input, ui) {
+  const { project, records, defaultModels, jobs } = ui;
+  const { clips, assets } = project;
+  const asset = name === 'regenerate_asset' ? assetAt(assets, input.assetId) : null;
+  const clip = input.clipId === undefined ? undefined : clipAt(clips, input.clipId);
+  const target = asset && regenerationTarget(asset, clip, assets);
+  const previous = asset && records.find(j => j.audio?.id === asset.id || j.images?.some(a => a.id === (asset.imageVersion || asset.id)));
+  const { preset, initialPrompt } = asset ? assetGeneration(asset, project.assetPrompts) : {};
+  if (asset) {
+    check(!jobs.some(j => j.referenceTarget?.assetId === asset.id || j.regenerateId === asset.id), '素材正在重新生成');
+    check(!clip || !jobs.some(j => j.clip === clip.id), '片段正在生成');
+  }
+  if (asset?.type === 'video') {
+    check(asset.videoPrompt, '原视频没有生成参数');
+    const video = regenerateVideo(asset, project);
+    if (input.assetIds !== undefined) {
+      check(Array.isArray(input.assetIds) && input.assetIds.every(id => assets.some(a => a.id === id)), '视频引用素材不存在');
+    }
+    const form = video.videoPrompt;
+    video.videoPrompt = videoForm({ ...form, model: input.model ?? form.model,
+      prompt: input.prompt ?? form.prompt, assetIds: input.assetIds ?? form.assetIds });
+    check(video.videoPrompt.prompt.trim(), '缺少视频提示词');
+    const jobId = await ui.submitVideo(video, undefined, target);
+    return { submitted: true, jobId };
+  }
+  if (name === 'generate_audio' || asset?.type === 'audio') {
+    const voice = asset ? preset : voicePreset(project, input.speakerId);
+    const savedModel = previous?.usage?.model;
+    const plugin = input.plugin ?? previous?.settings?.plugin ?? (asset && savedModel
+      ? Object.keys(audioModels).find(key => audioModels[key].includes(savedModel)) : undefined);
+    const model = input.model ?? (input.plugin ? undefined : savedModel || undefined);
+    const form = audioInput({ plugin, model, voiceId: input.voiceId ?? previous?.settings?.voiceId,
+      speakerId: voice?.id, prompt: input.prompt ?? initialPrompt ?? voice?.prompt,
+      voicePrompt: input.voicePrompt ?? asset?.voicePrompt ?? voiceDescription(voice?.description) });
+    const jobId = await ui.submitAudio(voice ? { ...form, speakerId: voice.id } : form, target || undefined);
+    return { submitted: true, jobId };
+  }
+  const cover = name === 'generate_cover';
+  const promptId = asset ? preset?.id : input.promptId;
+  if (promptId !== undefined) {
+    check((asset || !clip) && project.assetPrompts?.some(p => p.id === promptId && p.type !== 'voice'), '请指定有效图片设定，不能同时指定片段');
+    check(!jobs.some(j => j.promptId === promptId), '设定正在生成');
+  }
+  const assetIds = input.assetIds ?? previous?.refs ?? [];
+  const prompt = input.prompt ?? initialPrompt;
+  check(Array.isArray(assetIds) && assetIds.length <= 4 && assetIds.every(id => assetAt(assets, id).type === 'image'), '请最多选择四张参考图');
+  check(prompt?.trim(), '请检查图片提示词');
+  const mode = assetIds.length ? 'image_to_image' : 'text_to_image';
+  const model = await imageModel(mode, input.model ?? previous?.usage?.model, defaultModels.image);
+  const [w, h] = (clip || project).resolution.split('x').map(Number);
+  const ratio = input.ratio || previous?.settings?.aspect || (cover ? '3:4' : w === h ? '1:1' : w > h ? '16:9' : '9:16');
+  check(imageRatios(mode, model).includes(ratio), '图片比例不可用');
+  const sizes = imageSizes(model);
+  const resolution = input.resolution || previous?.usage?.quality || sizes[0];
+  check(sizes.includes(resolution), '图片尺寸可选 ' + sizes.join('、'));
+  const jobId = await ui.submitImage({ title: input.title, negativePrompt: input.negativePrompt, prompt, promptId,
+    mode, assetIds, model, ratio, resolution, cover }, asset ? undefined : clip, target || undefined);
+  return { submitted: true, jobId };
 }

@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.79.0](manifest.json)。编辑区继承预览容器的 color-scheme，弹窗和素材悬浮预览通过 hostConfig.colorMode 同步。
+当前版本为 [1.80.0](manifest.json)。分镜助手开放 31 项工具，声明见 [tools.js](src/tools.js)，队列状态和控制见 [agentQueue.js](src/agentQueue.js)。新生成任务保留图片比例、语音服务和音色 ID，用于重新生成。旧记录只复用可用参数。
+
+1.79.0 起，编辑区继承预览容器的 color-scheme，弹窗和素材悬浮预览通过 hostConfig.colorMode 同步。
 
 1.78.1 起，左侧素材库的设定图、音色和片段参考图占位显示最近一次生成失败，仍可点击或批量重新生成。
 

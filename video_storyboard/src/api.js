@@ -1,10 +1,12 @@
 import tools from './tools.js';
 
+const slow = new Set(['import_assets', 'export_assets', 'edit_video_segment', 'apply_video_edit', 'regenerate_asset', 'control_generation']);
+
 // requestClient 广播给所有预览窗口，只有返回 editor 的那个窗口执行写操作。
 export default Object.fromEntries(tools.map(({ name }) => [name, async (input, ctx) => {
   if (name !== 'get_storyboard' && !input.editor) throw Error('请先调用 get_storyboard 获取 editor');
   try {
-    const result = await ctx.requestClient('video_storyboard', { name, input }, name === 'import_assets' || name.startsWith('generate_') ? 120000 : 15000);
+    const result = await ctx.requestClient('video_storyboard', { name, input }, slow.has(name) || name.startsWith('generate_') ? 120000 : 15000);
     if (name === 'get_export_status') {
       for (const job of result.jobs) {
         if (job.status === 'completed' && job.file) {

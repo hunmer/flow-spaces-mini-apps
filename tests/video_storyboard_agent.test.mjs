@@ -228,3 +228,219 @@ test('导入本地素材返回稳定 ID，可绑定画面与引用，错误路�
   await assert.rejects(call({ paths: ['/tmp/a.png', '/tmp/missing.png'] }), /404/);
   assert.equal(ui.project.assets.length, 4);
 });
+
+function assistant() {
+  const ui = fixture();
+  ui.update = patch => Object.assign(ui.project, patch);
+  const call = (name, input = {}) => api[name]({ editor: ui.editor, ...input }, {
+    requestClient: (_, payload) => runTool(payload.name, payload.input, ui),
+  });
+  return { ui, call };
+}
+
+function imageHost(t) {
+  const original = globalThis.window;
+  globalThis.window = { AgentSpaces: { getWorkflowParameterOptions: async () => ['imgapi+seedream-5.5'] } };
+  t.after(() => { if (original === undefined) delete globalThis.window; else globalThis.window = original; });
+}
+
+test('31 项工具均有声明，设定按 ID 更新、拒绝换类型，创建项目可复用素材与设定', async () => {
+  assert.equal(new Set(tools.map(t => t.name)).size, 31);
+  const { ui, call } = assistant();
+  const character = { type: 'character', id: 'hero', name: '主角', prompt: '长发' };
+  await call('manage_presets', { presets: [character] });
+  await call('manage_presets', { presets: [{ ...character, prompt: '短发' }] });
+  await assert.rejects(call('manage_presets', { presets: [{ ...character, type: 'voice' }] }), /类型/);
+  assert.equal(ui.project.assetPrompts[0].prompt, '短发');
+  ui.importProject = raw => {
+    const project = normalize(raw);
+    assert.deepEqual(project.clips[0].promptIds, ['hero']);
+    assert.deepEqual(project.clips[0].videoPrompt.assetIds, ['img']);
+    assert.equal(project.clips[0].sourceId, 'img');
+    return 'created';
+  };
+  await call('create_project', { title: '分镜', assetIds: ['img'], assetPrompts: [character],
+    clips: [{ promptIds: ['hero'], sourceId: 'img', videoPrompt: { prompt: '推近 @[img]' } }] });
+  await call('update_project', { exportAspect: '9:16', frameFit: 'cover' });
+  assert.equal((await call('get_storyboard')).frameFit, 'cover');
+  await assert.rejects(call('update_project', { exportAspect: '8:1' }), /比例/);
+});
+
+test('台词仅补空字幕，支持标记、音色绑定、跳转、多选及播放暂停', async () => {
+  const { ui, call } = assistant();
+  const mark = { color: '#abcd00', note: '切镜' };
+  ui.project.assetPrompts = [{ id: 's', type: 'voice', prompt: '你好', name: '店员' }];
+  ui.project.assets.push({ type: 'audio', id: 'audio' });
+  ui.pause = () => { ui.playing = false; };
+  ui.play = () => { ui.playing = true; };
+  ui.selectMany = ids => { ui.selection = ids; };
+  ui.select = clip => { ui.selection = [clip.id]; };
+  await call('edit_timeline', { edits: [
+    { action: 'update', clipId: 'a', mark, promptIds: ['s'], videoPrompt: { prompt: '{你好}' } },
+    { action: 'update', clipId: 'b', subtitle: '手写', videoPrompt: { prompt: '{保留}' } },
+  ] });
+  assert.deepEqual((await call('fill_subtitles')).clipIds, ['a']);
+  await call('assign_voice', { assetId: 'audio', speakerId: 's' });
+  assert.deepEqual(ui.project.clips.map(c => c.subtitle), ['你好', '手写']);
+  assert.deepEqual(ui.project.clips[0].mark, mark);
+  assert.deepEqual(ui.project.clips[0].videoPrompt.assetIds, ['audio']);
+  await call('timeline_control', { action: 'select', clipIds: ['b', 'a'] });
+  assert.deepEqual(ui.selection, ['b', 'a']);
+  await call('timeline_control', { action: 'unfinished' });
+  assert.deepEqual(ui.selection, ['a']);
+  for (const action of ['play', 'pause']) {
+    await call('timeline_control', { action });
+    assert.equal(ui.playing, action === 'play');
+  }
+});
+
+test('批次、依赖、进度、错误可追踪，回查与重排只操作本项目，不返回原始输入', async () => {
+  const { ui, call } = assistant();
+  ui.records = [
+    { id: 'one', batchId: 'batch', status: 'completed' },
+    { id: 'two', batchId: 'batch', dependsOn: 'one', status: 'failed', error: '超时 https://private/token', input: { token: 'secret' } },
+    { id: 'three', status: 'running', progress: { done: 1, total: 4 } },
+  ];
+  const state = await call('get_storyboard');
+  assert.equal(state.jobs[1].batchId, 'batch');
+  assert.equal(state.jobs[2].progress, 25);
+  assert(!/private|secret/.test(JSON.stringify(state)));
+  const result = await call('get_generation_status', { batchId: 'batch' });
+  assert.equal(result.jobs.length, 2);
+  assert.equal(result.jobs[1].dependsOn, 'one');
+  assert.match(result.jobs[1].error, /超时/);
+  ui.control = (action, ids) => {
+    assert.equal(action, 'query');
+    assert.deepEqual(ids, ['two']);
+    return { jobs: [{ id: 'two', status: 'queued' }] };
+  };
+  assert.equal((await call('query_generation', { jobId: 'two' })).status, 'queued');
+  ui.reorder = (...args) => assert.deepEqual(args, ['one','three',true]);
+  await call('reorder_generation', { jobId: 'two', targetId: 'three', after: true });
+  await assert.rejects(call('control_generation', { action: 'cancel', jobIds: ['one','outside'] }), /找不到任务/);
+});
+
+test('重试走 UI 恢复入口，区分重裁的新 ID 与原地重试，批量返回各自结果', async () => {
+  const { ui, call } = assistant();
+  ui.records = ['legacy','crop','failed'].map(id => ({ id, status: 'failed' }));
+  ui.retry = job => {
+    if (job.id === 'crop') return 'new';
+    if (job.id === 'failed') throw Error('无法恢复');
+    return { jobs: [{ id: job.id, status: 'queued' }] };
+  };
+  const { results } = await call('control_generation', { action: 'retry', jobIds: ui.records.map(j => j.id) });
+  assert.deepEqual(results, [{ jobId: 'legacy', status: 'queued' },
+    { jobId: 'new', originalJobId: 'crop', submitted: true }, { jobId: 'failed', error: '无法恢复' }]);
+  await assert.rejects(call('control_generation', { action: 'deleteEdit', jobId: 'crop' }), /未知/);
+});
+
+test('预检不上传或入队，批量按缺视频筛选并支持图生图，设定可混合生成', async t => {
+  imageHost(t);
+  const { ui, call } = assistant();
+  ui.project.assets.push({ id: 'movie', type: 'video' });
+  ui.project.clips[0].sourceId = 'movie';
+  ui.project.clips[1].videoPrompt.assetIds = ['img'];
+  const plan = await call('generate_batch', { action: 'both', imageMode: 'image_to_image',
+    clipIds: ['a','b'], missingOnly: true, dryRun: true });
+  assert.equal(plan.taskCount, 2);
+  assert.deepEqual(plan.ids, ['b']);
+  assert.equal(plan.submitted, false);
+  assert.equal((await call('generate_video', { clipIds: ['a'], missingOnly: true })).count, 0);
+  let items;
+  ui.submitBatch = (_, rows) => { items = rows; };
+  await call('generate_batch', { clipIds: ['a'], action: 'image' });
+  assert(items[0].image && !items[0].video);
+  ui.project.assetPrompts = [{ id: 'v', name: '猫', type: 'voice', prompt: '喵' },
+    { id: 'p', name: '场景', type: 'scene', prompt: '花园' }];
+  await call('generate_presets', { promptIds: ['v','p'], voices: [{ speakerId: 'v', voiceId: 'cat' }] });
+  assert.equal(items[0].audio.voiceId, 'cat');
+  assert.equal(items[1].image.input.prompt, '花园');
+  ui.jobs = [{ promptId: 'v' }];
+  await assert.rejects(call('generate_presets', { promptIds: ['v'] }), /入队/);
+});
+
+test('版本切换与重新生成保留目标，封面独立选择，统计仅返回汇总', async t => {
+  imageHost(t);
+  const { ui, call } = assistant();
+  ui.project.assets.push({ id: 'next', name: '新图', type: 'image', versionRootId: 'img', imagePrompt: '雪山' });
+  ui.project.clips[0].sourceId = 'img';
+  await call('set_asset_version', { assetId: 'next', clipId: 'a' });
+  assert.equal(ui.project.clips[0].sourceId, 'next');
+  assert.equal((await call('list_asset_versions', { assetId: 'img' })).versions[0].current, 'next');
+  ui.records = [{ boardId: 'board', id: 'cover', cover: true, status: 'completed', images: [{ id: 'cover1' }] }];
+  ui.saveCover = input => assert.equal(input.imageId, 'cover1');
+  await call('set_project_cover', { imageId: 'cover1' });
+  await assert.rejects(call('set_project_cover', { imageId: 'img' }), /封面/);
+  ui.submitImage = (form, _, target) => {
+    if (form.cover) assert.equal(form.ratio, '3:4');
+    else {
+      assert.equal(form.prompt, '雪山');
+      assert.equal(target.versionRootId, 'img');
+    }
+    return 'image';
+  };
+  await call('generate_cover', { prompt: '山水' });
+  await call('regenerate_asset', { assetId: 'next', clipId: 'a' });
+  ui.getStats = () => ({ credits: 5, unknown: 0, counts: { image: 2 }, rows: ['private'] });
+  assert.deepEqual(await call('get_usage_stats', { start: 1, end: 2 }),
+    { start: 1, end: 2, credits: 5, unknown: 0, counts: { image: 2 } });
+});
+
+test('局部修改只提交，应用时按任务定位片段并拒绝原片变化', async () => {
+  const { ui, call } = assistant();
+  ui.project.assets.push({ type: 'video', id: 'source' });
+  ui.project.clips[1].sourceId = 'source';
+  ui.submitEdit = (clip, edit) => {
+    ui.records.push({ id: 'edit', clip: clip.id, edit, status: 'queued', sourceId: clip.sourceId });
+    return 'edit';
+  };
+  await call('edit_video_segment', { clipId: 'b', start: 1, stop: 2, note: '改成夜景' });
+  await assert.rejects(call('apply_video_edit', { jobId: 'edit' }), /已完成/);
+  Object.assign(ui.records[0], { status: 'completed', video: { id: 'part' } });
+  ui.mergeEdit = (job, clip) => { assert.equal(clip.id, 'b'); return 'merged'; };
+  assert.equal((await call('apply_video_edit', { jobId: 'edit' })).assetId, 'merged');
+  ui.project.clips[1].sourceId = 'img';
+  await assert.rejects(call('apply_video_edit', { jobId: 'edit' }), /原片/);
+});
+
+test('导出引用素材 ZIP 时包含项目 JSON，排除未引用素材', async t => {
+  imageHost(t);
+  const { ui, call } = assistant();
+  ui.project.clips[0].sourceId = 'img';
+  ui.project.assets.push({ id: 'unused', type: 'image' });
+  t.mock.method(globalThis, 'fetch', async () => new Response(new Blob(['img'], { type: 'image/jpeg' })));
+  window.AgentSpaces.downloadZip = files => {
+    assert.equal(files.length, 2);
+    assert.equal(files[1].filename, 'project.json');
+  };
+  assert.equal((await call('export_assets', { referencedOnly: true })).count, 1);
+});
+
+test('音视频重生成复用原参数，图片可独立绑定设定，历史成片可恢复', async t => {
+  imageHost(t);
+  const { ui, call } = assistant();
+  ui.project.assets.push({ id: 'speech', type: 'audio', audioPrompt: '早上好' },
+    { id: 'video', type: 'video', generated: true, generatedClipId: 'a', duration: 3,
+      videoPrompt: { ...ui.project.clips[0].videoPrompt, assetIds: ['img'] } });
+  ui.project.assetPrompts = [{ id: 'scene', name: '清晨', prompt: '晨光', type: 'scene' }];
+  ui.records = [{ id: 'old', audio: { id: 'speech' }, settings: { plugin: 'fish-audio', voiceId: 'voice' },
+    usage: { model: 's1' } }];
+  ui.submitAudio = (form, target) => {
+    assert.equal(target.assetId, 'speech');
+    assert.deepEqual(form, { plugin: 'fish-audio', model: 's1', voiceId: 'voice', prompt: '早上好' });
+    return 'audio-job';
+  };
+  ui.submitVideo = (video, _, target) => {
+    assert.equal(target.assetId, 'video');
+    assert.equal(video.regenerateId, 'video');
+    assert.deepEqual(video.videoPrompt.assetIds, ['img']);
+    return 'video-job';
+  };
+  ui.submitImage = form => { assert.equal(form.promptId, 'scene'); return 'image-job'; };
+  assert.equal((await call('regenerate_asset', { assetId: 'speech' })).jobId, 'audio-job');
+  assert.equal((await call('regenerate_asset', { assetId: 'video' })).jobId, 'video-job');
+  assert.equal((await call('generate_image', { promptId: 'scene', prompt: '早晨' })).jobId, 'image-job');
+  await call('set_asset_version', { clipVideo: true, clipId: 'a', assetId: 'video' });
+  assert.equal(ui.project.clips[0].sourceId, 'video');
+  await assert.rejects(call('set_asset_version', { clipVideo: true, clipId: 'b', assetId: 'video' }), /历史成片/);
+});

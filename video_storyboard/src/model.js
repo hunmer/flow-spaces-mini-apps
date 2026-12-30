@@ -293,15 +293,19 @@ function videoOriginFields(task) {
   return Object.keys(fields).length ? fields : undefined;
 }
 
-export function normalize(raw, defaultModel) {
-  const size = resolution(raw.resolution ?? raw.分辨率 ?? '1920x1080');
-  // 设定与已生成的媒体分开保存，导入时无需占位 URL。
-  const assetPrompts = unique((raw.assetPrompts ?? []).map(({ id, name, type, prompt, description }) => {
+export function normalizePresets(presets) {
+  return unique(presets.map(({ id, name, type, prompt, description }) => {
     if (![id, name, prompt].every(s => typeof s === 'string' && s.trim()) || ![...Object.keys(imagePresetLabels), 'voice'].includes(type)) {
       throw Error('资产提示词需要 ID、名称、类型（character / scene / prop / voice）和提示词');
     }
     return { id, name, type, prompt, ...(typeof description === 'string' && { description }) };
   }), '资产提示词');
+}
+
+export function normalize(raw, defaultModel) {
+  const size = resolution(raw.resolution ?? raw.分辨率 ?? '1920x1080');
+  // 设定与已生成的媒体分开保存，导入时无需占位 URL。
+  const assetPrompts = normalizePresets(raw.assetPrompts ?? []);
   const presetTypes = new Map(assetPrompts.map(p => [p.id, p.type]));
   const assets = unique((raw.assets ?? raw.materials ?? raw.素材列表 ?? []).map((item, i) => {
     const a = typeof item === 'string' ? { url: item } : item;

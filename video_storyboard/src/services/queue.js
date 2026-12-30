@@ -477,6 +477,9 @@ async function run(ctx, job) {
     for (const asset of outcome.images || [outcome.audio || outcome.video]) asset.generatedAt = generatedAt;
     current.usage ??= usageFor(job, result, generatedAt);
     delete current.pendingSave;
+    // 仅保留重新生成需要的选项，上传地址和完整输入仍随任务完成清除。
+    if (job.kind === 'audio') current.settings = { plugin: job.input.plugin, voiceId: job.input.voiceId };
+    if (job.kind === 'image') current.settings = { aspect: job.input.aspect };
     delete current.input;
     delete current.videoPrompt;
     Object.assign(current, outcome);

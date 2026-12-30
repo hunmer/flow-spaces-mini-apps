@@ -3004,9 +3004,11 @@ test('后台先保存生成图片，再以本地路径启动视频，音视频�
   const { source } = await import('../video_storyboard/src/sample.js');
   const input = { prompt: '测试', images: [], duration: '5' };
   service.enqueueBatch({ boardId: 'board', batchId: 'gen', items: [{ clip: 'clip', name: '片段',
-    image: { mode: 'text_to_image', input: { prompt: '海岸' } }, video: { input } }] }, q.ctx);
+    image: { mode: 'text_to_image', input: { prompt: '海岸', aspect: '3:4' } }, video: { input } }] }, q.ctx);
   await q.finish('gen-0-image', endStep(['data:image/png;base64,QUJD', 'data:image/jpeg;base64,REVG']));
   const image = await q.wait('gen-0-image');
+  assert.equal(image.settings.aspect, '3:4');
+  assert.equal(image.input, undefined);
   const paths = image.images.map(a => a.url);
   assert.deepEqual(paths, [join(q.folder, 'image-gen-0-image-0.png'), join(q.folder, 'image-gen-0-image-1.jpg')]);
   assert.deepEqual(paths.map(p => readFileSync(p, 'utf8')), ['ABC', 'DEF']);
@@ -3015,9 +3017,10 @@ test('后台先保存生成图片，再以本地路径启动视频，音视频�
   const { video } = await q.wait('gen-0-video');
   assert.equal(readFileSync(video.url, 'utf8'), 'GHI');
   service.enqueueAudio({ id: 'sound', boardId: 'board', name: '声音',
-    input: { prompt: '测试', plugin: 'libtv', model: 'seed-audio-1.5' } }, q.ctx);
+    input: { prompt: '测试', plugin: 'libtv', model: 'seed-audio-1.5', voiceId: 'sample' } }, q.ctx);
   await q.finish('sound', endStep('data:audio/wav;base64,SktM'));
-  const { audio } = await q.wait('sound');
+  const { audio, settings } = await q.wait('sound');
+  assert.deepEqual(settings, { plugin: 'libtv', voiceId: 'sample' });
   assert.equal(readFileSync(audio.url, 'utf8'), 'JKL');
   const store = await storageFixture(t);
   await store.start(false);

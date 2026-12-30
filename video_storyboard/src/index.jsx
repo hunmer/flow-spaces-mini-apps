@@ -546,16 +546,18 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     } catch (e) { error(e.message); }
     finally { setUploading(false); }
   }
-  async function changeCover({ file, imageId }) {
-    if (uploading || switching || coverBusy) return error('请稍后再更换封面');
+  async function saveCover({ file, imageId }) {
+    if (uploading || switching || coverBusy) throw Error('请稍后再更换封面');
     setUploading('cover');
     try {
       const state = file ? await store.uploadCover(project.boardId, file)
         : await window.AgentSpaces.invokeService('selectCover', { boardId: project.boardId, imageId });
       receive(state);
       await persist(latest.current, true);
-    } catch (e) { error('保存封面失败 · ' + e.message); }
-    finally { setUploading(false); }
+    } finally { setUploading(false); }
+  }
+  function changeCover(options) {
+    return saveCover(options).catch(e => error('保存封面失败 · ' + e.message));
   }
   async function uploadClipVideo(clipId, file) {
     if (uploading || switching) return error('请稍后再上传');
@@ -632,22 +634,24 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       refs: [clip.sourceId], videoPrompt: request.videoPrompt }, prepareEditVideo(project.boardId, request, original, edit.start));
   }
   const [mergeProgress, setMergeProgress] = useState(0);
-  async function applyEdit(job) {
+  async function mergeEdit(job, clip) {
     const controller = new AbortController();
     setMergeProgress(0);
     open({ type: 'merging', controller });
     setUploading(job.clip);
     try {
-      const segments = editSegments(selected, byId.get(job.sourceId), job);
-      const file = await mergeClipVideo({ ...project, title: job.name, resolution: selected.resolution,
+      const segments = editSegments(clip, byId.get(job.sourceId), job);
+      const file = await mergeClipVideo({ ...project, title: job.name, resolution: clip.resolution,
         tracks: { video: true } }, segments, exports.ready, setMergeProgress, controller.signal);
       setMergeProgress(100);
       const asset = await store.saveClipVideo(project.boardId, job.clip, file);
       asset.editSourceId = job.sourceId;
       dispatch({ type: 'uploadClipVideo', asset });
-    } catch (e) {
-      if (!controller.signal.aborted) error('应用失败 · ' + e.message);
+      return asset.id;
     } finally { setUploading(false); setModal(null); }
+  }
+  function applyEdit(job) {
+    return mergeEdit(job, selected).catch(e => { if (e.name !== 'AbortError') error('应用失败 · ' + e.message); });
   }
   async function submitVideo(clip, i, referenceTarget) {
     const job = { id: uid(), boardId: project.boardId, videoPrompt: clip.videoPrompt, referenceTarget,
@@ -660,7 +664,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     setPreparing(prev => [...prev, job]);
     try {
       // 入队前写入当前分镜并上传本地素材。服务端确认后不再依赖页面。
-      const [input] = await Promise.all([preparation, persist(project, job.cover)]);
+      const [input] = await Promise.all([preparation, persist(project, !!(job.cover || job.promptId))]);
       const service = job.kind === 'image' ? 'enqueueImage' : job.kind === 'audio' ? 'enqueueAudio' : 'enqueueVideo';
       receive(await window.AgentSpaces.invokeService(service, { ...job, boardTitle: project.title, input }));
       return job.id;
@@ -672,7 +676,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     }
   }
   async function submitBatch(batchId, items, selectClips = true) {
-    await persist(project);
+    await persist(project, items.some(item => item.promptId));
     try {
       receive(await window.AgentSpaces.invokeService('enqueueBatch', { batchId, boardId: project.boardId, boardTitle: project.title, items }));
       if (selectClips) setPicked(items.map(item => item.clip));
@@ -744,6 +748,11 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     };
     agentContext.current = { editor, exports, project, store, records, jobs, defaultModels, selection, get time() { return getTime(); }, range,
       listProjects, importProject, importAssets, chooseProject, update, pause, select, seek, setMarks, move, control,
+      playing, play: () => { if (!playing) togglePlay(); },
+      selectMany: ids => { setPicked(ids); setTab(1); seek(clips[clipIndices.get(ids.at(-1))].start); },
+      coverVersion: queue.covers?.[project.boardId], saveCover, reorder, retry: submitCurrent(retry),
+      getStats: range => window.AgentSpaces.invokeService('getSharedStats', range),
+      submitEdit: submitCurrent(submitEdit), mergeEdit, submitVideo: submitCurrent(submitVideo),
       submitAudio: submitCurrent(submitAudio), submitImage: submitCurrent(submitImage), submitBatch: submitCurrent(submitBatch),
       blocked: !!modal || switching || uploading || preparing.length > 0 || queue.revision < 0 };
   });

@@ -75,6 +75,15 @@
 
 可以说「导出当前视频」或「查看导出进度」。助手通过 `export_video` 导出选区，无选区时导出全部，传入 `scope: "all"` 可忽略选区。用 `get_export_status` 查询任务进度和结果。成片的 `downloadPath` 是服务端相对路径，下载时需携带 Bearer 令牌。浏览器录制请保持页面在前台，浏览器任务列表仅保留在本次会话，成片保存到应用数据目录。外部 Agent 可在宿主应用信息中下载 MCP 和 HTTP 接入指南。
 
+分镜助手支持 31 项工具。可用以下指令分步验收。
+
+- 「为两个主角各建人物和音色设定，绑定到前两段，先别生成。」使用 `manage_presets` 和 `edit_timeline` 的 `promptIds`。新建项目可在顶层用 `assetIds` 复用当前项目的素材地址，原文件不会复制。
+- 「预检这些设定和缺视频的片段，告诉我各有多少个任务。」使用 `generate_presets`、`generate_batch` 或 `generate_video` 的 `dryRun=true`，只校验参数，不上传、不入队。`missingOnly=true` 跳过已有视频和正在生成的片段。
+- 「按批次查进度，回查失败的视频，别重试。」用 `get_generation_status` 查 `batchId`，仅对 `canQuery` 的任务调用 `query_generation`。`control_generation` 支持 `jobIds`，批量重试逐项返回成功或错误，重新裁剪会返回新 ID。
+- 「用对白补空字幕，标记第三段，再列出历史成片。」可用 `fill_subtitles`、`edit_timeline`、`list_asset_versions`。切换版本、绑定音色会同步相关引用。重新生成尽量复用保存的参数，旧记录可能需要显式指定模型与音色。
+- 「把第二段的第 1 到 3 秒改成夜景。」用 `edit_video_segment` 提交。检查结果并确认后再用 `apply_video_edit` 合并，需 FFmpeg，原片和时长必须保持不变。
+- 「切换封面，导出引用素材，查本月积分。」素材 ZIP 由浏览器下载，包含项目 JSON。用量统计只返回当前账号跨项目的汇总。
+
 助手还可以通过 `generate_audio` 提交语音任务，从 `get_storyboard` 查看可用模型及结果 ID。实际生成与重试可能计费，沿用手动提交的工作流和队列。工具读取素材 ID 和名称，不返回素材文件地址。切换项目后重新读取当前编辑器。助手仅启用项目 API，未开放通用插件和文件工具。
 
 ## 导出
