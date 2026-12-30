@@ -1,10 +1,10 @@
-import { end, round, uid } from './model.js';
+import { exportSize, end, round, uid } from './model.js';
 import { exportMovie, exportClips } from './media.js';
 
 // 入队前就分配 ID，长视频暂存与浏览器实时录制都不占用 Agent RPC。
 export function startExport(project, range, input, ffmpeg, report, receive, render = exportMovie) {
   const { boardId, title, tracks } = project;
-  const [width, height] = project.resolution.split('x').map(Number);
+  const [width, height] = exportSize(project);
   if (!['auto', 'all', undefined].includes(input.scope)) throw Error('导出范围仅支持 auto 或 all');
   const selected = input.scope === 'all' ? null : range;
   const start = selected?.start ?? 0;

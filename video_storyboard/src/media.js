@@ -1,4 +1,4 @@
-import { clipIndexAt, end, round, generation, isLocalVideo, isProjectAsset, resolution, uid } from './model.js';
+import { exportSize, clipIndexAt, end, round, generation, isLocalVideo, isProjectAsset, resolution, uid } from './model.js';
 import { enqueueExport, exportQueue } from './ffmpeg.js';
 import { imageInput } from './images.js';
 import { source } from './sample.js';
@@ -264,15 +264,7 @@ function draw(canvas, media, subtitle, transparent = false) {
   });
 }
 
-// 只调整预览画布。按项目长短边限制像素数，横竖切换时保留清晰度。
-export function previewSize(resolution, aspect) {
-  const [w, h] = resolution.split('x').map(Number);
-  if (!aspect) return [w, h];
-  const [x, y] = aspect.split(':').map(Number);
-  const scale = Math.min(Math.max(w, h) / Math.max(x, y), Math.min(w, h) / Math.min(x, y));
-  const unit = Math.max(1, Math.floor(scale));
-  return [x * unit, y * unit];
-}
+export { previewSize } from './model.js';
 
 // 四角缩放固定对角，将指针位移投影到视频对角线，标题栏高度不参与缩放。
 export function dragReferenceVideo(box, bounds, corner, ratio, dx, dy) {
@@ -435,7 +427,7 @@ export async function prepareEditVideo(boardId, request, original, offset) {
 
 export async function mergeClipVideo(project, segments, ffmpeg, progress, signal) {
   const jobId = uid();
-  const result = await exportMovie(project, { segments, jobId, ffmpeg }, progress, signal, () => {});
+  const result = await exportMovie({ ...project, exportAspect: undefined }, { segments, jobId, ffmpeg }, progress, signal, () => {});
   let movie = result;
   if (ffmpeg) {
     let job = result.find(j => j.id === jobId);
@@ -460,7 +452,7 @@ export async function mergeClipVideo(project, segments, ffmpeg, progress, signal
 
 export async function exportMovie(project, { subtitles, music, ffmpeg, range, jobId, segments }, progress, signal, status) {
   const canvas = document.createElement('canvas');
-  [canvas.width, canvas.height] = project.resolution.split('x').map(Number);
+  [canvas.width, canvas.height] = exportSize(project);
   const clips = segments || exportClips(project, range, subtitles);
   const total = end(clips.at(-1));
   if (total < 1 / 60) throw Error('请至少选择一帧');

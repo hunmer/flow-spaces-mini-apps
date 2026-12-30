@@ -3,7 +3,7 @@ import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
 import { projectJobs, protectedClipIds, queueSummary } from './queueView.js';
 import { useState, useEffect, useEffectEvent, useMemo, useRef, useReducer, useSyncExternalStore } from 'react';
-import { appendReferences, aspects, assetGeneration, assignVoice, clipIndexAt, editVideoForm, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
+import { appendReferences, canvasAspects, exportSize, assetGeneration, assignVoice, clipIndexAt, editVideoForm, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
 import { presetJob, presetKey } from './batch.js';
 import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, mergeClipVideo, prepareEditVideo, importLocalAssets, prepareImage, prepareVideo, preview, previewSize, upload } from './media.js';
 import { completedSince, notifyCompletion } from './notifications.js';
@@ -803,9 +803,9 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
             <Button icon={mainMuted ? 'muted' : 'volume'} title={mainMuted ? '主播放器取消静音' : '主播放器静音'}
               onClick={() => setMainMuted(!mainMuted)}/>
             <select aria-label="播放比例" title="播放比例 · 自动跟随项目分辨率" value={playbackAspect}
-              onChange={e => setPlaybackAspect(e.target.value)}>
+              onChange={e => { setPlaybackAspect(e.target.value); open('syncAspect'); }}>
               <option value="">自动</option>
-              {[...aspects, '3:2', '2:3', '21:9'].map(ratio => <option key={ratio}>{ratio}</option>)}
+              {canvasAspects.map(ratio => <option key={ratio}>{ratio}</option>)}
             </select>
             <Button title="全屏" icon="expand" onClick={e => {
               if (document.fullscreenElement) document.exitFullscreen();
@@ -888,6 +888,16 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         setTab(0);
         requestAnimationFrame(() => root.current?.querySelector('.export-history')?.scrollIntoView({ block: 'start' }));
       }} />}
+    {modal === 'syncAspect' && <Modal title="同步导出比例？" close={() => setModal(null)}>
+      <div>预览已切换为{playbackAspect || '自动（跟随项目分辨率）'}。同步后，成片尺寸将为 {w} × {h}。</div>
+      <div className="bar">
+        <Button className="secondary" onClick={() => setModal(null)}>仅更改预览</Button>
+        <Button onClick={() => {
+          if ((project.exportAspect || '') !== playbackAspect) update({ exportAspect: playbackAspect });
+          setModal(null);
+        }}>同步到导出</Button>
+      </div>
+    </Modal>}
     {modal?.type === 'deleteAssets' && <Modal title={'删除 ' + modal.ids.length + ' 项素材？'} close={() => setModal(null)}>
       <div>将从当前项目移除所选素材，同时清除对应的片段画面、提示词引用和音乐轨配乐。片段和时长会保留。时间线撤销无法恢复已删除的素材。</div>
       <div className="bar"><Button className="secondary" onClick={() => setModal(null)}>取消</Button>
@@ -1014,7 +1024,7 @@ function ExportDialog({ notify, range, project, exports, queued, close }) {
       {packing && <Loader/>}
       <Button className="primary" icon="download" disabled={!!packing} onClick={saveArchive}>{packing || '下载压缩包'}</Button>
     </> : <>
-    <small>{project.resolution}　·　{timecode(duration)}　·　{ffmpeg === null ? '检测导出方式…' : ffmpeg ? 'FFmpeg 后台导出 · MP4' : '浏览器录制 · MP4 / WebM'}</small>
+    <small>{project.exportAspect || '自动'}　·　{exportSize(project).join(' × ')}　·　{timecode(duration)}　·　{ffmpeg === null ? '检测导出方式…' : ffmpeg ? 'FFmpeg 后台导出 · MP4' : '浏览器录制 · MP4 / WebM'}</small>
     {exports.error && <small className="danger">后台导出不可用 · {exports.error}</small>}
     {!project.tracks.video && <small>视频轨已隐藏，导出画面为黑底。</small>}
     {progress === null ? <>

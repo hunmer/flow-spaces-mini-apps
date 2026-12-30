@@ -67,6 +67,22 @@ export const videoModelGroups = {
 };
 export const videoModels = Object.values(videoModelGroups).flat();
 export const aspects = ['16:9', '9:16', '1:1', '4:3', '3:4'];
+export const canvasAspects = [...aspects, '3:2', '2:3', '21:9'];
+
+// 预览和成片共用尺寸算法。按项目长短边限制像素数，横竖切换时保留清晰度。
+export function previewSize(resolution, aspect) {
+  const [w, h] = resolution.split('x').map(Number);
+  if (!aspect) return [w, h];
+  const [x, y] = aspect.split(':').map(Number);
+  const scale = Math.min(Math.max(w, h) / Math.max(x, y), Math.min(w, h) / Math.min(x, y));
+  // 常用视频编码需要偶数宽高。
+  const unit = Math.max(2, Math.floor(scale / 2) * 2);
+  return [x * unit, y * unit];
+}
+
+export function exportSize({ resolution, exportAspect }) {
+  return previewSize(resolution, exportAspect);
+}
 export const videoDurations = Array.from({ length: 45 - 2 + 1 }, (_, i) => String(i + 2));
 
 // 与 LibTV 的模型时长范围一致。剪辑保留毫秒，自动生成按整数秒向上取整。
@@ -396,7 +412,8 @@ export function normalize(raw, defaultModel) {
   });
   return { title: String(raw.title ?? raw.项目标题 ?? '未命名项目'), notes: String(raw.notes ?? raw.comment ?? raw.注释 ?? ''),
     tracks: { subtitles: raw.tracks?.subtitles !== false, video: raw.tracks?.video !== false, music: raw.tracks?.music !== false },
-    resolution: size, assets, clips: repairSharedVersions(clips, assets), music, ...(assetPrompts.length && { assetPrompts }),
+    resolution: size, ...(canvasAspects.includes(raw.exportAspect) && { exportAspect: raw.exportAspect }),
+    assets, clips: repairSharedVersions(clips, assets), music, ...(assetPrompts.length && { assetPrompts }),
     deletedAssetIds: Array.isArray(raw.deletedAssetIds) ? raw.deletedAssetIds.filter(id => typeof id === 'string') : [] };
 }
 

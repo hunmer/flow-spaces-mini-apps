@@ -1,6 +1,6 @@
 import { createContext, memo, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Masonry } from '@flow-spaces/ui';
-import { assetGeneration, clipVideoHistory, editVideoForm, end, generationDuration, imagePresetLabels, isLocalVideo, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode, versionGroups, versionRoot } from './model.js';
+import { assetGeneration, canvasAspects, exportSize, clipVideoHistory, editVideoForm, end, generationDuration, imagePresetLabels, isLocalVideo, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode, versionGroups, versionRoot } from './model.js';
 import { videoHistoryLinks } from './libtv.js';
 import { queueLabels, regeneratingAssetIds } from './queueView.js';
 import { imageDescription, presetJob, presetKey } from './batch.js';
@@ -9,7 +9,7 @@ import { downloadAssets } from './media.js';
 import Prompt, { VideoSettings } from './Prompt.jsx';
 import { removeMention } from './mentions.js';
 import { ExportHistory } from './Exports.jsx';
-import { ActionMenu, Button, Icon, Loader, Modal, openContextMenu, Size } from './ui.jsx';
+import { ActionMenu, Button, Choices, Icon, Loader, Modal, openContextMenu, Size } from './ui.jsx';
 import AssetCard, { AssetButton } from './AssetCard.jsx';
 
 const assetType = 'application/x-storyboard-asset';
@@ -536,6 +536,9 @@ export function Inspector({ editQueue, cover, showVideoInfo, uploadClipVideo, up
       {cover}
       <label>注释<textarea rows={4} value={project.notes} onChange={e => update({ notes: e.target.value }, 'notes')}/></label>
       <Size value={project.resolution} onChange={resolution => update({ resolution })}/>
+      <Choices label="导出比例" values={['', ...canvasAspects]} value={project.exportAspect || ''}
+        change={exportAspect => update({ exportAspect })}/>
+      <div className="bar"><small>导出分辨率</small><b>{exportSize(project).join(' × ')}</b></div>
       <div className="bar"><small>总时长</small><b>{timecode(end(clips.at(-1)))}</b></div>
       <div className="bar"><small>片段</small><b>{clips.length}</b><small>素材</small><b>{assets.length}</b></div>
       <CopyProjectInfo copy={() => copyProjectInfo(project)} error={error}/>

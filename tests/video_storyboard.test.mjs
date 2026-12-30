@@ -2662,7 +2662,55 @@ test('参考视频跟随项目时间，播放时校正漂移，暂停后精确�
   assert.deepEqual(events, ['play', 'pause', 'play', 'pause', 'play']);
 });
 
-test('播放比例自动沿用项目尺寸，手动切换只为预览计算等比画布', async () => {
+test('导出比例随项目保存，自动、旧项目和未知比例沿用项目分辨率', async () => {
+  const { exportSize, canvasAspects } = await import('../video_storyboard/src/model.js');
+  const raw = { resolution: '1920x1080', clips: [{ duration: 1 }] };
+  for (const exportAspect of [undefined, '', 'unknown']) {
+    assert.deepEqual(exportSize(normalize({ ...raw, exportAspect })), [1920, 1080]);
+  }
+  for (const exportAspect of canvasAspects) {
+    const project = normalize({ ...raw, exportAspect });
+    const reopened = normalize(JSON.parse(JSON.stringify(project)));
+    assert.equal(reopened.exportAspect, exportAspect);
+    assert.equal(reopened.resolution, raw.resolution);
+    assert.equal(reopened.clips[0].resolution, raw.resolution);
+    const [w, h] = exportSize(reopened);
+    const [x, y] = exportAspect.split(':').map(Number);
+    assert.equal(w * y, h * x);
+    assert.ok(w > 0 && h > 0 && !(w % 2 || h % 2));
+  }
+});
+
+test('浏览器录制画布和 FFmpeg 选区任务使用相同的竖屏导出尺寸', async t => {
+  const { exportMovie } = await import('../video_storyboard/src/media.js');
+  const project = normalize({ exportAspect: '9:16', clips: [{ duration: 2 }] });
+  project.tracks.video = false;
+  const previous = { window: globalThis.window, document: globalThis.document };
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key]; else globalThis[key] = value;
+    }
+  });
+  let task, canvas;
+  globalThis.window = { MediaRecorder: {}, AgentSpaces: {
+    async saveDataFile() {},
+    async executePluginTool(plugin, tool, args) { task = args; return { success: true, jobs: [] }; },
+  } };
+  globalThis.document = { createElement: () => (canvas = {
+    getContext: () => ({ fillRect() {} }),
+    toBlob: callback => callback(new Blob()),
+    captureStream() { throw Error('已到录制入口'); },
+  }) };
+  const run = ffmpeg => exportMovie(project, { ffmpeg, range: { start: 0, stop: 1 } },
+    () => {}, new AbortController().signal, () => {});
+  await assert.rejects(run(false), /已到录制入口/);
+  assert.deepEqual([canvas.width, canvas.height], [1080, 1920]);
+  await run(true);
+  assert.deepEqual([task.width, task.height], [1080, 1920]);
+  assert.deepEqual([canvas.width, canvas.height], [task.width, task.height]);
+});
+
+test('播放比例自动沿用项目尺寸，手动切换计算等比画布', async () => {
   const { previewSize } = await import('../video_storyboard/src/media.js');
   assert.deepEqual(previewSize('854x480', ''), [854, 480]);
   assert.deepEqual(previewSize('1920x1080', '4:3'), [1440, 1080]);

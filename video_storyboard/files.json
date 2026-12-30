@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.76.5",
+  "version": "1.77.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,12 +16,12 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "3d069d4d892f27be10ca997185a182d2",
-  "updatedAt": "2026-12-30T01:23:32.189Z",
+  "md5": "5e618a4017c9224d6054e9c69eddc089",
+  "updatedAt": "2026-12-30T01:27:47.457Z",
   "files": [
     {
       "path": "HANDOFF.md",
-      "md5": "a4984b8b4832a453e13e812c211bda79"
+      "md5": "ba7152fede5aaf366c6daa58041fd179"
     },
     {
       "path": "README.md",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "f6d7cfc8ad5bf9c09add152f3fdd2643"
+      "md5": "ee8f1144453d569e7fdc666f0537996e"
     },
     {
       "path": "icon.png",
@@ -45,7 +45,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "d50c60900abf378853996ed73e55c421"
+      "md5": "e826d06ed7e41ed4c9d23eae9cebb0e4"
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
@@ -89,7 +89,7 @@
     },
     {
       "path": "src/Panels.jsx",
-      "md5": "aea47ce8236b96be71abd3fefb0720e3"
+      "md5": "b4be24d08e10d054595c08fc4b595dc7"
     },
     {
       "path": "src/ProjectHistory.jsx",
@@ -129,7 +129,7 @@
     },
     {
       "path": "src/agentExport.js",
-      "md5": "9947f5cb575a8ed94801a6931d13ddcb"
+      "md5": "28c401427b432d7f38ba0a291482979c"
     },
     {
       "path": "src/api.js",
@@ -149,7 +149,7 @@
     },
     {
       "path": "src/ffmpeg.js",
-      "md5": "896e24e395f9f98eb9e3289beec400c3"
+      "md5": "95fa6a5d7ad9fc1a90f189351fcd6c79"
     },
     {
       "path": "src/filmstrip.js",
@@ -165,7 +165,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "602608843d070db48c136854779ad279"
+      "md5": "a3b664cf1b0b052dba16aea9bf372cfa"
     },
     {
       "path": "src/libtv.js",
@@ -173,7 +173,7 @@
     },
     {
       "path": "src/media.js",
-      "md5": "005072a10261819bb74d33af9041ca50"
+      "md5": "671f002781c5af18707866efe7761009"
     },
     {
       "path": "src/mentions.js",
@@ -181,7 +181,7 @@
     },
     {
       "path": "src/model.js",
-      "md5": "7e93ed4cf98b901c4bdb50deabd06b02"
+      "md5": "5989bbf6e44df1c9ad04ee8be42dd51d"
     },
     {
       "path": "src/notifications.js",
@@ -225,7 +225,7 @@
     },
     {
       "path": "src/ui.jsx",
-      "md5": "aa80d6b02c8060e354aa51499f82150f"
+      "md5": "86569fb2e49229bba376ab670d1f2e22"
     }
   ]
 }

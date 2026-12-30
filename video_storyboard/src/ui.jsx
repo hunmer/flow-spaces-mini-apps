@@ -145,7 +145,7 @@ export function GroupedSelect({ label, groups, value, onChange, disabled, format
   </Select>;
 }
 
-export function Size({ label = '导出分辨率', value, onChange }) {
+export function Size({ label = '项目分辨率', value, onChange }) {
   const preset = Object.values(videoSizes).some(sizes => sizes.includes(value));
   const format = size => size.replace('x', ' × ');
   return <GroupedSelect label={label} groups={videoSizes} value={value} format={format} onChange={onChange}>

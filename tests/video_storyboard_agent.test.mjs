@@ -159,6 +159,7 @@ test('AI 查询浏览器录制进度、成功下载地址、失败和项目隔�
   globalThis.window = { AgentSpaces: { saveDataFile: async path => { file = path; } } };
   const ui = fixture();
   ui.project.tracks.video = false;
+  ui.project.exportAspect = '9:16';
   const row = {};
   ui.exports = { jobs: [row, { id: 'other', boardId: 'another' }] };
   const ctx = { projectId: 'my app', requestClient: (_, { name, input }) => runTool(name, input, ui) };
@@ -168,6 +169,7 @@ test('AI 查询浏览器录制进度、成功下载地址、失败和项目隔�
     progress(37);
     return new Promise(resolve => { finish = resolve; });
   });
+  assert.deepEqual([row.width, row.height], [1080, 1920]);
   assert.equal((await query(job.jobId)).jobs[0].progress, 37);
   finish(new Blob(['test'], { type: 'video/webm' }));
   await new Promise(resolve => setImmediate(resolve));

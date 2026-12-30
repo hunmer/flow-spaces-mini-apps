@@ -1,4 +1,4 @@
-import { isLocalVideo, isProjectAsset, uid } from './model.js';
+import { exportSize, isLocalVideo, isProjectAsset, uid } from './model.js';
 import { source } from './sample.js';
 
 const plugin = 'workflow.ffmpeg';
@@ -82,7 +82,7 @@ export async function enqueueExport(project, clips, music, frame, status, signal
       prepared.push(item);
     }
     const soundtrack = music && await mediaPath(music);
-    const [width, height] = project.resolution.split('x').map(Number);
+    const [width, height] = exportSize(project);
     signal.throwIfAborted();
     status('正在加入导出队列');
     const jobs = await exportQueue('enqueue', { id, title: project.title, boardId: project.boardId,
