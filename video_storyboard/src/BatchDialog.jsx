@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { generationDuration, imagePresetLabels, number, uid } from './model.js';
 import { imageModels } from './images.js';
 import { batchOptions, batchPlan, prepareBatch, presetBatch, presetKey } from './batch.js';
@@ -76,13 +76,30 @@ export default function BatchDialog({ project, selection, jobs, ready, submit, c
   const [error, setError] = useState('');
   const [pending, setPending] = useState('');
   const [picked, setPicked] = useState(null);
+  const [seconds, setSeconds] = useState(5);
+  const submitting = useRef(false);
+  useEffect(() => {
+    const deadline = performance.now() + 5000;
+    let timer;
+    function tick() {
+      const remaining = Math.max(0, deadline - performance.now());
+      const count = Math.ceil(remaining / 1000);
+      setSeconds(count);
+      if (count) timer = setTimeout(tick, remaining - (count - 1) * 1000);
+    }
+    tick();
+    return () => clearTimeout(timer);
+  }, []);
   const checkedIds = new Set(picked ?? missing);
   const selected = available.filter(id => checkedIds.has(id));
+  const canSubmit = seconds === 0 && ready && !pending && selected.length > 0;
   function toggle(id) {
     setError('');
     setPicked(checkedIds.has(id) ? selected.filter(v => v !== id) : [...selected, id]);
   }
   async function start() {
+    if (!canSubmit || submitting.current) return;
+    submitting.current = true;
     setError('');
     try {
       const rows = batchPlan(project, selected, { action: 'video' });
@@ -90,7 +107,11 @@ export default function BatchDialog({ project, selection, jobs, ready, submit, c
       setPending('正在提交…');
       await submit(batchId, items);
       close();
-    } catch (e) { setError(e.message); setPending(''); }
+    } catch (e) {
+      submitting.current = false;
+      setError(e.message);
+      setPending('');
+    }
   }
   return <SelectDialog className="batch" title="批量生成视频" close={close} busy={!!pending}>
     <fieldset disabled={!!pending}>
@@ -122,12 +143,16 @@ export default function BatchDialog({ project, selection, jobs, ready, submit, c
         })}
       </div>
     </fieldset>
+    <strong>已确认所选片段的所有参考素材都可用吗？</strong>
     <small>每段沿用各自的视频提示词、生成参数和参考素材。提交可能产生费用。</small>
     {error && <div role="alert" className="danger">{error}</div>}
     <div className="bar">
       <span>{selected.length} 个视频任务</span>
-      <Button icon="spark" className="primary" disabled={!ready || !!pending || !selected.length}
-        onClick={start}>{pending || '加入后台队列'}</Button>
+      <div className="spacer"/>
+      <Button disabled={!!pending} onClick={close}>取消</Button>
+      <Button icon="spark" className="primary" disabled={!canSubmit} onClick={start}>
+        {pending || (seconds ? '确认并提交（' + seconds + 's）' : '确认并提交')}
+      </Button>
     </div>
   </SelectDialog>;
 }

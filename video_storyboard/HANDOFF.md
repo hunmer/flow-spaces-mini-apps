@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.80.0](manifest.json)。分镜助手开放 31 项工具，声明见 [tools.js](src/tools.js)，队列状态和控制见 [agentQueue.js](src/agentQueue.js)。新生成任务保留图片比例、语音服务和音色 ID，用于重新生成。旧记录只复用可用参数。
+当前版本为 [1.80.1](manifest.json)。时间线批量生成视频时，弹窗提醒确认所选片段的参考素材是否可用，打开 5 秒后才允许提交。
+
+1.80.0 起，分镜助手开放 31 项工具，声明见 [tools.js](src/tools.js)，队列状态和控制见 [agentQueue.js](src/agentQueue.js)。新生成任务保留图片比例、语音服务和音色 ID，用于重新生成。旧记录只复用可用参数。
 
 1.79.0 起，编辑区继承预览容器的 color-scheme，弹窗和素材悬浮预览通过 hostConfig.colorMode 同步。
 

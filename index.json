@@ -255,7 +255,7 @@
     "iconUrl": "mini-app/video_storyboard/icon.png",
     "coverUrl": "mini-app/video_storyboard/cover.jpg",
     "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-    "version": "1.80.0",
+    "version": "1.80.1",
     "tags": [
       "图像生成",
       "视频生成",
@@ -265,7 +265,7 @@
     ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "466ae7b5e23e36d4b1c504cf2120bdb8",
-    "updatedAt": "2026-12-30T02:16:35.650Z"
+    "md5": "06a6697b983d1a759093017bbdaf8fe9",
+    "updatedAt": "2026-12-30T02:19:19.735Z"
   }
 ]
