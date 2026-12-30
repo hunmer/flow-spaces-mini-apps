@@ -237,6 +237,57 @@ async function saveAsset(projectDir, boardId, asset) {
   }
 }
 
+async function videoThumbnail(asset, temp) {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const { dirname, join } = await import('node:path');
+  const run = promisify(execFile);
+  const ffmpeg = process.env.FFMPEG_PATH || 'ffmpeg';
+  const ffprobe = process.env.FFPROBE_PATH || join(dirname(ffmpeg), 'ffprobe');
+  const options = { windowsHide: true, timeout: 15000 };
+  const input = ['-v', 'error', '-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,webm', '-i', asset.url];
+  await run(ffmpeg, ['-nostdin', '-threads', '1', ...input, '-map', '0:v:0', '-frames:v', '1',
+    '-vf', "scale='min(iw,480)':'min(ih,480)':force_original_aspect_ratio=decrease",
+    '-c:v', 'libwebp', '-quality', '80', '-threads', '1', '-f', 'webp', temp], options);
+  // 缩略图不能提供原始分辨率和时长。缺少 ffprobe 时仍保留抽帧结果。
+  try {
+    const { stdout } = await run(ffprobe, [...input, '-select_streams', 'v:0', '-show_entries',
+      'stream=width,height,duration:stream_side_data=rotation:format=duration', '-of', 'json'], options);
+    const { streams: [video], format } = JSON.parse(stdout);
+    const rotated = video.side_data_list?.some(s => Math.abs(s.rotation) % 180 === 90);
+    const { width, height } = video;
+    if (width && height && Math.max(width, height) <= 8192) asset.resolution = rotated ? height + 'x' + width : width + 'x' + height;
+    const duration = Number(video.duration) || Number(format?.duration);
+    if (duration > 0 && Number.isFinite(duration)) asset.duration = +duration.toFixed(2);
+  } catch (error) {
+    console.warn('[video_storyboard] 读取视频信息失败', asset.id, error.stderr?.trim() || error.message);
+  }
+}
+
+// 缩略图从本地原件派生，不保存访问地址。先写临时文件，完整编码后再发布。
+async function saveThumbnail(projectDir, boardId, asset) {
+  const { join } = await import('node:path');
+  const { mkdir, readFile, rename, rm, stat } = await import('node:fs/promises');
+  const folder = join(projectDir, 'data', 'storyboards', boardId, 'thumbnails');
+  const temp = join(folder, crypto.randomUUID() + '.part');
+  await mkdir(folder, { recursive: true });
+  try {
+    if (asset.type === 'video') await videoThumbnail(asset, temp);
+    else {
+      const { default: sharp } = await import('sharp');
+      const image = sharp(await readFile(asset.url), { limitInputPixels: 64 * 1024 * 1024 });
+      const meta = await image.metadata();
+      const { width, height } = meta.autoOrient || meta;
+      if (width && height && Math.max(width, height) <= 8192) asset.resolution = width + 'x' + height;
+      await image.rotate().resize(480, 480, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 80 }).toFile(temp);
+    }
+    if (!(await stat(temp)).size) throw Error('缩略图为空');
+    await rename(temp, join(folder, asset.id + '.webp'));
+  } finally {
+    await rm(temp, { force: true });
+  }
+}
+
 // 手动上传和后台生成共用同一个文件。转码完成后原子替换，旧封面在失败时仍可用。
 async function saveCover(ctx, boardId, input) {
   if (typeof boardId !== 'string' || !/^[\w-]{1,80}$/.test(boardId)) throw Error('无效的封面项目 ID');
@@ -515,6 +566,11 @@ async function run(ctx, job) {
       write(ctx, state);
       for (const asset of outcome.images || [outcome.audio || outcome.video]) {
         await saveAsset(ctx.projectDir, job.boardId, asset);
+        if (asset.type !== 'audio') {
+          await saveThumbnail(ctx.projectDir, job.boardId, asset).catch(error => {
+            console.warn('[video_storyboard] 缩略图生成失败，保留原件', asset.id, error.stderr?.trim() || error.message);
+          });
+        }
       }
       if (job.cover) await saveCover(ctx, job.boardId, outcome.images[0].url);
     }

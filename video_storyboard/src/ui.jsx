@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useId, useRef } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogTitle, Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@flow-spaces/ui';
 import { metadata } from './media.js';
-import { source } from './sample.js';
+import { source, thumbnailSource } from './sample.js';
 
 // 主界面继承预览容器的 color-scheme，挂到 body 的浮层需要单独传递。
 export const StoryboardTheme = createContext();
@@ -122,13 +122,18 @@ export function ActionMenu({ title, children, icon = 'more', className = 'action
   </>;
 }
 
-export function Thumb({ asset, onInfo }) {
+export function Thumb({ asset, onInfo, onError, loading }) {
+  const [missing, setMissing] = useState(null);
+  const thumb = thumbnailSource(asset);
+  // 命中缩略图时不挂载原视频，也不把缩略图尺寸写回原素材。
+  if (thumb && thumb !== missing) return <img key={thumb} src={thumb} alt={asset.name} draggable={false}
+    loading={loading} onError={() => setMissing(thumb)}/>;
   const info = e => onInfo?.(asset, metadata(e.currentTarget));
-  const props = { draggable: false, src: source(asset.url) };
+  const props = { draggable: false, src: source(asset.url), onError };
   if (asset.type === 'audio') return <><Icon name="music" size={26}/><audio {...props} preload="metadata" onLoadedMetadata={info}/></>;
   return asset.type === 'video'
     ? <video {...props} muted playsInline preload="metadata" onLoadedMetadata={info} />
-    : <img {...props} alt={asset.name} onLoad={info} />;
+    : <img {...props} loading={loading} alt={asset.name} onLoad={info} />;
 }
 const videoSizes = {
   '16:9': ['854x480', '1280x720', '1920x1080', '2560x1440', '3840x2160'],

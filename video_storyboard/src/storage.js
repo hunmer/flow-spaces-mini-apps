@@ -256,6 +256,7 @@ export function projectStore(api, creatorId) {
       )
       SELECT page.*, json_extract(p.body, '$.assets[' || page.position || '].url') AS url,
         json_extract(p.body, '$.assets[' || page.position || '].name') AS name,
+        json_extract(p.body, '$.assets[' || page.position || '].uploadedClipId') AS uploadedClipId,
         json_extract(p.body, '$.assets[' || page.position || '].duration') AS duration
       FROM page LEFT JOIN projects p ON p.id = page.boardId AND p.id IS NOT ?
       ORDER BY page.${order}`, [...params, type, type, type, offset, boardId]);

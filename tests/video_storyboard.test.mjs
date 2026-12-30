@@ -3148,6 +3148,62 @@ function diskQueue(t) {
   return { ...q, wait, folder: join(root, 'data', 'storyboards', 'board', 'assets') };
 }
 
+test('缩略图从原文件推导，跨项目和换图后不依赖卡片 ID，上传、外部和音频素材走原件', async t => {
+  const { thumbnailSource } = await import('../video_storyboard/src/sample.js');
+  const previous = globalThis.window;
+  t.after(() => { if (previous === undefined) delete globalThis.window; else globalThis.window = previous; });
+  globalThis.window = { AgentSpaces: { dataFileUrl: path => 'preview:' + path } };
+  const image = { id: 'old', type: 'image', url: 'E:\\app\\data\\storyboards\\a\\assets\\image-new-0.jpg' };
+  const video = { type: 'video', url: '/app/data/storyboards/b/assets/video-1.mp4' };
+  assert.equal(thumbnailSource(image), 'preview:storyboards/a/thumbnails/image-new-0.webp');
+  assert.equal(thumbnailSource(video), 'preview:storyboards/b/thumbnails/video-1.webp');
+  assert.equal(thumbnailSource({ ...video, uploadedClipId: 'clip' }), undefined);
+  assert.equal(thumbnailSource({ ...image, url: 'https://example.org/data/storyboards/a/assets/image-new-0.jpg' }), undefined);
+  assert.equal(thumbnailSource({ type: 'audio', url: '/app/data/storyboards/b/assets/audio-1.wav' }), undefined);
+  assert.equal(thumbnailSource({ ...video, url: '/other/video-1.mp4' }), undefined);
+});
+
+test('后台为多张生成图片保存等比 WebP，保留原始尺寸和透明通道', async t => {
+  const sharp = await import('sharp').then(m => m.default).catch(error => {
+    if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+  });
+  if (!sharp) return t.skip('需要宿主 sharp');
+  const q = diskQueue(t);
+  const png = await sharp({ create: { width: 600, height: 1200, channels: 4, background: '#55aa8880' } }).png().toBuffer();
+  const url = 'data:image/png;base64,' + png.toString('base64');
+  service.enqueueImage({ boardId: 'board', id: 'poster', mode: 'text_to_image', input: { prompt: '海岸' } }, q.ctx);
+  await q.finish('poster', endStep([url, url]));
+  const { images } = await q.wait('poster');
+  assert.equal(images.length, 2);
+  for (const asset of images) {
+    assert.deepEqual(readFileSync(asset.url), png);
+    assert.equal(asset.resolution, '600x1200');
+    const info = await sharp(readFileSync(join(q.folder, '..', 'thumbnails', asset.id + '.webp'))).metadata();
+    assert.deepEqual([info.format, info.width, info.height, info.hasAlpha], ['webp', 240, 480, true]);
+  }
+  assert.equal(q.calls.length, 1);
+});
+
+test('视频生成后提取首帧，缩略图不改变原件时长和分辨率', async t => {
+  const command = (name, args) => spawnSync(name, args, { windowsHide: true, timeout: 10000 });
+  const ffmpeg = process.env.FFMPEG_PATH || 'ffmpeg', ffprobe = process.env.FFPROBE_PATH || 'ffprobe';
+  if (command(ffmpeg, ['-version']).status !== 0 || command(ffprobe, ['-version']).status !== 0 ||
+    !command(ffmpeg, ['-encoders']).stdout?.includes('libwebp')) return t.skip('需要 FFmpeg、libwebp 和 ffprobe');
+  const q = diskQueue(t);
+  const file = join(q.ctx.projectDir, 'test.mp4');
+  const made = command(ffmpeg, ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=960x540:d=0.8', '-c:v', 'mpeg4', file]);
+  assert.equal(made.status, 0, made.stderr.toString());
+  q.enqueue('movie');
+  await q.finish('movie', endStep('data:video/mp4;base64,' + readFileSync(file, 'base64')));
+  const { video } = await q.wait('movie');
+  assert.deepEqual(readFileSync(video.url), readFileSync(file));
+  assert.equal(video.resolution, '960x540');
+  assert.equal(video.duration, 0.8);
+  const path = join(q.folder, '..', 'thumbnails', video.id + '.webp');
+  const info = command(ffprobe, ['-v', 'error', '-show_entries', 'stream=codec_name,width,height', '-of', 'json', path]);
+  assert.deepEqual(JSON.parse(info.stdout).streams[0], { codec_name: 'webp', width: 480, height: 270 });
+});
+
 test('后台先保存生成图片，再以本地路径启动视频，音视频落盘后跨 SQLite 重开复用', async t => {
   const q = diskQueue(t);
   const { prepareVideo } = await import('../video_storyboard/src/media.js');

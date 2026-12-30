@@ -56,6 +56,14 @@ function scene(i) {
     ${repeat(i===1 ? 17 : 7, () => `<path transform="translate(${500+rand()*595} ${74+rand()*217}) scale(${rand()*1.2+.4})" fill="#19293f" d="M-23 -6Q-9 -8 0 1Q10 -9 24 -7Q8 -4 0 6Q-8 -3 -23 -6"/>`)}
     </svg>`);
 }
+
+// 替换图片可能保留原素材 ID，缩略图以实际落盘的文件名为准。
+export function thumbnailSource({ type, url, uploadedClipId }) {
+  if (type === 'audio' || uploadedClipId || !isProjectAsset(url)) return;
+  const match = url.replaceAll('\\', '/').match(/\/(storyboards\/[\w-]+)\/assets\/((?:image|video)-[\w-]+)\.[^.]+$/i);
+  if (match) return window.AgentSpaces?.dataFileUrl?.(match[1] + '/thumbnails/' + match[2] + '.webp');
+}
+
 const scenes = new Map();
 export function source(url) {
   // 只在使用素材时解析宿主地址，避免将临时鉴权信息写入项目或分发给工作流。

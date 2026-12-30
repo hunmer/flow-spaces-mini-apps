@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.83.2](manifest.json)。手动横向滚动时间线后停止跟随播放头，暂停、继续播放和自动跨片段均保留视口。主动切换片段或跳转播放位置后恢复跟随。
+当前版本为 [1.84.0](manifest.json)。[后台队列](src/services/queue.js) 在图片和视频原件落盘后生成最长边 480 像素的 WebP，图片使用宿主 sharp，视频用服务端 FFmpeg 提取首帧、ffprobe 读取原始尺寸和时长。缩略图失败不改变任务结果。[Thumb](src/ui.jsx) 从实际原件路径推导同项目 thumbnails 目录，缺失时加载原件，不新增数据库字段。旧项目没有批量补图。
+
+1.83.2 起，手动横向滚动时间线后停止跟随播放头，暂停、继续播放和自动跨片段均保留视口。主动切换片段或跳转播放位置后恢复跟随。
 
 1.83.1 起，顶部和空白页的[资产库](src/AssetLibrary.jsx)默认展示全部项目，按项目名分组，同名项目按 boardId 分开。时间排序仅在项目内生效。[assetPage](src/storage.js) 直接读取当前项目快照和其他项目的 projects.body，不单独保存资产，按项目和设定 ID 关联人物、场景、道具和音色。宿主 Masonry 每页懒加载 48 项。
 
@@ -79,6 +81,8 @@
 - 排查 LibTV 节点重名时，核对[工作流模板](../../flow-spaces-workflows/video-generator.json)和[本地工作流](../../flow-spaces-workflows/5130958f-a78e-4c36-8f03-1f2f733b87d7/workflow.json)是否传入 videoNodePrefix，并检查插件返回的 task.nodeName。
 
 ## 已验证和未验证
+
+- 1.84.0 使用宿主 sharp 和本机 FFmpeg、ffprobe 通过 195 项分镜测试。隔离目录模拟队列生成 PNG、MP4、WebM，Chromium 验证素材卡片和资产库命中缩略图时不请求原件，缺图回退、预览原图和播放原视频正常。未提交付费任务。
 
 - 1.83.1 通过 191 项分镜测试。隔离 Chromium 验证两项目共 115 项资产分三页加载，跨页项目标题唯一，空白页可直接查看全部项目，类型及创建人筛选可用。
 

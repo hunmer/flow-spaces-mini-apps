@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Masonry } from '@flow-spaces/ui';
-import { ActionMenu, Button, Icon, Loader, Modal } from './ui.jsx';
+import { ActionMenu, Button, Icon, Loader, Modal, Thumb } from './ui.jsx';
 import { source } from './sample.js';
 
 const filters = { all: '全部', image: '图片', video: '视频', audio: '音频',
@@ -29,10 +29,8 @@ function AssetTile({ asset, preview, all }) {
     {failed ? <small>无法加载</small> : type === 'audio' ?
       <svg viewBox="0 0 48 48" width="48" height="48" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" aria-hidden="true">
         <path d="M4 19v10M14 5v38M24 15v18M34 9v30M44 19v10"/>
-      </svg> : type === 'video' ?
-      <video muted playsInline preload="metadata" src={source(url)} onError={() => setFailed(true)}
-        onLoadedMetadata={e => setDuration(e.currentTarget.duration)}/> :
-      <img loading="lazy" alt="" src={source(url)} onError={() => setFailed(true)}/>}
+      </svg> : <Thumb asset={asset} loading="lazy" onError={() => setFailed(true)}
+        onInfo={(_, info) => setDuration(info.duration)}/>}
     {type === 'audio' && !duration && <audio preload="metadata" src={source(url)} onLoadedMetadata={e => setDuration(e.currentTarget.duration)}/>}
     {type !== 'image' && <span>{duration > 0 && Number.isFinite(duration) ? duration.toFixed(1) + 's' : <Icon name={type === 'audio' ? 'music' : 'play'}/>}</span>}
     <b>{name}</b>
