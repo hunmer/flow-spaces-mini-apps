@@ -1,7 +1,14 @@
-import { useEffect, useId, useRef } from 'react';
+import { createContext, useContext, useEffect, useId, useRef } from 'react';
 import { Dialog, DialogContent, DialogTitle, Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@flow-spaces/ui';
 import { metadata } from './media.js';
 import { source } from './sample.js';
+
+// 主界面继承预览容器的 color-scheme，挂到 body 的浮层需要单独传递。
+export const StoryboardTheme = createContext();
+export function usePortalTheme() {
+  const mode = useContext(StoryboardTheme);
+  return mode === 'light' ? 'vs-light' : mode === 'dark' ? 'vs-dark' : '';
+}
 
 const paths = {
   folder: 'M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18',
@@ -135,7 +142,7 @@ export function GroupedSelect({ label, groups, value, onChange, disabled, format
   return <Select className="grouped-select" value={value} onValueChange={onChange} disabled={disabled}>
     <SelectLabel>{label}</SelectLabel>
     <SelectTrigger size="sm"><SelectValue placeholder={placeholder}/></SelectTrigger>
-    <SelectContent>
+    <SelectContent className={usePortalTheme()}>
       {children}
       {Object.entries(groups).map(([name, options]) =>
         <SelectGroup key={name} aria-label={name} className="vs-select-group">
@@ -164,7 +171,7 @@ export function ImageModelSelect({ models, value, automatic, disabled, ...props 
 // 分组菜单挂在页面根节点，原生 showModal 会阻止菜单接收点击和键盘焦点。
 export function SelectDialog({ title, actions, close, children, className = '', busy }) {
   return <Dialog open onOpenChange={open => { if (!open && !busy) close(); }}>
-    <DialogContent className={'vs-app vs-select-dialog ' + className} showCloseButton={false} bottomStickOnMobile={false}>
+    <DialogContent className={'vs-app vs-select-dialog ' + usePortalTheme() + ' ' + className} showCloseButton={false} bottomStickOnMobile={false}>
       <div className="bar">
         <DialogTitle>{title}</DialogTitle>
         {actions}

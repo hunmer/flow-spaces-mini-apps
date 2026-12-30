@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.78.1",
+  "version": "1.79.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,12 +16,12 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "9283efab48bbaaa57b3d05d06c01a616",
-  "updatedAt": "2026-12-30T01:52:11.623Z",
+  "md5": "3775a5314135defdc9076fdb91843307",
+  "updatedAt": "2026-12-30T01:59:17.822Z",
   "files": [
     {
       "path": "HANDOFF.md",
-      "md5": "26721ce69a7b23cc214a802f53b818d3"
+      "md5": "10243f7633640727a682b6d9b8f49dd2"
     },
     {
       "path": "README.md",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "90810d99d4c6b77e3cdf2ea67010688e"
+      "md5": "5f5ac0f4dff729fb80c08e7b8ed3bac0"
     },
     {
       "path": "icon.png",
@@ -45,7 +45,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "cf9abd0faaebf8ae63b2e8058d055268"
+      "md5": "eefe610b556a2267844b57deb412a98b"
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
@@ -61,7 +61,7 @@
     },
     {
       "path": "src/AssetCard.jsx",
-      "md5": "940e90dc89b5d25d21416ac490f4723c"
+      "md5": "72e93f956416e07fd5a2e29f882f73ea"
     },
     {
       "path": "src/AudioDialog.jsx",
@@ -101,7 +101,7 @@
     },
     {
       "path": "src/Prompt.jsx",
-      "md5": "f23c1f4e4f0ba229c048aeb37d057212"
+      "md5": "003990c4e9d2df194d9dd10a1bb9f736"
     },
     {
       "path": "src/QueueDialog.jsx",
@@ -165,7 +165,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "5a8f9307fc078fe026ba1c645f4ba49f"
+      "md5": "73a578b3f96ead961e8376680d51916d"
     },
     {
       "path": "src/libtv.js",
@@ -213,7 +213,7 @@
     },
     {
       "path": "src/styles.js",
-      "md5": "dd5e240ddc6419e5bbe51b6046e3c070"
+      "md5": "8d1bf3740816a57e77a473649eb0469e"
     },
     {
       "path": "src/timelineScroll.js",
@@ -225,7 +225,7 @@
     },
     {
       "path": "src/ui.jsx",
-      "md5": "86569fb2e49229bba376ab670d1f2e22"
+      "md5": "dc97888ac5efebcaf44b68492062f545"
     }
   ]
 }

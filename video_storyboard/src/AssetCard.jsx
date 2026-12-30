@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@flow-spaces/ui';
 import { source } from './sample.js';
-import { Icon, Loader, Thumb } from './ui.jsx';
+import { Icon, Loader, Thumb, usePortalTheme } from './ui.jsx';
 
 export function AssetPreview({ asset }) {
   const media = useRef(null);
@@ -39,6 +39,7 @@ export function AssetPreview({ asset }) {
 
 // 悬浮层随触发按钮关闭即卸载媒体，不等待浮层退场动画。
 export function AssetButton({ asset, onInfo, side = 'right', children, ...props }) {
+  const theme = usePortalTheme();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   if (!asset) return <button type="button" {...props}>{children}</button>;
@@ -47,7 +48,7 @@ export function AssetButton({ asset, onInfo, side = 'right', children, ...props 
       onPointerDownCapture={close} onDragStartCapture={close} onContextMenuCapture={close}/>}>
       <Thumb asset={asset} onInfo={onInfo}/>{children}
     </HoverCardTrigger>
-    {open && <HoverCardContent side={side} sideOffset={10} className="vs-asset-preview">
+    {open && <HoverCardContent side={side} sideOffset={10} className={'vs-asset-preview ' + theme}>
       <AssetPreview key={asset.url} asset={asset}/>
     </HoverCardContent>}
   </HoverCard>;

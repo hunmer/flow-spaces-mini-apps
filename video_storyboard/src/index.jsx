@@ -13,7 +13,7 @@ import { unbindLibTVCanvas } from './libtv.js';
 import { blank, projectStore } from './storage.js';
 import ProjectHistory from './ProjectHistory.jsx';
 import { ProjectActions, ProjectTabs, ProjectEditor } from './ProjectTabs.jsx';
-import { Button, Loader, Modal } from './ui.jsx';
+import { Button, Loader, Modal, StoryboardTheme } from './ui.jsx';
 import { Inspector, Library, VideoInfo } from './Panels.jsx';
 import { QueueDialog, QueueSettings } from './QueueDialog.jsx';
 import BatchDialog, { PresetBatchDialog } from './BatchDialog.jsx';
@@ -35,7 +35,7 @@ import { AccountButton, Stats } from './Stats.jsx';
 import styles from './styles.js';
 
 const tabsFile = 'project-tabs.json';
-export default function App({ getSharedStats } = {}) {
+export default function App({ getSharedStats, hostConfig } = {}) {
   const [user, setUser] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -52,7 +52,7 @@ export default function App({ getSharedStats } = {}) {
   }, []);
   if (!user) return <p role="status">{error || '正在读取登录账号…'}</p>;
   if (getSharedStats) return <div className="vs-app"><style>{styles}</style><Stats {...{ user, getSharedStats }}/></div>;
-  return <Editor user={user}/>;
+  return <StoryboardTheme.Provider value={hostConfig?.colorMode}><Editor user={user}/></StoryboardTheme.Provider>;
 }
 
 function Editor({ user }) {

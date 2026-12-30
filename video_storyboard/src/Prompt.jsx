@@ -2,7 +2,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useS
 import { EditorContent, HoverCard, HoverCardContent, Mention, Placeholder, StarterKit, useEditor } from '@flow-spaces/ui';
 import { aspects, attachPreset, clipIndexAt, editVideoForm, generationDuration, number, qualities, references, regenerationNote, round, videoDurations, videoModelGroups, withClipDuration } from './model.js';
 import { editPrompt, mentionAction, mentionOptions, promptDocument } from './mentions.js';
-import { Button, Choices, GroupedSelect, Icon, SelectDialog } from './ui.jsx';
+import { Button, Choices, GroupedSelect, Icon, SelectDialog, usePortalTheme } from './ui.jsx';
 import AssetCard, { AssetButton, AssetPreview } from './AssetCard.jsx';
 import { PlaybackContext } from './ReferenceVideo.jsx';
 import { centerPlaybackBlock, highlightShots, playbackBlocks } from './shotTimes.js';
@@ -29,6 +29,7 @@ const extensions = [
 
 // @ 标签由 Tiptap 创建，直接以原节点定位浮层，不在可编辑文档中插入触发按钮。
 function PromptBody({ editor, options, side }) {
+  const theme = usePortalTheme();
   const anchor = useRef(null);
   const timer = useRef(null);
   const [id, setId] = useState('');
@@ -55,7 +56,7 @@ function PromptBody({ editor, options, side }) {
     <EditorContent className="prompt-body" editor={editor} onPointerOver={hover} onPointerOut={close}
       onPointerDownCapture={close} onKeyDownCapture={close} onScrollCapture={id ? close : undefined}/>
     {item && <HoverCard open onOpenChange={open => { if (!open) close(); }}>
-      <HoverCardContent triggerRef={anchor} side={side} sideOffset={10} className="vs-asset-preview">
+      <HoverCardContent triggerRef={anchor} side={side} sideOffset={10} className={'vs-asset-preview ' + theme}>
         {item.asset ? <AssetPreview key={item.asset.url} asset={item.asset}/> : <>
           <div className="vs-preset-prompt">{item.preset.prompt}</div>
           <div className="vs-preview-info"><b>{item.attrs.label}</b><small>待生成</small></div>
