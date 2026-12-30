@@ -337,7 +337,7 @@ export default `
 .vs-app .asset-hover-layer {position:absolute;inset:0;pointer-events:none}
 .vs-app dialog.asset-library.maximized {width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;border-radius:0}
 .vs-app .asset-library>.bar {gap:4px}
-.vs-app .asset-library>.bar strong {flex:1;gap:4px;font-size:13px}
+.vs-app .asset-library>.bar strong {flex:1;flex-wrap:wrap;gap:4px;font-size:13px}
 .vs-app .asset-library>.bar button,.vs-app .asset-types>button {color:var(--muted);font-weight:500}
 .vs-app .asset-library button[aria-pressed=true] {color:var(--text);font-weight:600}
 .vs-app .asset-views {display:inline-flex;gap:2px;background:var(--soft);padding:3px;border-radius:9px;margin-inline-end:4px}

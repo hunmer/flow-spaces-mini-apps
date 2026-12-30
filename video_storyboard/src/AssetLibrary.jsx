@@ -203,6 +203,7 @@ export default function AssetLibrary({ project, user, lastGeneratedAt, store, ex
   const scopes = <>
     <Button aria-pressed={all && !movieView?.boardId} onClick={() => change({ all: true, creator: '' })}>全部项目</Button>
     {project && <Button aria-pressed={!all && !movieView?.boardId} onClick={() => change({ all: false, creator: '' })}>本项目</Button>}
+    <Button aria-pressed={!!movieView} onClick={() => showMovies({})}>成片库<small>{movies.length}</small></Button>
     <span className="spacer"/>
     {movieView?.boardId && <Button className="movie-scope" title="取消项目筛选" icon="close" onClick={() => showMovies({})}><bdi>{movieView.title || '未命名项目'}</bdi></Button>}
     {!movieView && <span className="asset-views" role="group" aria-label="资产视图">
@@ -216,7 +217,6 @@ export default function AssetLibrary({ project, user, lastGeneratedAt, store, ex
       {Object.entries(filters).map(([key, label]) => <Button key={key} aria-pressed={!movieView && type === key}
         onClick={() => change({ type: key })}>{label}<small>{counts[key] || 0}</small></Button>)}
       <span className="spacer"/>
-      <Button aria-pressed={!!movieView} onClick={() => showMovies({})}>成片库<small>{movies.length}</small></Button>
       <ActionMenu title="资产视图设置" width={226} icon="settings" className="view-settings" closeOnClick={false}>
         <div className="asset-options">
           <small>视图密度</small>
