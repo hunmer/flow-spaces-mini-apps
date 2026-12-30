@@ -187,6 +187,25 @@ test('LibTV 视频使用项目名和入队账号，忽略伪造署名和调度�
   await q.finish('second', endStep(url));
 });
 
+test('LibTV 视频节点最多 20 字符，保留项目、账号和 8 位执行编号，不截断表情', async () => {
+  for (const [boardTitle, owner, expected] of [
+    ['海上日出第一集', 'bob', '海上日出第一集-bob'],
+    ['海上日出第一集续篇', 'bob', '海上日出第一集-bob'],
+    ['海岸', 'storyboard', '海岸-storyboa'],
+    ['海上日出第一集', 'director', '海上日出第-direc'],
+    ['海上日出🌊第一集', 'director', '海上日出-direct'],
+  ]) {
+    const q = harness();
+    q.ctx.user = { id: owner, role: 'user' };
+    service.enqueueVideo({ id: 'v', boardId: 'board', boardTitle, clip: 'c',
+      input: { plugin: 'libtv', prompt: 'test' } }, q.ctx);
+    const prefix = q.calls[0].input.videoNodePrefix;
+    assert.equal(prefix, expected);
+    assert.ok((prefix + '-12345678').length <= 20);
+    await q.finish('v', endStep(url));
+  }
+});
+
 test('批量视频失败不计，重试归重新提交者，零积分回执和无账号旧记录区别处理', async () => {
   const q = harness();
   const range = { start: 0, end: Number.MAX_SAFE_INTEGER };

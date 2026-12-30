@@ -61,6 +61,16 @@ function setCredits({ id, credits }, ctx) {
   return { ok: true };
 }
 
+function videoNodePrefix(title, owner) {
+  if (typeof title !== 'string' || !owner) return '';
+  title = title.replace(/[\x00-\x1f\x7f]/g, ' ').trim().replace(/^-+/, '').trim();
+  if (!title) return '';
+  // 20 字符扣除两个连字符和 8 位执行编号。两侧各留 5 位，短的一侧让出余量。
+  const shorten = (text, size) => text.slice(0, size).replace(/[\uD800-\uDBFF]$/, '').trimEnd();
+  const project = shorten(title, 10 - Math.min(5, owner.length));
+  return project + '-' + shorten(owner, 10 - project.length);
+}
+
 function videoWorkflowInput(job) {
   if (job.queryOnly) {
     const { executionId, projectUuid, videoNodePrefix } = job.videoTask;
@@ -68,10 +78,7 @@ function videoWorkflowInput(job) {
   }
   if (job.input.plugin !== 'libtv') return job.input;
   // 宿主的账号 ID 即登录用户名。排队后可能由其他会话推进，使用提交时的归属。
-  const title = typeof job.boardTitle === 'string'
-    ? job.boardTitle.replace(/[\x00-\x1f\x7f]/g, ' ').trim().replace(/^-+/, '').trim() : '';
-  const videoNodePrefix = title && job.owner ? title + '-' + job.owner : '';
-  return { ...job.input, videoNodePrefix };
+  return { ...job.input, videoNodePrefix: videoNodePrefix(job.boardTitle, job.owner) };
 }
 
 function queriedVideo(result, original) {
