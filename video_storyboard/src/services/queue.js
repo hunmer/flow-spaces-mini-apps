@@ -13,34 +13,18 @@ function accountId(ctx) {
   return ctx.user.id;
 }
 
-// 每次工作流执行只记一笔，上传参考素材、结束节点转发的结果都不能重复计费。
-function usageFor(job, result, generatedAt) {
-  const { model = '', plugin, duration, quality, size } = job.input;
-  const steps = result?.steps || [];
-  const generation = steps.find(s => s.status !== 'skipped' && /^libtv_(generate_(image|video|audio)|edit_image)$/.test(s.nodeType));
-  const libtv = !!generation || (job.kind === 'image' ? String(model).startsWith('libtv+') : plugin === 'libtv');
-  const usage = { generatedAt, model, duration, quality: quality || size, libtv };
-  if (libtv) {
-    const output = generation?.output;
-    const value = output?.creditsUsed ?? output?.data?.creditsUsed ?? output?.data?.data?.creditsUsed;
-    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) usage.cost = Math.round(value * libtvMillsPerCredit) / 1000;
-  }
-  return usage;
+function usageFor(job, generatedAt) {
+  const { model = '', duration, quality, size } = job.input;
+  return { generatedAt, model, duration, quality: quality || size };
 }
 
 // 按厘汇总，避免逐笔舍入到分。旧任务在读取时折算。
 const imageRates = new Map([
   ['gpt-image-2.6', 30], ['nano-banana-3', 80], ['seedream-5.5', 180], ['seedream5.5', 180],
 ]);
-function costMills(job) {
-  const { model, credits, libtv, cost } = job.usage;
-  if (cost != null) return Math.round(cost * 1000);
-  if (!libtv && job.kind === 'image') {
-    const rate = imageRates.get(String(model).toLowerCase().split('+').at(-1));
-    if (rate != null) return rate * job.images.length;
-  }
-  return libtv && credits != null ? Math.round(credits * libtvMillsPerCredit) : null;
-}
+const videoCreditsPerSecond = new Map([
+  ['happywan', 9], ['wanx3.0', 4], ['kling-v4-5', 12],
+]);
 
 function getSharedStats({ start, end }, ctx) {
   const owner = accountId(ctx);
@@ -54,28 +38,24 @@ function getSharedStats({ start, end }, ctx) {
       || usage.generatedAt < start || usage.generatedAt >= end) continue;
     const assets = (job.kind === 'image' ? job.images : [job[job.kind]]).map(({ id, name }) => ({ id, name }));
     counts[job.kind] += assets.length;
-    const mills = costMills(job);
-    if (mills == null) unknown++;
-    else total += mills;
-    const { credits, ...details } = usage;
+    const { generatedAt, model, quality } = usage;
+    const key = String(model).toLowerCase().split('+').at(-1);
+    const duration = usage.duration ?? job.input?.duration ?? job.video?.duration;
+    let mills = null;
+    if (job.kind === 'image' && imageRates.has(key)) {
+      mills = imageRates.get(key) * assets.length;
+    } else if (job.kind === 'video' && videoCreditsPerSecond.has(key)) {
+      const seconds = Number(duration);
+      if (Number.isFinite(seconds) && seconds > 0) {
+        mills = Math.round(seconds * videoCreditsPerSecond.get(key) * libtvMillsPerCredit);
+      } else unknown++;
+    }
+    total += mills ?? 0;
     rows.push({ id: job.id, boardId: job.boardId, title: job.boardTitle, kind: job.kind, assets,
-      ...details, cost: mills == null ? null : mills / 1000 });
+      generatedAt, model, quality, duration, cost: mills == null ? null : mills / 1000 });
   }
   rows.sort((a, b) => b.generatedAt - a.generatedAt);
   return { owner, rows, counts, cost: total / 1000, unknown };
-}
-
-function setCost({ id, cost }, ctx) {
-  const owner = accountId(ctx);
-  const state = read(ctx);
-  const job = state.jobs.find(j => j.id === id && j.owner === owner && j.status === 'completed');
-  if (!job?.usage || (!job.usage.manual && costMills(job) != null)) throw Error('无法补录此任务');
-  const mills = Math.round(cost * 1000);
-  if (!Number.isSafeInteger(mills) || cost < 0 || mills / 1000 !== cost) throw Error('金额必须为非负数，最多三位小数');
-  job.usage.cost = cost;
-  job.usage.manual = true;
-  write(ctx, state);
-  return { ok: true };
 }
 
 function videoNodePrefix(title, owner) {
@@ -578,7 +558,7 @@ async function run(ctx, job) {
       current.pendingSave = outcome;
       if (videoTask) current.videoTask = videoTask;
       current.status = 'running';
-      current.usage ??= usageFor(job, result, Date.now());
+      current.usage ??= usageFor(job, Date.now());
       saving.add(job.id);
       write(ctx, state);
       for (const asset of outcome.images || [outcome.audio || outcome.video]) {
@@ -611,7 +591,7 @@ async function run(ctx, job) {
     const generatedAt = Math.max(Date.now(), (state.lastGeneratedAt || 0) + 1);
     state.lastGeneratedAt = generatedAt;
     for (const asset of outcome.images || [outcome.audio || outcome.video]) asset.generatedAt = generatedAt;
-    current.usage ??= usageFor(job, result, generatedAt);
+    current.usage ??= usageFor(job, generatedAt);
     delete current.pendingSave;
     // 仅保留重新生成需要的选项，上传地址和完整输入仍随任务完成清除。
     if (job.kind === 'audio') current.settings = { plugin: job.input.plugin, voiceId: job.input.voiceId };
@@ -836,7 +816,6 @@ export default {
   uploadCover,
   selectCover,
   getSharedStats,
-  setCost,
   saveSettings,
   setQueueConcurrency: saveSettings,
   enqueueBatch,

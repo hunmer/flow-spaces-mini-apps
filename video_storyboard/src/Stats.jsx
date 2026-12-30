@@ -20,29 +20,6 @@ const money = value => value.toLocaleString('zh-CN', {
   style: 'currency', currency: 'CNY', minimumFractionDigits: 2, maximumFractionDigits: 3,
 });
 
-function CostEntry({ row, refresh }) {
-  const [editing, edit] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  async function save(event) {
-    event.preventDefault();
-    const cost = event.currentTarget.elements.cost.valueAsNumber;
-    setBusy(true);
-    try {
-      await window.AgentSpaces.invokeService('setCost', { id: row.id, cost });
-      refresh();
-      edit(false);
-    } catch (e) { setError(e.message); }
-    finally { setBusy(false); }
-  }
-  return editing ? <form onSubmit={save}>
-    <input aria-label="本次任务花费（元）" name="cost" type="number" min="0" step="0.001" defaultValue={row.cost} required autoFocus/>
-    <button disabled={busy} title="保存金额"><Icon name="check"/></button>
-    <Button icon="close" title="取消" disabled={busy} onClick={() => edit(false)}/>
-    {error && <small className="danger" role="alert">{error}</small>}
-  </form> : <Button className="secondary" onClick={() => { edit(true); setError(''); }}>{row.manual ? '修改' : '补录金额'}</Button>;
-}
-
 export function Stats({ user, close, getSharedStats, lastGeneratedAt }) {
   const today = localDay();
   const [from, setFrom] = useState(today);
@@ -79,9 +56,9 @@ export function Stats({ user, close, getSharedStats, lastGeneratedAt }) {
     {error ? <span className="danger" role="alert">{error}</span> : !result ? <Loader/> : <>
       <div className="usage-summary">
         {Object.entries(kinds).map(([key, label]) => <div key={key}><small>{label}</small><strong>{result.counts[key]}</strong></div>)}
-        <div><small>预估总花费</small><strong>{result.rows.length && result.unknown === result.rows.length ? '待核对' : money(result.cost)}</strong></div>
+        <div><small>预估总花费</small><strong>{money(result.cost)}</strong></div>
       </div>
-      <small>按本地完成日期统计所有项目，只计成功任务。{result.unknown > 0 && <b>还有 {result.unknown} 笔任务待核对，未计入合计。</b>}</small>
+      <small>按本地完成日期统计所有项目，只计成功任务。视频按生成时长估算，仅计 HappyWan、Wan 3.0 和 Kling 4.5。{result.unknown > 0 && <b>还有 {result.unknown} 笔视频缺少时长，未计入合计。</b>}</small>
       {!result.rows.length ? <p>所选日期内没有生成记录</p> :
         <div className="usage-list">{result.rows.map(row => <div key={row.id} className="usage-row">
           <Icon name={row.kind === 'audio' ? 'music' : row.kind}/>
@@ -90,11 +67,7 @@ export function Stats({ user, close, getSharedStats, lastGeneratedAt }) {
             <small>{[new Date(row.generatedAt).toLocaleString(), row.title || row.boardId, row.model,
               row.quality, row.duration && row.duration + ' 秒'].filter(Boolean).join(' · ')}</small>
           </div>
-          <div>
-            {row.cost == null ? '待核对' : money(row.cost)}
-            {row.manual && <small>手动补录</small>}
-            {!getSharedStats && (row.cost == null || row.manual) && <CostEntry row={row} refresh={refresh}/>}
-          </div>
+          <div>{row.cost == null ? <small>不计入花费</small> : money(row.cost)}</div>
         </div>)}</div>}
     </>}
   </>;

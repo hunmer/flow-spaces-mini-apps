@@ -519,7 +519,7 @@ export default `
 .vs-app .usage {width:720px;max-width:95vw}
 .vs-app section.usage {display:flex;flex-direction:column;gap:16px;margin:auto;padding:24px 12px}
 .vs-app .usage>.bar strong,.vs-app section.usage>strong {white-space:normal;overflow-wrap:anywhere}
-.vs-app .usage-range,.vs-app .usage-row form {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.vs-app .usage-range {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .vs-app .usage input {margin:0;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px;width:auto}
 .vs-app .usage input[type=number] {width:78px}
 .vs-app .usage-range [aria-pressed=true] {color:var(--accent);background:light-dark(#39720914,#c0f47714)}

@@ -154,8 +154,8 @@ test('按会话归属和完成时间统计，一次多图只记一笔，图片�
   await q.finish('voice', endStep(['https://example.org/voice.mp3']));
   const alice = service.getSharedStats({ ...range, owner: 'bob' }, q.ctx);
   assert.deepEqual(alice.counts, { image: 3, video: 0, audio: 0 });
-  assert.equal(alice.cost, 0.102);
-  assert.deepEqual(alice.rows.map(r => r.cost), [0.03, 0.072]);
+  assert.equal(alice.cost, 0.03);
+  assert.deepEqual(alice.rows.map(r => r.cost), [0.03, null]);
   assert.doesNotMatch(JSON.stringify(alice), /credits/);
   assert.equal(alice.unknown, 0);
   assert.equal(alice.rows[1].title, '试片');
@@ -164,19 +164,11 @@ test('按会话归属和完成时间统计，一次多图只记一笔，图片�
   assert.deepEqual(service.getSharedStats({ start: alice.rows[1].generatedAt, end: alice.rows[0].generatedAt }, q.ctx).rows, [alice.rows[1]]);
   const report = () => service.getSharedStats(range, bob);
   assert.equal(report().rows.length, 1);
-  assert.equal(report().unknown, 1);
-  assert.throws(() => service.setCost({ id: 'voice', cost: 1 }, q.ctx), /补录/);
-  assert.throws(() => service.setCost({ id: 'pic', cost: 1 }, q.ctx), /补录/);
-  assert.throws(() => service.setCost({ id: 'other', cost: 1 }, q.ctx), /补录/);
-  assert.throws(() => service.setCost({ id: 'voice', cost: -1 }, bob), /非负/);
-  service.setCost({ id: 'voice', cost: 0 }, bob);
   assert.equal(report().unknown, 0);
-  service.setCost({ id: 'voice', cost: 0.008 }, bob);
-  assert.equal(report().cost, 0.008);
-  assert.equal(report().rows[0].manual, true);
+  assert.equal(report().cost, 0);
 });
 
-test('按实际张数计算三种图片费用，历史 LibTV 消耗统一换算，缺少单价可补录金额', () => {
+test('按实际张数计算三种图片费用，未定价模型不计入花费', () => {
   const { ctx } = serialHarness();
   const jobs = ['imgapi+gpt-image-2.6', 'imgapi+nano-banana-3', 'imgapi+seedream-5.5', 'seedream5.5', 'unknown']
     .map((model, i) => ({ id: model, kind: 'image', owner: 'alice', status: 'completed',
@@ -185,13 +177,23 @@ test('按实际张数计算三种图片费用，历史 LibTV 消耗统一换算�
     usage: { generatedAt: 6, libtv: true, credits: 3, manual: true } });
   ctx.writeConfig('', { jobs, revision: 1 });
   const report = () => service.getSharedStats({ start: 0, end: 7 }, ctx);
-  assert.deepEqual(report().rows.map(r => r.cost), [0.036, null, 0.36, 0.36, 0.16, 0.06]);
-  assert.equal(report().cost, 0.976);
-  assert.equal(report().unknown, 1);
-  assert.throws(() => service.setCost({ id: 'unknown', cost: 0.0001 }, ctx), /三位/);
-  service.setCost({ id: 'unknown', cost: 0.024 }, ctx);
-  assert.equal(report().cost, 1);
+  assert.deepEqual(report().rows.map(r => r.cost), [null, null, 0.36, 0.36, 0.16, 0.06]);
+  assert.equal(report().cost, 0.94);
   assert.equal(report().unknown, 0);
+});
+
+test('仅指定视频按生成秒数估算，忽略画质、历史回执和补录金额', () => {
+  const { ctx } = serialHarness();
+  const jobs = ['happywan', 'wanx3.0', 'kling-v4-5', 'happywan', 'wanx3.0-prime', 'kling-v4', 'wanx3.0']
+    .map((model, i) => ({ id: String(i), kind: 'video', owner: 'alice', status: 'completed',
+      video: { id: 'v' }, usage: { model, generatedAt: i, duration: i === 6 ? undefined : '5',
+        quality: i ? '1080p' : '480p', credits: 99, cost: 88, manual: true } }));
+  ctx.writeConfig('', { jobs, revision: 1 });
+  const report = service.getSharedStats({ start: 0, end: 7 }, ctx);
+  assert.deepEqual(report.rows.map(r => r.cost), [null, null, null, 0.54, 0.72, 0.24, 0.54]);
+  assert.equal(report.cost, 2.04);
+  assert.equal(report.unknown, 1);
+  assert.doesNotMatch(JSON.stringify(report), /manual|credits/);
 });
 
 test('LibTV 视频使用项目名和入队账号，忽略伪造署名和调度者身份', async () => {
@@ -226,11 +228,11 @@ test('LibTV 视频节点最多 20 字符，保留项目、账号和 8 位执行�
   }
 });
 
-test('批量视频失败不计，重试归重新提交者，零积分回执和无账号旧记录区别处理', async () => {
+test('批量视频失败不计，重试归重新提交者，无需回执且排除无账号旧记录', async () => {
   const q = harness();
   const range = { start: 0, end: Number.MAX_SAFE_INTEGER };
   const batch = { boardId: 'board', boardTitle: '追逐', batchId: 'batch', items: [{ clip: 'c', name: '追逐',
-    video: { input: { images: [], plugin: 'libtv', model: 'star-video2.5', prompt: '你好' } } }] };
+    video: { input: { images: [], plugin: 'libtv', model: 'wanx3.0', duration: '6', prompt: '你好' } } }] };
   service.enqueueBatch(batch, q.ctx);
   const id = q.calls[0].id;
   assert.equal(q.calls[0].input.videoNodePrefix, '追逐-alice');
@@ -239,11 +241,11 @@ test('批量视频失败不计，重试归重新提交者，零积分回执和�
   const bob = { ...q.ctx, user: { id: 'bob', role: 'root' } };
   service.controlQueue({ boardId: 'board', action: 'retry', ids: [id] }, bob);
   assert.equal(q.calls[1].input.videoNodePrefix, '追逐-bob');
-  await q.finish(id, [{ nodeType: 'libtv_generate_video', output: { creditsUsed: 0 } }, endStep(url)]);
+  await q.finish(id, endStep(url));
   const report = service.getSharedStats(range, bob);
   assert.equal(report.counts.video, 1);
   assert.equal(report.unknown, 0);
-  assert.equal(report.rows[0].cost, 0);
+  assert.equal(report.rows[0].cost, 0.288);
   assert.equal(service.getSharedStats(range, q.ctx).rows.length, 0);
   const old = q.read();
   delete old.jobs[0].owner;
@@ -3298,7 +3300,7 @@ test('后台先保存生成图片，再以本地路径启动视频，音视频�
   assert.doesNotMatch(JSON.stringify(saved), /expired|runtime-token/);
 });
 
-test('下载期间轮询不误判重启，拒绝失效页面，重试只下载且保留金额', async t => {
+test('下载期间轮询不误判重启，拒绝失效页面，重试只下载且忽略回执金额', async t => {
   const { createServer } = await import('node:http');
   const { readdirSync } = await import('node:fs');
   const q = diskQueue(t);
@@ -3319,7 +3321,7 @@ test('下载期间轮询不误判重启，拒绝失效页面，重试只下载�
   const job = await q.wait('clip');
   assert.equal(q.calls.length, 1);
   assert.equal(requests, 2);
-  assert.equal(job.usage.cost, 0.144);
+  assert.equal(job.usage.cost, undefined);
   assert.equal(job.video.videoTask.remoteUrl, 'http://127.0.0.1:' + server.address().port + '/file');
   assert.deepEqual(readdirSync(q.folder), ['video-clip.mp4']);
   assert.doesNotMatch(JSON.stringify(job), /token=temp|pendingSave/);
