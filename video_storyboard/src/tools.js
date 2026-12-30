@@ -35,7 +35,7 @@ export default [
     title: text, notes: text, resolution: text,
     assetPrompts: presets, assetIds: ids, clips: { type: 'array', items: object({ ...fields, prompt: text }) },
   }, ['title']),
-  tool('open_project', '用 list_projects 得到的 boardId 切换项目。', { boardId: text }, ['boardId']),
+  tool('open_project', '切换项目。将 list_projects 返回的目标项目或草稿的 id 传给 boardId。', { boardId: text }, ['boardId']),
   tool('update_project', '修改当前项目资料、导出分辨率、轨道可见性或配乐。musicId 为空字符串可移除配乐。', {
     title: text, notes: text, resolution: text, musicId: text, exportAspect: text, frameFit: choice('contain', 'cover'),
     tracks: object({ video: { type: 'boolean' }, subtitles: { type: 'boolean' }, music: { type: 'boolean' } }),
