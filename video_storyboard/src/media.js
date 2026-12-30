@@ -27,6 +27,17 @@ export function mediaFilename(asset, mime, name = asset.name) {
   return filenameBase(name, suffix) + '.' + ext;
 }
 
+export function exportFilename({ title, width, height, createdAt, file }, ext = /\.webm$/i.test(file) ? 'webm' : 'mp4') {
+  const base = filenameBase(title || '未命名项目', /\.(mp4|webm)$/i);
+  let a = width, b = height;
+  while (b) [a, b] = [b, a % b];
+  const date = new Date(createdAt);
+  const pad = n => String(n).padStart(2, '0');
+  const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(pad).join('');
+  const time = [date.getHours(), date.getMinutes(), date.getSeconds()].map(pad).join('');
+  return `${base}_${width}x${height}_${width / a}-${height / a}_v${day}-${time}.${ext}`;
+}
+
 async function fetchAsset(asset) {
   const url = source(asset.url);
   if (!url) throw Error('请在支持本地文件的宿主中打开项目');
@@ -462,6 +473,7 @@ export async function exportMovie(project, { subtitles, music, ffmpeg, range, jo
     }
     return enqueueExport(project, clips, soundtrack, frame, status, signal, range?.start, jobId);
   }
+  const createdAt = Date.now();
   if (!window.MediaRecorder) throw Error('当前浏览器不支持录制，请用 Chrome 打开');
   const sound = (soundtrack || project.tracks.video && clips.some(c => c.asset?.type === 'video')) ? new AudioContext() : null;
   const tracks = [];
@@ -536,7 +548,8 @@ export async function exportMovie(project, { subtitles, music, ffmpeg, range, jo
     if (!chunks.length) throw Error('没有录制到视频');
     const movie = new Blob(chunks, { type: mimeType });
     if (jobId) return movie;
-    download(movie, project.title + (mimeType.includes('mp4') ? '.mp4' : '.webm'));
+    download(movie, exportFilename({ title: project.title, width: canvas.width, height: canvas.height,
+      createdAt }, mimeType.includes('mp4') ? 'mp4' : 'webm'));
   } finally {
     players.forEach(m => m.pause());
     tracks.forEach(t => t.stop());

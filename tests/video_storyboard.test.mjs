@@ -2207,6 +2207,16 @@ test('时间线只显示关联片段的任务，入队后不再显示提交中',
   assert.equal(timelineJobs([{ ...pending, status: 'completed' }], [pending]).get('a').status, 'completed');
 });
 
+test('成片下载按实际尺寸、最简比例和导出时间命名', async () => {
+  const { exportFilename } = await import('../video_storyboard/src/media.js');
+  const job = { title: '短片:一.mp4', width: 1920, height: 1080, createdAt: new Date(2026, 0, 2, 3, 4, 5).getTime(), file: 'out.mp4' };
+  assert.equal(exportFilename(job), '短片_一_1920x1080_16-9_v20260102-030405.mp4');
+  assert.equal(exportFilename({ ...job, width: 1080, height: 1920, file: 'out.webm' }),
+    '短片_一_1080x1920_9-16_v20260102-030405.webm');
+  assert.equal(exportFilename({ ...job, width: 1080, createdAt: job.createdAt + 1000 }),
+    '短片_一_1080x1080_1-1_v20260102-030406.mp4');
+});
+
 test('素材与片段下载保留媒体格式，清理文件名并避免重复后缀', async () => {
   const { mediaFilename } = await import('../video_storyboard/src/media.js');
   const video = { name: '片段 01 · 12:34:56.mp4', type: 'video', url: 'https://example.org/out.mov?token=abc' };

@@ -1,7 +1,7 @@
 import { startExport } from './agentExport.js';
 import { useMemo, useEffect, useRef, useState } from 'react';
 import { exportQueue, hasFFmpeg } from './ffmpeg.js';
-import { download, mediaFilename } from './media.js';
+import { download, exportFilename } from './media.js';
 import { timecode } from './model.js';
 import { Button } from './ui.jsx';
 
@@ -76,7 +76,7 @@ export function ExportHistory({ exports, boardId }) {
         if (!response.ok) throw Error('无法读取成片');
         const blob = await response.blob();
         if (!blob.size || /^(text\/|application\/json)/i.test(blob.type)) throw Error('未获取到有效的成片');
-        download(blob, mediaFilename({ type: 'video', name: job.title, url: job.file }, 'video/mp4'));
+        download(blob, exportFilename(job));
       }
     } catch (e) { setError(e.message); }
     finally { setPending(''); }
