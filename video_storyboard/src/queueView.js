@@ -3,6 +3,31 @@ export const queueLabels = {
   pausing: '暂停中', paused: '已暂停', failed: '生成失败', completed: '已完成', skipped: '已跳过', cancelled: '已取消',
 };
 
+export function videoDialogJob(records, clip) {
+  return records.findLast(job => job.kind === 'video' && !job.edit && (clip.regenerateId
+    ? job.regenerateId === clip.regenerateId : job.clip === clip.id));
+}
+
+// 回查的入队响应并非最终结果。只有确认原任务已结束，才允许再次付费生成。
+export function videoSubmitState(job, checked) {
+  if (!job || ['completed', 'cancelled', 'skipped'].includes(job.status)) return {};
+  if (job.pendingSave) return { label: job.status === 'failed' ? '请在队列中重试保存' : '正在保存视频…' };
+  if (job.status !== 'failed') {
+    if (['paused', 'pausing'].includes(job.status)) return { label: '队列已暂停' };
+    return { label: job.queryOnly ? '正在回查视频…' : '生成队列中' };
+  }
+  const task = job.videoTask;
+  if (job.input?.plugin !== 'libtv' || task?.status === 'not_submitted') return {};
+  if (!task?.executionId && !task?.nodeKey) {
+    return { label: '请在队列中回查视频', detail: '缺少原任务 ID，请在「队列管理 → 失败 → 回查视频」中补填。' };
+  }
+  if (checked?.id !== job.id) return { label: '正在回查视频…', query: job.id };
+  if (checked.error) return { label: '回查失败，请稍后重试', detail: checked.error };
+  if (task.status === 'failed') return { detail: '原视频生成失败，可以重新提交。' };
+  if (task.status === 'running') return { label: job.error || '视频仍在生成中' };
+  return { label: '暂未确认视频状态', detail: job.error };
+}
+
 export function progressOf(steps) {
   const sum = steps.reduce((value, step) => {
     if (step.status === 'completed') return value + 1;

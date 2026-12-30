@@ -104,9 +104,8 @@ function queriedVideo(result, original) {
   const output = step?.output;
   if (!output) throw Error(step?.error || '未收到回查结果，请检查视频工作流和 LibTV 插件版本');
   const task = output.task;
-  if (!output.success || task?.status !== 'completed') {
-    const progress = Number.isFinite(task?.progressPercent) ? '（' + task.progressPercent + '%）' : '';
-    throw Error((output.message || '没有可取回的视频') + progress);
+  if (!output.success || !['running', 'failed', 'completed'].includes(task?.status)) {
+    throw Error(output.message || '没有可取回的视频');
   }
   const expected = original.videoNodePrefix ? original.videoNodePrefix + '-' + original.executionId.slice(0, 8)
     : '工作流生成视频-' + original.executionId;
@@ -114,6 +113,10 @@ function queriedVideo(result, original) {
     (original.projectUuid && task.projectUuid !== original.projectUuid) ||
     (original.nodeKey && task.nodeKey !== original.nodeKey) ||
     (original.taskId && String(task.taskId) !== String(original.taskId))) throw Error('回查结果与原视频任务不符');
+  if (task.status !== 'completed') {
+    const progress = Number.isFinite(task.progressPercent) ? '（' + task.progressPercent + '%）' : '';
+    return { task, message: (output.message || (task.status === 'running' ? '仍在生成' : '远端任务失败')) + progress };
+  }
   const url = output.urls?.[0];
   if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) throw Error('回查未返回有效视频地址');
   return { url, task };
@@ -474,11 +477,12 @@ async function run(ctx, job) {
         }
       }
       const query = job.queryOnly ? queriedVideo(result, job.videoTask) : null;
-      const url = query?.url ?? resultUrl(result);
       if (query) {
         videoTask = { ...job.videoTask, ...query.task, executionId: job.videoTask.executionId };
+        if (query.message) throw Error(query.message);
         delete videoTask.progressPercent;
       }
+      const url = query?.url ?? resultUrl(result);
       // 在下载替换 url 前记录生成来源。回查属于原生成执行，不使用查询工作流的执行 ID。
       const origin = { plugin: job.input.plugin, workflowId, executionId: videoTask ? videoTask.executionId : result?.executionId };
       for (const key of ['projectUuid', 'taskId', 'nodeKey', 'nodeName']) {
@@ -600,6 +604,9 @@ function controlQueue({ boardId, ids, action, replacement }, ctx) {
     if (replacement && (!job.videoTask || job.videoTask.manual)) job.videoTask = manualVideoTask(job, replacement);
     if (!job.videoTask?.executionId && !job.videoTask?.nodeKey) throw Error('该任务没有可回查的 LibTV 视频记录');
     if (job.clip && jobs.some(j => pending(j) && j.clip === job.clip)) throw Error('该片段已在队列中');
+    // 查询失败或结果错配时，旧的远端失败状态不能作为允许再次提交的依据。
+    job.videoTask.status = 'unknown';
+    delete job.videoTask.progressPercent;
     job.queryOnly = true;
     job.status = 'queued';
     delete job.progress;

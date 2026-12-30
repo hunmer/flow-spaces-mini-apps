@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.82.0",
+  "version": "1.82.1",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,16 +16,16 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "e9a4979b8383ff1f4a3dca0837640c6c",
-  "updatedAt": "2026-12-30T04:40:49.062Z",
+  "md5": "7c39e67d6a075a7494d0a1a2bbb0827a",
+  "updatedAt": "2026-12-30T04:46:00.317Z",
   "files": [
     {
       "path": "HANDOFF.md",
-      "md5": "5328e6be33454282f67d0b69e8acc558"
+      "md5": "196f402463ae62abeba097c1e859a6cb"
     },
     {
       "path": "README.md",
-      "md5": "2ff30b51e73dce6d02fa0d940368517e"
+      "md5": "fe290b8d70660159895de696a19f90cc"
     },
     {
       "path": "agents.json",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "c8911141834c8bccbf4021443a7be4d4"
+      "md5": "3a4f5660fcfc88a5e09171ea3f1ae38b"
     },
     {
       "path": "icon.png",
@@ -45,7 +45,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "f9123b130328ec772663d2f9faf8e173"
+      "md5": "78c209db638075c12133ce757d4c2863"
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
@@ -101,7 +101,7 @@
     },
     {
       "path": "src/Prompt.jsx",
-      "md5": "003990c4e9d2df194d9dd10a1bb9f736"
+      "md5": "a056811b33d0de6e777f8b98e73b5a9c"
     },
     {
       "path": "src/QueueDialog.jsx",
@@ -169,7 +169,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "d5ce2f8a162b7de3cfc231b3ab3b10af"
+      "md5": "1072d3f7527553c900ed6b48128648d1"
     },
     {
       "path": "src/libtv.js",
@@ -193,7 +193,7 @@
     },
     {
       "path": "src/queueView.js",
-      "md5": "3c67a77576d7907b5a0a30f0528e6f88"
+      "md5": "9da78e1d953a0714c0ba0cc691daad29"
     },
     {
       "path": "src/sample.js",
@@ -205,7 +205,7 @@
     },
     {
       "path": "src/services/queue.js",
-      "md5": "87ec408bfd831f1f4a34aced8cd591de"
+      "md5": "6e8dd84e183492dcbfbacd97090cd09b"
     },
     {
       "path": "src/shotTimes.js",

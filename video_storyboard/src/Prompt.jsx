@@ -6,6 +6,7 @@ import { Button, Choices, GroupedSelect, Icon, SelectDialog, usePortalTheme } fr
 import AssetCard, { AssetButton, AssetPreview } from './AssetCard.jsx';
 import { PlaybackContext } from './ReferenceVideo.jsx';
 import { centerPlaybackBlock, highlightShots, playbackBlocks } from './shotTimes.js';
+import { videoSubmitState } from './queueView.js';
 
 const extensions = [
   StarterKit.configure({ bold: false, italic: false, underline: false, strike: false, code: false, link: false,
@@ -290,7 +291,7 @@ export function VideoSettings({ clip, change, hasAudio }) {
   </details>;
 }
 
-export function VideoDialog({ clip, clips, index, select, busy, assets, presets, referenceTarget, submit, close, onMention, hidden }) {
+export function VideoDialog({ clip, clips, index, select, busy, job, control, assets, presets, referenceTarget, submit, close, onMention, hidden }) {
   const { savePrompts } = useContext(PlaybackContext);
   const [drafts, setDrafts] = useState([clip]);
   function saveDrafts() {
@@ -320,13 +321,32 @@ export function VideoDialog({ clip, clips, index, select, busy, assets, presets,
   }, [assets]);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
+  const [checked, setChecked] = useState(null);
+  const requested = useRef(null);
+  const { label, detail, query } = videoSubmitState(job, checked);
+  useEffect(() => {
+    if (job?.queryOnly) {
+      requested.current = job.id;
+      setChecked(prev => prev?.id === job.id && !prev.error ? prev : { id: job.id });
+      return;
+    }
+    if (hidden || busy || !query || requested.current === query) return;
+    requested.current = query;
+    // 只查询一次。切换片段后，旧请求的返回不能影响当前按钮。
+    const finish = error => {
+      if (requested.current === query) setChecked({ id: query, error });
+    };
+    control('query', [query]).then(() => finish(), e => finish(e.message || String(e)));
+  }, [job?.queryOnly, job?.id, query, busy, hidden, control]);
   const form = draft.videoPrompt;
+  const disabled = pending || busy || !!label || !form.prompt.trim();
   const refs = references(draft, assets);
   function change(patch) {
     try { setDraft({ ...draft, videoPrompt: editVideoForm(form, patch, assets) }); setError(''); }
     catch (e) { setError(e.message); }
   }
   async function generate() {
+    if (disabled) return;
     setPending(true);
     try { await submit(draft, index, referenceTarget); close(); }
     catch (e) { setError(e.message); setPending(false); }
@@ -350,8 +370,9 @@ export function VideoDialog({ clip, clips, index, select, busy, assets, presets,
     </fieldset>
     {error && <div role="alert" className="danger">{error}</div>}
     <small>{referenceTarget ? regenerationNote(referenceTarget) : clip.regenerateId ? '本次修改仅用于这次生成。' : '默认只用于本次生成。「保存到片段」会写回提示词和引用，并按修改后的时长调整时间线。'}提交可能产生费用。</small>
-    <Button className="primary" icon="spark" disabled={pending || busy || !form.prompt.trim()} onClick={generate}>
-      {pending ? '提交中，请勿关闭…' : busy ? '生成队列中' : '生成视频 · ' + generationDuration(draft) + ' 秒'}
+    {detail && <small role="status">{detail}</small>}
+    <Button className="primary" icon="spark" disabled={disabled} onClick={generate} aria-live="polite">
+      {pending ? '提交中，请勿关闭…' : label || (busy ? '生成队列中' : '生成视频 · ' + generationDuration(draft) + ' 秒')}
     </Button>
   </SelectDialog>;
 }

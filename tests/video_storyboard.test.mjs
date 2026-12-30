@@ -1,7 +1,7 @@
 import service from '../video_storyboard/src/services/queue.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { projectJobs, protectedClipIds, queueRows, queueSummary, regeneratingAssetIds, timelineJobs } from '../video_storyboard/src/queueView.js';
+import { projectJobs, protectedClipIds, queueRows, queueSummary, regeneratingAssetIds, timelineJobs, videoDialogJob, videoSubmitState } from '../video_storyboard/src/queueView.js';
 import { appendReferences, assignVoice, normalize, generation, mergeGenerated, end, insert, remove, removeAssets, reorderClips, reorderReferences, boundary } from '../video_storyboard/src/model.js';
 import { sample } from '../video_storyboard/src/sample.js';
 import { edgeScroller, followTime } from '../video_storyboard/src/timelineScroll.js';
@@ -3110,6 +3110,51 @@ test('视频失败展示 LibTV 下载错误，忽略未执行分支', async () =
   await q.finish('fail', [{ status: 'skipped', error: 'Inactive branch' },
     { nodeId: 'node_1794936170449_a961b1', output: { success: false, message } }, endStep([])]);
   assert.equal(q.read().jobs[0].error, message);
+});
+
+test('生成弹窗只核对当前片段或重生成素材，首次生成和已完成视频可直接提交', () => {
+  const job = { id: 'j', clip: 'a', kind: 'video', status: 'failed', input: { plugin: 'libtv' },
+    videoTask: { executionId: 'original' } };
+  const regen = { ...job, id: 'r', clip: undefined, regenerateId: 'asset' };
+  const records = [job, { ...job, id: 'edit', edit: {} }, { ...job, id: 'image', kind: 'image' }, regen];
+  assert.equal(videoDialogJob(records, { id: 'a' }), job);
+  assert.equal(videoDialogJob(records, { regenerateId: 'asset' }), regen);
+  assert.deepEqual(videoSubmitState(videoDialogJob(records, { id: 'b' })), {});
+  assert.deepEqual(videoSubmitState(videoDialogJob([...records, { ...job, status: 'completed' }], { id: 'a' })), {});
+  assert.deepEqual(videoSubmitState({ ...job, videoTask: { status: 'not_submitted' } }), {});
+  assert.deepEqual(videoSubmitState({ ...job, input: { plugin: 'other' } }), {});
+  assert.match(videoSubmitState({ ...job, videoTask: null }).label, /队列中回查/);
+  assert.match(videoSubmitState({ ...job, pendingSave: {} }).label, /重试保存/);
+  assert.equal(videoSubmitState(job, { id: 'r' }).query, 'j');
+  assert.equal(videoSubmitState(regen, { id: 'j' }).query, 'r');
+  assert.match(videoSubmitState(job, { id: 'j', error: '网络错误' }).label, /回查失败/);
+});
+
+test('回查完成前禁用提交，原任务确认失败才允许重提，错配不能沿用失败状态', async () => {
+  const q = harness();
+  service.enqueueVideo({ id: 'v', clip: 'c', boardId: 'board', input: { plugin: 'libtv', prompt: 'test' } }, q.ctx);
+  q.calls[0].onEvent({ type: 'workflow:accepted', executionId: 'original' });
+  q.restart();
+  service.videoQueue({}, q.ctx);
+  const checked = { id: 'v' };
+  const state = marker => videoSubmitState(q.read().jobs[0], marker);
+  assert.deepEqual(state(), { query: 'v', label: '正在回查视频…' });
+  const finish = (status, nodeName = '工作流生成视频-original') => q.finish('v', {
+    nodeType: 'libtv_query_video', output: { success: true, task: { nodeName, status, progressPercent: 28 } },
+  });
+  q.control('query', 'v');
+  assert.deepEqual(state(checked), { label: '正在回查视频…' });
+  await finish('running');
+  assert.deepEqual(state(checked), { label: '仍在生成（28%）' });
+  q.control('query', 'v');
+  await finish('failed');
+  assert.equal(state(checked).label, undefined);
+  assert.equal(state().query, 'v');
+  q.control('query', 'v');
+  await finish('failed', '其他节点');
+  assert.match(state(checked).label, /暂未确认/);
+  assert.match(state(checked).detail, /不符/);
+  assert.ok(q.calls.slice(1).every(call => call.input.queryTask === 'original' && !call.input.prompt));
 });
 
 test('视频受理即保存执行 ID，重启和再次回查中断均保留原执行', () => {

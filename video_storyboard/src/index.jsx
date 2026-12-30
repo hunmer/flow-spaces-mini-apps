@@ -1,7 +1,7 @@
 import { runTool } from './agent.js';
 import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
-import { projectJobs, protectedClipIds, queueSummary } from './queueView.js';
+import { projectJobs, protectedClipIds, queueSummary, videoDialogJob } from './queueView.js';
 import { useState, useEffect, useEffectEvent, useMemo, useRef, useReducer, useSyncExternalStore } from 'react';
 import { appendReferences, canvasAspects, exportSize, assetGeneration, assignVoice, clipIndexAt, editVideoForm, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
 import { presetJob, presetKey } from './batch.js';
@@ -881,7 +881,9 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     {detail?.type === 'createImage' && <ImageDialog coverPreset={detail.coverPreset} imageId={detail.imageId} preset={detail.preset} initialPrompt={detail.initialPrompt}
       defaultModel={defaultModels.image} project={project} clip={detail.clip} referenceTarget={detail.referenceTarget} submit={submitImage} close={closeDetail}/>}
     {videoDialog && <VideoDialog clip={videoDialog.clip} index={videoDialog.index} assets={assets} presets={project.assetPrompts}
-      clips={clips} busy={!videoDialog.clip.regenerateId && videoBusy}
+      clips={clips} job={videoDialogJob(records, videoDialog.clip)} control={control}
+      busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && (videoDialog.clip.regenerateId
+        ? j.regenerateId === videoDialog.clip.regenerateId : j.clip === videoDialog.clip.id))}
       select={(clip, event, field) => {
         select(clip, event, field);
         setModal({ ...videoDialog, clip, index: clips.indexOf(clip) });
