@@ -3,6 +3,8 @@
   "name": "视频分镜",
   "type": "react",
   "icon": "🎬",
+  "iconUrl": "mini-app/video_storyboard/icon.png",
+  "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
   "version": "1.76.5",
   "tags": [
@@ -14,8 +16,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "f04bc9a34d94de509e46f6d843cd17ea",
-  "updatedAt": "2026-12-30T01:20:46.439Z",
+  "md5": "3d069d4d892f27be10ca997185a182d2",
+  "updatedAt": "2026-12-30T01:23:32.189Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -30,8 +32,16 @@
       "md5": "bd8e5d3de3ec37b2cc9916943919132d"
     },
     {
+      "path": "cover.jpg",
+      "md5": "35bda1023b7ed456cbdf10faa6f7cf05"
+    },
+    {
       "path": "dist/index.cjs",
       "md5": "f6d7cfc8ad5bf9c09add152f3fdd2643"
+    },
+    {
+      "path": "icon.png",
+      "md5": "2f173db4f811e7f4fffe4660b168a573"
     },
     {
       "path": "manifest.json",
