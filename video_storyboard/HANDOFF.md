@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.83.1](manifest.json)。顶部和空白页的[资产库](src/AssetLibrary.jsx)默认展示全部项目，按项目名分组，同名项目按 boardId 分开。时间排序仅在项目内生效。[assetPage](src/storage.js) 直接读取当前项目快照和其他项目的 projects.body，不单独保存资产，按项目和设定 ID 关联人物、场景、道具和音色。宿主 Masonry 每页懒加载 48 项。
+当前版本为 [1.83.2](manifest.json)。手动横向滚动时间线后停止跟随播放头，暂停、继续播放和自动跨片段均保留视口。主动切换片段或跳转播放位置后恢复跟随。
+
+1.83.1 起，顶部和空白页的[资产库](src/AssetLibrary.jsx)默认展示全部项目，按项目名分组，同名项目按 boardId 分开。时间排序仅在项目内生效。[assetPage](src/storage.js) 直接读取当前项目快照和其他项目的 projects.body，不单独保存资产，按项目和设定 ID 关联人物、场景、道具和音色。宿主 Masonry 每页懒加载 48 项。
 
 1.83.0 起，「项目信息 → 分享工程地址」先保存草稿再复制预览链接。启动优先打开 URL 的 boardId，切换时同步已入库项目 ID。
 

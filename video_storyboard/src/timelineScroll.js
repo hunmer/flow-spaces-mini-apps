@@ -4,6 +4,7 @@ import { firstUnfinished } from './model.js';
 export function playbackClock(time) {
   const listeners = new Set();
   return {
+    timeline: timelineFollow(),
     getTime: () => time,
     setTime(next) {
       if (time === next) return;
@@ -32,7 +33,27 @@ export function timelineWindow(clips, width, scale, page, pinned) {
   return { indices, left, right };
 }
 
-// 仅在时间变化时跟随，暂停后可以自由滚动和缩放时间线。
+// scroll 事件可能晚于下一帧播放。记录程序滚动后的实际位置，跟随前也检查一次。
+function timelineFollow() {
+  let expected = 0;
+  let enabled = true;
+  function check(view) {
+    if (view.scrollLeft !== expected) enabled = false;
+    expected = view.scrollLeft;
+  }
+  return {
+    check,
+    sync(view) { expected = view.scrollLeft; },
+    resume() { enabled = true; },
+    follow(view, x) {
+      check(view);
+      if (!enabled) return;
+      followTime(view, x);
+      expected = view.scrollLeft;
+    },
+  };
+}
+
 export function followTime(view, x) {
   const { left, width } = view.getBoundingClientRect();
   const position = view.firstElementChild.getBoundingClientRect().left + x - left;

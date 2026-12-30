@@ -276,6 +276,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   }
   function jump(t, play, offset = referenceOffset) {
     const target = Math.max(0, Math.min(t, total));
+    clock.timeline.resume();
     setTime(target);
     setPlaying(play && target < total);
     setReferenceOffset(offset);
@@ -369,7 +370,12 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     return () => window.removeEventListener('keydown', keydown, true);
   }, [modal]);
   const pause = () => setPlaying(false);
-  function seek(t) { pause(); setTime(t); setReferenceOffset(0); }
+  function seek(t, resumeFollow = true) {
+    if (resumeFollow) clock.timeline.resume();
+    pause();
+    setTime(t);
+    setReferenceOffset(0);
+  }
   function select(clip, event, field) {
     let ids = clip ? [clip.id] : [];
     if (clip && event?.shiftKey && selected) {
@@ -506,7 +512,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
 
   useEffect(() => {
     const time = getTime();
-    if (time > total) { seek(total); return; }
+    if (time > total) { seek(total, false); return; }
     if (!playing) return;
     const start = performance.now() - time * 1000;
     const timer = setInterval(() => {

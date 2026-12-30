@@ -4,7 +4,7 @@ import { ActionMenu, openContextMenu, Button, Icon, Loader, Thumb } from './ui.j
 import { fillEmptySubtitles } from './shotTimes.js';
 import { progressOf, timelineJobs } from './queueView.js';
 import { drawFilmstrip } from './filmstrip.js';
-import { edgeScroller, followTime, timelineWindow, trackX } from './timelineScroll.js';
+import { edgeScroller, timelineWindow, trackX } from './timelineScroll.js';
 
 const projectBadges = {
   draft: ['clock', '添加片段后保存'],
@@ -149,7 +149,7 @@ function Playhead({ clock, scale, viewport, scrubbing, scrubTime, drag, pinch })
   useEffect(() => {
     // 最后一帧的 seek 可能在松手后才渲染，保留指针落点，避免再次补滚。
     if (scrubbing.current) return;
-    if (time !== scrubTime.current && !drag && !pinch.current) followTime(viewport.current, time * scale);
+    if (time !== scrubTime.current && !drag && !pinch.current) clock.timeline.follow(viewport.current, time * scale);
     scrubTime.current = null;
   }, [time]);
   return <div className="playhead" style={{ transform: 'translateX(' + time * scale + 'px)' }}/>;
@@ -215,7 +215,10 @@ export default function Timeline({ loadStrip, editClip, mark, range, total, clea
   function updatePage() {
     setPage(Math.floor(viewport.current.scrollLeft * 2 / width));
   }
-  useLayoutEffect(updatePage, [width, length]);
+  useLayoutEffect(() => {
+    clock.timeline.sync(viewport.current);
+    updatePage();
+  }, [width, length, zoom]);
   const { indices, left, right } = timelineWindow(clips, width, scale, page, drag?.i ?? reordering);
   const interval = [0.5, 1, 2, 5, 10].find(n => n * scale > 47);
   const tick = interval * scale;
@@ -297,6 +300,8 @@ export default function Timeline({ loadStrip, editClip, mark, range, total, clea
           </div>)}
       </div>
       <div className="viewport" ref={viewport} onScroll={e => {
+        if (scrubbing.current || drag || reordering != null) clock.timeline.sync(e.currentTarget);
+        else clock.timeline.check(e.currentTarget);
         e.currentTarget.querySelector('.shot-menu:popover-open')?.hidePopover();
         updatePage();
       }}>

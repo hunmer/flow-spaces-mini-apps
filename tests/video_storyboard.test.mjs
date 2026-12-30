@@ -1775,6 +1775,33 @@ test('时间线播放与跳转双向跟随，视口内不偏移，首尾不会�
   assert.equal(view.scrollLeft, 600);
 });
 
+test('手动滚动暂停跟随，播放推进、重播和缩放不恢复，主动跳转后恢复', async () => {
+  const { playbackClock } = await import('../video_storyboard/src/timelineScroll.js');
+  const clock = playbackClock(0);
+  const view = timelineView();
+  clock.subscribe(() => clock.timeline.follow(view, clock.getTime() * 10));
+  clock.setTime(60);
+  clock.timeline.check(view);
+  const left = view.scrollLeft;
+  clock.setTime(70);
+  assert.ok(view.scrollLeft > left);
+  view.scrollLeft = 20;
+  clock.timeline.check(view);
+  clock.setTime(80);
+  assert.equal(view.scrollLeft, 20);
+  view.scrollLeft = 300;
+  clock.timeline.sync(view);
+  clock.setTime(0);
+  assert.equal(view.scrollLeft, 300);
+  clock.timeline.resume();
+  clock.setTime(1);
+  assert.equal(view.scrollLeft, 0);
+  // 播放帧先于 scroll 事件到达也不能抢回视口。
+  view.scrollLeft = 500;
+  clock.setTime(2);
+  assert.equal(view.scrollLeft, 500);
+});
+
 test('时间线边缘停留连续滚动并重算落点，回到中间、松手或达到调时上限后停止', () => {
   const view = timelineView();
   let tick, x;
