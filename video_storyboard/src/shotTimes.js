@@ -58,15 +58,19 @@ export function shotPreviews(text, rows = [], assets) {
   return previews;
 }
 
-export function shotImageDraft(clip, shot, assets, presets = []) {
-  const { row, label, body, start } = shot;
-  const mentioned = [];
-  const prompt = body.replace(/@\[([^\]]+)\]|\{\{\s*Mixed(\d+)\s*\}\}/g, (token, id, n) => {
+export function shotScript(clip, shot, assets, presets = [], mentioned = []) {
+  return shot.body.replace(/@\[([^\]]+)\]|\{\{\s*Mixed(\d+)\s*\}\}/g, (token, id, n) => {
     const preset = n && presets.find(p => p.id === clip.promptIds?.[n - 1]);
     const asset = assets.find(a => id ? a.id === id : preset && a.promptId === preset.id && clip.videoPrompt.assetIds.includes(a.id));
     if (asset?.type === 'image') mentioned.push(asset.id);
     return asset?.name || preset?.name || token;
   });
+}
+
+export function shotImageDraft(clip, shot, assets, presets = []) {
+  const { row, label, start } = shot;
+  const mentioned = [];
+  const prompt = shotScript(clip, shot, assets, presets, mentioned);
   const refs = [...new Set([...mentioned, ...clip.videoPrompt.assetIds])].filter(id => assets.some(a => a.id === id && a.type === 'image'));
   const saved = row?.form;
   return { time: row?.time ?? start, name: row?.name || label,

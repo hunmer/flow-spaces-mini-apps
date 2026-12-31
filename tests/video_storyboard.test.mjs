@@ -43,16 +43,40 @@ test('分镜预览按段内区间左闭右开匹配，保留空占位，忽略�
 });
 
 test('识别乱序和同一行的镜头，按各自正文优先选取提及的图片，跳过无效区间', async () => {
-  const { shotPreviews, shotImageDraft } = await import('../video_storyboard/src/shotTimes.js');
+  const { shotPreviews, shotImageDraft, shotScript } = await import('../video_storyboard/src/shotTimes.js');
   const prompt = '【镜头 2｜段内 0.5–1 秒｜原片 8.5–9 秒】画面：@[b] 走近【镜头 1｜段内 0–0.5 秒｜原片 8–8.5 秒】\n海边';
   const assets = ['a','b'].map(id => ({ id, name: id.toUpperCase(), type: 'image' }));
   const clip = { videoPrompt: { prompt, assetIds: ['a','b'] } };
   const shots = shotPreviews(prompt, undefined, assets);
   assert.deepEqual(shots.map(s => [s.label, s.start, s.column, s.body]), [['镜头 2', .5, 0, '画面：@[b] 走近'], ['镜头 1', 0, 1, '海边']]);
   const draft = shotImageDraft(clip, shots[0], assets);
+  assert.equal(shotScript(clip, shots[0], assets), '画面：B 走近');
+  assert.equal(shotScript(clip, shots[1], assets), '海边');
   assert.equal(draft.form.prompt, '画面：B 走近');
   assert.deepEqual(draft.form.assetIds, ['b','a']);
   assert.deepEqual(shotPreviews('镜头 1｜段内 1–1 秒｜原片 0–1 秒', [], assets), []);
+});
+
+test('移除分镜图仅解除本镜头的关联，重开和任务完成后仍可重新添加', async () => {
+  const { removeShotImage, applyShotImage } = await import('../video_storyboard/src/model.js');
+  const { shotPreviews } = await import('../video_storyboard/src/shotTimes.js');
+  const assets = ['a','b'].map(id => ({ id, url: 'https://example.org/' + id + '.png' }));
+  const prompt = '镜头 1｜段内 0–1 秒｜原片 0–1 秒\n镜头 2｜段内 1–2 秒｜原片 1–2 秒';
+  const shotImages = [0, .5, 1].map(time => ({ time, outputIds: ['a','b'] }));
+  const p = normalize({ assets, clips: [{ id: 'c', duration: 2, videoPrompt: { prompt, assetIds: ['a'] }, shotImages }] });
+  const [clip] = p.clips;
+  const [first] = shotPreviews(prompt, clip.shotImages, p.assets);
+  const job = { id: 'old', status: 'completed', boardId: 'board', shot: { clipId: 'c', ...first.row },
+    images: [{ id: 'late', type: 'image', url: 'https://example.org/late.png' }] };
+  const removed = { ...clip, ...removeShotImage(clip, first, job) };
+  const reopened = normalize(JSON.parse(JSON.stringify({ ...p, clips: [removed] })));
+  const merged = mergeGenerated({ ...reopened, boardId: job.boardId }, [job]);
+  assert.deepEqual(merged.assets.map(a => a.id), ['late', 'a', 'b']);
+  assert.deepEqual(merged.clips[0].videoPrompt, clip.videoPrompt);
+  assert.deepEqual(merged.clips[0].shotImages, [clip.shotImages[2]]);
+  assert.equal(shotPreviews(prompt, merged.clips[0].shotImages, merged.assets)[0].row, undefined);
+  const [again] = applyShotImage(merged.clips, job.shot, merged.assets, [assets[0]], 'new');
+  assert.deepEqual(shotPreviews(prompt, again.shotImages, merged.assets)[0].row.outputIds, ['a']);
 });
 
 test('同片段分镜任务独立排队，防止重复提交，保留多张产出和表单，不改视频参考', async () => {

@@ -848,7 +848,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       const [input] = await Promise.all([preparation, persist(project, !!(job.cover || job.promptId))]);
       const service = job.kind === 'image' ? 'enqueueImage' : job.kind === 'audio' ? 'enqueueAudio' : 'enqueueVideo';
       receive(await window.AgentSpaces.invokeService(service, { ...job, boardTitle: project.title, input }));
-      if (job.shot) sync(p => ({ ...p, clips: applyShotImage(p.clips, job.shot, p.assets) }));
+      if (job.shot) sync(p => ({ ...p, clips: applyShotImage(p.clips, job.shot, p.assets, [], job.id) }));
       return job.id;
     } catch (e) {
       refreshQueue();

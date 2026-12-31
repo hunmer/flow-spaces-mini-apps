@@ -1,6 +1,6 @@
 import { createContext, memo, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Masonry } from '@flow-spaces/ui';
-import { assetGeneration, canvasAspects, clipSizeOptions, exportSize, clipVideoHistory, editVideoForm, end, generationDuration, imagePresetLabels, isLocalVideo, libraryByType, number, references, referenceSlots, reorderReferences, resize, timecode, versionGroups, versionRoot } from './model.js';
+import { HoverCard, HoverCardContent, HoverCardTrigger, Masonry } from '@flow-spaces/ui';
+import { assetGeneration, canvasAspects, clipSizeOptions, exportSize, clipVideoHistory, editVideoForm, end, generationDuration, imagePresetLabels, isLocalVideo, libraryByType, number, references, referenceSlots, removeShotImage, reorderReferences, resize, timecode, versionGroups, versionRoot } from './model.js';
 import { videoHistoryLinks } from './libtv.js';
 import { queueLabels, regeneratingAssetIds } from './queueView.js';
 import { imageDescription, presetFailures, presetJob, presetKey } from './batch.js';
@@ -8,7 +8,7 @@ import { openProjectFolder } from './storage.js';
 import { downloadAssets } from './media.js';
 import Prompt, { VideoSettings } from './Prompt.jsx';
 import { removeMention } from './mentions.js';
-import { shotImageDraft, shotPreviews } from './shotTimes.js';
+import { shotImageDraft, shotPreviews, shotScript } from './shotTimes.js';
 import { ExportHistory } from './Exports.jsx';
 import { ActionMenu, Button, Choices, GroupedSelect, Icon, Loader, Modal, openContextMenu, Size, Thumb } from './ui.jsx';
 import AssetCard, { AssetButton } from './AssetCard.jsx';
@@ -17,14 +17,17 @@ const assetType = 'application/x-storyboard-asset';
 
 const presetStatus = { preparing: '提交中', queued: '排队中', running: '生成中' };
 
-export function ShotImageList({ clip, project, jobs, createImage }) {
+export function ShotImageList({ clip, project, jobs, createImage, change }) {
   const { assets, assetPrompts } = project;
+  const hoverLayer = useRef(null);
+  const [hovered, setHovered] = useState(null);
   const shots = useMemo(() => shotPreviews(clip.videoPrompt.prompt, clip.shotImages, assets).sort((a, b) => a.start - b.start),
     [clip.videoPrompt.prompt, clip.shotImages, assets]);
   if (!shots.length) return null;
   const added = [], available = [];
   for (const shot of shots) {
-    const job = jobs.find(j => j.shot?.clipId === clip.id && j.shot.time >= shot.start && j.shot.time < shot.end);
+    const job = jobs.find(j => j.shot?.clipId === clip.id && j.shot.time >= shot.start && j.shot.time < shot.end &&
+      !clip.detachedShotJobs?.includes(j.id));
     const range = shot.start + '–' + shot.end + ' 秒';
     if (shot.row || job) added.push({ shot, range, job });
     else available.push({ shot, range });
@@ -35,20 +38,32 @@ export function ShotImageList({ clip, project, jobs, createImage }) {
       <div className="field-title">分镜图 <small>{added.length}</small></div>
       <ActionMenu key={clip.id} className="shot-add" icon="plus" width={208} disabled={!available.length}
         title={available.length ? '添加分镜图' : '所有镜头均已添加'}>
-        {available.map(({ shot, range }) => <Button key={shot.from} onClick={() => open(shot)}>
-          {shot.label}<small>段内 {range}</small>
-        </Button>)}
+        {available.map(({ shot, range }) => <HoverCard key={shot.from} open={hovered === shot} closeDelay={180}
+          onOpenChange={value => setHovered(prev => value ? shot : prev === shot ? null : prev)}>
+          <HoverCardTrigger render={<button type="button" onClick={() => { setHovered(null); open(shot); }}/>}>
+            {shot.label}<small>段内 {range}</small>
+          </HoverCardTrigger>
+          {hovered === shot && <HoverCardContent side="left" sideOffset={12} className="shot-script"
+            UNSTABLE_portalContainer={hoverLayer.current} onClick={e => e.stopPropagation()}>
+            <strong>{shot.label} · 段内 {range}</strong>
+            <div>{shotScript(clip, shot, assets, assetPrompts) || '暂无剧本内容'}</div>
+          </HoverCardContent>}
+        </HoverCard>)}
+        <div className="shot-script-layer" ref={hoverLayer}/>
       </ActionMenu>
     </div>
     {!!added.length && <div className="shot-image-list">{added.map(({ shot, job, range }) => {
       const { label, items } = shot;
-      return <button type="button" key={shot.from} disabled={!!job} title={label + ' · 段内 ' + range}
-        aria-label={'生成分镜图 ' + label + ' ' + range}
-        onClick={() => open(shot)}>
-        <span>{items.length ? <Thumb asset={items[0].asset}/> : <Icon name="image" size={22}/>}
-          {job && <b>{queueLabels[job.status]}</b>}</span>
-        {label}<small>{range}</small>
-      </button>;
+      return <div key={shot.from}>
+        <button type="button" disabled={!!job} title={label + ' · 段内 ' + range}
+          aria-label={'生成分镜图 ' + label + ' ' + range} onClick={() => open(shot)}>
+          <span>{items.length ? <Thumb asset={items[0].asset}/> : <Icon name="image" size={22}/>}
+            {job && <b>{queueLabels[job.status]}</b>}</span>
+          {label}<small>{range}</small>
+        </button>
+        <Button className="shot-remove" icon="trash" title={'移除' + label + '的分镜图，保留素材库图片'}
+          onClick={() => change(removeShotImage(clip, shot, job))}/>
+      </div>;
     })}</div>}
   </div>;
 }
@@ -650,7 +665,7 @@ export function Inspector({ editQueue, cover, showVideoInfo, uploadClipVideo, up
           {mixed.some(a => a.type === 'audio') && <small>原声已开启 · {mixed.map((a, i) => a.type === 'audio'
             ? 'Mixed ' + (i + 1) + ' ' + (a.speakerName || a.name) : null).filter(Boolean).join('、')}</small>}
         </div>
-        <ShotImageList clip={selected} project={project} jobs={jobs} createImage={createImage}/>
+        <ShotImageList clip={selected} project={project} jobs={jobs} createImage={createImage} change={change}/>
         <VideoSettings key={'settings-' + selected.id} clip={selected} change={changeForm} hasAudio={mixed.some(a => a.type === 'audio')}/>
         <label>字幕<textarea ref={subtitleInput} rows={3} placeholder="输入当前片段的字幕" value={selected.subtitle} onChange={e => change({ subtitle: e.target.value })}/></label>
         <ClipVideoHistory showVideoInfo={showVideoInfo} assets={assets} clip={selected} change={change} uploadClipVideo={uploadClipVideo} uploading={uploading}/>

@@ -466,6 +466,7 @@ export function normalize(raw, defaultModel) {
       ...(/^#[0-9a-f]{6}$/i.test(c.mark?.color) && { mark: { color: c.mark.color, note: String(c.mark.note ?? '') } }),
       ...(promptIds.length && { promptIds: [...new Set(promptIds)] }),
       ...(c.shotImages && { shotImages: normalizeShotImages(c.shotImages, byId) }),
+      ...(Array.isArray(c.detachedShotJobs) && { detachedShotJobs: c.detachedShotJobs.filter(id => typeof id === 'string') }),
       ...(typeof c.imagePrompt === 'string' ? { imagePrompt: c.imagePrompt } : {}),
       videoPrompt: { ...form, prompt, assetIds: refs }, subtitle: String(c.subtitle ?? c.字幕 ?? ''),
       sourceId };
@@ -859,10 +860,16 @@ function videoOrigin(job, parent) {
   return parent?.generatedClipId;
 }
 
+// 一个镜头可能有多个时间点的图。只解除关联，已提交的任务仍可将产出保存到素材库。
+export function removeShotImage(clip, shot, job) {
+  return { shotImages: (clip.shotImages || []).filter(row => row.time < shot.start || row.time >= shot.end),
+    ...(job && { detachedShotJobs: [...(clip.detachedShotJobs || []), job.id] }) };
+}
+
 // 入队时保存参数，重开项目时也能从已完成任务独立恢复。新产出排在原有版本之前。
-export function applyShotImage(clips, shot, assets, outputs = []) {
+export function applyShotImage(clips, shot, assets, outputs = [], jobId) {
   return clips.map(clip => {
-    if (clip.id !== shot.clipId) return clip;
+    if (clip.id !== shot.clipId || clip.detachedShotJobs?.includes(jobId)) return clip;
     const rows = [...(clip.shotImages || [])];
     const index = rows.findIndex(row => row.time === shot.time);
     const assetIds = shot.form.assetIds.filter(id => assets.some(a => a.id === id && a.type === 'image'));
@@ -919,7 +926,7 @@ export function mergeGenerated(project, jobs) {
     if (versionRootId) regenerated.add(versionRootId);
     additions.unshift(...fresh);
     if (job.shot && job.images) {
-      clips = applyShotImage(clips, job.shot, [...project.assets, ...additions], fresh);
+      clips = applyShotImage(clips, job.shot, [...project.assets, ...additions], fresh, job.id);
     } else if (target) {
       if (fresh[0].id === results[0]?.id) clips = replaceReference(clips, byId, target, fresh[0]);
     } else if (job.audio || job.images) {

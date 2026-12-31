@@ -450,8 +450,14 @@ export default `
 .vs-app .shot-images .shot-add {padding:4px;color:var(--muted)}
 .vs-app .shot-images .shot-menu {overflow:auto;overscroll-behavior:contain}
 .vs-app .shot-images .shot-menu button {justify-content:space-between;padding:8px 10px}
+.vs-app .shot-script-layer {position:fixed;inset:0;pointer-events:none}
+.vs-app .shot-script {width:min(340px,86vw);padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);box-shadow:0 8px 28px #0004;font-size:13px}
+.vs-app .shot-script div {margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;max-height:48vh;overflow:auto;overscroll-behavior:contain;pointer-events:auto}
 .vs-app .shot-image-list {display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin-top:8px}
-.vs-app .shot-image-list button {display:grid;gap:3px;padding:0 0 4px;justify-content:stretch;font-size:12px}
+.vs-app .shot-image-list>div {position:relative;min-width:0}
+.vs-app .shot-image-list button:first-child {display:grid;width:100%;gap:3px;padding:0 0 4px;justify-content:stretch;font-size:12px}
+.vs-app .shot-image-list .shot-remove {position:absolute;right:3px;top:3px;padding:3px;color:white;background:#101114bd}
+.vs-app .shot-image-list .shot-remove:hover {background:#bb3030}
 .vs-app .shot-image-list span {position:relative;display:grid;place-items:center;aspect-ratio:16/10;background:var(--bg);color:var(--muted);border:1px dashed var(--line);border-radius:7px;overflow:hidden}
 .vs-app .shot-image-list button:hover span {border-color:var(--accent);color:var(--accent)}
 .vs-app .shot-image-list :is(img,b) {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
