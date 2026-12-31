@@ -131,9 +131,12 @@ export default `
 .vs-app .cover em.editing {inset:0;flex-direction:column;justify-content:center;gap:6px;font-size:12px}
 .vs-app .asset b {font-weight:500;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vs-app .asset small {font-size:11px;font-variant-numeric:tabular-nums}
-.vs-app .refs {display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;font-size:11px;color:var(--muted)}
-.vs-app .refs button {padding:1px 6px;background:light-dark(#e9edf2,#303439);color:light-dark(#343c48,#ced1da);border-radius:4px}
-.vs-app .used .refs button,.vs-app .refs button:hover {background:#b6ee701c;color:var(--accent)}
+.vs-app .refs {display:flex;margin-top:5px;font-size:11px;color:var(--muted)}
+.vs-app .ref-count {padding:1px 6px;background:light-dark(#e9edf2,#303439);color:light-dark(#343c48,#ced1da);border-radius:4px}
+.vs-app .used .ref-count,.vs-app .ref-count:hover {background:#b6ee701c;color:var(--accent)}
+.vs-app .ref-count svg {transform:rotate(180deg)}
+.vs-app .refs .shot-menu {overflow:auto;overscroll-behavior:contain;font-size:13px;color:var(--text)}
+.vs-app .refs .shot-menu small {margin-inline-start:auto}
 .vs-app .hint {padding:10px 14px;font-size:11px}
 .vs-app .empty {color:var(--muted);padding:48px 12px;text-align:center}
 .vs-app .middle {container:workarea / inline-size;min-width:0;min-height:0;display:flex;flex-direction:column}

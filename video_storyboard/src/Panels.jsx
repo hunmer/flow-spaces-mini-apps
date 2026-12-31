@@ -83,7 +83,7 @@ function LibraryMasonry({ cards, highlight, renderCard }) {
 const CardLayout = memo(function CardLayout({ layout, highlight }) {
   const [heights, setHeights] = useState(() => new Map());
   const card = useRef(null);
-  // 除了媒体比例，片段引用换行和占位卡的多选状态也会改变整卡高度。
+  // 除了媒体比例，引用状态和占位卡的多选状态也会改变整卡高度。
   const measure = useMemo(() => {
     const observer = new ResizeObserver(entries => {
       setHeights(previous => {
@@ -290,8 +290,15 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
           footer={<>
             <small>{history && group.count > 1 && (group.current === a.id ? '当前 · ' : '历史 · ')}
               {audio ? '音频' : a.resolution?.replace('x',' × ') || '读取尺寸中'}</small>
-            <div className="refs">{project.music?.id === a.id ? '音乐轨' : used.length ? used.map(i => <button key={i} title={'定位片段 ' + number(i)}
-              onClick={() => select(clips[i])}>#{number(i)}</button>) : '未引用'}</div>
+            <div className="refs">
+              {project.music?.id === a.id ? '音乐轨' : !used.length ? '未引用' :
+                <ActionMenu className="ref-count" icon={null} width={168} title={a.name + ' · 查看引用片段'}
+                  label={<>引用 {used.length}<Icon name="up" size={12}/></>}>
+                  {used.map(i => <Button key={clips[i].id} onClick={() => select(clips[i])}>
+                    片段 #{number(i)} <small>{timecode(clips[i].start)}</small>
+                  </Button>)}
+                </ActionMenu>}
+            </div>
           </>}>
           {inProgress && <button type="button" className="regeneration-status" title="打开队列管理" onClick={openQueue}>正在重新生成</button>}
           {picked && <input type="checkbox" aria-label={'选择 ' + a.name} checked={active} onChange={() => toggle(key)}/>}
