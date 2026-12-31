@@ -17,7 +17,7 @@ const assetType = 'application/x-storyboard-asset';
 
 const presetStatus = { preparing: '提交中', queued: '排队中', running: '生成中' };
 
-export function ShotImageList({ clip, project, jobs, createImage, change }) {
+export function ShotImageList({ clip, project, jobs, createImage, change, openBoard }) {
   const { assets, assetPrompts } = project;
   const hoverLayer = useRef(null);
   const [hovered, setHovered] = useState(null);
@@ -44,6 +44,7 @@ export function ShotImageList({ clip, project, jobs, createImage, change }) {
   return <div className="shot-images">
     <div className="bar">
       <div className="field-title">分镜图 <small>{added.length}</small></div>
+      <Button className="secondary" onClick={() => openBoard(clip)}>故事板</Button>
       <ActionMenu key={clip.id} className="shot-add" icon="plus" width={208} disabled={!available.length} closeOnClick={false}
         title={available.length ? '添加分镜图' : '所有镜头均已添加'}>
         {available.map(({ shot, range }) => <HoverCard key={shot.from} open={hovered === shot} closeDelay={180}
@@ -524,7 +525,7 @@ function ClipVideoHistory({ assets, clip, change, showVideoInfo, uploadClipVideo
   </div>;
 }
 
-export function Inspector({ editQueue, cover, showVideoInfo, uploadClipVideo, uploading, copyProjectInfo, shareProject, unbindCanvas, subtitleFocus, dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
+export function Inspector({ openBoard, editQueue, cover, showVideoInfo, uploadClipVideo, uploading, copyProjectInfo, shareProject, unbindCanvas, subtitleFocus, dropReference, locateImage, upload, project, exports, previewMedia, onMention, selected, tab, setTab, update, sync, error, createVideo, busy, select, createImage, createAudio, regenerateAsset, jobs }) {
   const subtitleInput = useRef(null);
   useLayoutEffect(() => {
     const input = subtitleInput.current;
@@ -681,7 +682,7 @@ export function Inspector({ editQueue, cover, showVideoInfo, uploadClipVideo, up
           {mixed.some(a => a.type === 'audio') && <small>原声已开启 · {mixed.map((a, i) => a.type === 'audio'
             ? 'Mixed ' + (i + 1) + ' ' + (a.speakerName || a.name) : null).filter(Boolean).join('、')}</small>}
         </div>
-        <ShotImageList clip={selected} project={project} jobs={jobs} createImage={createImage} change={change}/>
+        <ShotImageList openBoard={openBoard} clip={selected} project={project} jobs={jobs} createImage={createImage} change={change}/>
         <VideoSettings key={'settings-' + selected.id} clip={selected} change={changeForm} hasAudio={mixed.some(a => a.type === 'audio')}/>
         <label>字幕<textarea ref={subtitleInput} rows={3} placeholder="输入当前片段的字幕" value={selected.subtitle} onChange={e => change({ subtitle: e.target.value })}/></label>
         <ClipVideoHistory showVideoInfo={showVideoInfo} assets={assets} clip={selected} change={change} uploadClipVideo={uploadClipVideo} uploading={uploading}/>

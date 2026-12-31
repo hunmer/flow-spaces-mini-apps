@@ -34,6 +34,8 @@ export default [
     inputSchema: object({ boardId: text, includeImageModels: { type: 'boolean' } }) },
   tool('import_assets', '从 Flow Spaces 服务端电脑导入用户指定的本地图片（如 PNG）、视频或音频到当前素材库。传 path 或 paths，必须是绝对路径。单个文件返回 assetId，批量按顺序返回 assets[].assetId。用 edit_timeline 的 sourceId 或 videoPrompt.assetIds 绑定，不自动生成。',
     { path: text, paths: { type: 'array', items: text, minItems: 1 } }),
+  tool('import_shot_images', '批量导入本机分镜图并回填到当前项目。先读 get_storyboard.shotSlots，每镜传 clipId、段内起始秒数 time 和图片绝对路径 paths。首图优先，保留旧候选。不会触发生成。',
+    { shots: { type: 'array', minItems: 1, items: object({ clipId: text, time: seconds, paths: many }, ['clipId', 'time', 'paths']) } }, ['shots']),
   tool('list_projects', '列出历史项目与当前会话的草稿。'),
   tool('create_project', '新建独立项目并切换，assetIds 复用当前项目素材，clips[].promptIds 绑定新设定，videoPrompt 优先于 prompt。空项目仅为草稿。', {
     title: text, notes: text, resolution: text,

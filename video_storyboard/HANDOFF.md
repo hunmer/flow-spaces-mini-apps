@@ -1,6 +1,10 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.95.4](manifest.json)。
+当前版本为 [1.96.0](manifest.json)。
+
+1.96.0 [故事板窗口](src/ShotBoard.jsx) 位于片段信息的分镜图标题栏。支持完整拼板、按网格拆图回填、只拼所选参考图并打开保留完整剧本的视频草稿。[拼板逻辑](src/shotBoard.js) 和 import_shot_images 共用段内时间校验与候选合并。图片素材可选 shotGrid（clipId、columns、times，null 为占位），由 [model.js](src/model.js) 在重开时恢复。沿用宿主上传、项目保存和撤销。参见 [操作说明](README.md#故事板与-codex-素材入库) 及 [Codex 导入技能](skills/storyboard-import/SKILL.md)。
+
+通过 219 项分镜测试（加载宿主 sharp）。隔离 Chromium 用模拟上传跑通完整拼板、拆分、跳过空格和六图八镜草稿。Codex 脚本通过模拟 HTTP 与真实工具处理器回读，正式宿主缺少令牌，未实测线上写入或付费生成。
 
 1.95.4 分镜图列表和 Tiptap 共用 ShotImagePreview，悬停缩略图可预览该镜头所有产出。通过 214 项测试，隔离 Chromium 验证悬停、移开、空占位、点击和回车编辑、移除以及普通和全屏编辑器预览。
 

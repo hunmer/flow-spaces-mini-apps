@@ -379,6 +379,11 @@ export function normalize(raw, defaultModel) {
     if (videoPrompt && !Array.isArray(videoPrompt.assetIds)) throw Error('视频素材参考列表应为数组');
     return { id, url, type: audio ? 'audio' : video ? 'video' : 'image', name: String(a.name ?? a.名称 ?? '素材 ' + number(i)),
       resolution: a.resolution || a.分辨率 ? resolution(a.resolution ?? a.分辨率) : '',
+      ...(!audio && !video && typeof a.shotGrid?.clipId === 'string' &&
+        Number.isSafeInteger(a.shotGrid.columns) && a.shotGrid.columns > 0 && a.shotGrid.columns <= Math.max(8, a.shotGrid.times?.length || 0) &&
+        Array.isArray(a.shotGrid.times) && a.shotGrid.times.length &&
+        a.shotGrid.times.every(t => t === null || (Number.isFinite(t) && t >= 0)) &&
+        { shotGrid: { clipId: a.shotGrid.clipId, columns: a.shotGrid.columns, times: a.shotGrid.times } }),
       ...(typeof a.imageVersion === 'string' ? { imageVersion: a.imageVersion } : {}),
       ...(Number.isFinite(a.generatedAt) && { generatedAt: a.generatedAt }),
       ...(video && typeof a.editSourceId === 'string' && { editSourceId: a.editSourceId }),

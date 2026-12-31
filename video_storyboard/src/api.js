@@ -1,6 +1,6 @@
 import tools from './tools.js';
 
-const slow = new Set(['import_assets', 'export_assets', 'edit_video_segment', 'apply_video_edit', 'regenerate_asset', 'control_generation']);
+const slow = new Set(['import_assets', 'import_shot_images', 'export_assets', 'edit_video_segment', 'apply_video_edit', 'regenerate_asset', 'control_generation']);
 
 // requestClient 广播给所有预览窗口，只有返回 editor 的那个窗口执行写操作。
 export default Object.fromEntries(tools.map(({ name }) => [name, async (input, ctx) => {

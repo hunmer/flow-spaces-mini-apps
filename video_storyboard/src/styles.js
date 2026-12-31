@@ -447,6 +447,23 @@ export default `
 .vs-app .shot-icons button {display:grid;place-items:center;width:23px;height:23px;padding:0;pointer-events:auto;color:var(--accent);background:transparent;border:0;cursor:pointer}
 .vs-app .shot-icons button:hover {background:#8882;border-radius:5px}
 .vs-app .shot-icons img {width:22px;height:22px;object-fit:cover;border-radius:4px}
+.vs-app dialog.shot-board {width:min(850px,94vw)}
+.vs-app .shot-board fieldset {display:flex;flex-direction:column;gap:14px;min-width:0;padding:0;border:0;margin:0}
+.vs-app .shot-board .bar {display:flex;flex-wrap:wrap;justify-content:flex-start;gap:10px;align-items:center}
+.vs-app .shot-board fieldset>.bar:last-child {justify-content:space-between}
+.vs-app .shot-board select {max-width:100%;border-radius:6px;background:var(--soft);padding:5px;border:1px solid var(--line)}
+.vs-app .shot-board .file {white-space:normal;overflow-wrap:anywhere}
+.vs-app .board-cards,.vs-app .board-mapping {display:grid;gap:10px}
+.vs-app .board-cards>div {min-width:0;background:var(--soft);border-radius:9px;padding:7px}
+.vs-app .board-cards select {display:block;width:100%;margin-top:4px;background:var(--panel)}
+.vs-app .board-thumb {display:grid;place-items:center;aspect-ratio:16/9;overflow:hidden;background:#25272b;border-radius:5px;color:white;font-size:17px;margin-bottom:6px}
+.vs-app .board-thumb img {width:100%;height:100%;min-height:0;object-fit:contain}
+.vs-app .board-preview {position:relative;align-self:center;max-width:100%}
+.vs-app .board-preview img {display:block;max-width:100%;max-height:40vh}
+.vs-app .board-preview>div {position:absolute;inset:0;display:grid}
+.vs-app .board-preview span {outline:1px solid #fff9;overflow:hidden;color:white;text-shadow:0 1px 4px #000;padding:2px}
+.vs-app .board-mapping {grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.vs-app .shot-board [role=alert] {color:light-dark(#b42119,#ff948e)}
 .vs-app .shot-images .shot-add {padding:4px;color:var(--muted)}
 .vs-app .shot-images .shot-menu {overflow:auto;overscroll-behavior:contain}
 .vs-app .shot-images .shot-menu button {justify-content:space-between;padding:8px 10px}

@@ -1,3 +1,5 @@
+import ShotBoard from './ShotBoard.jsx';
+import { bindShots } from './shotBoard.js';
 import { runTool } from './agent.js';
 import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
@@ -387,7 +389,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       if (!draft || draft.videoPrompt.prompt === c.videoPrompt.prompt) return c;
       if (!before.has(c.id)) before.set(c.id, c.videoPrompt.prompt);
       const { prompt, assetIds } = draft.videoPrompt;
-      const videoPrompt = editVideoForm(c.videoPrompt, { prompt, assetIds }, assets);
+      const videoPrompt = editVideoForm(c.videoPrompt, { prompt, assetIds,
+        ...(c.videoPrompt.mode === 'frames2video' && draft.videoPrompt.mode !== 'frames2video' && { mode: undefined }) }, assets);
       return { ...c, promptIds: draft.promptIds, videoPrompt };
     }) : clips;
     const next = retimePrompts(source, before);
@@ -743,12 +746,22 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     } catch (e) { error('上传成片失败 · ' + e.message); }
     finally { setUploading(false); }
   }
-  async function importAssets(paths) {
+  function saveBoardItems(items, entries = [], draft) {
+    const current = latest.current;
+    if (!root.current || current.boardId !== project.boardId || current.clips !== project.clips)
+      throw Error('分镜已变化，请重新打开故事板');
+    const clips = entries.length && bindShots({ ...current, assets: [...items, ...current.assets] }, entries, agentContext.current?.jobs || jobs);
+    sync(p => ({ ...p, assets: [...items, ...p.assets] }));
+    if (clips) update({ clips });
+    if (draft) open({ type: 'createVideo', clip: draft, index: project.clips.findIndex(c => c.id === draft.id) });
+  }
+  async function importAssets(paths, bindings) {
     setUploading(true);
     try {
       const items = await importLocalAssets(paths);
       if (!root.current) throw Error('编辑器已关闭，请重新读取分镜');
-      sync(p => ({ ...p, assets: [...items, ...p.assets] }));
+      if (bindings) saveBoardItems(items, bindings(items));
+      else sync(p => ({ ...p, assets: [...items, ...p.assets] }));
       return items;
     } finally { setUploading(false); }
   }
@@ -1014,7 +1027,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         toggleReference={() => setReference({ ...reference, enabled: !reference.enabled })} clearReference={() => changeReference(null)}
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, byId, update, clock, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
-      <Inspector editQueue={selected && <EditQueue key={selected.id} records={records.filter(j => j.edit && j.clip === selected.id).reverse()}
+      <Inspector openBoard={clip => open({ type: 'shotBoard', clip })} editQueue={selected && <EditQueue key={selected.id} records={records.filter(j => j.edit && j.clip === selected.id).reverse()}
         busy={videoBusy || !!uploading} control={control} apply={applyEdit} preview={previewMedia} error={error}
         retry={retry}/>}
         showVideoInfo={(asset, label) => open({ type: 'videoInfo', asset, label })}
@@ -1067,6 +1080,12 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       referenceTarget={detail.referenceTarget} submit={submitAudio} close={closeDetail}/>}
     {detail?.type === 'createImage' && <ImageDialog shot={detail.shot} coverPreset={detail.coverPreset} imageId={detail.imageId} preset={detail.preset} initialPrompt={detail.initialPrompt}
       defaultModel={defaultModels.image} project={project} clip={detail.clip} referenceTarget={detail.referenceTarget} submit={submitImage} close={closeDetail}/>}
+    {modal?.type === 'shotBoard' && <ShotBoard clip={modal.clip} index={clipIndices.get(modal.clip.id)} project={project}
+      close={() => setModal(null)} finish={(items, entries, draft) => {
+        if (!clips.includes(modal.clip)) throw Error('分镜已变化，请重新打开故事板');
+        saveBoardItems(items, entries, draft);
+        if (!draft) setModal(null);
+      }}/>}
     {videoDialog && <VideoDialog clip={videoDialog.clip} index={videoDialog.index} assets={assets} presets={project.assetPrompts}
       clips={clips} job={videoDialogJob(records, videoDialog.clip)} control={control}
       busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && (videoDialog.clip.regenerateId

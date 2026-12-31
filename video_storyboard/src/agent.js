@@ -1,3 +1,4 @@
+import { bindShots } from './shotBoard.js';
 import { requireIds, jobAt, jobInfo, controlJobs } from './agentQueue.js';
 import { fillEmptySubtitles, shotImageDraft, shotPreviews } from './shotTimes.js';
 import { archiveAssets, downloadAssets } from './media.js';
@@ -207,6 +208,24 @@ export async function runTool(name, input, ui) {
       check(items.length, '没有可导出的素材');
       await downloadAssets(items, () => {}, project.title, project);
       return { downloadRequested: true, count: items.length };
+    }
+    case 'import_shot_images': {
+      const shots = input.shots;
+      check(Array.isArray(shots) && shots.length, '请提供分镜图片');
+      const paths = [];
+      const positions = shots.map(s => {
+        check(Array.isArray(s?.paths) && s.paths.length && s.paths.every(p => typeof p === 'string' && /\.(png|jpe?g|gif|webp|bmp|ico)$/i.test(p)), '请提供分镜图片路径');
+        const start = paths.length;
+        paths.push(...s.paths);
+        return start;
+      });
+      // 先验证所有镜头，避免错误的目标导致部分导入。
+      bindShots(project, shots.map(({ clipId, time }) => ({ clipId, time, outputIds: [] })), jobs);
+      const bindings = items => shots.map(({ clipId, time }, i) => ({
+        clipId, time, outputIds: items.slice(positions[i], positions[i + 1]).map(a => a.id),
+      }));
+      const items = await ui.importAssets(paths, bindings);
+      return { boardId, shots: bindings(items) };
     }
     case 'import_assets': {
       check((input.path !== undefined) !== (input.paths !== undefined), '请提供 path 或 paths 其中一项');
