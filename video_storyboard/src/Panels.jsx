@@ -110,7 +110,7 @@ const CardLayout = memo(function CardLayout({ layout, highlight }) {
   return <Masonry className="asset-grid" data={layout} columns={2} gap={10} getKey={row => row.key}
     enterAnimation={false} exitAnimation={false} layoutTransition={false}
     getMeta={({ key, aspect }) => ({ height: heights.get(key), aspect, lazy: key !== located })}
-    renderItem={({ key }, index) => <div ref={measure} data-card-key={key} style={{ visibility: heights.has(key) ? undefined : 'hidden' }}>
+    renderItem={({ key }, index) => <div ref={measure} data-card-key={key} data-cursor-anchor={'card-' + key} style={{ visibility: heights.has(key) ? undefined : 'hidden' }}>
       <CardContent index={index} id={key} cardRef={key === located ? card : null}/>
     </div>}/>;
 }, (prev, next) => prev.highlight === next.highlight && prev.layout.length === next.layout.length &&
@@ -229,7 +229,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
         checked={picked.has(key)} onChange={() => toggle(key)}/>}
     </div>;
   }
-  return <aside className="library" {...useFileDrop(upload)}>
+  return <aside className="library" data-cursor-anchor="library" {...useFileDrop(upload)}>
     <div className="bar"><strong><Icon name="grid" />素材库</strong><small>{shown.length + presets.length}</small><div className="spacer"/>
       <Button icon="plus" className="secondary" onClick={() => upload()}>上传</Button>
     </div>
@@ -532,7 +532,7 @@ export function Inspector({ editQueue, cover, showVideoInfo, uploadClipVideo, up
       },
     };
   }
-  return <aside className="inspector">
+  return <aside className="inspector" data-cursor-anchor="inspector">
     <div className="tabs">{['项目信息','片段信息'].map((name, i) =>
       <button className={tab === i ? 'active' : ''} key={name} onClick={() => setTab(i)}>{name}</button>)}</div>
     {tab === 0 ? <div className="form">

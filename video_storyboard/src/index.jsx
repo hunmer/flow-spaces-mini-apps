@@ -205,7 +205,7 @@ function EmptyProjects({ exports, covers, user, store, switchTo, defaultModel, l
 
 function Counter({ clock, total }) {
   const time = useSyncExternalStore(clock.subscribe, clock.getTime);
-  return <div className="counter">{timecode(time)}<small> / {timecode(total)}</small></div>;
+  return <div className="counter" data-cursor-anchor="time">{timecode(time)}<small> / {timecode(total)}</small></div>;
 }
 
 function Stage({ clock, clips, byId, tracks, total, canApply, w, h, playing, mainMuted, frameFit, togglePlay, pause, error }) {
@@ -224,9 +224,9 @@ function Stage({ clock, clips, byId, tracks, total, canApply, w, h, playing, mai
       .catch(e => { pause(); error(e.message); });
   }, [offset, playing, asset, next, w, h, subtitle, mainMuted, frameFit]);
   useEffect(() => () => { cache.current.ticket++; cache.current.media?.pause?.(); }, []);
-  return <button type="button" className="stage" aria-label={playing ? '暂停预览' : '播放预览'}
+  return <button type="button" className="stage" data-cursor-anchor="stage" aria-label={playing ? '暂停预览' : '播放预览'}
     disabled={!total} onClick={togglePlay}>
-    <canvas ref={screen} width={w} height={h} style={{ aspectRatio: w + '/' + h }} />
+    <canvas ref={screen} data-cursor-anchor="frame" width={w} height={h} style={{ aspectRatio: w + '/' + h }} />
     {tracks.video && !asset && <span>{current && canApply ? '从素材菜单设置画面，或生成视频' : '暂无画面'}</span>}
   </button>;
 }
@@ -953,7 +953,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       e.target.value = '';
     }}/>
     {tracks.music && project.music && <audio ref={audio} muted={mainMuted} src={source(project.music.url)} preload="auto" />}
-    <header>
+    <header data-cursor-anchor="projects">
       <ProjectTabs {...{ project, tabs, navigate, open }} disabled={switching || uploading || !!preparing.length} />
       <AccountButton {...{ user, open }}/>
       <Button className="secondary" icon="folder" onClick={() => open({ type: 'assets', project })}>资产库</Button>
@@ -973,24 +973,24 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         applyVersion={asset => update(setCurrentVersion(project, asset, selected))}
         upload={files => files ? uploadFiles(files) : addFiles(false)}
         useAsset={a => a.type === 'audio' ? open(a) : replace(selected, a)} />
-      <div className="viewer">
+      <div className="viewer" data-cursor-anchor="viewer">
         <Stage frameFit={project.frameFit} togglePlay={togglePlay} {...{ clock, clips, byId, tracks, total, canApply, w, h, playing, mainMuted, pause, error }}/>
-        <div className="controls">
+        <div className="controls" data-cursor-anchor="playback">
           <Counter clock={clock} total={total}/>
-          <Button title="上一片段" icon="back" onClick={() => seek(clips.findLast(c => c.start < getTime() - .05)?.start || 0)} />
-          <Button className="play" title={playing ? '暂停' : '播放'} icon={playing ? 'pause' : 'play'} disabled={!total}
+          <Button title="上一片段" data-cursor-anchor="previous" icon="back" onClick={() => seek(clips.findLast(c => c.start < getTime() - .05)?.start || 0)} />
+          <Button className="play" data-cursor-anchor="play" title={playing ? '暂停' : '播放'} icon={playing ? 'pause' : 'play'} disabled={!total}
             onClick={togglePlay} />
-          <Button title="下一片段" icon="next" onClick={() => seek(clips.find(c => c.start > getTime() + .01)?.start ?? total)} />
+          <Button title="下一片段" data-cursor-anchor="next" icon="next" onClick={() => seek(clips.find(c => c.start > getTime() + .01)?.start ?? total)} />
           <div className="expand">
             <small title="项目分辨率">{project.resolution.replace('x', ' × ')}</small>
-            <Button icon={mainMuted ? 'muted' : 'volume'} title={mainMuted ? '主播放器取消静音' : '主播放器静音'}
+            <Button icon={mainMuted ? 'muted' : 'volume'} data-cursor-anchor="mute" title={mainMuted ? '主播放器取消静音' : '主播放器静音'}
               onClick={() => setMainMuted(!mainMuted)}/>
-            <select aria-label="播放比例" title="播放比例 · 自动跟随项目分辨率" value={playbackAspect}
+            <select aria-label="播放比例" data-cursor-anchor="aspect" title="播放比例 · 自动跟随项目分辨率" value={playbackAspect}
               onChange={e => { setPlaybackAspect(e.target.value); open('syncAspect'); }}>
               <option value="">自动</option>
               {canvasAspects.map(ratio => <option key={ratio}>{ratio}</option>)}
             </select>
-            <Button title="全屏" icon="expand" onClick={e => {
+            <Button title="全屏" data-cursor-anchor="fullscreen" icon="expand" onClick={e => {
               if (document.fullscreenElement) document.exitFullscreen();
               else e.currentTarget.closest('.viewer').requestFullscreen();
             }} />

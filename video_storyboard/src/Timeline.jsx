@@ -254,7 +254,7 @@ export default function Timeline({ loadStrip, editClip, mark, range, total, clea
     scroller.stop();
     setSlot(null);
   }
-  return <div ref={timeline} className="timeline" tabIndex={-1} onPointerDownCapture={e => {
+  return <div ref={timeline} className="timeline" data-cursor-anchor="timeline" tabIndex={-1} onPointerDownCapture={e => {
     if (!e.target.closest('button,input,textarea,select,[contenteditable=true]')) e.currentTarget.focus({ preventScroll: true });
     if (!e.target.closest('.handle.ratio')) setRatio(null);
   }} onKeyDown={e => {
@@ -266,7 +266,7 @@ export default function Timeline({ loadStrip, editClip, mark, range, total, clea
     e.stopPropagation();
     if (!e.repeat) mark(key);
   }}>
-    <div className="bar">
+    <div className="bar" data-cursor-anchor="timeline-actions">
       <strong><Icon name="timeline" />时间线</strong>
       <Button title="撤销时间线操作 (⌘/Ctrl+Z)" icon="undo" disabled={!canUndo} onClick={() => move('undo')} />
       <Button title="重做时间线操作 (⌘/Ctrl+Shift+Z)" icon="redo" disabled={!canRedo} onClick={() => move('redo')} />
@@ -288,7 +288,7 @@ export default function Timeline({ loadStrip, editClip, mark, range, total, clea
       <Button className="secondary" icon="plus" onClick={() => add(clips.length)}>片段</Button>
     </div>
     <div className="lanes">
-      <div className="tracknames">
+      <div className="tracknames" data-cursor-anchor="labels">
         <div className="ruler" />
         {[['subtitles', 'caption', '字幕'], ['video', 'film', '视频'], ['music', 'audio', '音乐']].map(([key, cls, label]) =>
           <div className={cls} key={key}>
@@ -308,7 +308,7 @@ export default function Timeline({ loadStrip, editClip, mark, range, total, clea
         <div style={{ width: length, position: 'relative' }} onClick={e => {
           if (e.target === e.currentTarget || e.target.classList.contains('track')) select(null);
         }}>
-          <div className="ruler" onPointerDown={e => {
+          <div className="ruler" data-cursor-anchor="ruler" onPointerDown={e => {
             if (!e.isPrimary || e.button !== 0 || pinch.current) return;
             e.currentTarget.setPointerCapture(e.pointerId);
             scrubbing.current = true;
@@ -322,12 +322,12 @@ export default function Timeline({ loadStrip, editClip, mark, range, total, clea
             {Array.from({ length: tickCount }, (_, i) =>
               <span key={firstTick + i} style={{ left: (firstTick + i) * tick }}>{timecode((firstTick + i) * interval).slice(0, interval < 1 ? 7 : 5)}</span>)}
           </div>
-          <div className="track caption" data-muted={!tracks.subtitles}>{indices.map(i => {
+          <div className="track caption" data-cursor-anchor="captions" data-muted={!tracks.subtitles}>{indices.map(i => {
             const c = clips[i];
             return <button key={c.id} style={position(c)} title={c.subtitle || undefined} onClick={e => select(c, e, 'subtitle')}>
               {c.subtitle || '＋ 字幕'}</button>;
           })}</div>
-          <div className="track film" data-muted={!tracks.video}
+          <div className="track film" data-cursor-anchor="film" data-muted={!tracks.video}
             onDragEnter={dragClip} onDragOver={dragClip}
             onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) endReorder(); }}
             onDrop={e => {
@@ -426,7 +426,7 @@ export default function Timeline({ loadStrip, editClip, mark, range, total, clea
           })}
             {slot !== null && <div className="shot-insert" style={{ left: Math.min(length - 3, (clips[slot]?.start ?? total) * scale) }}/>}
           </div>
-          <div className="track audio" data-muted={!tracks.music}>
+          <div className="track audio" data-cursor-anchor="audio" data-muted={!tracks.music}>
             <button onClick={music}><Icon name={project.music ? 'music' : 'plus'} />{project.music?.name || '上传音乐'}</button>
             {project.music && <Button icon="close" title="移除音乐" onClick={() => update({ music: null })} />}
           </div>
@@ -436,7 +436,7 @@ export default function Timeline({ loadStrip, editClip, mark, range, total, clea
         </div>
       </div>
     </div>
-    <div className="hint">
+    <div className="hint" data-cursor-anchor="stats">
       <TimelineHelp />
       <div className="timeline-stats">
         <span>{clips.length} 个片段</span>

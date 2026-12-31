@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.93.3](manifest.json)。
+当前版本为 [1.93.4](manifest.json)。
+
+1.93.4 为播放控件、预览画面、时间线、素材卡片和信息面板添加 `data-cursor-anchor`。配合新版宿主按对应元素换算协同鼠标坐标，减少窗口尺寸和分栏比例不同导致的偏移。旧宿主仍按整个编辑区换算。
 
 1.93.3 无参数启动时，[start](src/storage.js) 用宿主 `collaboration.projects()` 查询当前账号参与的项目，过滤已删除的分镜。优先上次活动的协同分镜，再取最近登记的有效协同分镜，最后恢复原标签。显式链接优先。[Studio](src/index.jsx) 继续按实际分镜 ID 核验成员后加入频道。
 
@@ -119,6 +121,8 @@
 - 排查 LibTV 节点重名时，核对[工作流模板](../../flow-spaces-workflows/video-generator.json)和[本地工作流](../../flow-spaces-workflows/5130958f-a78e-4c36-8f03-1f2f733b87d7/workflow.json)是否传入 videoNodePrefix，并检查插件返回的 task.nodeName。
 
 ## 已验证和未验证
+
+1.93.4 在两个不同尺寸的 Chromium 页面用打包产物和模拟消息转发验证指针定位，覆盖播放按钮、预览画面、时间线、窗口缩放、调整分栏和快速停下。宿主测试覆盖鼠标锚点转发和旧坐标兼容。
 
 1.93.3 通过 208 项分镜测试和宿主契约检查。隔离 Chromium 使用构建产物和模拟接口验证无参数加入、恢复协同分镜、指定普通分镜不入组。
 
