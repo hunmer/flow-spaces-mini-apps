@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.93.6](manifest.json)。
+当前版本为 [1.94.0](manifest.json)。
+
+1.94.0 片段可选 [shotImages](README.md#片段分镜图)，通过 JSON 和助手写入。按段内相对秒数匹配镜头，悬停 [Prompt](src/Prompt.jsx) 标题右侧的图片图标预览产出。修改镜头区间不改变分镜图时间。未新增生图任务入口。
 
 1.93.6 素材库、信息栏、时间线和项目标签使用宿主 `data-cursor-scroll`。宿主换算滚动内容坐标，视区边缘显示可点击的协作者姓名。保留已有卡片与轨道锚点。
 
@@ -125,6 +127,8 @@
 - 排查 LibTV 节点重名时，核对[工作流模板](../../flow-spaces-workflows/video-generator.json)和[本地工作流](../../flow-spaces-workflows/5130958f-a78e-4c36-8f03-1f2f733b87d7/workflow.json)是否传入 videoNodePrefix，并检查插件返回的 task.nodeName。
 
 ## 已验证和未验证
+
+1.94.0 通过 210 项分镜测试。隔离 Chromium 使用宿主 Tiptap、HoverCard、模拟弹窗和图片验证片段面板、全屏、时间边界、多图预览和滚动对齐。
 
 1.93.6 通过分镜 208 项测试，使用构建产物、宿主瀑布流组件及模拟消息转发在两种尺寸的 Chromium 页面验证上下左右指示线、点击定位、快速进出防闪烁和渐显渐隐。
 

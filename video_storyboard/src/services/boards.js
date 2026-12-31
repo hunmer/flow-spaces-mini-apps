@@ -190,6 +190,11 @@ function collaborationAdapter({ projectId, documentId }, ctx) {
       duration = Math.round((clip.start + clip.duration) * 1000) / 1000;
       if (!media.has(clip.sourceId)) clip.sourceId = '';
       clip.videoPrompt.assetIds = clip.videoPrompt.assetIds.filter(id => media.has(id));
+      for (const row of clip.shotImages ?? []) {
+        const isImage = id => media.get(id)?.type === 'image';
+        row.form.assetIds = row.form.assetIds.filter(isImage);
+        row.outputIds = row.outputIds.filter(isImage);
+      }
       if (clip.promptIds) clip.promptIds = clip.promptIds.filter(id => prompts.has(id));
     }
     if (data.music && !media.has(data.music.id)) data.music = null;

@@ -343,6 +343,23 @@ export function normalizePresets(presets) {
   }), '资产提示词');
 }
 
+export function normalizeShotImages(rows, byId) {
+  if (!Array.isArray(rows)) throw Error('分镜图应为数组');
+  function imageIds(ids = []) {
+    if (!Array.isArray(ids) || ids.some(id => byId.get(id)?.type !== 'image')) throw Error('分镜图需要有效的图片素材 ID');
+    return [...new Set(ids)];
+  }
+  return rows.map(row => {
+    if (!Number.isFinite(row?.time) || row.time < 0) throw Error('分镜图段内时间应为非负秒数');
+    const form = row.form ?? {};
+    return { name: String(row.name ?? ''), time: row.time,
+      form: { mode: 'image_to_image', title: String(form.title ?? ''), prompt: String(form.prompt ?? ''),
+        negativePrompt: String(form.negativePrompt ?? ''), model: String(form.model ?? ''),
+        ratio: String(form.ratio ?? ''), resolution: String(form.resolution ?? ''), assetIds: imageIds(form.assetIds) },
+      outputIds: imageIds(row.outputIds) };
+  });
+}
+
 export function normalize(raw, defaultModel) {
   const size = resolution(raw.resolution ?? raw.分辨率 ?? '1920x1080');
   // 设定与已生成的媒体分开保存，导入时无需占位 URL。
@@ -448,6 +465,7 @@ export function normalize(raw, defaultModel) {
     return { id: String(c.id || uid()), start, duration, resolution: resolution(c.resolution ?? c.分辨率 ?? size),
       ...(/^#[0-9a-f]{6}$/i.test(c.mark?.color) && { mark: { color: c.mark.color, note: String(c.mark.note ?? '') } }),
       ...(promptIds.length && { promptIds: [...new Set(promptIds)] }),
+      ...(c.shotImages && { shotImages: normalizeShotImages(c.shotImages, byId) }),
       ...(typeof c.imagePrompt === 'string' ? { imagePrompt: c.imagePrompt } : {}),
       videoPrompt: { ...form, prompt, assetIds: refs }, subtitle: String(c.subtitle ?? c.字幕 ?? ''),
       sourceId };
@@ -473,6 +491,8 @@ export function removeAssets(project, ids) {
     if (form.mode === 'frames2video' && form.assetIds.length === 2 && !keep(form.assetIds[0])) videoPrompt.tailOnly = true;
     if (videoPrompt.assetIds.length !== 1) delete videoPrompt.tailOnly;
     return { ...clip, sourceId: keep(clip.sourceId) ? clip.sourceId : '',
+      ...(clip.shotImages && { shotImages: clip.shotImages.map(row => ({ ...row,
+        form: { ...row.form, assetIds: row.form.assetIds.filter(keep) }, outputIds: row.outputIds.filter(keep) })) }),
       ...(clip.imagePrompt && { imagePrompt: clean(clip.imagePrompt) }),
       videoPrompt };
   });

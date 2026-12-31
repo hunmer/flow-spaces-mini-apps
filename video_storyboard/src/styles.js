@@ -440,6 +440,14 @@ export default `
 .vs-app .prompt .tiptap {padding:9px 10px;line-height:1.8;min-height:103px;height:138px;resize:vertical;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;outline:none}
 .vs-app .prompt.expanded .tiptap {height:218px}
 .vs-app .prompt p {margin:0}
+.vs-app .prompt-body.has-shots {position:relative}
+.vs-app .prompt .prompt-body.has-shots .tiptap {position:relative;padding-right:40px}
+.vs-app .shot-icons {position:absolute;inset:0 15px 0 0;overflow:hidden;pointer-events:none}
+.vs-app .shot-icons>div {position:absolute;right:0}
+.vs-app .shot-icons button {display:grid;place-items:center;width:23px;height:23px;padding:0;pointer-events:auto;color:var(--accent);background:transparent;border:0;cursor:zoom-in}
+.vs-app .shot-icons button:hover {background:#8882;border-radius:5px}
+.vs-asset-preview.vs-shot-gallery {pointer-events:auto;max-height:60vh;overflow:auto;overscroll-behavior:contain}
+.vs-shot-gallery>div+div {margin-top:10px}
 .vs-app .tiptap::highlight(vs-shot-number) {color:light-dark(#6e38ac,#d1b4ff);background:#b887ff1c}
 .vs-app .tiptap::highlight(vs-shot-scene) {color:light-dark(#08745e,#67e2c1);background:#50dfae16}
 .vs-app .tiptap::highlight(vs-shot-visual) {color:light-dark(#2559aa,#86b3ff);background:#6a9dff1a}
@@ -467,6 +475,7 @@ export default `
 .vs-app .prompt-nav small {min-width:76px;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
 .vs-app.prompt-dialog .prompt {flex:1;display:flex;flex-direction:column;min-height:0;margin:0;padding:0}
 .vs-app.prompt-dialog .prompt-body {flex:1;min-height:0}
+.vs-app.prompt-dialog .prompt-content {height:100%}
 .vs-app.prompt-dialog .prompt .tiptap {height:100%!important;min-height:0;resize:none;padding:16px 20px;font-size:15px}
 .vs-app.prompt-dialog .prompt-tools {padding:8px 12px}
 .vs-app.prompt-dialog .picker {top:auto;bottom:54px;left:8px;width:min(360px,95%);max-height:min(36vh,280px)}

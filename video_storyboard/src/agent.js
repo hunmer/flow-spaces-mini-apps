@@ -2,7 +2,7 @@ import { requireIds, jobAt, jobInfo, controlJobs } from './agentQueue.js';
 import { fillEmptySubtitles } from './shotTimes.js';
 import { archiveAssets, downloadAssets } from './media.js';
 import { generationForm, generationOptions, aspects, end, insert, remove, reorderClips, resize, resolution, videoModels, videoForm, qualities, videoDurations, uid,
-  assignVoice, assetGeneration, canvasAspects, clipVideoHistory, libraryByType, normalizePresets,
+  assignVoice, assetGeneration, canvasAspects, clipVideoHistory, libraryByType, normalizePresets, normalizeShotImages,
   regenerateVideo, regenerationTarget, setCurrentVersion, versionGroups, versionRoot } from './model.js';
 import { exportStatus } from './agentExport.js';
 import { coverHistory, imageModels, imageRatios, imageSizes } from './images.js';
@@ -77,6 +77,7 @@ export function editClips(project, edits, busy, defaultModel) {
       }
     }
     if (edit.mark !== undefined) next.mark = markValue(edit.mark);
+    if (edit.shotImages !== undefined) next.shotImages = normalizeShotImages(edit.shotImages, new Map(project.assets.map(a => [a.id, a])));
     if (edit.promptIds !== undefined) {
       check(Array.isArray(edit.promptIds) && edit.promptIds.every(id => project.assetPrompts?.some(p => p.id === id)), '无效的设定 ID');
       next.promptIds = [...new Set(edit.promptIds)];
@@ -217,8 +218,8 @@ export async function runTool(name, input, ui) {
       return ui.exports.start(project, ui.range, input);
     case 'create_project': {
       check(input.title?.trim(), '请填写项目名');
-      const rows = (input.clips || []).map(({ duration = 5, subtitle, imagePrompt, prompt, videoPrompt, sourceId, promptIds, resolution, mark }) =>
-        ({ duration, subtitle, imagePrompt, prompt, videoPrompt, sourceId, promptIds, resolution, mark: mark && markValue(mark) }));
+      const rows = (input.clips || []).map(({ duration = 5, subtitle, imagePrompt, shotImages, prompt, videoPrompt, sourceId, promptIds, resolution, mark }) =>
+        ({ duration, subtitle, imagePrompt, shotImages, prompt, videoPrompt, sourceId, promptIds, resolution, mark: mark && markValue(mark) }));
       const selected = (input.assetIds || []).map(id => assetAt(assets, id));
       const created = await ui.importProject({ title: input.title, notes: input.notes, resolution: input.resolution,
         assetPrompts: input.assetPrompts, assets: selected, clips: rows });

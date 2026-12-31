@@ -15,6 +15,8 @@ const presets = { type: 'array', items: preset, minItems: 1 };
 const image = { title: text, prompt: text, assetIds: ids, model: text, ratio: text, resolution: text, negativePrompt: text };
 const batch = { clipIds: many, imageModel: text, imageMode: choice('text_to_image','image_to_image'), resolution: text, dryRun: flag, missingOnly: flag };
 const fields = {
+  shotImages: { type: 'array', items: object({ name: text, time: { ...seconds, description: '片段内相对秒数' },
+    form: object({ ...image, mode: choice('image_to_image') }), outputIds: { ...ids, description: '产出图片素材 ID' } }, ['name', 'time']) },
   promptIds: ids, mark: object({ color: text, note: text }, ['color']),
   duration: { type: 'number', minimum: 0.1 }, subtitle: text, resolution: text, sourceId: text, imagePrompt: text,
   videoPrompt: object({ prompt: text, assetIds: ids, model: text, mode: choice('', 'frames2video'),

@@ -28,6 +28,20 @@ export function playbackBlocks(text) {
   return blocks.length ? blocks : [{ start: 0, end: Infinity, first: 1, last: lines.length }];
 }
 
+export function shotPreviews(text, rows, assets) {
+  const images = new Map(assets.filter(a => a.type === 'image').map(a => [a.id, a]));
+  const entries = rows.flatMap(row => row.outputIds.map(id => ({ name: row.name, time: row.time, asset: images.get(id) })))
+    .filter(entry => entry.asset).sort((a, b) => a.time - b.time);
+  const previews = [];
+  text.split('\n').forEach((line, index) => {
+    const [shot] = shotTimes(line);
+    if (!shot) return;
+    const items = entries.filter(({ time }) => time >= shot.local && time < shot.localEnd);
+    if (items.length) previews.push({ index, items });
+  });
+  return previews;
+}
+
 // 只滚动编辑区。整段放不下时保留标题和顶部留白，首尾由滚动容器限制。
 export function centerPlaybackBlock(body, block) {
   const first = body.children[block.first - 1];

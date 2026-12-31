@@ -14,6 +14,34 @@ import { audioInput, voiceDescription } from '../video_storyboard/src/audio.js';
 import { assetGeneration, editVideoForm, libraryByType, referenceSlots, regenerateVideo, regenerationTarget, setCurrentVersion, versionGroups } from '../video_storyboard/src/model.js';
 import { imageTitle, presetFields } from '../video_storyboard/src/images.js';
 
+test('分镜图保留图生图参数和多张产出，独立于视频引用，删除图片同步清理', () => {
+  const assets = ['ref', 'a', 'b'].map(id => ({ id, url: 'https://example.org/' + id + '.png' }));
+  const form = { mode: 'image_to_image', title: '近景', prompt: '转身', negativePrompt: '文字',
+    ratio: '16:9', resolution: '2k', model: 'test', assetIds: ['ref'] };
+  const shotImages = [{ time: 0.5, name: '回头', form, outputIds: ['a', 'b'] }];
+  const project = normalize({ assets, clips: [{ duration: 2, shotImages }] });
+  const [clip] = normalize(JSON.parse(JSON.stringify(project))).clips;
+  assert.deepEqual(clip.shotImages, shotImages);
+  assert.deepEqual(clip.videoPrompt.assetIds, []);
+  assert.equal(clip.sourceId, '');
+  const changed = normalize({ ...project, ...removeAssets(project, ['ref', 'b']) });
+  assert.deepEqual(changed.clips[0].shotImages[0], { ...shotImages[0], form: { ...form, assetIds: [] }, outputIds: ['a'] });
+  const parse = row => normalize({ assets, clips: [{ duration: 2, shotImages: [row] }] });
+  assert.throws(() => parse({ time: -1 }), /段内时间/);
+  assert.throws(() => parse({ time: 0, outputIds: ['missing'] }), /图片素材/);
+});
+
+test('分镜预览按段内区间左闭右开匹配，按时间展示同一镜头的多张图，忽略无产出和失效引用', async () => {
+  const { shotPreviews } = await import('../video_storyboard/src/shotTimes.js');
+  const text = '【镜头 1｜段内 0–0.5 秒｜原片 8–8.5 秒】\n画面：海边\n【镜头 2｜段内 0.5–1 秒｜原片 8.5–9 秒】';
+  const rows = [{ time: 0, outputIds: [] }, { time: 0.2, outputIds: ['deleted'] },
+    { time: 0.9, outputIds: ['c'] }, { time: 0.5, outputIds: ['b', 'a'] }, { time: 1, outputIds: ['d'] }];
+  const assets = ['a','b','c','d'].map(id => ({ id, type: 'image' }));
+  const previews = shotPreviews(text, rows, assets);
+  assert.deepEqual(previews.map(p => [p.index, p.items.map(item => item.asset.id)]), [[2, ['b','a','c']]]);
+  assert.deepEqual(shotPreviews('普通提示词', rows, assets), []);
+});
+
 test('项目支持中文字段、时间空档和 JSON 往返', () => {
   const project = normalize({ 项目标题: '短片', 注释: '测试', 分辨率: '1080×1920',
     素材列表: [{ id: '船', url: 'https://example.org/boat.png' }],

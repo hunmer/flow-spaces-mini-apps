@@ -180,6 +180,26 @@ Electron 桌面端可在「项目信息」点击「打开项目文件夹」，�
 
 分镜通过宿主的 `AgentSpaces.db('storyboards')` 后端 API 保存在此应用的 `data/db/storyboards.sqlite`。首次启动新版时自动迁移旧配置 `configs/storyboard.json`，保留项目 ID 和原文件。后台队列和生成记录仍保存在 `configs/generation-queue.json`，按项目 ID 关联。切换项目后已提交的任务继续执行，返回原项目时自动合并生成结果。
 
+## 片段分镜图
+
+导入 JSON 或通过分镜助手的 `create_project`、`edit_timeline` 设置片段的 `shotImages`。更新时传完整列表，传 `[]` 清空。以下示例的三个 ID 对应项目 `assets` 中的图片。
+
+```json
+{
+  "shotImages": [{
+    "name": "回头特写",
+    "time": 0.5,
+    "form": {
+      "mode": "image_to_image", "title": "特写", "prompt": "人物回头", "negativePrompt": "",
+      "model": "", "ratio": "16:9", "resolution": "2k", "assetIds": ["ref"]
+    },
+    "outputIds": ["result1", "result2"]
+  }]
+}
+```
+
+`time` 从片段起点按秒计算，包含镜头起点，不含终点。悬停镜头标题右侧的图片图标可按时间预览全部产出。无产出时隐藏图标。表单只保存参数，不自动提交任务或追加视频参考素材。
+
 ## JSON 示例
 
 ```json

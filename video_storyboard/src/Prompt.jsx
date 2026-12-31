@@ -1,11 +1,11 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { EditorContent, HoverCard, HoverCardContent, Mention, Placeholder, StarterKit, useEditor } from '@flow-spaces/ui';
+import { EditorContent, HoverCard, HoverCardContent, HoverCardTrigger, Mention, Placeholder, StarterKit, useEditor } from '@flow-spaces/ui';
 import { generationForm, aspects, attachPreset, clipIndexAt, editVideoForm, generationDuration, number, qualities, references, regenerationNote, round, videoDurations, videoModelGroups, withClipDuration } from './model.js';
 import { editPrompt, mentionAction, mentionOptions, promptDocument } from './mentions.js';
 import { Button, Choices, GroupedSelect, Icon, SelectDialog, usePortalTheme } from './ui.jsx';
 import AssetCard, { AssetButton, AssetPreview } from './AssetCard.jsx';
 import { PlaybackContext } from './ReferenceVideo.jsx';
-import { centerPlaybackBlock, highlightShots, playbackBlocks } from './shotTimes.js';
+import { centerPlaybackBlock, highlightShots, playbackBlocks, shotPreviews } from './shotTimes.js';
 import { videoSubmitState } from './queueView.js';
 
 const extensions = [
@@ -29,7 +29,7 @@ const extensions = [
 ];
 
 // @ 标签由 Tiptap 创建，直接以原节点定位浮层，不在可编辑文档中插入触发按钮。
-function PromptBody({ editor, options, side }) {
+function PromptBody({ editor, options, side, previews }) {
   const theme = usePortalTheme();
   const anchor = useRef(null);
   const timer = useRef(null);
@@ -54,8 +54,11 @@ function PromptBody({ editor, options, side }) {
     return () => { editor.off('update', close); clearTimeout(timer.current); };
   }, [editor]);
   return <>
-    <EditorContent className="prompt-body" editor={editor} onPointerOver={hover} onPointerOut={close}
-      onPointerDownCapture={close} onKeyDownCapture={close} onScrollCapture={id ? close : undefined}/>
+    <div className={'prompt-body' + (previews.length ? ' has-shots' : '')}>
+      <EditorContent className="prompt-content" editor={editor} onPointerOver={hover} onPointerOut={close}
+        onPointerDownCapture={close} onKeyDownCapture={close} onScrollCapture={id ? close : undefined}/>
+      {!!previews.length && editor && <ShotIcons editor={editor} previews={previews} side={side} theme={theme}/>}
+    </div>
     {item && <HoverCard open onOpenChange={open => { if (!open) close(); }}>
       <HoverCardContent triggerRef={anchor} side={side} sideOffset={10} className={'vs-asset-preview ' + theme}>
         {item.asset ? <AssetPreview key={item.asset.url} asset={item.asset}/> : <>
@@ -65,6 +68,51 @@ function PromptBody({ editor, options, side }) {
       </HoverCardContent>
     </HoverCard>}
   </>;
+}
+
+// 图标独立于可编辑文档，按段落实际高度定位，换行、缩放和滚动时跟随标题。
+function ShotIcons({ editor, previews, side, theme }) {
+  const layer = useRef(null);
+  const [open, setOpen] = useState(null);
+  useLayoutEffect(() => {
+    if (editor.isDestroyed) return;
+    const body = editor.view.dom;
+    function position() {
+      previews.forEach(({ index }, i) => {
+        const line = body.children[index];
+        layer.current.children[i].style.top = (line ? line.offsetTop - body.scrollTop : -100) + 'px';
+      });
+      setOpen(null);
+    }
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(body);
+    body.addEventListener('scroll', position);
+    function refresh({ transaction }) {
+      if (transaction.docChanged) position();
+    }
+    editor.on('transaction', refresh);
+    return () => {
+      observer.disconnect();
+      body.removeEventListener('scroll', position);
+      editor.off('transaction', refresh);
+    };
+  }, [editor, previews]);
+  return <div className="shot-icons" ref={layer}>
+    {previews.map(({ index, items }) => <div key={index}>
+      <HoverCard open={open === index} onOpenChange={value => setOpen(prev => value ? index : prev === index ? null : prev)}>
+        <HoverCardTrigger render={<button type="button" aria-label={'预览分镜图，共 ' + items.length + ' 张'}
+          onMouseDown={e => e.preventDefault()}/>}>
+          <Icon name="image"/>
+        </HoverCardTrigger>
+        {open === index && <HoverCardContent side={side} sideOffset={6} className={'vs-asset-preview vs-shot-gallery ' + theme}>
+          {items.map(({ asset, name, time }, i) => <div key={i}>
+            <AssetPreview asset={{ ...asset, name: (name || asset.name) + ' · ' + time + ' 秒' }}/>
+          </div>)}
+        </HoverCardContent>}
+      </HoverCard>
+    </div>)}
+  </div>;
 }
 
 export default function Prompt({ clip, clips, clipIndex, select, assets, presets, change, saveDrafts, onError, onMention, dialog = false, disabled = false }) {
@@ -90,6 +138,8 @@ export default function Prompt({ clip, clips, clipIndex, select, assets, presets
   const active = useRef(null);
   const options = useMemo(() => mentionOptions(clip, assets, presets), [clip, assets, presets]);
   const content = useMemo(() => promptDocument(clip, options), [clip, options]);
+  const previews = useMemo(() => clip.shotImages?.length
+    ? shotPreviews(clip.videoPrompt.prompt, clip.shotImages, assets) : [], [clip.videoPrompt.prompt, clip.shotImages, assets]);
   const items = menu ? [...options.values()].filter(item => item.visible &&
     item.attrs.label.toLowerCase().includes(menu.query.toLowerCase())) : [];
   function suggest({ editor }) {
@@ -236,7 +286,7 @@ export default function Prompt({ clip, clips, clipIndex, select, assets, presets
         background:#c0f4771a; box-shadow:-3px 0 var(--accent);
       }
     `}</style>}
-    <PromptBody key={clip.id} editor={editor} options={options} side={fullscreen ? 'right' : dialog ? 'bottom' : 'left'}/>
+    <PromptBody key={clip.id} editor={editor} options={options} previews={previews} side={fullscreen ? 'right' : dialog ? 'bottom' : 'left'}/>
     {saveError && <div className="prompt-error danger" role="alert">{saveError}</div>}
     <div className="prompt-tools">
       <button type="button" className="mention-add" disabled={disabled} onMouseDown={e => e.preventDefault()}
