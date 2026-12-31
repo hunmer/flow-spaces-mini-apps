@@ -4087,3 +4087,27 @@ test('协同分镜复用项目库，修正时间线和素材引用，保留创�
   assert.deepEqual(selectionAfterChange(['1', '2'], next.clips, next.clips.slice(1)), ['2']);
   assert.deepEqual(selectionAfterChange(['1'], next.clips, []), []);
 });
+
+test('无链接启动自动发现协同分镜，优先上次协同，跳过失效项目并尊重显式链接', async t => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const owner = await storageFixture(t, null, 'alice', db);
+  await owner.start(false);
+  const first = await owner.create({ title: '协作一', clips: [{ duration: 1 }] });
+  const second = await owner.create({ title: '协作二', clips: [{ duration: 1 }] });
+  const normal = await owner.create({ title: '普通', clips: [{ duration: 1 }] });
+  let joined = ['deleted', second.boardId, first.boardId];
+  const guest = await storageFixture(t, null, 'bob', db, null, { projects: async () => joined });
+  assert.equal((await guest.start()).boardId, second.boardId);
+  assert.equal((await guest.start(false)).boardId, second.boardId);
+  assert.equal((await guest.start(true, null, normal.boardId)).boardId, second.boardId);
+  assert.equal((await guest.start(true, null, first.boardId)).boardId, first.boardId);
+  assert.equal((await guest.start(true, normal.boardId, first.boardId)).boardId, normal.boardId);
+  joined = ['deleted'];
+  assert.equal((await guest.start(true, null, normal.boardId)).boardId, normal.boardId);
+  joined = [];
+  assert.equal(await guest.start(false, null, first.boardId), null);
+  assert.equal((await guest.start(true, null, normal.boardId)).boardId, normal.boardId);
+  assert.equal((await owner.start(true, null, first.boardId)).boardId, first.boardId);
+});

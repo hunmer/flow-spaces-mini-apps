@@ -113,9 +113,9 @@ function Editor({ user }) {
           window.AgentSpaces.readConfigJson(tabsFile),
           window.AgentSpaces.readConfigJson('active-board.json'),
         ]);
-        const boardId = new URLSearchParams(window.location.search).get('boardId')
-          || (Array.isArray(ids) && ids.length ? (ids.includes(lastActive) ? lastActive : ids[0]) : null);
-        const project = await store.start(!Array.isArray(ids) || ids.length > 0, boardId);
+        const requested = new URLSearchParams(window.location.search).get('boardId');
+        const previous = Array.isArray(ids) && ids.length && !ids.includes(lastActive) ? ids[0] : lastActive;
+        const project = await store.start(!Array.isArray(ids) || ids.length > 0, requested, previous);
         if (!project) window.AgentSpaces.invokeService('videoQueue').then(receive).catch(() => {});
         const opened = Array.isArray(ids) ? await store.tabs(ids) : [];
         if (project && !opened.some(tab => tab.id === project.boardId)) opened.push({ id: project.boardId, title: project.title });

@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.93.2](manifest.json)。
+当前版本为 [1.93.3](manifest.json)。
+
+1.93.3 无参数启动时，[start](src/storage.js) 用宿主 `collaboration.projects()` 查询当前账号参与的项目，过滤已删除的分镜。优先上次活动的协同分镜，再取最近登记的有效协同分镜，最后恢复原标签。显式链接优先。[Studio](src/index.jsx) 继续按实际分镜 ID 核验成员后加入频道。
 
 1.93.2 编辑项目时创建者可增删协同成员和关闭协同，使用宿主 [project、updateMembers、close 和 onRevoked](../../flow_spaces/docs/miniapp/collaboration.md)。旧宿主只读回显。弹窗文字跟随亮暗主题。
 
@@ -117,6 +119,8 @@
 - 排查 LibTV 节点重名时，核对[工作流模板](../../flow-spaces-workflows/video-generator.json)和[本地工作流](../../flow-spaces-workflows/5130958f-a78e-4c36-8f03-1f2f733b87d7/workflow.json)是否传入 videoNodePrefix，并检查插件返回的 task.nodeName。
 
 ## 已验证和未验证
+
+1.93.3 通过 208 项分镜测试和宿主契约检查。隔离 Chromium 使用构建产物和模拟接口验证无参数加入、恢复协同分镜、指定普通分镜不入组。
 
 1.93.0 已通过分镜代码测试、宿主契约测试和双 Chromium 会话联调，覆盖不同片段同时编辑、同字段覆盖、新增片段及断线追赶。未在生产环境验证。
 

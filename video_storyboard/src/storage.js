@@ -110,10 +110,21 @@ export function projectStore(api, creatorId) {
     drafts.delete(boardId);
   }
 
-  async function start(restore = true, boardId) {
+  async function start(restore = true, boardId, previous) {
     await request('init');
     if (boardId) return open(boardId);
+    // 标签可能为空或停在普通项目。只从当前账号的协同名单中挑选仍在项目库的分镜。
+    if (api.collaboration?.projects) {
+      const ids = await api.collaboration.projects().catch(e => {
+        console.warn('查询协同项目失败，按原标签恢复', e);
+        return [];
+      });
+      const available = await tabs(ids);
+      const target = available.find(tab => tab.id === previous) || available[0];
+      if (target) return open(target.id);
+    }
     if (!restore) return null;
+    if (previous && (await tabs([previous])).length) return open(previous);
     const row = await request('latest');
     if (row) return decode(row);
     const old = api.shared ? null : await api.readConfigJson('storyboard.json');
