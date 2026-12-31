@@ -17,7 +17,7 @@ export function ProjectTabs({ project, tabs, disabled, navigate, open }) {
     current.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }, [project.boardId, tabs.length]);
   return <div className="project-tabs">
-    <div className="tab-strip" role="tablist" aria-label="已打开的项目">
+    <div className="tab-strip" data-cursor-scroll="tabs" role="tablist" aria-label="已打开的项目">
       {tabs.map(tab => {
         const active = tab.id === project.boardId;
         const name = (active ? project.title : tab.title) || '未命名项目';

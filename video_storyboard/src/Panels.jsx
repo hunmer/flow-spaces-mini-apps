@@ -109,8 +109,8 @@ const CardLayout = memo(function CardLayout({ layout, highlight }) {
   const located = highlight && 'asset-' + highlight.id;
   return <Masonry className="asset-grid" data={layout} columns={2} gap={10} getKey={row => row.key}
     enterAnimation={false} exitAnimation={false} layoutTransition={false}
-    getMeta={({ key, aspect }) => ({ height: heights.get(key), aspect, lazy: key !== located })}
-    renderItem={({ key }, index) => <div ref={measure} data-card-key={key} data-cursor-anchor={'card-' + key} style={{ visibility: heights.has(key) ? undefined : 'hidden' }}>
+    getMeta={({ key, aspect }) => ({ height: heights.get(key), aspect, lazy: key !== located, cursorAnchor: 'card-' + key })}
+    renderItem={({ key }, index) => <div ref={measure} data-card-key={key} style={{ visibility: heights.has(key) ? undefined : 'hidden' }}>
       <CardContent index={index} id={key} cardRef={key === located ? card : null}/>
     </div>}/>;
 }, (prev, next) => prev.highlight === next.highlight && prev.layout.length === next.layout.length &&
@@ -264,7 +264,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
         <RadioList label="排序方向" value={direction} change={setDirection} options={[['asc', '递增'], ['desc', '递减']]}/>
       </ActionMenu>
     </div>
-    <div className="library-body" onScroll={e => e.currentTarget.querySelector('.shot-menu:popover-open')?.hidePopover()}>
+    <div className="library-body" data-cursor-scroll="assets" onScroll={e => e.currentTarget.querySelector('.shot-menu:popover-open')?.hidePopover()}>
       <LibraryMasonry cards={cards} highlight={highlight} renderCard={({ asset: a, preset: p }, cardRef) => {
         if (p) return renderPreset(p);
         const used = usedBy.get(a.id) || [];
@@ -542,7 +542,7 @@ export function Inspector({ editQueue, cover, showVideoInfo, uploadClipVideo, up
   return <aside className="inspector" data-cursor-anchor="inspector">
     <div className="tabs">{['项目信息','片段信息'].map((name, i) =>
       <button className={tab === i ? 'active' : ''} key={name} onClick={() => setTab(i)}>{name}</button>)}</div>
-    {tab === 0 ? <div className="form">
+    {tab === 0 ? <div className="form" data-cursor-scroll="project-info">
       <label>项目标题<input value={project.title} onChange={e => update({ title: e.target.value }, 'title')}/></label>
       <CopyProjectInfo share copy={shareProject} error={error}/>
       {cover}
@@ -566,7 +566,7 @@ export function Inspector({ editQueue, cover, showVideoInfo, uploadClipVideo, up
       </div>}
       <ExportHistory exports={exports} boardId={project.boardId} />
     </div> : !selected ? <div className="empty">在时间线上选择片段{clips.length > 0 && <button onClick={() => select(clips[0])}>选择第一个片段</button>}</div>
-      : <><div className="form">
+      : <><div className="form" data-cursor-scroll="clip-info">
         <div className="bar"><strong>片段 {number(i)}</strong><small>{timecode(selected.start)} – {timecode(end(selected))}</small></div>
         {editQueue}
         <div className="fields" key={selected.id}>

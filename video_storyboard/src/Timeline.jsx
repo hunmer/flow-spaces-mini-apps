@@ -299,7 +299,7 @@ export default function Timeline({ loadStrip, editClip, mark, range, total, clea
               onClick={() => update({ clips: subtitled })}/>}
           </div>)}
       </div>
-      <div className="viewport" ref={viewport} onScroll={e => {
+      <div className="viewport" data-cursor-scroll="tracks" ref={viewport} onScroll={e => {
         if (scrubbing.current || drag || reordering != null) clock.timeline.sync(e.currentTarget);
         else clock.timeline.check(e.currentTarget);
         e.currentTarget.querySelector('.shot-menu:popover-open')?.hidePopover();
