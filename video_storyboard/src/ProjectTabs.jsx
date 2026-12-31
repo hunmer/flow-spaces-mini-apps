@@ -1,3 +1,4 @@
+import { Checkbox } from '@flow-spaces/ui';
 import { useEffect, useRef, useState } from 'react';
 import { blank } from './storage.js';
 import { ActionMenu, Button, SelectDialog, Size } from './ui.jsx';
@@ -37,8 +38,10 @@ export function ProjectTabs({ project, tabs, disabled, navigate, open }) {
   </div>;
 }
 
-export function ProjectEditor({ project = blank, save, close }) {
+export function ProjectEditor({ project = blank, collaborationState, save, close }) {
   const creating = project === blank;
+  const enabled = collaborationState === 'member';
+  const canInvite = creating ? !!window.AgentSpaces.collaboration : collaborationState === 'owner';
   const [collaborative, setCollaborative] = useState(false);
   const [members, setMembers] = useState([]);
   const [users, setUsers] = useState(null);
@@ -65,18 +68,21 @@ export function ProjectEditor({ project = blank, save, close }) {
   }
   return <SelectDialog title={creating ? "新建项目" : "编辑项目"} close={close} busy={busy}>
     <form className="project-edit" onSubmit={submit}>
-      <label>项目标题<input maxLength={creating ? 160 : undefined} autoFocus value={title} onChange={e => setTitle(e.target.value)} /></label>
+      <label>项目标题<input maxLength={creating || collaborative ? 160 : undefined} autoFocus value={title} onChange={e => setTitle(e.target.value)} /></label>
       <label>注释<textarea rows={4} value={notes} onChange={e => setNotes(e.target.value)} /></label>
       <Size value={size} onChange={setSize}/>
-      {creating && <label><input type="checkbox" checked={collaborative} disabled={busy}
-        onChange={e => setCollaborative(e.target.checked)}/> 协同项目</label>}
+      <Checkbox checked={enabled || collaborative} isDisabled={busy || !canInvite}
+        onCheckedChange={setCollaborative}>协同项目</Checkbox>
+      {!canInvite && !enabled && <small>{collaborationState === 'other' ? '仅项目创建者可开启协同' : '当前无法开启协同'}</small>}
       {collaborative && <div>
         <small>邀请已有应用权限的成员实时同步编辑、在线状态和鼠标。同一字段以后保存的内容为准，项目权限不变。</small>
         <input type="search" placeholder="搜索姓名或账号" aria-label="搜索协同成员" value={search} onChange={e => setSearch(e.target.value)}/>
         <div className="collaboration-users">
           {users?.filter(u => (u.name + " " + u.id).toLowerCase().includes(search.trim().toLowerCase())).map(u =>
-            <label key={u.id}><input type="checkbox" checked={members.includes(u.id)} disabled={busy}
-              onChange={e => setMembers(e.target.checked ? [...members, u.id] : members.filter(id => id !== u.id))}/> {u.name} {u.name !== u.id && <small>@{u.id}</small>}</label>)}
+            <Checkbox key={u.id} checked={members.includes(u.id)} isDisabled={busy}
+              onCheckedChange={checked => setMembers(checked ? [...members, u.id] : members.filter(id => id !== u.id))}>
+              {u.name} {u.name !== u.id && <small>@{u.id}</small>}
+            </Checkbox>)}
           {!users?.length && !error && <small>{users ? "暂无可选成员，请先分享应用给其他账号" : "正在读取成员…"}</small>}
         </div>
         <small>已选 {members.length} 人</small>

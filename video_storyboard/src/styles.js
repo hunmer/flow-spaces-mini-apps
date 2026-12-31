@@ -43,9 +43,9 @@ export default `
 .vs-app .project-tab button[role=tab] {display:block;min-width:0;max-width:135px;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .vs-app .project-tab svg {width:14px;height:14px}
 .vs-app .project-edit {display:grid;gap:14px}
-.vs-app .project-edit label {display:block}
+.vs-app .project-edit > label:has(> input:not([type=checkbox]), > textarea) {display:block}
 .vs-app .collaboration-users {max-height:160px;overflow:auto;margin:8px 0}
-.vs-app .collaboration-users label {padding:6px 0;cursor:pointer}
+.vs-app .collaboration-users label {display:flex;padding:6px 0}
 .vs-app .project-edit textarea {font:inherit}
 .vs-app .export-history {border-top:1px solid var(--line);padding-top:12px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr);scroll-margin-top:12px;overflow-wrap:anywhere}
 .vs-app .export-history>.bar button {font-size:12px;color:var(--muted)}

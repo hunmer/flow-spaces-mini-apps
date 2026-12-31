@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.93.0](manifest.json)。
+当前版本为 [1.93.1](manifest.json)。
+
+1.93.1 新建和编辑共用 [ProjectEditor](src/ProjectTabs.jsx)，协同开关和成员列表使用宿主 BoardUI Checkbox。创建者可在编辑时开启协同，当前项目保存并邀请成功后连接频道，已加入成员只读回显。
 
 1.93.0 接入宿主 [实时协同引擎](../../flow_spaces/docs/miniapp/collaboration.md)。[配置](src/collaboration.js) 以 boardId 为文档 ID，[服务适配器](src/services/boards.js) 在 storyboards 原库事务中合并片段、素材、设定及项目字段，修正重叠和失效引用，更新摘要。相同字段默认后提交覆盖。[Studio](src/index.jsx) 只对协同成员启用增量提交，远端修改同步应用于本机撤销和重做快照，切换项目前等待保存。离线期间请勿强制关闭。
 

@@ -34,6 +34,7 @@ async function boardQuery({ op, args = {} }, ctx) {
         legacy ? null : creatorId || null, legacy ? null : now]);
   }
   if (op === 'latest') return db.get('SELECT id, body FROM projects ORDER BY opened DESC LIMIT 1');
+  if (op === 'isCreator') return !!creatorId && !!await db.get('SELECT 1 FROM projects WHERE id = ? AND createdBy = ?', [args.id, creatorId]);
   if (op === 'read') return db.get('SELECT id, body FROM projects WHERE id = ?', [args.id]);
   if (op === 'open') return db.run('UPDATE projects SET opened = (SELECT MAX(opened) + 1 FROM projects) WHERE id = ?', [args.id]);
   if (op === 'tabs') {

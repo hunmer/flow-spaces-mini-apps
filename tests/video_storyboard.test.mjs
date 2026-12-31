@@ -4021,6 +4021,32 @@ test('新建协同分镜先入库再邀请，重试沿用同一项目，只有�
   assert.equal(await boards.collaborationProject({ ...expected, title: '其他' }, ctx('alice')), false);
 });
 
+test('编辑普通分镜可按原 ID 开启协同，区分创建者、其他账号和已加入成员', async t => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  let invitation;
+  const collaboration = {
+    isMember: async id => invitation?.projectId === id,
+    create: async input => { invitation = input; },
+  };
+  const owner = await storageFixture(t, null, 'alice', db, null, collaboration);
+  const guest = await storageFixture(t, null, 'bob', db, null, collaboration);
+  await owner.start(false);
+  const draft = await owner.createBlank({ title: '初稿' });
+  const id = draft.boardId;
+  assert.equal(await owner.collaborationState(id), 'owner');
+  const edited = { ...draft, title: '定稿' };
+  await owner.save(edited, false, true);
+  assert.equal(await owner.collaborationState(id), 'owner');
+  assert.equal(await guest.collaborationState(id), 'other');
+  await owner.invite(edited, ['bob']);
+  assert.deepEqual(invitation, { projectId: id, title: '定稿', userIds: ['bob'] });
+  assert.equal(await guest.collaborationState(id), 'member');
+  assert.equal((await guest.read(id)).title, '定稿');
+  assert.equal((await owner.list()).length, 1);
+});
+
 test('协同分镜复用项目库，修正时间线和素材引用，保留创建者及本地选择', async t => {
   const { DatabaseSync } = await import('node:sqlite');
   const { default: boards } = await import('../video_storyboard/src/services/boards.js');

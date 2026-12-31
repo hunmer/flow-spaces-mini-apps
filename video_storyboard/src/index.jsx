@@ -183,27 +183,17 @@ function NewProject({ store, apply, close }) {
 
 function EmptyProjects({ exports, covers, user, store, switchTo, defaultModel, lastGeneratedAt }) {
   const [modal, open] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState('');
   const close = () => open(null);
-  const choose = async id => !id && window.AgentSpaces.collaboration ? open('new')
-    : switchTo(id ? await store.open(id) : await store.create(blank));
-  async function create() {
-    if (window.AgentSpaces.collaboration) return open('new');
-    setBusy(true);
-    try { await choose(); }
-    catch (e) { setFailure(e.message); setBusy(false); }
-  }
+  const choose = async id => id ? switchTo(await store.open(id)) : open('new');
   return <div className="vs-app">
     <style>{styles}</style>
     <section className="empty-projects">
       <strong>暂无打开的项目</strong>
       <AccountButton {...{ user, open }}/>
       <div>
-        <ProjectActions navigate={create} open={open} disabled={busy}/>
-        <Button icon="folder" disabled={busy} onClick={() => open('assets')}>资产库</Button>
+        <ProjectActions navigate={choose} open={open}/>
+        <Button icon="folder" onClick={() => open('assets')}>资产库</Button>
       </div>
-      {failure && <small role="alert" className="danger">{failure}</small>}
     </section>
     {modal === 'stats' && <Stats user={user} close={close}/>}
     {modal === 'new' && <NewProject store={store} apply={switchTo} close={close}/>}
@@ -286,6 +276,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const coverBusy = jobs.some(job => job.cover);
   const [message, error] = useState('');
   const [modal, setModal] = useState(null);
+  const [syncBase, setSyncBase] = useState(initial);
   const connection = useRef(null);
   const [channel, setChannel] = useState(null);
   useEffect(() => {
@@ -304,7 +295,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       setChannel(room);
       if (!room.sync) return; // 兼容仅提供鼠标频道的宿主
       const doc = session.doc = room.sync({
-        ...syncOptions(id), initial,
+        ...syncOptions(id), initial: syncBase,
         onChange(next, { rebase }) {
           if (!live) return;
           const before = latest.current;
@@ -316,7 +307,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         onError(e) { if (live) error('协同同步失败 · ' + e.message); },
         onStatus(status) { if (live) setSaveStatus(status); },
       });
-      if (latest.current !== initial) doc.update(latest.current);
+      if (latest.current !== syncBase) doc.update(latest.current);
     });
     session.pending = session.connect();
     session.pending.catch(e => { if (live) error('协同连接失败 · ' + e.message); });
@@ -325,7 +316,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       if (session.doc) session.doc.flush().catch(e => console.error('协同保存失败', e)).finally(session.room.leave);
       else session.room?.leave();
     };
-  }, [initial, store]);
+  }, [initial, store, syncBase]);
   useEffect(() => {
     if (!channel || modal) return;
     channel.setCursors(root.current);
@@ -519,8 +510,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   async function chooseProject(id, closing) {
     pause();
     await persist(latest.current);
-    if (!id && !closing && window.AgentSpaces.collaboration) return open('new');
-    const next = id ? await store.open(id) : closing ? null : await store.create(blank);
+    if (!id && !closing) return open('new');
+    const next = id ? await store.open(id) : null;
     await switchTo(next, history, closing);
   }
   async function navigate(id, action) {
@@ -529,7 +520,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     try {
       if (action === 'edit' || action === 'json') {
         const target = id === project.boardId ? project : await store.read(id);
-        if (action === 'edit') open({ type: 'project-edit', project: target });
+        if (action === 'edit') open({ type: 'project-edit', project: target,
+          collaborationState: await store.collaborationState(id).catch(() => 'unavailable') });
         else download(new Blob([JSON.stringify(target, null, 2)], { type: 'application/json' }), (target.title || '未命名项目') + '.json');
       } else if (action === 'close') {
         const rest = tabs.filter(t => t.id !== id);
@@ -545,16 +537,25 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     } catch (e) { error(e.message); }
     finally { setSwitching(false); }
   }
-  async function editInfo(patch) {
+  async function editInfo(patch, members) {
     const target = modal.project;
-    const changes = Object.fromEntries(Object.entries(patch).filter(([key, value]) => target[key] !== value));
-    if (target.boardId === project.boardId) update(changes);
-    else {
+    const active = target.boardId === project.boardId;
+    const before = active && modal.collaborationState === 'owner' ? latest.current : target;
+    const changes = Object.fromEntries(Object.entries(patch).filter(([key, value]) => before[key] !== value));
+    const snapshot = { ...(active ? latest.current : target), ...changes };
+    if (active) {
+      update(changes);
+      if (members.length) await persist(snapshot, true);
+    } else {
       const api = window.AgentSpaces.collaboration;
       if (api?.commit && !store.drafts.has(target.boardId) && await api.isMember(target.boardId)) {
-        await api.commit(target.boardId, syncOptions(target.boardId), target, { ...target, ...changes });
-      } else await store.save({ ...target, ...changes });
-      await changeTabs(tabs.map(t => t.id === target.boardId ? { ...t, title: patch.title } : t));
+        await api.commit(target.boardId, syncOptions(target.boardId), target, snapshot);
+      } else await store.save(snapshot, false, !!members.length);
+      await changeTabs(tabs.map(t => t.id === target.boardId ? { ...t, title: patch.title } : t), !!members.length);
+    }
+    if (members.length) {
+      await store.invite(snapshot, members);
+      if (active) setSyncBase(snapshot);
     }
   }
 
@@ -592,7 +593,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         try { await session.pending; }
         catch { await (session.pending = session.connect()); }
         if (session.detached && session.api.commit) {
-          return session.api.commit(snapshot.boardId, syncOptions(snapshot.boardId), initial, snapshot);
+          return session.api.commit(snapshot.boardId, syncOptions(snapshot.boardId), syncBase, snapshot);
         }
       }
       if (session?.doc) return session.doc.flush();
@@ -1016,7 +1017,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         modal.done();
       }}/>}
     {modal === 'new' && <NewProject store={store} apply={created => switchTo(created, history)} close={() => setModal(null)}/>}
-    {modal?.type === 'project-edit' && <ProjectEditor project={modal.project} save={editInfo} close={() => setModal(null)} />}
+    {modal?.type === 'project-edit' && <ProjectEditor project={modal.project} collaborationState={modal.collaborationState} save={editInfo} close={() => setModal(null)} />}
     {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}
     {modal?.type === 'assets' && <AssetLibrary user={user} lastGeneratedAt={queue.lastGeneratedAt}
       project={modal.project} store={store} exports={exports} covers={queue.covers} close={() => setModal(null)}/>}
