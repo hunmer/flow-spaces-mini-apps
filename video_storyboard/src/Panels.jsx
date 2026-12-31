@@ -33,14 +33,26 @@ export function ShotImageList({ clip, project, jobs, createImage, change }) {
     else available.push({ shot, range });
   }
   const open = shot => createImage({ clip, shot: shotImageDraft(clip, shot, assets, assetPrompts) });
+  function choose(event, shot) {
+    // HoverCard 可能拦截点击冒泡，在打开表单之前主动关闭原生菜单。
+    event.currentTarget.closest('[popover]').hidePopover();
+    setHovered(null);
+    open(shot);
+  }
   return <div className="shot-images">
     <div className="bar">
       <div className="field-title">分镜图 <small>{added.length}</small></div>
-      <ActionMenu key={clip.id} className="shot-add" icon="plus" width={208} disabled={!available.length}
+      <ActionMenu key={clip.id} className="shot-add" icon="plus" width={208} disabled={!available.length} closeOnClick={false}
         title={available.length ? '添加分镜图' : '所有镜头均已添加'}>
         {available.map(({ shot, range }) => <HoverCard key={shot.from} open={hovered === shot} closeDelay={180}
           onOpenChange={value => setHovered(prev => value ? shot : prev === shot ? null : prev)}>
-          <HoverCardTrigger render={<button type="button" onClick={() => { setHovered(null); open(shot); }}/>}>
+          <HoverCardTrigger render={<button type="button" onClick={e => choose(e, shot)}
+            onKeyDownCapture={e => {
+              if (e.key !== 'Enter' && e.key !== ' ') return;
+              e.preventDefault();
+              e.stopPropagation();
+              choose(e, shot);
+            }}/>}>
             {shot.label}<small>段内 {range}</small>
           </HoverCardTrigger>
           {hovered === shot && <HoverCardContent side="left" sideOffset={12} className="shot-script"
