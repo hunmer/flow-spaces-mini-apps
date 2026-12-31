@@ -22,20 +22,34 @@ export function ShotImageList({ clip, project, jobs, createImage }) {
   const shots = useMemo(() => shotPreviews(clip.videoPrompt.prompt, clip.shotImages, assets).sort((a, b) => a.start - b.start),
     [clip.videoPrompt.prompt, clip.shotImages, assets]);
   if (!shots.length) return null;
-  return <div>
-    <div className="field-title">分镜图 <small>{shots.length}</small></div>
-    <div className="shot-image-list">{shots.map(shot => {
-      const { start, end, label, items } = shot;
-      const job = jobs.find(j => j.shot?.clipId === clip.id && j.shot.time >= start && j.shot.time < end);
-      const range = start + '–' + end + ' 秒';
+  const added = [], available = [];
+  for (const shot of shots) {
+    const job = jobs.find(j => j.shot?.clipId === clip.id && j.shot.time >= shot.start && j.shot.time < shot.end);
+    const range = shot.start + '–' + shot.end + ' 秒';
+    if (shot.row || job) added.push({ shot, range, job });
+    else available.push({ shot, range });
+  }
+  const open = shot => createImage({ clip, shot: shotImageDraft(clip, shot, assets, assetPrompts) });
+  return <div className="shot-images">
+    <div className="bar">
+      <div className="field-title">分镜图 <small>{added.length}</small></div>
+      <ActionMenu key={clip.id} className="shot-add" icon="plus" width={208} disabled={!available.length}
+        title={available.length ? '添加分镜图' : '所有镜头均已添加'}>
+        {available.map(({ shot, range }) => <Button key={shot.from} onClick={() => open(shot)}>
+          {shot.label}<small>段内 {range}</small>
+        </Button>)}
+      </ActionMenu>
+    </div>
+    {!!added.length && <div className="shot-image-list">{added.map(({ shot, job, range }) => {
+      const { label, items } = shot;
       return <button type="button" key={shot.from} disabled={!!job} title={label + ' · 段内 ' + range}
         aria-label={'生成分镜图 ' + label + ' ' + range}
-        onClick={() => createImage({ clip, shot: shotImageDraft(clip, shot, assets, assetPrompts) })}>
+        onClick={() => open(shot)}>
         <span>{items.length ? <Thumb asset={items[0].asset}/> : <Icon name="image" size={22}/>}
           {job && <b>{queueLabels[job.status]}</b>}</span>
         {label}<small>{range}</small>
       </button>;
-    })}</div>
+    })}</div>}
   </div>;
 }
 
@@ -602,7 +616,6 @@ export function Inspector({ editQueue, cover, showVideoInfo, uploadClipVideo, up
         </div>
         <div><div className="field-title">视频提示词</div><Prompt clip={selected} clips={clips} clipIndex={i} select={select}
           presets={project.assetPrompts} assets={assets} change={change} onError={error} onMention={onMention}/></div>
-        <ShotImageList clip={selected} project={project} jobs={jobs} createImage={createImage}/>
         <div {...drop}><div className="field-title">参考素材 <small>{refs.length}{pendingCount > 0 && ' · 待生成 ' + pendingCount}</small></div>
           <div className="ref-list">{slots.map((a, slot) => a?.pending ? placeholder(a) : !a ?
             <button key={'empty-' + slot} {...referenceDrop(slot)} data-frame={slot} title={'上传' + frameNames[slot]}
@@ -637,6 +650,7 @@ export function Inspector({ editQueue, cover, showVideoInfo, uploadClipVideo, up
           {mixed.some(a => a.type === 'audio') && <small>原声已开启 · {mixed.map((a, i) => a.type === 'audio'
             ? 'Mixed ' + (i + 1) + ' ' + (a.speakerName || a.name) : null).filter(Boolean).join('、')}</small>}
         </div>
+        <ShotImageList clip={selected} project={project} jobs={jobs} createImage={createImage}/>
         <VideoSettings key={'settings-' + selected.id} clip={selected} change={changeForm} hasAudio={mixed.some(a => a.type === 'audio')}/>
         <label>字幕<textarea ref={subtitleInput} rows={3} placeholder="输入当前片段的字幕" value={selected.subtitle} onChange={e => change({ subtitle: e.target.value })}/></label>
         <ClipVideoHistory showVideoInfo={showVideoInfo} assets={assets} clip={selected} change={change} uploadClipVideo={uploadClipVideo} uploading={uploading}/>

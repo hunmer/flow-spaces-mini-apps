@@ -447,6 +447,9 @@ export default `
 .vs-app .shot-icons button {display:grid;place-items:center;width:23px;height:23px;padding:0;pointer-events:auto;color:var(--accent);background:transparent;border:0;cursor:pointer}
 .vs-app .shot-icons button:hover {background:#8882;border-radius:5px}
 .vs-app .shot-icons img {width:22px;height:22px;object-fit:cover;border-radius:4px}
+.vs-app .shot-images .shot-add {padding:4px;color:var(--muted)}
+.vs-app .shot-images .shot-menu {overflow:auto;overscroll-behavior:contain}
+.vs-app .shot-images .shot-menu button {justify-content:space-between;padding:8px 10px}
 .vs-app .shot-image-list {display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin-top:8px}
 .vs-app .shot-image-list button {display:grid;gap:3px;padding:0 0 4px;justify-content:stretch;font-size:12px}
 .vs-app .shot-image-list span {position:relative;display:grid;place-items:center;aspect-ratio:16/10;background:var(--bg);color:var(--muted);border:1px dashed var(--line);border-radius:7px;overflow:hidden}

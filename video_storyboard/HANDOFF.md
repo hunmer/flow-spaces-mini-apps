@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.95.0](manifest.json)。
+当前版本为 [1.95.1](manifest.json)。
+
+1.95.1 [片段信息](src/Panels.jsx) 的分镜图移至参考素材下方，只展示已添加或正在生成的镜头。标题右侧加号列出其余镜头，选择后打开图生图表单。Tiptap 入口不变。
 
 1.95.0 [片段信息](src/Panels.jsx) 和 [Tiptap](src/Prompt.jsx) 共用镜头识别，点击占位或缩略图打开图生图。任务按 shot.clipId 和 shot.time 回填，独立于片段参考图。助手通过 get_storyboard.shotSlots 定位，set_shot_image 设置已有图和参数，generate_shot_image 预检或提交，见 [说明](README.md#片段分镜图)。
 
@@ -129,6 +131,8 @@
 - 排查 LibTV 节点重名时，核对[工作流模板](../../flow-spaces-workflows/video-generator.json)和[本地工作流](../../flow-spaces-workflows/5130958f-a78e-4c36-8f03-1f2f733b87d7/workflow.json)是否传入 videoNodePrefix，并检查插件返回的 task.nodeName。
 
 ## 已验证和未验证
+
+1.95.1 隔离 Chromium 使用原生菜单和模拟提交验证按镜头过滤、取消、表单预填、全部添加后禁用加号及编辑器图标点击。
 
 1.95.0 通过 213 项分镜测试。隔离 Chromium 使用宿主 Tiptap、HoverCard 和模拟弹窗验证片段列表、空图标点击、表单预填、缩略图点击、悬停、滚动及全屏。工具、重复提交拦截、结果回填、重开与导出使用模拟数据，未提交付费任务。
 
