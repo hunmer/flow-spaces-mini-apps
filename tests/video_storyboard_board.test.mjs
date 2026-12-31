@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normalize, generation } from '../video_storyboard/src/model.js';
-import { boardSlots, bindShots, cellRect, videoBoardDraft } from '../video_storyboard/src/shotBoard.js';
+import { boardDescription, boardSlots, bindShots, cellRect, videoBoardDraft } from '../video_storyboard/src/shotBoard.js';
 import { runTool } from '../video_storyboard/src/agent.js';
 import api from '../video_storyboard/src/api.js';
 
@@ -35,6 +35,24 @@ test('六图八镜保持原剧本、人物与音色，故事板排第一，只�
   assert.deepEqual(next.videoPrompt.assetIds, ['retry', 'person', 'voice']);
   assert.equal(next.videoPrompt.prompt.split('读图。').length, 2);
   assert.throws(() => videoBoardDraft(clip, slots, [], 3, 'board'), /至少/);
+});
+
+test('附加说明随选图变化，自定义说明只用于视频提交，保留原剧本和音色', () => {
+  const { assets, clips: [clip] } = fixture().ui.project;
+  const slots = boardSlots(clip, assets);
+  const initial = structuredClone(clip);
+  assert.equal(boardDescription(slots, [], 0), '');
+  const note = boardDescription(slots, [0,2,3,4,6,7], 3);
+  assert.match(note, /^第一张参考图是3列2行/);
+  assert.match(note, /镜头 14、镜头 18没有参考图/);
+  assert.doesNotMatch(boardDescription(slots, slots.map(s => s.start), 4), /没有参考图/);
+  const custom = '按格子顺序拍摄，保持同一人物。';
+  const draft = videoBoardDraft(clip, slots, [0,2], 2, 'board', custom);
+  const result = generation(draft, assets);
+  assert.equal(result.input.prompt, '{{Mixed 1}} ' + custom + '\n' + initial.videoPrompt.prompt);
+  assert.deepEqual(result.refs.map(a => a.id), ['board','person','voice']);
+  assert.deepEqual(clip, initial);
+  assert.doesNotMatch(generation(clip, assets).input.prompt, /按格子顺序/);
 });
 
 test('故事板重开后保留稀疏镜头的网格映射，忽略损坏的映射', () => {

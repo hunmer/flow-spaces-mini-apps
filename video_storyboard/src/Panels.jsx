@@ -44,7 +44,8 @@ export function ShotImageList({ clip, project, jobs, createImage, change, openBo
   return <div className="shot-images">
     <div className="bar">
       <div className="field-title">分镜图 <small>{added.length}</small></div>
-      <Button className="secondary" onClick={() => openBoard(clip)}>故事板</Button>
+      <Button className="secondary" onClick={() => openBoard(clip, 'import')}>导入故事板</Button>
+      <Button className="secondary" onClick={() => openBoard(clip, 'export')}>导出故事板</Button>
       <ActionMenu key={clip.id} className="shot-add" icon="plus" width={208} disabled={!available.length} closeOnClick={false}
         title={available.length ? '添加分镜图' : '所有镜头均已添加'}>
         {available.map(({ shot, range }) => <HoverCard key={shot.from} open={hovered === shot} closeDelay={180}

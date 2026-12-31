@@ -1,16 +1,43 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Modal, Thumb } from './ui.jsx';
-import { openMedia, upload } from './media.js';
+import { download, openMedia, upload } from './media.js';
 import { source } from './sample.js';
-import { boardSlots, composeBoard, splitBoard, videoBoardDraft } from './shotBoard.js';
+import { boardDescription, boardSlots, composeBoard, splitBoard } from './shotBoard.js';
 
-const modes = { full: '合成故事板', split: '拆分到分镜', video: '拼板生成视频' };
 const columnsFor = count => Math.max(1, count >= 4 && count <= 10 && count % 2 === 0 ? count / 2 : Math.ceil(Math.sqrt(count)));
 
-export default function ShotBoard({ clip, index, project, finish, close }) {
+async function renderBoard(clip, cells, columns, ratio, name) {
+  const first = cells.find(s => s.asset)?.asset;
+  const sample = ratio === 'auto' && first && await openMedia(first);
+  const [w, h] = (ratio === 'auto' ? clip.resolution : ratio).split(/[x:]/).map(Number);
+  const aspect = sample ? sample.naturalWidth / sample.naturalHeight : w / h;
+  if (!(aspect >= 0.2 && aspect <= 5)) throw Error('请手动选择单格比例');
+  return composeBoard(cells, columns, aspect, name + '-' + cells.length + '格',
+    a => sample && a.id === first.id ? sample : openMedia(a));
+}
+
+function BoardCards({ slots, picked, pick, images, columns, video = false }) {
+  return <div className="board-cards" style={{ gridTemplateColumns: 'repeat(' + Math.min(columns, video ? 2 : 4) + ',minmax(0,1fr))' }}>
+    {slots.map((s, i) => {
+      const asset = images.find(a => a.id === picked[i]);
+      return <div key={s.from}>
+        <div className="board-thumb">{asset ? <Thumb asset={asset}/> : video ? '文字补镜' : s.label.replace(/\D/g, '')}</div>
+        <label>{s.label} <small>{s.start}–{s.end} 秒</small>
+          <select value={picked[i]} onChange={e => pick(i, e.target.value)}>
+            <option value="">{video ? '仅文字' : '数字占位'}</option>
+            {s.items.map(({ asset: a }, j) => <option key={j} value={a.id}>图 {j + 1} · {a.name}</option>)}
+            <optgroup label="素材库">{images.filter(a => !s.items.some(item => item.asset.id === a.id)).map(a =>
+              <option key={a.id} value={a.id}>{a.name}</option>)}</optgroup>
+          </select>
+        </label>
+      </div>;
+    })}
+  </div>;
+}
+
+export default function ShotBoard({ mode, clip, index, project, finish, close }) {
   const images = project.assets.filter(a => a.type === 'image');
   const slots = useMemo(() => boardSlots(clip, project.assets), [clip, project.assets]);
-  const [mode, setMode] = useState('full');
   const [picked, pick] = useState(() => slots.map(s => s.items[0]?.asset.id || ''));
   const [board, setBoard] = useState(images.find(a => a.shotGrid?.clipId === clip.id)?.id || images[0]?.id || '');
   const [file, setFile] = useState(null);
@@ -27,19 +54,17 @@ export default function ShotBoard({ clip, index, project, finish, close }) {
   const [ratio, setRatio] = useState('auto');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const split = mode === 'split', video = mode === 'video';
-  const cells = slots.map((s, i) => ({ ...s, asset: images.find(a => a.id === picked[i]) }))
-    .filter(s => !video || s.asset);
+  const split = mode === 'import';
+  const cells = slots.map((s, i) => ({ ...s, asset: images.find(a => a.id === picked[i]) }));
   const sourceImage = file ? { type: 'image', url: local, name: file.name } : images.find(a => a.id === board);
   const saved = split && sourceImage?.shotGrid?.clipId === clip.id ? sourceImage.shotGrid : null;
-  const columns = (video ? Math.min(cols, cells.length) : cols) || saved?.columns || columnsFor(cells.length);
+  const columns = cols || saved?.columns || columnsFor(cells.length);
   const rows = split && lines || Math.max(1, Math.ceil((saved?.times.length || cells.length) / columns));
   const defaults = saved ? saved.times.map(t => slots.some(s => s.start === t) ? t : '') : slots.map(s => s.start);
   const grid = split ? Array.from({ length: columns * rows }, (_, i) => (targets || defaults)[i] ?? '') : [];
   function resetGrid() { setCols(0); setLines(0); setTargets(null); setError(''); }
   const assigned = grid.filter(t => t !== '');
   const name = '片段' + (index + 1) + '-故事板';
-  const count = picked.filter(Boolean).length;
   const options = n => Array.from({ length: n }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>);
   async function run() {
     setPending(true);
@@ -60,30 +85,22 @@ export default function ShotBoard({ clip, index, project, finish, close }) {
         }
         finish(items, entries);
       } else {
-        const first = cells.find(s => s.asset)?.asset;
-        const sample = ratio === 'auto' && first && await openMedia(first);
-        const [w, h] = (ratio === 'auto' ? clip.resolution : ratio).split(/[x:]/).map(Number);
-        const aspect = sample ? sample.naturalWidth / sample.naturalHeight : w / h;
-        if (!(aspect >= 0.2 && aspect <= 5)) throw Error('请手动选择单格比例');
-        const png = await composeBoard(cells, columns, aspect, name + '-' + cells.length + '格',
-          a => sample && a.id === first.id ? sample : openMedia(a));
+        const png = await renderBoard(clip, cells, columns, ratio, name);
         const item = await upload(png);
         item.shotGrid = { clipId: clip.id, columns, times: cells.map(s => s.asset ? s.start : null) };
-        finish([item], [], video && videoBoardDraft(clip, slots, cells.map(s => s.start), columns, item.id));
+        finish([item], []);
+        download(png, png.name);
       }
     } catch (e) { setError(e.message); setPending(false); }
   }
-  return <Modal title={'故事板 · 片段 ' + (index + 1)} className="shot-board" close={() => !pending && close()}>
+  return <Modal title={(split ? '导入故事板' : '导出故事板') + ' · 片段 ' + (index + 1)} className="shot-board" close={() => !pending && close()}>
     <fieldset disabled={pending}>
-      <div className="bar">{Object.entries(modes).map(([key, label]) =>
-        <Button key={key} aria-pressed={mode === key} className={mode === key ? 'primary' : 'secondary'}
-          onClick={() => { setMode(key); resetGrid(); }}>{label}</Button>)}</div>
       <div className="bar">
-        <label>列数 <select value={cols ? columns : 0} onChange={e => setCols(+e.target.value)}><option value={0}>自动 ({columns})</option>{options(video ? cells.length : Math.max(8, cells.length, columns))}</select></label>
+        <label>列数 <select value={cols ? columns : 0} onChange={e => setCols(+e.target.value)}><option value={0}>自动 ({columns})</option>{options(Math.max(8, cells.length, columns))}</select></label>
         {split ? <label>行数 <select value={lines} onChange={e => setLines(+e.target.value)}><option value={0}>自动 ({rows})</option>{options(Math.max(8, slots.length, rows))}</select></label>
           : <label>单格比例 <select value={ratio} onChange={e => setRatio(e.target.value)}><option value="auto">跟随首图</option>
             {['16:9','4:3','1:1','3:4','9:16'].map(r => <option key={r}>{r}</option>)}</select></label>}
-        <small>{split ? '按从左到右、从上到下分配，可跳过空格。' : video ? count + ' 图 / ' + slots.length + ' 镜 · 未选图的镜头沿用剧本文字' : '缺图位置保留镜头编号，图片等比居中。'}</small>
+        <small>{split ? '按从左到右、从上到下分配，可跳过空格。' : '缺图位置保留镜头编号，图片等比居中。'}</small>
       </div>
       {split ? <>
         <div className="bar">
@@ -105,26 +122,81 @@ export default function ShotBoard({ clip, index, project, finish, close }) {
           <select value={t} onChange={e => { const next = [...grid]; next[i] = e.target.value === '' ? '' : +e.target.value; setTargets(next); }}>
             <option value="">跳过</option>{slots.map(s => <option key={s.from} value={s.start}>{s.label}</option>)}
           </select></label>)}</div>
-      </> : <div className="board-cards" style={{ gridTemplateColumns: 'repeat(' + Math.min(columns, 4) + ',minmax(0,1fr))' }}>
-        {slots.map((s, i) => {
-          const asset = images.find(a => a.id === picked[i]);
-          return <div key={s.from}>
-            <div className="board-thumb">{asset ? <Thumb asset={asset}/> : video ? '文字补镜' : s.label.replace(/\D/g, '')}</div>
-            <label>{s.label} <small>{s.start}–{s.end} 秒</small>
-              <select value={picked[i]} onChange={e => pick(picked.map((v, j) => i === j ? e.target.value : v))}>
-                <option value="">{video ? '仅文字' : '数字占位'}</option>
-                {s.items.map(({ asset: a }, j) => <option key={j} value={a.id}>图 {j + 1} · {a.name}</option>)}
-                <optgroup label="素材库">{images.filter(a => !s.items.some(item => item.asset.id === a.id)).map(a =>
-                  <option key={a.id} value={a.id}>{a.name}</option>)}</optgroup>
-              </select>
-            </label>
-          </div>;
-        })}
-      </div>}
+      </> : <BoardCards {...{ slots, picked, images, columns }} pick={(i, id) => pick(picked.map((v, j) => i === j ? id : v))}/>}
       {error && <div role="alert">{error}</div>}
-      <div className="bar"><small>{video ? '将打开视频草稿，确认后才提交。' : split ? '新图优先显示，保留原图。' : '保存 PNG 到当前项目素材库。'}</small>
-        <Button className="primary" disabled={split ? !sourceImage?.url || !assigned.length : video && !count} onClick={run}>
-          {pending ? '处理中…' : split ? '回填 ' + assigned.length + ' 张' : video ? '拼接并打开视频对话框' : '合成并入库'}</Button></div>
+      <div className="bar"><small>{split ? '新图优先显示，保留原图。' : '下载 PNG 并保存到当前项目素材库。'}</small>
+        <Button className="primary" disabled={split && (!sourceImage?.url || !assigned.length)} onClick={run}>
+          {pending ? '处理中…' : split ? '回填 ' + assigned.length + ' 张' : '导出故事板'}</Button></div>
     </fieldset>
   </Modal>;
+}
+
+// 预览只持有本地 PNG。切换镜头或取消时丢弃旧异步结果，提交时复用同一份文件。
+export function useVideoBoard(clip, index, assets) {
+  const [settings, setSettings] = useState({});
+  const [preview, setPreview] = useState(null);
+  const state = settings[clip.id] || {};
+  const change = patch => setSettings(all => ({ ...all, [clip.id]: { ...all[clip.id], ...patch } }));
+  const slots = useMemo(() => boardSlots(clip, assets), [clip.videoPrompt.prompt, clip.shotImages, assets]);
+  const enabled = !!state.enabled;
+  const images = useMemo(() => assets.filter(a => a.type === 'image'), [assets]);
+  const picked = slots.map(s => state.choices?.[s.start] ?? s.items[0]?.asset.id ?? '');
+  const cells = slots.map((s, i) => ({ ...s, asset: images.find(a => a.id === picked[i]) })).filter(s => s.asset);
+  const times = cells.map(s => s.start);
+  const columns = Math.min(state.cols || columnsFor(cells.length), cells.length);
+  const ratio = state.ratio || 'auto';
+  const automatic = boardDescription(slots, times, columns);
+  const description = state.text ?? automatic;
+  const key = enabled && cells.length ? JSON.stringify([clip.id, index, clip.resolution, columns, ratio,
+    cells.map(s => [s.start, s.asset.id, s.asset.url])]) : '';
+  const current = key && preview?.key === key ? preview : null;
+  useEffect(() => {
+    if (!key) { setPreview(null); return; }
+    let stale = false, url;
+    setPreview(null);
+    const timer = setTimeout(async () => {
+      try {
+        const file = await renderBoard(clip, cells, columns, ratio, '片段' + (index + 1) + '-故事板');
+        if (stale) return;
+        url = URL.createObjectURL(file);
+        setPreview({ key, file, url });
+      } catch (e) { if (!stale) setPreview({ key, error: e.message }); }
+    }, 100);
+    return () => { stale = true; clearTimeout(timer); if (url) URL.revokeObjectURL(url); };
+  }, [key]);
+  const ready = !!current?.file && !!description.trim();
+  const field = <div className="video-board">
+    <label className="board-toggle"><input type="checkbox" checked={enabled}
+      disabled={!slots.length && !enabled} onChange={e => change({ enabled: e.target.checked })}/>使用故事板
+      <small>{!slots.length ? '未识别到镜头' : enabled ? cells.length + ' 图 / ' + slots.length + ' 镜' : ''}</small>
+    </label>
+    {enabled && <div className="board-content">
+      {current?.url ? <details className="board-zoom"><summary title="点击放大或收起">
+        <img src={current.url} alt="合并的故事板预览"/></summary></details>
+        : <small role="status">{!cells.length ? '至少选择一张分镜图，可从下方素材库选取。' : current?.error || '正在合成故事板…'}</small>}
+      <details className="board-options" open={!!state.expanded}
+        onToggle={e => { if (e.currentTarget.open !== !!state.expanded) change({ expanded: e.currentTarget.open }); }}>
+        <summary>调整分镜和排版</summary>
+        <div className="bar">
+          <label>列数 <select value={state.cols ? columns : 0} onChange={e => change({ cols: +e.target.value })}>
+            <option value={0}>自动</option>{cells.map((s,i) => <option key={i} value={i+1}>{i+1}</option>)}
+          </select></label>
+          <label>单格比例 <select value={ratio} onChange={e => change({ ratio: e.target.value })}>
+            <option value="auto">跟随首图</option>{['16:9','4:3','1:1','3:4','9:16'].map(r => <option key={r}>{r}</option>)}
+          </select></label>
+        </div>
+        {state.expanded && <BoardCards video {...{ slots, picked, images }} columns={2}
+          pick={(i,id) => change({ choices: { ...state.choices, [slots[i].start]: id } })}/>}
+      </details>
+      <div className="bar"><strong>故事板附加提示词</strong>
+        <Button className="secondary" disabled={state.text == null} onClick={() => change({ text: undefined })}>恢复自动</Button>
+      </div>
+      <textarea aria-label="故事板附加提示词" rows={5} value={description}
+        onChange={e => change({ text: e.target.value, original: automatic })}/>
+      {state.text != null && state.original !== automatic && <small>分镜已变更，请核对自定义说明或恢复自动。</small>}
+      <small>{description.trim() ? '故事板作为 Mixed 1，附加提示词放在原剧本前，仅用于本次生成。' : '请填写附加提示词或恢复自动。'}</small>
+    </div>}
+  </div>;
+  return { field, enabled, blocked: enabled && !ready,
+    board: enabled && ready ? { file: current.file, slots, times, columns, description } : undefined };
 }

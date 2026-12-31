@@ -37,7 +37,17 @@ export function bindShots(project, entries, jobs = []) {
   });
 }
 
-export function videoBoardDraft(clip, slots, selected, columns, boardId) {
+export function boardDescription(slots, selected, columns) {
+  const chosen = slots.filter(s => selected.includes(s.start));
+  if (!chosen.length) return '';
+  const map = chosen.map((s, i) => '第' + (i + 1) + '格对应' + s.label).join('，');
+  const missing = slots.filter(s => !selected.includes(s.start)).map(s => s.label);
+  return '第一张参考图是' + columns + '列' + Math.ceil(chosen.length / columns) + '行的故事板，按从左到右、从上到下读图。'
+    + map + '。忽略末尾空格。按剧本时间顺序拍摄全部' + slots.length + '个全屏动态镜头，不展示拼图、分屏或编号。'
+    + (missing.length ? missing.join('、') + '没有参考图，按下方文字补全动作并衔接前后镜头。' : '');
+}
+
+export function videoBoardDraft(clip, slots, selected, columns, boardId, description) {
   const chosen = slots.filter(s => selected.includes(s.start));
   if (!chosen.length) throw Error('至少选择一张分镜图');
   const form = clip.videoPrompt;
@@ -45,11 +55,8 @@ export function videoBoardDraft(clip, slots, selected, columns, boardId) {
   const previous = /^@\[([^\]]+)\] 是\d+列\d+行的故事板，按从左到右、从上到下读图。[^\n]*?不展示拼图、分屏或编号。(?:[^\n]*?没有参考图，按下方文字补全动作并衔接前后镜头。)?\n/.exec(form.prompt);
   const script = previous ? form.prompt.slice(previous[0].length) : form.prompt;
   const refs = form.assetIds.filter(id => id !== previous?.[1] || script.includes('@[' + id + ']'));
-  const map = chosen.map((s, i) => '第' + (i + 1) + '格对应' + s.label).join('，');
-  const missing = slots.filter(s => !selected.includes(s.start)).map(s => s.label);
-  const header = '@[' + boardId + '] 是' + columns + '列' + Math.ceil(chosen.length / columns) + '行的故事板，按从左到右、从上到下读图。'
-    + map + '。忽略末尾空格。按剧本时间顺序拍摄全部' + slots.length + '个全屏动态镜头，不展示拼图、分屏或编号。'
-    + (missing.length ? missing.join('、') + '没有参考图，按下方文字补全动作并衔接前后镜头。' : '');
+  const note = description?.trim() || boardDescription(slots, selected, columns);
+  const header = '@[' + boardId + '] ' + note.replace(/^第一张参考图(?=是)/, '');
   return { ...clip, videoPrompt: { ...form, mode: undefined, tailOnly: undefined,
     assetIds: [boardId, ...refs], prompt: header + '\n' + script } };
 }

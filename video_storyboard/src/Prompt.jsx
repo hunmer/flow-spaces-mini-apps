@@ -6,6 +6,7 @@ import { Button, Choices, GroupedSelect, Icon, SelectDialog, Thumb, usePortalThe
 import AssetCard, { AssetButton, AssetPreview } from './AssetCard.jsx';
 import { PlaybackContext } from './ReferenceVideo.jsx';
 import { centerPlaybackBlock, highlightShots, playbackBlocks, shotImageDraft, shotPreviews } from './shotTimes.js';
+import { useVideoBoard } from './ShotBoard.jsx';
 import { videoSubmitState } from './queueView.js';
 
 const extensions = [
@@ -344,13 +345,13 @@ export default function Prompt({ clip, clips, clipIndex, select, assets, presets
   </SelectDialog> : field;
 }
 
-export function VideoSettings({ clip, change, hasAudio }) {
+export function VideoSettings({ clip, change, hasAudio, usingBoard }) {
   const form = generationForm(clip.videoPrompt);
   return <details className="video-settings">
     <summary>视频生成参数 · {form.model}</summary>
     <GroupedSelect label="LibTV 模型" groups={videoModelGroups} value={form.model} onChange={model => change({ model })}/>
     <Choices label="参考模式" values={['', 'frames2video']} labels={{ frames2video: '首尾帧（按引用顺序）' }}
-      value={form.mode || ''} change={mode => change({ mode })}/>
+      disabled={usingBoard} value={usingBoard ? '' : form.mode || ''} change={mode => change({ mode })}/>
     <Choices label="比例" values={['', ...aspects]} value={form.aspect} change={aspect => change({ aspect })}/>
     <Choices label="清晰度" values={qualities} labels={Object.fromEntries(qualities.map(q => [q, q + 'p']))} value={form.quality} change={quality => change({ quality })}/>
     <Choices label="生成原声" values={['off','on']} labels={{ off: '关闭', on: '开启' }} disabled={hasAudio}
@@ -415,7 +416,8 @@ export function VideoDialog({ clip, clips, index, select, busy, job, control, as
     control('query', [query]).then(() => finish(), e => finish(e.message || String(e)));
   }, [job?.queryOnly, job?.id, query, busy, hidden, control]);
   const form = draft.videoPrompt;
-  const disabled = pending || busy || !!label || !form.prompt.trim();
+  const story = useVideoBoard(draft, index, assets);
+  const disabled = pending || busy || !!label || !form.prompt.trim() || story.blocked;
   const refs = references(draft, assets);
   function change(patch) {
     try { setDraft({ ...draft, videoPrompt: editVideoForm(form, patch, assets) }); setError(''); }
@@ -424,7 +426,7 @@ export function VideoDialog({ clip, clips, index, select, busy, job, control, as
   async function generate() {
     if (disabled) return;
     setPending(true);
-    try { await submit(draft, index, referenceTarget); close(); }
+    try { await submit(draft, index, referenceTarget, story.board); close(); }
     catch (e) { setError(e.message); setPending(false); }
   }
   if (hidden) return null;
@@ -433,16 +435,17 @@ export function VideoDialog({ clip, clips, index, select, busy, job, control, as
       <div><div className="field-title">视频提示词</div><Prompt dialog disabled={pending} clip={draft} assets={assets}
         clips={clips} clipIndex={index} select={switchClip} saveDrafts={saveDrafts}
         presets={presets} onMention={onMention} onError={setError} change={patch => setDraft({ ...draft, ...patch })}/></div>
+      {story.field}
       {!!refs.length && <div>
         <div className="field-title">参考素材 <small>{refs.length}</small></div>
         <div className="ref-list">{refs.map((asset, i) =>
           <AssetCard key={asset.id} asset={asset} compact button={{
             'aria-label': '预览 ' + asset.name, onClick: () => onMention(mentionAction({ asset }, draft)),
           }}>
-            <span>{form.mode === 'frames2video' ? (i || form.tailOnly ? '尾帧' : '首帧') : 'Mixed ' + (i + 1)}</span>
+            <span>{!story.enabled && form.mode === 'frames2video' ? (i || form.tailOnly ? '尾帧' : '首帧') : 'Mixed ' + (i + (story.enabled ? 2 : 1))}</span>
           </AssetCard>)}</div>
       </div>}
-      <VideoSettings clip={draft} change={change} hasAudio={refs.some(a => a.type === 'audio')}/>
+      <VideoSettings clip={draft} usingBoard={story.enabled} change={change} hasAudio={refs.some(a => a.type === 'audio')}/>
     </fieldset>
     {error && <div role="alert" className="danger">{error}</div>}
     <small>{referenceTarget ? regenerationNote(referenceTarget) : clip.regenerateId ? '本次修改仅用于这次生成。' : '默认只用于本次生成。「保存到片段」会写回提示词和引用，并按修改后的时长调整时间线。'}提交可能产生费用。</small>

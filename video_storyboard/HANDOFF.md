@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.96.0](manifest.json)。
+当前版本为 [1.97.0](manifest.json)。
+
+1.97.0 [分镜图标题栏](src/Panels.jsx) 分为独立的导入、导出按钮。导出下载 PNG 并入库。[生成视频](src/Prompt.jsx) 勾选「使用故事板」后可看合成图、切换候选、选择仅文字、编辑附加提示词。[预览](src/ShotBoard.jsx) 使用本地 PNG，按片段保存对话框内的选择，提交时才上传，原剧本不改写。220 项测试通过，隔离 Chromium 验证导入、导出、勾选、预览、文字补镜、恢复自动和取消。未提交付费任务。
 
 1.96.0 [故事板窗口](src/ShotBoard.jsx) 位于片段信息的分镜图标题栏。支持完整拼板、按网格拆图回填、只拼所选参考图并打开保留完整剧本的视频草稿。[拼板逻辑](src/shotBoard.js) 和 import_shot_images 共用段内时间校验与候选合并。图片素材可选 shotGrid（clipId、columns、times，null 为占位），由 [model.js](src/model.js) 在重开时恢复。沿用宿主上传、项目保存和撤销。参见 [操作说明](README.md#故事板与-codex-素材入库) 及 [Codex 导入技能](skills/storyboard-import/SKILL.md)。
 

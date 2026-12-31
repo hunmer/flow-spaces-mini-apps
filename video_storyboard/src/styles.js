@@ -464,6 +464,24 @@ export default `
 .vs-app .board-preview span {outline:1px solid #fff9;overflow:hidden;color:white;text-shadow:0 1px 4px #000;padding:2px}
 .vs-app .board-mapping {grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
 .vs-app .shot-board [role=alert] {color:light-dark(#b42119,#ff948e)}
+.vs-app .shot-images>.bar {flex-wrap:wrap;gap:5px}
+.vs-app .shot-images>.bar .secondary {padding:4px 7px}
+.vs-app .shot-board .bar label,.vs-app .board-mapping label {white-space:nowrap}
+.vs-app .shot-board .bar label select,.vs-app .board-mapping select,.vs-app .board-options .bar select {width:auto;margin:0}
+.vs-app .board-cards>div>label {display:block}
+.vs-app .video-board {min-width:0;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.vs-app .image-form .board-toggle {display:flex;align-items:center;gap:7px;font-size:13px;color:var(--text);cursor:pointer}
+.vs-app .board-toggle input {width:15px;height:15px;accent-color:var(--accent)}
+.vs-app .board-toggle small {margin-left:auto}
+.vs-app .board-content {display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin-top:10px}
+.vs-app .board-content .bar {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.vs-app .board-options .bar {margin:8px 0}
+.vs-app .board-options summary {cursor:pointer;color:var(--accent)}
+.vs-app .board-content textarea {margin:0}
+.vs-app .board-zoom summary {display:block;cursor:zoom-in;background:#17191c;border-radius:7px;overflow:hidden}
+.vs-app .board-zoom img {width:100%;display:block;max-height:200px;object-fit:contain}
+.vs-app .board-zoom[open] summary {cursor:zoom-out;overflow:auto;max-height:55vh}
+.vs-app .board-zoom[open] img {max-height:none;max-width:none;width:200%}
 .vs-app .shot-images .shot-add {padding:4px;color:var(--muted)}
 .vs-app .shot-images .shot-menu {overflow:auto;overscroll-behavior:contain}
 .vs-app .shot-images .shot-menu button {justify-content:space-between;padding:8px 10px}
