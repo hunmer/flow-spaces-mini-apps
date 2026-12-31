@@ -116,6 +116,13 @@
 - [项目存储](src/storage.js) 按 `boardId` 保存到 `data/db/storyboards.sqlite`。每次导入 JSON 都会创建独立副本，修改磁盘 JSON 不会更新已导入项目。排查时先确认项目 ID，再核对素材 ID、片段画面 `sourceId` 和参考列表 `videoPrompt.assetIds`。
 - [后台队列](src/services/queue.js) 保存在 `configs/generation-queue.json`。右上角徽标统计当前项目运行中和排队中的任务。校验和调试优先用隔离数据库与模拟任务，避免重复提交付费请求。
 
+## 片段分镜图
+
+- [片段信息](src/Panels.jsx) → 参考素材下方「分镜图」→「＋」。菜单只列未添加的镜头，悬停看剧本，点击打开图生图。列表和 [Tiptap](src/Prompt.jsx) 缩略图均可悬停看大图、点击编辑。无图时镜头标题右侧保留图片图标。
+- [片段数据](README.md#片段分镜图) 存在 `clips[].shotImages[]`，含名称 `name`、段内秒数 `time`、图生图表单 `form` 和产出图片素材 ID 列表 `outputIds`。参考图用 `form.assetIds`。[镜头匹配](src/shotTimes.js) 包含段内起点、不含终点，修改标题时间不会移动分镜图。
+- [生成结果](src/model.js) 按片段 ID 和段内时间回填，保留视频引用。卡片右上角移除该镜头的分镜图和表单，可从「＋」重新添加。素材库图片保留，已提交任务继续运行，移除后不再回填。
+- [助手工具](src/tools.js) 从 `get_storyboard` 返回的 `shotSlots` 读取 `clipId` 和 `time`。`set_shot_image` 只保存设置，`generate_shot_image` 可用 `dryRun=true` 预检，实际提交可能计费。
+
 ## 时间线预览
 
 - [播放时钟](src/timelineScroll.js) 在每个工作区独立创建。播放时间由计时器、预览、播放头、选区按钮、参考视频和提示词跟随分别订阅。快捷键和助手读取当前时间。时间线只挂载视口附近及拖动中的片段，离屏且没有其他引用的排队抽帧会跳过。素材库通过宿主 Masonry 懒加载，定位时单独挂载目标卡。
