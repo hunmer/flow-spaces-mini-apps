@@ -244,8 +244,40 @@ function imageHost(t) {
   t.after(() => { if (original === undefined) delete globalThis.window; else globalThis.window = original; });
 }
 
-test('31 项工具均有声明，设定按 ID 更新、拒绝换类型，创建项目可复用素材与设定', async () => {
-  assert.equal(new Set(tools.map(t => t.name)).size, 31);
+test('助手按镜头设置分镜图、预检并显式生成，保留其他镜头且不泄露素材地址', async t => {
+  imageHost(t);
+  const { ui, call } = assistant();
+  ui.project.clips[0].videoPrompt.prompt = '镜头 1｜段内 0–0.5 秒｜原片 6–6.5 秒\n海边\n镜头 2｜段内 0.5–1 秒｜原片 6.5–7 秒\n灯塔';
+  const target = { clipId: 'a', time: .5 };
+  assert.deepEqual((await call('get_storyboard')).shotSlots.map(s => s.time), [0,.5]);
+  await call('set_shot_image', { clipId: 'a', time: 0, name: '保留' });
+  await call('set_shot_image', { ...target, name: '塔', outputIds: ['img'], form: { assetIds: ['img'], prompt: '白塔' } });
+  const saved = await call('set_shot_image', { ...target, form: { negativePrompt: '文字' } });
+  assert.equal(saved.submitted, false);
+  assert.equal(saved.shotImage.form.prompt, '白塔');
+  const state = await call('get_storyboard');
+  assert.equal(state.clips[0].shotImages[0].name, '保留');
+  assert.deepEqual(state.shotSlots[1].outputIds, ['img']);
+  assert.ok(!JSON.stringify(state).includes('https://'));
+  await assert.rejects(call('set_shot_image', { ...target, outputIds: ['missing'] }), /图片素材/);
+  await assert.rejects(call('generate_shot_image', { ...target, time: 6.5 }), /起始秒数/);
+  await assert.rejects(call('generate_shot_image', { ...target, form: { assetIds: [] } }), /参考图片/);
+  const plan = await call('generate_shot_image', { ...target, dryRun: true });
+  assert.equal(plan.submitted, false);
+  assert.equal(plan.form.mode, 'image_to_image');
+  ui.submitImage = (form, clip, ref, shot) => {
+    assert.deepEqual(form, plan.form);
+    assert.equal(clip.id, 'a');
+    assert.equal(shot.time, .5);
+    return 'shot-job';
+  };
+  assert.deepEqual(await call('generate_shot_image', target), { submitted: true, jobId: 'shot-job' });
+  ui.jobs.push({ shot: target });
+  await assert.rejects(call('generate_shot_image', target), /队列/);
+});
+
+test('33 项工具均有声明，设定按 ID 更新、拒绝换类型，创建项目可复用素材与设定', async () => {
+  assert.equal(new Set(tools.map(t => t.name)).size, 33);
   const { ui, call } = assistant();
   const character = { type: 'character', id: 'hero', name: '主角', prompt: '长发' };
   await call('manage_presets', { presets: [character] });

@@ -445,6 +445,8 @@ function attachImages(job, images) {
 }
 
 const pending = job => ['running', 'queued', 'pausing', 'paused'].includes(job.status);
+const shotBusy = (jobs, job) => jobs.some(j => pending(j) && j.boardId === job.boardId &&
+  j.shot?.clipId === job.shot.clipId && j.shot.time === job.shot.time);
 const executing = job => job.suspended || ['running', 'pausing'].includes(job.status);
 
 function fail(state, job, error) {
@@ -745,6 +747,7 @@ function controlQueue({ boardId, ids, action, replacement }, ctx) {
     const busy = new Set(jobs.filter(pending).map(j => j.clip));
     for (const job of selected.filter(j => j.status === 'failed')) {
       if (job.cover && coverBusy(state, job.boardId)) throw Error('该项目已有封面生成任务');
+      if (job.shot && shotBusy(jobs, job)) throw Error('该分镜图已在队列中');
       const child = jobs.find(j => j.dependsOn === job.id && j.status === 'skipped');
       if (!job.input && job.kind !== 'image' && ids.length === 1 && replacement?.input?.prompt?.trim()) {
         job.input = replacement.input;
@@ -875,6 +878,12 @@ function enqueue(job, ctx) {
   if (video && !job.clip && !job.regenerateId) throw Error('请选择片段');
   const state = read(ctx);
   if (state.jobs.some(j => j.id === job.id)) return state;
+  if (job.shot) {
+    const { clipId, time, form } = job.shot;
+    if (job.kind !== 'image' || job.mode !== 'image_to_image' || job.clip || job.cover || job.replace ||
+        !clipId || !Number.isFinite(time) || time < 0 || !Array.isArray(form?.assetIds)) throw Error('无效的分镜图任务');
+    if (shotBusy(state.jobs, job)) throw Error('该分镜图已在队列中');
+  }
   if (job.cover && (job.kind !== 'image' || job.clip || job.replace)) throw Error('无效的封面任务');
   if (job.cover && coverBusy(state, job.boardId)) throw Error('该项目已有封面生成任务');
   if (video && job.clip && state.jobs.some(j => j.kind !== 'image' && j.boardId === job.boardId && j.clip === job.clip && pending(j))) {

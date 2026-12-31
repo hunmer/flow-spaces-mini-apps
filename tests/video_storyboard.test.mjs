@@ -31,15 +31,56 @@ test('分镜图保留图生图参数和多张产出，独立于视频引用，�
   assert.throws(() => parse({ time: 0, outputIds: ['missing'] }), /图片素材/);
 });
 
-test('分镜预览按段内区间左闭右开匹配，按时间展示同一镜头的多张图，忽略无产出和失效引用', async () => {
+test('分镜预览按段内区间左闭右开匹配，保留空占位，忽略失效引用', async () => {
   const { shotPreviews } = await import('../video_storyboard/src/shotTimes.js');
   const text = '【镜头 1｜段内 0–0.5 秒｜原片 8–8.5 秒】\n画面：海边\n【镜头 2｜段内 0.5–1 秒｜原片 8.5–9 秒】';
   const rows = [{ time: 0, outputIds: [] }, { time: 0.2, outputIds: ['deleted'] },
     { time: 0.9, outputIds: ['c'] }, { time: 0.5, outputIds: ['b', 'a'] }, { time: 1, outputIds: ['d'] }];
   const assets = ['a','b','c','d'].map(id => ({ id, type: 'image' }));
   const previews = shotPreviews(text, rows, assets);
-  assert.deepEqual(previews.map(p => [p.index, p.items.map(item => item.asset.id)]), [[2, ['b','a','c']]]);
+  assert.deepEqual(previews.map(p => [p.index, p.items.map(item => item.asset.id)]), [[0, []], [2, ['b','a','c']]]);
   assert.deepEqual(shotPreviews('普通提示词', rows, assets), []);
+});
+
+test('识别乱序和同一行的镜头，按各自正文优先选取提及的图片，跳过无效区间', async () => {
+  const { shotPreviews, shotImageDraft } = await import('../video_storyboard/src/shotTimes.js');
+  const prompt = '【镜头 2｜段内 0.5–1 秒｜原片 8.5–9 秒】画面：@[b] 走近【镜头 1｜段内 0–0.5 秒｜原片 8–8.5 秒】\n海边';
+  const assets = ['a','b'].map(id => ({ id, name: id.toUpperCase(), type: 'image' }));
+  const clip = { videoPrompt: { prompt, assetIds: ['a','b'] } };
+  const shots = shotPreviews(prompt, undefined, assets);
+  assert.deepEqual(shots.map(s => [s.label, s.start, s.column, s.body]), [['镜头 2', .5, 0, '画面：@[b] 走近'], ['镜头 1', 0, 1, '海边']]);
+  const draft = shotImageDraft(clip, shots[0], assets);
+  assert.equal(draft.form.prompt, '画面：B 走近');
+  assert.deepEqual(draft.form.assetIds, ['b','a']);
+  assert.deepEqual(shotPreviews('镜头 1｜段内 1–1 秒｜原片 0–1 秒', [], assets), []);
+});
+
+test('同片段分镜任务独立排队，防止重复提交，保留多张产出和表单，不改视频参考', async () => {
+  const { ctx, finish, read } = serialHarness();
+  const { shotPreviews, shotImageDraft } = await import('../video_storyboard/src/shotTimes.js');
+  const project = { ...normalize(sample), boardId: 'board' };
+  const form = { mode: 'image_to_image', title: '海边', prompt: '浪花', negativePrompt: '文字', ratio: '16:9',
+    model: 'test', resolution: '1k', assetIds: ['coast0'] };
+  const job = { boardId: 'board', name: '海边', mode: form.mode, refs: form.assetIds, input: { prompt: form.prompt },
+    shot: { clipId: project.clips[0].id, time: 0, name: form.title, form } };
+  service.enqueueImage({ ...job, id: 'first' }, ctx);
+  assert.throws(() => service.enqueueImage({ ...job, id: 'duplicate' }, ctx), /已在队列/);
+  service.enqueueImage({ ...job, id: 'second', shot: { ...job.shot, time: .5 } }, ctx);
+  const result = (...names) => ({ nodeType: 'end', output: { result: names.map(name => ({ url: 'https://example.org/' + name + '.png' })) } });
+  await finish('first', result('one','two'));
+  await finish('second', result('three'));
+  const merged = mergeGenerated(project, read().jobs);
+  const [clip] = normalize(JSON.parse(JSON.stringify(merged))).clips;
+  assert.deepEqual(clip.videoPrompt, project.clips[0].videoPrompt);
+  assert.equal(clip.sourceId, project.clips[0].sourceId);
+  assert.deepEqual(clip.shotImages.map(row => [row.time, row.outputIds.length]), [[0, 2], [.5, 1]]);
+  assert.equal(merged.clips[1].shotImages, undefined);
+  const { archiveAssets } = await import('../video_storyboard/src/media.js');
+  const archived = archiveAssets({ ...merged, clips: [{ ...clip, sourceId: '', videoPrompt: { assetIds: [] } }] }, true);
+  assert.deepEqual(new Set(archived.map(a => a.id)), new Set(['coast0', ...clip.shotImages.flatMap(row => row.outputIds)]));
+  const [shot] = shotPreviews('镜头 1｜段内 0–0.5 秒｜原片 1–1.5 秒', clip.shotImages, merged.assets);
+  assert.deepEqual(shotImageDraft(clip, shot, merged.assets).form, form);
+  assert.equal(mergeGenerated(merged, read().jobs), merged);
 });
 
 test('项目支持中文字段、时间空档和 JSON 往返', () => {

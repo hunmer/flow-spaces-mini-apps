@@ -63,6 +63,9 @@ export async function downloadAsset(asset, name) {
 export function archiveAssets(project, referencedOnly) {
   if (!referencedOnly) return project.assets;
   const used = new Set(project.clips.flatMap(c => [c.sourceId, ...c.videoPrompt.assetIds]));
+  for (const clip of project.clips) for (const row of clip.shotImages || []) {
+    for (const id of [...row.form.assetIds, ...row.outputIds]) used.add(id);
+  }
   if (project.music) used.add(project.music.id);
   return project.assets.filter(a => used.has(a.id));
 }

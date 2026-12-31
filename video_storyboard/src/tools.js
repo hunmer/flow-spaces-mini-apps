@@ -13,6 +13,8 @@ const many = { ...ids, minItems: 1 };
 const preset = object({ id: text, type: choice('character', 'scene', 'prop', 'voice'), name: text, prompt: text, description: text }, ['id','type','name','prompt']);
 const presets = { type: 'array', items: preset, minItems: 1 };
 const image = { title: text, prompt: text, assetIds: ids, model: text, ratio: text, resolution: text, negativePrompt: text };
+const shot = { clipId: text, time: { ...seconds, description: '目标镜头的段内起始秒数，见 get_storyboard 的 shotSlots' },
+  form: object({ ...image, assetIds: { ...ids, maxItems: 4 }, mode: choice('image_to_image') }) };
 const batch = { clipIds: many, imageModel: text, imageMode: choice('text_to_image','image_to_image'), resolution: text, dryRun: flag, missingOnly: flag };
 const fields = {
   shotImages: { type: 'array', items: object({ name: text, time: { ...seconds, description: '片段内相对秒数' },
@@ -48,6 +50,10 @@ export default [
     { action: choice('select', 'play', 'pause', 'unfinished', 'seek', 'range', 'clearRange', 'undo', 'redo'), clipId: text, clipIds: many, time: seconds, start: seconds, stop: seconds }, ['action']),
   tool('generate_audio', '传 speakerId（voice 设定 ID）生成角色音色样本，默认用 LibTV seed-audio-1.5 和角色试音句，截取或补齐为两秒用于视频声线参考。普通配音省略 speakerId，朗读 prompt 全文。voiceId 是服务商音色 ID。仅 LibTV seed-audio-1.0 和 seed-audio-1.5 使用 voicePrompt 描述音色与语气，默认取角色 description，传空字符串可清除。可能计费。',
     { prompt: text, voicePrompt: text, speakerId: text, plugin: choice('libtv', 'minimax', 'fish-audio', 'qianyin'), model: text, voiceId: text }),
+  tool('set_shot_image', '设置一个镜头的分镜图名称、图生图参数或已有产出，不生成。form.assetIds 为参考图片 ID，outputIds 为展示图片 ID，传 [] 清空产出。未指定的字段和其他镜头保持不变。',
+    { ...shot, name: text, outputIds: ids }, ['clipId', 'time']),
+  tool('generate_shot_image', '对单个镜头提交图生图，沿用分镜图表单，form 可覆盖参数。需 1 至 4 张参考图。结果只回填该镜头和素材库。dryRun=true 仅预检，实际提交可能计费。',
+    { ...shot, dryRun: flag }, ['clipId', 'time']),
   tool('generate_image', '提交一次生图任务。可指定 clipId 关联参考图或 promptId 关联图片设定。assetIds 为 1 至 4 张图片时走图生图，否则文生图。可能计费。',
     { ...image, clipId: text, promptId: text }, ['prompt']),
   tool('generate_video', '按片段已有提示词和引用生成一个或多个视频。先用 edit_timeline 编辑。先出图再生视频时设 withImages=true。dryRun 仅预检，missingOnly 仅补缺视频。可能计费。',

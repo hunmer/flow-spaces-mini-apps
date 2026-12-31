@@ -859,6 +859,19 @@ function videoOrigin(job, parent) {
   return parent?.generatedClipId;
 }
 
+// 入队时保存参数，重开项目时也能从已完成任务独立恢复。新产出排在原有版本之前。
+export function applyShotImage(clips, shot, assets, outputs = []) {
+  return clips.map(clip => {
+    if (clip.id !== shot.clipId) return clip;
+    const rows = [...(clip.shotImages || [])];
+    const index = rows.findIndex(row => row.time === shot.time);
+    const assetIds = shot.form.assetIds.filter(id => assets.some(a => a.id === id && a.type === 'image'));
+    const outputIds = [...new Set([...outputs.map(a => a.id), ...(rows[index]?.outputIds || [])])];
+    rows[index < 0 ? rows.length : index] = { time: shot.time, name: shot.name, form: { ...shot.form, assetIds }, outputIds };
+    return { ...clip, shotImages: rows };
+  });
+}
+
 // 队列保存生成历史。每个结果只合并一次，保留用户在生成期间手动替换的画面。
 export function mergeGenerated(project, jobs) {
   const byId = new Map(project.assets.map(a => [a.id, a]));
@@ -905,7 +918,9 @@ export function mergeGenerated(project, jobs) {
     if (!fresh.length) continue;
     if (versionRootId) regenerated.add(versionRootId);
     additions.unshift(...fresh);
-    if (target) {
+    if (job.shot && job.images) {
+      clips = applyShotImage(clips, job.shot, [...project.assets, ...additions], fresh);
+    } else if (target) {
       if (fresh[0].id === results[0]?.id) clips = replaceReference(clips, byId, target, fresh[0]);
     } else if (job.audio || job.images) {
       if (job.clip && job.images) clips = appendReferences(clips, job.clip, fresh);

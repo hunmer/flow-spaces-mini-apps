@@ -3,7 +3,7 @@ import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
 import { projectJobs, protectedClipIds, queueSummary, videoDialogJob } from './queueView.js';
 import { useState, useEffect, useLayoutEffect, useEffectEvent, useMemo, useRef, useReducer, useSyncExternalStore } from 'react';
-import { configureGeneration, generationOptions, appendReferences, canvasAspects, exportSize, assetGeneration, assignVoice, clipIndexAt, editVideoForm, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
+import { configureGeneration, generationOptions, appendReferences, applyShotImage, canvasAspects, exportSize, assetGeneration, assignVoice, clipIndexAt, editVideoForm, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
 import { presetJob, presetKey } from './batch.js';
 import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, mergeClipVideo, prepareEditVideo, importLocalAssets, prepareImage, prepareVideo, preview, previewSize, upload } from './media.js';
 import { completedSince, notifyCompletion } from './notifications.js';
@@ -501,6 +501,10 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const videoDialog = modal?.type === 'createVideo' ? modal : modal?.parentVideo;
   const detail = modal?.mention || modal;
   function openMention(action) {
+    if (action.shot && jobs.some(j => j.shot?.clipId === action.clip.id && j.shot.time === action.shot.time)) {
+      error('该分镜图已在队列中');
+      return;
+    }
     if (videoDialog) return open({ parentVideo: videoDialog, mention: action });
     if (action.type === 'preview') return previewMedia([action.asset], action.asset);
     open(action);
@@ -780,11 +784,17 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       promptId: voice?.id, speakerName: voice?.name, referenceTarget,
       name: voice ? '音色基准 · ' + voice.name : form.name || '语音 · ' + input.prompt.slice(0, 18) }, input);
   }
-  function submitImage(form, clip, referenceTarget) {
+  function submitImage(form, clip, referenceTarget, shot) {
     const preset = !form.replace && project.assetPrompts?.find(p => p.id === form.promptId && p.type !== 'voice');
-    const job = { id: uid(), boardId: project.boardId, kind: 'image', mode: form.mode, cover: form.cover, clip: preset ? undefined : clip?.id,
+    // 分镜图独立入队，不占用片段视频和参考图任务的 clip 键。
+    const job = { id: uid(), boardId: project.boardId, kind: 'image', mode: form.mode, cover: form.cover, clip: preset || shot ? undefined : clip?.id,
       editId: form.editId, replace: form.replace, imageVersion: assets.find(a => a.id === form.editId)?.imageVersion, referenceTarget,
       promptId: preset?.id, promptName: preset?.name, name: imageTitle(form, preset), refs: form.assetIds, status: 'preparing' };
+    if (shot) {
+      const { title, prompt, negativePrompt, ratio, model, resolution, assetIds, mode } = form;
+      job.shot = { clipId: clip.id, time: shot.time, name: shot.name || title.trim(),
+        form: { title, prompt, negativePrompt, ratio, model, resolution, assetIds, mode } };
+    }
     if (form.cover) {
       const { title, prompt, negativePrompt, ratio } = form;
       job.coverForm = { title, prompt, negativePrompt, ratio };
@@ -838,6 +848,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       const [input] = await Promise.all([preparation, persist(project, !!(job.cover || job.promptId))]);
       const service = job.kind === 'image' ? 'enqueueImage' : job.kind === 'audio' ? 'enqueueAudio' : 'enqueueVideo';
       receive(await window.AgentSpaces.invokeService(service, { ...job, boardTitle: project.title, input }));
+      if (job.shot) sync(p => ({ ...p, clips: applyShotImage(p.clips, job.shot, p.assets) }));
       return job.id;
     } catch (e) {
       refreshQueue();
@@ -1054,7 +1065,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
     {detail?.type === 'createAudio' && <AudioDialog initialPrompt={detail.initialPrompt} initialVoicePrompt={detail.initialVoicePrompt} voice={detail.voice}
       referenceTarget={detail.referenceTarget} submit={submitAudio} close={closeDetail}/>}
-    {detail?.type === 'createImage' && <ImageDialog coverPreset={detail.coverPreset} imageId={detail.imageId} preset={detail.preset} initialPrompt={detail.initialPrompt}
+    {detail?.type === 'createImage' && <ImageDialog shot={detail.shot} coverPreset={detail.coverPreset} imageId={detail.imageId} preset={detail.preset} initialPrompt={detail.initialPrompt}
       defaultModel={defaultModels.image} project={project} clip={detail.clip} referenceTarget={detail.referenceTarget} submit={submitImage} close={closeDetail}/>}
     {videoDialog && <VideoDialog clip={videoDialog.clip} index={videoDialog.index} assets={assets} presets={project.assetPrompts}
       clips={clips} job={videoDialogJob(records, videoDialog.clip)} control={control}

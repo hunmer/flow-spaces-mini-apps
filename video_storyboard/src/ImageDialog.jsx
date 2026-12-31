@@ -4,8 +4,8 @@ import { AssetButton } from './AssetCard.jsx';
 import { imageModels, imageRatios, imageSizes, presetFields } from './images.js';
 import { coverCharacters, generationOptions, regenerationNote } from './model.js';
 
-export default function ImageDialog({ coverPreset, project, clip, imageId, preset, initialPrompt = '', referenceTarget, close, submit, defaultModel }) {
-  const [mode, setMode] = useState(coverPreset?.mode || (imageId ? 'image_to_image' : 'text_to_image'));
+export default function ImageDialog({ coverPreset, project, clip, shot, imageId, preset, initialPrompt = '', referenceTarget, close, submit, defaultModel }) {
+  const [mode, setMode] = useState(coverPreset?.mode || (shot || imageId ? 'image_to_image' : 'text_to_image'));
   const [replaceOriginal, setReplaceOriginal] = useState(false);
   const [models, setModels] = useState([]);
   const [error, setError] = useState('');
@@ -23,6 +23,7 @@ export default function ImageDialog({ coverPreset, project, clip, imageId, prese
     ...(preset && presetFields(preset)),
     prompt: initialPrompt,
     ...coverPreset,
+    ...(shot && Object.fromEntries(Object.entries(shot.form).filter(([, value]) => value !== ''))),
   }));
   const change = patch => setForm(prev => ({ ...prev, ...patch }));
   const edit = mode === 'image_to_image';
@@ -53,15 +54,15 @@ export default function ImageDialog({ coverPreset, project, clip, imageId, prese
     setError('');
     try {
       await submit({ ...form, cover: !!coverPreset, mode, model, ratio, resolution,
-        editId: target?.id, replace, assetIds }, clip, referenceTarget);
+        editId: shot ? undefined : target?.id, replace, assetIds }, clip, referenceTarget, shot);
       close();
     } catch (e) { setError(e.message); setPending(false); }
   }
-  return <SelectDialog title={coverPreset ? '智能生成封面' : clip ? '生成片段参考图' : 'AI 生成图片'} close={close} busy={pending}>
-    <div className="image-modes">
+  return <SelectDialog title={shot ? '分镜图 · ' + shot.name + ' · 图生图' : coverPreset ? '智能生成封面' : clip ? '生成片段参考图' : 'AI 生成图片'} close={close} busy={pending}>
+    {!shot && <div className="image-modes">
       <button disabled={pending} className={!edit ? 'active' : ''} onClick={() => setMode('text_to_image')}>文生图</button>
       <button disabled={pending} className={edit ? 'active' : ''} onClick={() => setMode('image_to_image')}>图生图</button>
-    </div>
+    </div>}
     <fieldset className="image-form" disabled={pending}>
       <label>标题<input name="title" placeholder="留空时自动命名" value={form.title}
         onChange={e => change({ title: e.target.value })}/></label>
@@ -80,7 +81,7 @@ export default function ImageDialog({ coverPreset, project, clip, imageId, prese
             </AssetButton>;
           })}
         </div>
-        {!coverPreset && !preset && !referenceTarget && <label className="replace-original">
+        {!shot && !coverPreset && !preset && !referenceTarget && <label className="replace-original">
           <input type="checkbox" disabled={!target} checked={replace} onChange={e => setReplaceOriginal(e.target.checked)} />
           替换原图{target ? ' · ' + target.name : imageId ? '（请选中原图）' : '（请先选择参考图）'}
         </label>}
@@ -96,13 +97,14 @@ export default function ImageDialog({ coverPreset, project, clip, imageId, prese
       </details>
     </fieldset>
     {error && <div className="danger">{error} {!models.length && <button onClick={() => setAttempt(n => n + 1)}>重试</button>}</div>}
-    <small>{coverPreset ? '请替换提示词中的占位内容。第一张结果将自动设为视频封面，原图保留在素材库。'
+    <small>{shot ? '生成结果将保存到素材库和该镜头的分镜图列表，保留原有视频参考素材。'
+      : coverPreset ? '请替换提示词中的占位内容。第一张结果将自动设为视频封面，原图保留在素材库。'
       : referenceTarget && preset ? '第一张结果将同步替换所有片段中这张设定图的画面和引用，旧版保留在生成历史。'
       : referenceTarget ? regenerationNote(referenceTarget)
       : replace ? '第一张结果将替换原图，所有引用同步更新，可撤销。' : clip ? '生成后加入素材库和当前片段的参考素材，保留现有画面。' : '结果将保存到素材库的生成历史。'} 提交可能产生费用。</small>
     <Button className="primary" icon="spark" onClick={generate}
       disabled={pending || !model || !form.prompt.trim() || (edit && !form.assetIds.length)}>
-      {pending ? '提交中，请勿关闭…' : coverPreset ? '生成封面' : '生成图片'}
+      {pending ? '提交中，请勿关闭…' : shot ? '生成分镜图' : coverPreset ? '生成封面' : '生成图片'}
     </Button>
   </SelectDialog>;
 }

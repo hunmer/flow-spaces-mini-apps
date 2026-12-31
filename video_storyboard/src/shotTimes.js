@@ -2,11 +2,16 @@ import { number, round, withClipDuration } from './model.js';
 
 const header = /(镜头\s*\d+)\s*[｜|]\s*(段内\s*(\d+(?:\.\d+)?)\s*[–—-]\s*(\d+(?:\.\d+)?)\s*秒)\s*[｜|]\s*(原片\s*(\d+(?:\.\d+)?)\s*[–—-]\s*(\d+(?:\.\d+)?)\s*秒)/gd;
 
+function* validHeaders(text) {
+  for (const match of text.matchAll(header)) {
+    if (+match[3] < +match[4] && +match[6] < +match[7]) yield match;
+  }
+}
+
 export function shotTimes(text) {
   const spans = [];
-  for (const match of text.matchAll(header)) {
+  for (const match of validHeaders(text)) {
     const local = Number(match[3]), original = Number(match[6]);
-    if (!(local < Number(match[4]) && original < Number(match[7]))) continue;
     for (const [kind, i] of [['number', 1], ['local', 2], ['original', 5]]) {
       const [from, to] = match.indices[i];
       spans.push({ kind, from, to, local, localEnd: Number(match[4]), original });
@@ -28,18 +33,45 @@ export function playbackBlocks(text) {
   return blocks.length ? blocks : [{ start: 0, end: Infinity, first: 1, last: lines.length }];
 }
 
-export function shotPreviews(text, rows, assets) {
-  const images = new Map(assets.filter(a => a.type === 'image').map(a => [a.id, a]));
-  const entries = rows.flatMap(row => row.outputIds.map(id => ({ name: row.name, time: row.time, asset: images.get(id) })))
-    .filter(entry => entry.asset).sort((a, b) => a.time - b.time);
+// 面板和编辑器共用标题识别。未提交的占位只从提示词派生，不写入项目。
+export function shotPreviews(text, rows = [], assets) {
+  const images = new Map();
+  if (rows.length) for (const a of assets) if (a.type === 'image') images.set(a.id, a);
   const previews = [];
+  let offset = 0;
   text.split('\n').forEach((line, index) => {
-    const [shot] = shotTimes(line);
-    if (!shot) return;
-    const items = entries.filter(({ time }) => time >= shot.local && time < shot.localEnd);
-    if (items.length) previews.push({ index, items });
+    let column = 0;
+    for (const match of validHeaders(line)) {
+      const start = +match[3], end = +match[4];
+      const matches = rows.filter(row => row.time >= start && row.time < end).sort((a, b) => a.time - b.time);
+      const items = matches.flatMap(row => row.outputIds.map(id => ({ name: row.name, time: row.time, asset: images.get(id) })))
+        .filter(entry => entry.asset);
+      const from = offset + match.index;
+      previews.push({ index, column: column++, from, to: from + match[0].length, label: match[1],
+        start, end, items, row: matches.find(row => row.time === items[0]?.time) || matches[0] });
+    }
+    offset += line.length + 1;
+  });
+  previews.forEach((shot, i) => {
+    shot.body = text.slice(shot.to, previews[i + 1]?.from).replace(/^\s*】|【\s*$/g, '').trim();
   });
   return previews;
+}
+
+export function shotImageDraft(clip, shot, assets, presets = []) {
+  const { row, label, body, start } = shot;
+  const mentioned = [];
+  const prompt = body.replace(/@\[([^\]]+)\]|\{\{\s*Mixed(\d+)\s*\}\}/g, (token, id, n) => {
+    const preset = n && presets.find(p => p.id === clip.promptIds?.[n - 1]);
+    const asset = assets.find(a => id ? a.id === id : preset && a.promptId === preset.id && clip.videoPrompt.assetIds.includes(a.id));
+    if (asset?.type === 'image') mentioned.push(asset.id);
+    return asset?.name || preset?.name || token;
+  });
+  const refs = [...new Set([...mentioned, ...clip.videoPrompt.assetIds])].filter(id => assets.some(a => a.id === id && a.type === 'image'));
+  const saved = row?.form;
+  return { time: row?.time ?? start, name: row?.name || label,
+    form: { ...saved, title: saved?.title || row?.name || label, prompt: saved?.prompt || prompt || clip.imagePrompt || '',
+      assetIds: (saved?.assetIds.length ? saved.assetIds : refs).slice(0, 4) } };
 }
 
 // 只滚动编辑区。整段放不下时保留标题和顶部留白，首尾由滚动容器限制。

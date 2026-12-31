@@ -8,13 +8,36 @@ import { openProjectFolder } from './storage.js';
 import { downloadAssets } from './media.js';
 import Prompt, { VideoSettings } from './Prompt.jsx';
 import { removeMention } from './mentions.js';
+import { shotImageDraft, shotPreviews } from './shotTimes.js';
 import { ExportHistory } from './Exports.jsx';
-import { ActionMenu, Button, Choices, GroupedSelect, Icon, Loader, Modal, openContextMenu, Size } from './ui.jsx';
+import { ActionMenu, Button, Choices, GroupedSelect, Icon, Loader, Modal, openContextMenu, Size, Thumb } from './ui.jsx';
 import AssetCard, { AssetButton } from './AssetCard.jsx';
 
 const assetType = 'application/x-storyboard-asset';
 
 const presetStatus = { preparing: '提交中', queued: '排队中', running: '生成中' };
+
+export function ShotImageList({ clip, project, jobs, createImage }) {
+  const { assets, assetPrompts } = project;
+  const shots = useMemo(() => shotPreviews(clip.videoPrompt.prompt, clip.shotImages, assets).sort((a, b) => a.start - b.start),
+    [clip.videoPrompt.prompt, clip.shotImages, assets]);
+  if (!shots.length) return null;
+  return <div>
+    <div className="field-title">分镜图 <small>{shots.length}</small></div>
+    <div className="shot-image-list">{shots.map(shot => {
+      const { start, end, label, items } = shot;
+      const job = jobs.find(j => j.shot?.clipId === clip.id && j.shot.time >= start && j.shot.time < end);
+      const range = start + '–' + end + ' 秒';
+      return <button type="button" key={shot.from} disabled={!!job} title={label + ' · 段内 ' + range}
+        aria-label={'生成分镜图 ' + label + ' ' + range}
+        onClick={() => createImage({ clip, shot: shotImageDraft(clip, shot, assets, assetPrompts) })}>
+        <span>{items.length ? <Thumb asset={items[0].asset}/> : <Icon name="image" size={22}/>}
+          {job && <b>{queueLabels[job.status]}</b>}</span>
+        {label}<small>{range}</small>
+      </button>;
+    })}</div>
+  </div>;
+}
 
 function PresetLabel({ type, job, size, children }) {
   return <small title={job && queueLabels[job.status]}>
@@ -579,6 +602,7 @@ export function Inspector({ editQueue, cover, showVideoInfo, uploadClipVideo, up
         </div>
         <div><div className="field-title">视频提示词</div><Prompt clip={selected} clips={clips} clipIndex={i} select={select}
           presets={project.assetPrompts} assets={assets} change={change} onError={error} onMention={onMention}/></div>
+        <ShotImageList clip={selected} project={project} jobs={jobs} createImage={createImage}/>
         <div {...drop}><div className="field-title">参考素材 <small>{refs.length}{pendingCount > 0 && ' · 待生成 ' + pendingCount}</small></div>
           <div className="ref-list">{slots.map((a, slot) => a?.pending ? placeholder(a) : !a ?
             <button key={'empty-' + slot} {...referenceDrop(slot)} data-frame={slot} title={'上传' + frameNames[slot]}

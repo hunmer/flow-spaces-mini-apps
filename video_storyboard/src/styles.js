@@ -441,11 +441,19 @@ export default `
 .vs-app .prompt.expanded .tiptap {height:218px}
 .vs-app .prompt p {margin:0}
 .vs-app .prompt-body.has-shots {position:relative}
-.vs-app .prompt .prompt-body.has-shots .tiptap {position:relative;padding-right:40px}
+.vs-app .prompt .prompt-body.has-shots .tiptap {position:relative;padding-right:var(--shot-inset)}
 .vs-app .shot-icons {position:absolute;inset:0 15px 0 0;overflow:hidden;pointer-events:none}
 .vs-app .shot-icons>div {position:absolute;right:0}
-.vs-app .shot-icons button {display:grid;place-items:center;width:23px;height:23px;padding:0;pointer-events:auto;color:var(--accent);background:transparent;border:0;cursor:zoom-in}
+.vs-app .shot-icons button {display:grid;place-items:center;width:23px;height:23px;padding:0;pointer-events:auto;color:var(--accent);background:transparent;border:0;cursor:pointer}
 .vs-app .shot-icons button:hover {background:#8882;border-radius:5px}
+.vs-app .shot-icons img {width:22px;height:22px;object-fit:cover;border-radius:4px}
+.vs-app .shot-image-list {display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin-top:8px}
+.vs-app .shot-image-list button {display:grid;gap:3px;padding:0 0 4px;justify-content:stretch;font-size:12px}
+.vs-app .shot-image-list span {position:relative;display:grid;place-items:center;aspect-ratio:16/10;background:var(--bg);color:var(--muted);border:1px dashed var(--line);border-radius:7px;overflow:hidden}
+.vs-app .shot-image-list button:hover span {border-color:var(--accent);color:var(--accent)}
+.vs-app .shot-image-list :is(img,b) {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vs-app .shot-image-list b {display:grid;place-items:center;background:#0009;color:white;font-size:11px;white-space:normal}
+.vs-app .shot-image-list small {font-size:11px;overflow:hidden;text-overflow:ellipsis}
 .vs-asset-preview.vs-shot-gallery {pointer-events:auto;max-height:60vh;overflow:auto;overscroll-behavior:contain}
 .vs-shot-gallery>div+div {margin-top:10px}
 .vs-app .tiptap::highlight(vs-shot-number) {color:light-dark(#6e38ac,#d1b4ff);background:#b887ff1c}

@@ -1,5 +1,5 @@
 import { requireIds, jobAt, jobInfo, controlJobs } from './agentQueue.js';
-import { fillEmptySubtitles } from './shotTimes.js';
+import { fillEmptySubtitles, shotImageDraft, shotPreviews } from './shotTimes.js';
 import { archiveAssets, downloadAssets } from './media.js';
 import { generationForm, generationOptions, aspects, end, insert, remove, reorderClips, resize, resolution, videoModels, videoForm, qualities, videoDurations, uid,
   assignVoice, assetGeneration, canvasAspects, clipVideoHistory, libraryByType, normalizePresets, normalizeShotImages,
@@ -130,6 +130,8 @@ export async function runTool(name, input, ui) {
       exportAspect: project.exportAspect || '', frameFit: project.frameFit || 'contain', canvasAspects,
       cover: coverInfo(ui), versions: versionInfo(assets), playing: ui.playing,
       selection: ui.selection, time: ui.time, range: ui.range, total, clips, models,
+      shotSlots: clips.flatMap(c => shotPreviews(c.videoPrompt.prompt, c.shotImages, assets).map(s => ({
+        clipId: c.id, label: s.label, time: s.start, end: s.end, outputIds: s.items.map(item => item.asset.id) }))),
       assets: assets.map(({ id, name, type, duration, resolution, promptId }) => ({ id, name, type, duration, resolution, ...(promptId && { promptId }) })),
       assetPrompts: project.assetPrompts,
       jobs: records.map(jobInfo) };
@@ -251,6 +253,26 @@ export async function runTool(name, input, ui) {
       }
       ui.update(patch);
       return { ok: true };
+    }
+    case 'set_shot_image':
+    case 'generate_shot_image': {
+      const clip = clipAt(clips, input.clipId);
+      const slot = shotPreviews(clip.videoPrompt.prompt, clip.shotImages, assets).find(s => s.start === input.time);
+      check(slot, '请根据 shotSlots 指定镜头的段内起始秒数');
+      check(!jobs.some(j => j.shot?.clipId === clip.id && j.shot.time >= slot.start && j.shot.time < slot.end), '该分镜图已在队列中');
+      const draft = shotImageDraft(clip, slot, assets, project.assetPrompts);
+      const [row] = normalizeShotImages([{ time: draft.time, name: input.name ?? draft.name,
+        form: { ...(name === 'generate_shot_image' ? draft.form : slot.row?.form || draft.form), ...input.form },
+        outputIds: input.outputIds ?? slot.row?.outputIds }], new Map(assets.map(a => [a.id, a])));
+      check(row.form.assetIds.length <= 4, '请最多选择四张参考图');
+      if (name === 'generate_shot_image') {
+        check(row.form.assetIds.length, '分镜图需要参考图片');
+        return generateSingle(name, { ...row.form, clipId: clip.id, dryRun: input.dryRun }, ui, row);
+      }
+      const rows = clip.shotImages || [];
+      const shotImages = slot.row ? rows.map(r => r === slot.row ? row : r) : [...rows, row];
+      ui.update({ clips: clips.map(c => c === clip ? { ...clip, shotImages } : c) });
+      return { submitted: false, clipId: clip.id, shotImage: row };
     }
     case 'edit_timeline': {
       const next = editClips(project, input.edits, busy, defaultModels.video);
@@ -376,7 +398,7 @@ async function generateBatch(action, input, ui) {
   return submitPlan(ui, false, await prepareBatch(rows, assets, () => {}), true);
 }
 
-async function generateSingle(name, input, ui) {
+async function generateSingle(name, input, ui, shot) {
   const { project, records, defaultModels, jobs } = ui;
   const { clips, assets } = project;
   const asset = name === 'regenerate_asset' ? assetAt(assets, input.assetId) : null;
@@ -433,7 +455,9 @@ async function generateSingle(name, input, ui) {
   const sizes = imageSizes(model);
   const resolution = input.resolution || (sizes.includes(previous?.usage?.quality) ? previous.usage.quality : sizes[0]);
   check(sizes.includes(resolution), '图片尺寸可选 ' + sizes.join('、'));
-  const jobId = await ui.submitImage({ title: input.title, negativePrompt: input.negativePrompt, prompt, promptId,
-    mode, assetIds, model, ratio, resolution, cover }, asset ? undefined : clip, target || undefined);
+  const form = { title: input.title, negativePrompt: input.negativePrompt, prompt, promptId,
+    mode, assetIds, model, ratio, resolution, cover };
+  if (shot && input.dryRun) return { submitted: false, clipId: clip.id, time: shot.time, form };
+  const jobId = await ui.submitImage(form, asset ? undefined : clip, target || undefined, shot);
   return { submitted: true, jobId };
 }
