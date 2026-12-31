@@ -58,7 +58,7 @@ function PromptBody({ editor, options, side, previews, openShot }) {
       style={previews.length ? { '--shot-inset': 40 + 25 * Math.max(...previews.map(p => p.column)) + 'px' } : undefined}>
       <EditorContent className="prompt-content" editor={editor} onPointerOver={hover} onPointerOut={close}
         onPointerDownCapture={close} onKeyDownCapture={close} onScrollCapture={id ? close : undefined}/>
-      {!!previews.length && editor && <ShotIcons editor={editor} previews={previews} side={side} theme={theme} openShot={openShot}/>}
+      {!!previews.length && editor && <ShotIcons editor={editor} previews={previews} side={side} openShot={openShot}/>}
     </div>
     {item && <HoverCard open onOpenChange={open => { if (!open) close(); }}>
       <HoverCardContent triggerRef={anchor} side={side} sideOffset={10} className={'vs-asset-preview ' + theme}>
@@ -71,8 +71,27 @@ function PromptBody({ editor, options, side, previews, openShot }) {
   </>;
 }
 
+export function ShotImagePreview({ shot, side = 'left', hovered, setHovered, children }) {
+  const theme = usePortalTheme();
+  if (!shot.items.length) return children;
+  return <HoverCard open={hovered === shot}
+    onOpenChange={value => setHovered(prev => value ? shot : prev === shot ? null : prev)}>
+    <HoverCardTrigger render={children} onKeyDownCapture={e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.currentTarget.click();
+    }}/>
+    {hovered === shot && <HoverCardContent side={side} sideOffset={6} className={'vs-asset-preview vs-shot-gallery ' + theme}>
+      {shot.items.map(({ asset, name, time }, i) => <div key={i}>
+        <AssetPreview asset={{ ...asset, name: (name || asset.name) + ' · ' + time + ' 秒' }}/>
+      </div>)}
+    </HoverCardContent>}
+  </HoverCard>;
+}
+
 // 图标独立于可编辑文档，按段落实际高度定位，换行、缩放和滚动时跟随标题。
-function ShotIcons({ editor, previews, side, theme, openShot }) {
+function ShotIcons({ editor, previews, side, openShot }) {
   const layer = useRef(null);
   const [open, setOpen] = useState(null);
   useLayoutEffect(() => {
@@ -107,15 +126,7 @@ function ShotIcons({ editor, previews, side, theme, openShot }) {
         {items.length ? <Thumb asset={items[0].asset}/> : <Icon name="image"/>}
       </button>;
       return <div key={from} style={{ right: column * 25 }}>
-        {!items.length ? button : <HoverCard open={open === from}
-          onOpenChange={value => setOpen(prev => value ? from : prev === from ? null : prev)}>
-          <HoverCardTrigger render={button}/>
-          {open === from && <HoverCardContent side={side} sideOffset={6} className={'vs-asset-preview vs-shot-gallery ' + theme}>
-            {items.map(({ asset, name, time }, i) => <div key={i}>
-              <AssetPreview asset={{ ...asset, name: (name || asset.name) + ' · ' + time + ' 秒' }}/>
-            </div>)}
-          </HoverCardContent>}
-        </HoverCard>}
+        <ShotImagePreview shot={shot} side={side} hovered={open} setHovered={setOpen}>{button}</ShotImagePreview>
       </div>;
     })}
   </div>;

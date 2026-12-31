@@ -6,7 +6,7 @@ import { queueLabels, regeneratingAssetIds } from './queueView.js';
 import { imageDescription, presetFailures, presetJob, presetKey } from './batch.js';
 import { openProjectFolder } from './storage.js';
 import { downloadAssets } from './media.js';
-import Prompt, { VideoSettings } from './Prompt.jsx';
+import Prompt, { ShotImagePreview, VideoSettings } from './Prompt.jsx';
 import { removeMention } from './mentions.js';
 import { shotImageDraft, shotPreviews, shotScript } from './shotTimes.js';
 import { ExportHistory } from './Exports.jsx';
@@ -32,11 +32,13 @@ export function ShotImageList({ clip, project, jobs, createImage, change }) {
     if (shot.row || job) added.push({ shot, range, job });
     else available.push({ shot, range });
   }
-  const open = shot => createImage({ clip, shot: shotImageDraft(clip, shot, assets, assetPrompts) });
+  function open(shot) {
+    setHovered(null);
+    createImage({ clip, shot: shotImageDraft(clip, shot, assets, assetPrompts) });
+  }
   function choose(event, shot) {
     // HoverCard 可能拦截点击冒泡，在打开表单之前主动关闭原生菜单。
     event.currentTarget.closest('[popover]').hidePopover();
-    setHovered(null);
     open(shot);
   }
   return <div className="shot-images">
@@ -67,12 +69,14 @@ export function ShotImageList({ clip, project, jobs, createImage, change }) {
     {!!added.length && <div className="shot-image-list">{added.map(({ shot, job, range }) => {
       const { label, items } = shot;
       return <div key={shot.from}>
-        <button type="button" disabled={!!job} title={label + ' · 段内 ' + range}
-          aria-label={'生成分镜图 ' + label + ' ' + range} onClick={() => open(shot)}>
-          <span>{items.length ? <Thumb asset={items[0].asset}/> : <Icon name="image" size={22}/>}
-            {job && <b>{queueLabels[job.status]}</b>}</span>
-          {label}<small>{range}</small>
-        </button>
+        <ShotImagePreview shot={shot} hovered={hovered} setHovered={setHovered}>
+          <button type="button" aria-disabled={!!job} aria-label={'生成分镜图 ' + label + ' ' + range}
+            onClick={() => { if (!job) open(shot); }}>
+            <span>{items.length ? <Thumb asset={items[0].asset}/> : <Icon name="image" size={22}/>}
+              {job && <b>{queueLabels[job.status]}</b>}</span>
+            {label}<small>{range}</small>
+          </button>
+        </ShotImagePreview>
         <Button className="shot-remove" icon="trash" title={'移除' + label + '的分镜图，保留素材库图片'}
           onClick={() => change(removeShotImage(clip, shot, job))}/>
       </div>;
