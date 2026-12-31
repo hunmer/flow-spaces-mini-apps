@@ -44,8 +44,8 @@ export default function SettingsDialog({ modelsByMode, refreshModels, modelError
     setSaving(true);
     try {
       const host = window.AgentSpaces;
-      host.setUserSetting('notification', 'enabled', notify);
-      host.setUserSetting('visibleModels', models);
+      host.setUserSetting?.('notification', 'enabled', notify);
+      host.setUserSetting?.('visibleModels', models);
       onModelsChange(models);
       onOpenChange(false);
     } catch (err) {
@@ -87,12 +87,14 @@ export default function SettingsDialog({ modelsByMode, refreshModels, modelError
             <bdi>{creatorName}</bdi>
           </div>
 
-          <div style={styles.switchRow}>
-            <Label style={styles.label}>任务结束时发送桌面通知</Label>
-            <Switch aria-label="桌面通知" checked={notify} onCheckedChange={setNotify} />
-          </div>
+          {!window.AgentSpaces.shared && <>
+            <div style={styles.switchRow}>
+              <Label style={styles.label}>任务结束时发送桌面通知</Label>
+              <Switch aria-label="桌面通知" checked={notify} onCheckedChange={setNotify} />
+            </div>
 
-          <p style={styles.hint}>同组任务全部结束后只通知一次，汇总成功和失败张数。未分组任务逐张通知。</p>
+            <p style={styles.hint}>同组任务全部结束后只通知一次，汇总成功和失败张数。未分组任务逐张通知。</p>
+          </>}
 
           <div className="ai-image-settings-models" style={styles.section}>
             <div style={styles.switchRow}>

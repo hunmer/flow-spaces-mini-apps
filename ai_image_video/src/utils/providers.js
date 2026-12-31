@@ -69,7 +69,7 @@ export const DEFAULT_MODELS = [
 
 export function readVisibleModels(modes) {
   const options = [...new Set(Object.values(modes).flat())];
-  const saved = window.AgentSpaces.getUserSetting('visibleModels', []);
+  const saved = window.AgentSpaces.getUserSetting?.('visibleModels', []);
   const selected = Array.isArray(saved) ? saved.map(id => resolveModel(options, id)).filter(Boolean) : [];
   if (selected.length) return [...new Set(selected)];
   const defaults = DEFAULT_MODELS.filter(id => options.includes(id));

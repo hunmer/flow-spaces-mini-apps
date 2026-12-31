@@ -7,15 +7,15 @@
     "iconUrl": "mini-app/ai_image_video/icon.png",
     "coverUrl": "mini-app/ai_image_video/cover.jpg",
     "description": "AI 图像创作台：文生图/图生图一站式生成",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "tags": [
       "图像生成",
       "创作"
     ],
     "hasIntro": true,
     "hasDevelopment": false,
-    "md5": "73847ba265dbb43b43d25bda6c9842f0",
-    "updatedAt": "2026-12-26T02:21:37.328Z"
+    "md5": "7f7205a99af85e228f1d010390cfd772",
+    "updatedAt": "2026-12-31T06:35:32.772Z"
   },
   {
     "id": "ai_music",

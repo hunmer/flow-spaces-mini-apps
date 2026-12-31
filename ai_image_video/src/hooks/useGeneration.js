@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
+import { refreshSharedHistory } from '../utils/historyEvents';
 import { buildWorkflowArgs, parseWorkflowResult } from '../utils/providers';
 import { createGenerationQueue, createTaskNotifications, imgApiTaskId, queryImgApi, isMissingTask } from '../utils/generation';
 
@@ -35,7 +36,7 @@ export default function useGeneration(creatorName, modelsByMode) {
     myIdRef.current = AS.getExecutorId?.() || '';
 
     // 主动请求当前 running 任务，按 executorId 过滤出自己发起的
-    initialQueue.current = AS.invokeService('get_queue')
+    initialQueue.current = (AS.shared ? Promise.resolve([]) : AS.invokeService('get_queue'))
       .then((tasks) => {
         if (!active) return;
         const mine = (Array.isArray(tasks) ? tasks : [])
@@ -221,6 +222,15 @@ export default function useGeneration(creatorName, modelsByMode) {
     updateTask(taskId, { status: 'running', progress: '正在提交...' });
     try {
       const args = buildWorkflowArgs(modeId, formData, modelsByMode);
+      if (window.AgentSpaces.shared) {
+        updateTask(taskId, { progress: '正在生成...' });
+        const { items } = await window.AgentSpaces.invokeService('generate', { input: args.input, meta });
+        notifications.finish(taskId);
+        updateTask(taskId, { status: 'completed', progress: '已完成', outputUrls: items.map(item => item.url) });
+        scheduleRemoval(taskId);
+        refreshSharedHistory();
+        return;
+      }
       if (modeId === 'image_to_image') {
         updateTask(taskId, { progress: '正在上传参考图...' });
         args.input.images = await (upload || window.AgentSpaces.uploadFilesToPublic)(args.input.images);
@@ -242,7 +252,7 @@ export default function useGeneration(creatorName, modelsByMode) {
     } finally {
       queue.release(taskId);
     }
-  }, [creatorName, failTask, modelsByMode, updateTask]);
+  }, [creatorName, failTask, modelsByMode, updateTask, scheduleRemoval]);
 
   // 提交前核对登录身份，避免其他标签页切换账号后沿用旧署名。
   const checkCreator = useCallback(async () => {
@@ -310,12 +320,12 @@ export default function useGeneration(creatorName, modelsByMode) {
 
   /** 删除指定结果（走服务端，configChanged 回填） */
   const removeResult = useCallback((id) => {
-    window.AgentSpaces.invokeService('remove_result', { id }).catch((e) => console.warn('remove_result failed:', e));
+    window.AgentSpaces.invokeService('remove_result', { id }).then(refreshSharedHistory).catch((e) => console.warn('remove_result failed:', e));
   }, []);
 
   /** 清空所有结果（走服务端，configChanged 回填） */
   const clearResults = useCallback(() => {
-    window.AgentSpaces.invokeService('clear_results').catch((e) => console.warn('clear_results failed:', e));
+    window.AgentSpaces.invokeService('clear_results').then(refreshSharedHistory).catch((e) => console.warn('clear_results failed:', e));
   }, []);
 
   return {

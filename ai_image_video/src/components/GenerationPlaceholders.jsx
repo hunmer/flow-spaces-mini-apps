@@ -183,7 +183,7 @@ function TileCanvas({ ratio }) {
 
 function FailedTile({ task, retryTask, dismissTask }) {
   const canRetry = task.unsaved || task.formData;
-  const canQuery = task.provider === 'imgapi' && !task.unsaved;
+  const canQuery = !window.AgentSpaces.shared && task.provider === 'imgapi' && !task.unsaved;
   const [manualId, setManualId] = useState(task.lastQueryId || '');
   const [confirming, setConfirming] = useState(task.missing && !task.unsaved);
   useEffect(() => {

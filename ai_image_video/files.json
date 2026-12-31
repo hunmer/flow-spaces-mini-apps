@@ -6,15 +6,15 @@
   "iconUrl": "mini-app/ai_image_video/icon.png",
   "coverUrl": "mini-app/ai_image_video/cover.jpg",
   "description": "AI 图像创作台：文生图/图生图一站式生成",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "tags": [
     "图像生成",
     "创作"
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "73847ba265dbb43b43d25bda6c9842f0",
-  "updatedAt": "2026-12-26T02:21:37.328Z",
+  "md5": "7f7205a99af85e228f1d010390cfd772",
+  "updatedAt": "2026-12-31T06:35:32.772Z",
   "files": [
     {
       "path": "agents.json",
@@ -26,7 +26,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "138031978ebeda3ef7066775b9dbd85c"
+      "md5": "8db62426f64f6107a9c29fd579cc1678"
     },
     {
       "path": "icon.png",
@@ -34,11 +34,11 @@
     },
     {
       "path": "manifest.json",
-      "md5": "e7f066624507a2fa5d8c8a55a296d8db"
+      "md5": "4a3f3684c446c1366bc43ed632428aed"
     },
     {
       "path": "README.md",
-      "md5": "93ffd884095a59b9de3ae64b76a40e97"
+      "md5": "cca453dbda93550e9329a66b7a4a48a0"
     },
     {
       "path": "src/api.js",
@@ -50,7 +50,7 @@
     },
     {
       "path": "src/components/BillingStats.jsx",
-      "md5": "c212601c310dd79e8c1c03f1790d8f52"
+      "md5": "e97f917524a56f7620b246de5a6f08e6"
     },
     {
       "path": "src/components/ClipboardImportDialog.jsx",
@@ -58,27 +58,27 @@
     },
     {
       "path": "src/components/GenerationPlaceholders.jsx",
-      "md5": "22e3f9b2ea71cce7dfeb9ca82786a5e5"
+      "md5": "46f70d9b79e14db154455eace0c56594"
     },
     {
       "path": "src/components/LeftPanel.jsx",
-      "md5": "87756cfd1c1bc26343c07d55ce64b4ad"
+      "md5": "37e42e3ab17497f8910320d6630ae482"
     },
     {
       "path": "src/components/RightPanel.jsx",
-      "md5": "76f3cd8e76b821347792e3c533c6a163"
+      "md5": "02dd2183cae1919d0f1e2eeac0e55252"
     },
     {
       "path": "src/components/SettingsDialog.jsx",
-      "md5": "1bab3d65cdcea95d594967a2f58b94f2"
+      "md5": "be38341afcf79f92578b174356bedb79"
     },
     {
       "path": "src/hooks/useGeneration.js",
-      "md5": "a91604b60d2b6bb0590b74474a4d39d5"
+      "md5": "ccbb6aa60ff40e4977d81041e50d68eb"
     },
     {
       "path": "src/hooks/useHistory.js",
-      "md5": "052ef3b40cfe7342116f8d8ca56249de"
+      "md5": "810e1457a90a043a37d6d6e6ba551fb4"
     },
     {
       "path": "src/hooks/useUI.js",
@@ -86,15 +86,19 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "279a18f1d143144d07861227ca3ef364"
+      "md5": "e38693b4dfbef2d081dd9734477f02ed"
     },
     {
       "path": "src/services/history.js",
-      "md5": "e822da11fe664b0f73d75206349d2fc1"
+      "md5": "7be1a7f85a35a4de779cb7320a0e1273"
     },
     {
       "path": "src/services/queue.js",
       "md5": "c39216a1959c3d0fdd37f253fdeabe46"
+    },
+    {
+      "path": "src/services/shared.js",
+      "md5": "aa7224d539bb72b51f22c97880051d93"
     },
     {
       "path": "src/tools.js",
@@ -113,8 +117,12 @@
       "md5": "3a645f42230abdf5eac06dbfea9349cc"
     },
     {
+      "path": "src/utils/historyEvents.js",
+      "md5": "df4f9f46bba06179588b07d04b0e0e86"
+    },
+    {
       "path": "src/utils/providers.js",
-      "md5": "443f0a49258d3167a2ecfe041b80c38c"
+      "md5": "c63a3e5632d51a14d63805d404a82a1d"
     }
   ]
 }

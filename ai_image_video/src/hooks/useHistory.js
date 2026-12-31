@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { onHistoryChanged } from '../utils/historyEvents';
 
 const EMPTY = { items: [], total: 0, matched: 0, options: {} };
 const PAGE_SIZE = 24;
@@ -43,7 +44,7 @@ export default function useHistory(creatorName) {
   useEffect(() => {
     setPage(prev => ({ ...prev, items: [], matched: 0 }));
     load();
-    const unsubscribe = window.AgentSpaces.onConfigChanged(path => {
+    const unsubscribe = onHistoryChanged(path => {
       if (path === 'generation-history.json') load();
     });
     return () => { request.current++; unsubscribe(); };

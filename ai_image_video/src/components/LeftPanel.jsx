@@ -31,8 +31,9 @@ async function resolveFile(item) {
     const uploaded = await file.uploadPromise;
     applyUploadedFile(file, uploaded);
   }
-  if (!getLocalPath(file) && file instanceof File) {
-    const uploaded = await window.AgentSpacesUI.uploadFile(file);
+  if (!file.uploadedPath && !getLocalPath(file) && file instanceof File) {
+    const host = window.AgentSpaces.shared ? window.AgentSpaces : window.AgentSpacesUI;
+    const uploaded = await host.uploadFile(file);
     applyUploadedFile(file, uploaded);
   }
   return file;
@@ -59,6 +60,7 @@ function applyUploadedFile(file, uploaded) {
 }
 
 function getLocalPath(file) {
+  if (window.AgentSpaces.shared) return '';
   const path = file?.uploadedPath || file?.path || '';
   return isAbsoluteLocalPath(path) ? path : '';
 }

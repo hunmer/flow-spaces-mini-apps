@@ -1,5 +1,6 @@
 import { useMemo, useCallback, useRef, useState, useEffect } from 'react';
 import { MODES, RATIO_OPTIONS } from '../utils/providers';
+import { refreshSharedHistory } from '../utils/historyEvents';
 import useHistory from '../hooks/useHistory';
 import useUI from '../hooks/useUI';
 import GenerationPlaceholder, { useTileAnimation } from './GenerationPlaceholders';
@@ -188,6 +189,7 @@ function useSelection(filters, ratios) {
       } else if (action === 'delete') {
         setBusy('删除中…');
         await window.AgentSpaces.invokeService('remove_images', { ids, filters, ratios });
+        refreshSharedHistory();
         reset();
       }
     } catch (e) {

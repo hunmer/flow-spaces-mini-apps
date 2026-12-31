@@ -4,7 +4,8 @@ const KEYS = ['creatorName', 'group', 'ratio', 'model', 'date'];
 
 function readHistory(ctx) {
   const rows = ctx.readConfig(HISTORY_PATH);
-  return Array.isArray(rows) ? rows : [];
+  if (!Array.isArray(rows)) return [];
+  return ctx.sharedOwner ? rows.filter(item => item.creatorName === ctx.sharedOwner) : rows;
 }
 
 function field(item, key, ratios) {
@@ -67,7 +68,8 @@ function countImage(stats, item) {
 // 删除作品不冲销消费，仅保留每天各创作者的合计。
 function removeResults(ctx, remove) {
   const archive = ctx.readConfig(ARCHIVE_PATH) || {};
-  const kept = readHistory(ctx).filter(item => {
+  const kept = (ctx.readConfig(HISTORY_PATH) || []).filter(item => {
+    if (ctx.sharedOwner && item.creatorName !== ctx.sharedOwner) return true;
     if (!remove(item)) return true;
     const name = item.creatorName?.trim();
     if (name && item.type !== 'video') {
@@ -81,7 +83,7 @@ function removeResults(ctx, remove) {
   return { ok: true };
 }
 
-export default {
+const history = {
   get_billing_stats: ({ creatorName }, ctx) => {
     const name = creatorName?.trim();
     if (!name) throw new Error('缺少创作者账号 ID');
@@ -147,7 +149,7 @@ export default {
   add_results: ({ items, mode, provider, prompt, title, group, creatorName, model, ratio, resolution, batchId, submittedAt, imageIndex, imageCount }, ctx) => {
     ctx.updateConfig(HISTORY_PATH, (prev) => {
       const list = Array.isArray(prev) ? prev : [];
-      const existing = new Set(list.map((r) => r.url));
+      const existing = new Set(list.filter(r => r.creatorName === creatorName).map(r => r.url));
       const timestamp = Date.now();
       const fresh = (items || [])
         .filter((item) => {
@@ -183,4 +185,14 @@ export default {
   clear_results: (_payload, ctx) => removeResults(ctx, () => true),
 
   remove_result: ({ id }, ctx) => removeResults(ctx, item => item.id === id),
+};
+
+export default {
+  ...history,
+  sharedHistory({ action, params }, ctx) {
+    if (!ctx.user?.id || ctx.user.role === 'guest') throw Error('请先登录');
+    if (!['list_results', 'select_images', 'download_images', 'remove_images', 'remove_result',
+      'clear_results', 'get_billing_stats'].includes(action)) throw Error('不支持该操作');
+    return history[action]({ ...params, creatorName: ctx.user.id }, { ...ctx, sharedOwner: ctx.user.id });
+  },
 };

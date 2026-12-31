@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { onHistoryChanged } from '../utils/historyEvents';
 import useUI from '../hooks/useUI';
 
 const sizes = ['1k', '1.5k', '2k', '4k'];
@@ -67,7 +68,7 @@ export default function BillingStats({ creatorName }) {
       }
     }
     load();
-    const unsubscribe = window.AgentSpaces.onConfigChanged(path => {
+    const unsubscribe = onHistoryChanged(path => {
       if (path === 'generation-history.json') load();
     });
     window.addEventListener('focus', load);

@@ -16,7 +16,7 @@ export default function App() {
         const user = await window.AgentSpacesAPI.getCurrentUser();
         if (!active) return;
         if (!user?.id || user.role === 'guest') return setError('请先登录后使用 AI 创作');
-        if (!window.AgentSpaces?.invokeService) return setError('请在工作区打开 AI 创作，分享页不支持生成任务');
+        if (!window.AgentSpaces?.invokeService) return setError('生成服务不可用，请更新应用并重新打开');
         setAccount(user);
       } catch {
         if (active) setError('无法读取登录账号，请检查连接或更新宿主');
