@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.92.0",
+  "version": "1.93.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,16 +16,16 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "6a3777bbd293fd81886eec330a3c9402",
-  "updatedAt": "2026-12-31T03:06:13.617Z",
+  "md5": "e8d290bff288ef5e71386ebe45e728d5",
+  "updatedAt": "2026-12-31T03:30:17.165Z",
   "files": [
     {
       "path": "HANDOFF.md",
-      "md5": "3d0a51f0fa8f14bf235e44de686e64ff"
+      "md5": "3911a16a113c9c60aedb5ae6043d3615"
     },
     {
       "path": "README.md",
-      "md5": "90b7fc14f16dc8434893a00479495ac8"
+      "md5": "66f2887e2139edd6be3cbe758552a2df"
     },
     {
       "path": "agents.json",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "5014919c91c811c702019bac729a36dc"
+      "md5": "20592e90320d18a4c0812ac45ba346b7"
     },
     {
       "path": "icon.png",
@@ -45,7 +45,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "058aa10f50bb8fac32c79325aa4995dd"
+      "md5": "79bb1ad2478d8d420f4a269e83b951f3"
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
@@ -101,7 +101,7 @@
     },
     {
       "path": "src/ProjectTabs.jsx",
-      "md5": "86fc62d13b9830ebf675ea688965d3fc"
+      "md5": "e93af3fa61a479524fce3b5f9dbb32cd"
     },
     {
       "path": "src/Prompt.jsx",
@@ -164,6 +164,10 @@
       "md5": "ad9fb3e119769fa191dd27cce294e547"
     },
     {
+      "path": "src/collaboration.js",
+      "md5": "953007c0dd6154f135e473113327661a"
+    },
+    {
       "path": "src/ffmpeg.js",
       "md5": "135ea20d707a5a667a1b87c11872617e"
     },
@@ -181,7 +185,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "eeffdb0681054762ee27316609ecb921"
+      "md5": "4e95815f337aa604f9b93ac59787324e"
     },
     {
       "path": "src/libtv.js",
@@ -213,7 +217,7 @@
     },
     {
       "path": "src/services/boards.js",
-      "md5": "a6b314c927c99cf863a3af8c9d7ad3dc"
+      "md5": "385c8f181b41dcc784ff5856400bc58e"
     },
     {
       "path": "src/services/clipVideo.js",

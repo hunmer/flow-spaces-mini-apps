@@ -71,7 +71,7 @@ export function ProjectEditor({ project = blank, save, close }) {
       {creating && <label><input type="checkbox" checked={collaborative} disabled={busy}
         onChange={e => setCollaborative(e.target.checked)}/> 协同项目</label>}
       {collaborative && <div>
-        <small>邀请已有应用权限的成员共享在线状态和鼠标。项目读写仍按工作区权限执行。</small>
+        <small>邀请已有应用权限的成员实时同步编辑、在线状态和鼠标。同一字段以后保存的内容为准，项目权限不变。</small>
         <input type="search" placeholder="搜索姓名或账号" aria-label="搜索协同成员" value={search} onChange={e => setSearch(e.target.value)}/>
         <div className="collaboration-users">
           {users?.filter(u => (u.name + " " + u.id).toLowerCase().includes(search.trim().toLowerCase())).map(u =>

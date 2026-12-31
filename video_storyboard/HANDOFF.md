@@ -1,8 +1,10 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.92.0](manifest.json)。
+当前版本为 [1.93.0](manifest.json)。
 
-1.92.0 起，宿主通过 allowCollaboration 提供协同 API。[新建项目](src/ProjectTabs.jsx) 选择已获应用访问权的账号，[createBlank](src/storage.js) 先保存再邀请，失败重试沿用 boardId。[服务](src/services/boards.js) 核验创建人及标题，宿主保存成员名单和收件箱。[Studio](src/index.jsx) 按 boardId 加入 editor 组，弹窗暂停鼠标，切换项目退组。协同不增加内容权限或同步编辑快照。宿主 API 见 [README](../../flow_spaces/README.md)。
+1.93.0 接入宿主 [实时协同引擎](../../flow_spaces/docs/miniapp/collaboration.md)。[配置](src/collaboration.js) 以 boardId 为文档 ID，[服务适配器](src/services/boards.js) 在 storyboards 原库事务中合并片段、素材、设定及项目字段，修正重叠和失效引用，更新摘要。相同字段默认后提交覆盖。[Studio](src/index.jsx) 只对协同成员启用增量提交，远端修改同步应用于本机撤销和重做快照，切换项目前等待保存。离线期间请勿强制关闭。
+
+1.92.0 起，宿主通过 allowCollaboration 提供协同 API。[新建项目](src/ProjectTabs.jsx) 选择已获应用访问权的账号，[createBlank](src/storage.js) 先保存再邀请，失败重试沿用 boardId。[服务](src/services/boards.js) 核验创建人及标题，宿主保存成员名单和收件箱。[Studio](src/index.jsx) 按 boardId 加入 editor 组，弹窗暂停鼠标，切换项目退组。此版本仅共享在线状态、消息和鼠标，原工作区权限不变。宿主 API 见 [README](../../flow_spaces/README.md)。
 
 1.91.2 的成片库入口位于资产库顶部的项目范围按钮之后。
 
@@ -111,6 +113,8 @@
 - 排查 LibTV 节点重名时，核对[工作流模板](../../flow-spaces-workflows/video-generator.json)和[本地工作流](../../flow-spaces-workflows/5130958f-a78e-4c36-8f03-1f2f733b87d7/workflow.json)是否传入 videoNodePrefix，并检查插件返回的 task.nodeName。
 
 ## 已验证和未验证
+
+1.93.0 已通过分镜代码测试、宿主契约测试和双 Chromium 会话联调，覆盖不同片段同时编辑、同字段覆盖、新增片段及断线追赶。未在生产环境验证。
 
 - 1.92.0 通过 205 项分镜测试。隔离 Chromium 双账号使用构建产物、宿主组件、临时数据库和真实收件箱及 WebSocket 路由验证新建邀请、通知跳转、在线头像、鼠标、弹窗暂停、切换项目退组、个人消息和全部已读。未调用付费生成。
 

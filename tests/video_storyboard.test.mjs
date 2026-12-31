@@ -4020,3 +4020,37 @@ test('新建协同分镜先入库再邀请，重试沿用同一项目，只有�
   assert.equal(await boards.collaborationProject(expected, ctx('bob')), false);
   assert.equal(await boards.collaborationProject({ ...expected, title: '其他' }, ctx('alice')), false);
 });
+
+test('协同分镜复用项目库，修正时间线和素材引用，保留创建者及本地选择', async t => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { default: boards } = await import('../video_storyboard/src/services/boards.js');
+  const { syncOptions, selectionAfterChange } = await import('../video_storyboard/src/collaboration.js');
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const store = await storageFixture(t, null, 'alice', db);
+  await store.start(false);
+  const { boardId } = await store.create({ title: '夜航', clips: [{ id: '1', duration: 3 }, { id: '2', duration: 4 }] });
+  const ctx = { db: name => {
+    assert.equal(name, 'storyboards');
+    return {
+      get: (sql, args) => db.prepare(sql).get(...args),
+      run: (sql, args) => db.prepare(sql).run(...args),
+    };
+  } };
+  assert.throws(() => boards.collaborationAdapter({ projectId: boardId, documentId: 'other' }, ctx));
+  const adapter = boards.collaborationAdapter({ projectId: boardId, ...syncOptions(boardId) }, ctx);
+  const project = adapter.read();
+  project.title = '晨光';
+  project.clips[1].start = 1;
+  project.clips[1].videoPrompt.assetIds = ['removed'];
+  adapter.write(project);
+  const next = await store.read(boardId);
+  assert.equal(next.boardId, boardId);
+  assert.equal(next.clips[1].start, 3);
+  assert.deepEqual(next.clips[1].videoPrompt.assetIds, []);
+  const row = db.prepare('SELECT title, duration, clipCount, createdBy FROM projects WHERE id=?').get(boardId);
+  assert.deepEqual({ ...row }, { title: '晨光', duration: 7, clipCount: 2, createdBy: 'alice' });
+  assert.deepEqual(selectionAfterChange(['2'], next.clips, next.clips.slice(0, 1)), ['1']);
+  assert.deepEqual(selectionAfterChange(['1', '2'], next.clips, next.clips.slice(1)), ['2']);
+  assert.deepEqual(selectionAfterChange(['1'], next.clips, []), []);
+});

@@ -2,7 +2,7 @@ import { runTool } from './agent.js';
 import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
 import { projectJobs, protectedClipIds, queueSummary, videoDialogJob } from './queueView.js';
-import { useState, useEffect, useEffectEvent, useMemo, useRef, useReducer, useSyncExternalStore } from 'react';
+import { useState, useEffect, useLayoutEffect, useEffectEvent, useMemo, useRef, useReducer, useSyncExternalStore } from 'react';
 import { configureGeneration, generationOptions, appendReferences, canvasAspects, exportSize, assetGeneration, assignVoice, clipIndexAt, editVideoForm, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
 import { presetJob, presetKey } from './batch.js';
 import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, mergeClipVideo, prepareEditVideo, importLocalAssets, prepareImage, prepareVideo, preview, previewSize, upload } from './media.js';
@@ -11,6 +11,7 @@ import { useExports } from './Exports.jsx';
 import { source } from './sample.js';
 import { unbindLibTVCanvas } from './libtv.js';
 import { blank, projectShareUrl, projectStore, syncProjectUrl } from './storage.js';
+import { syncOptions, selectionAfterChange } from './collaboration.js';
 import ProjectHistory from './ProjectHistory.jsx';
 import AssetLibrary from './AssetLibrary.jsx';
 import { ProjectActions, ProjectTabs, ProjectEditor } from './ProjectTabs.jsx';
@@ -244,6 +245,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const [history, dispatch] = useReducer(edit, initial, p => {
     const cached = histories.get(p.boardId);
     if (!cached) return historyFor(p);
+    const rebase = window.AgentSpaces.collaboration?.rebase;
+    if (rebase) return edit(cached, { type: 'sync', apply: rebase(syncOptions(p.boardId), cached.project, p) });
     const { title, notes, resolution } = p;
     return edit({ ...cached, project: p }, { type: 'edit', patch: { title, notes, resolution } });
   });
@@ -283,18 +286,46 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const coverBusy = jobs.some(job => job.cover);
   const [message, error] = useState('');
   const [modal, setModal] = useState(null);
+  const connection = useRef(null);
   const [channel, setChannel] = useState(null);
   useEffect(() => {
     const api = window.AgentSpaces.collaboration;
-    if (!api || store.drafts.has(project.boardId)) return;
-    let live = true, room;
-    api.isMember(project.boardId).then(member => {
-      if (!member || !live) return;
-      room = api.join(project.boardId, 'editor');
+    const id = initial.boardId;
+    if (!api || store.drafts.has(id)) return;
+    let live = true;
+    const session = connection.current = { api };
+    session.connect = () => api.isMember(id).then(member => {
+      if (!member) return;
+      if (!live) {
+        session.detached = true;
+        return;
+      }
+      const room = session.room = api.join(id, 'editor');
       setChannel(room);
-    }).catch(e => { if (live) error('协同连接失败 · ' + e.message); });
-    return () => { live = false; room?.leave(); };
-  }, [project.boardId, store]);
+      if (!room.sync) return; // 兼容仅提供鼠标频道的宿主
+      const doc = session.doc = room.sync({
+        ...syncOptions(id), initial,
+        onChange(next, { rebase }) {
+          if (!live) return;
+          const before = latest.current;
+          latest.current = next;
+          // 同样变换本地撤销栈，避免撤销自己的操作时恢复旧的远端字段。
+          dispatch({ type: 'sync', apply: rebase });
+          setPicked(ids => selectionAfterChange(ids, before.clips, next.clips));
+        },
+        onError(e) { if (live) error('协同同步失败 · ' + e.message); },
+        onStatus(status) { if (live) setSaveStatus(status); },
+      });
+      if (latest.current !== initial) doc.update(latest.current);
+    });
+    session.pending = session.connect();
+    session.pending.catch(e => { if (live) error('协同连接失败 · ' + e.message); });
+    return () => {
+      live = false;
+      if (session.doc) session.doc.flush().catch(e => console.error('协同保存失败', e)).finally(session.room.leave);
+      else session.room?.leave();
+    };
+  }, [initial, store]);
   useEffect(() => {
     if (!channel || modal) return;
     channel.setCursors(root.current);
@@ -516,9 +547,13 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   }
   async function editInfo(patch) {
     const target = modal.project;
-    if (target.boardId === project.boardId) update(patch);
+    const changes = Object.fromEntries(Object.entries(patch).filter(([key, value]) => target[key] !== value));
+    if (target.boardId === project.boardId) update(changes);
     else {
-      await store.save({ ...target, ...patch });
+      const api = window.AgentSpaces.collaboration;
+      if (api?.commit && !store.drafts.has(target.boardId) && await api.isMember(target.boardId)) {
+        await api.commit(target.boardId, syncOptions(target.boardId), target, { ...target, ...changes });
+      } else await store.save({ ...target, ...changes });
       await changeTabs(tabs.map(t => t.id === target.boardId ? { ...t, title: patch.title } : t));
     }
   }
@@ -536,10 +571,15 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     return () => window.removeEventListener('focus', refreshQueue);
   }, []);
   useEffect(() => {
-    if (!hasActiveJobs && !window.AgentSpaces.shared) return;
+    if (!hasActiveJobs && !window.AgentSpaces.shared && !channel) return;
     const timer = setInterval(refreshQueue, 5000);
     return () => clearInterval(timer);
-  }, [hasActiveJobs]);
+  }, [hasActiveJobs, channel]);
+  useEffect(() => {
+    if (!channel) return;
+    const unsubscribe = channel.onMessage(({ payload }) => { if (payload?.type === 'cover') refreshQueue(); });
+    return () => unsubscribe();
+  }, [channel]);
   useEffect(() => {
     dispatch({ type: 'generated', jobs: queue.jobs });
   }, [queue]);
@@ -547,6 +587,15 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   // 对同一个分镜串行写入，切换项目或入队前等待最新快照保存完成。
   function persist(snapshot, includeDraft = false) {
     const write = saveQueue.current.then(async () => {
+      const session = connection.current;
+      if (session) {
+        try { await session.pending; }
+        catch { await (session.pending = session.connect()); }
+        if (session.detached && session.api.commit) {
+          return session.api.commit(snapshot.boardId, syncOptions(snapshot.boardId), initial, snapshot);
+        }
+      }
+      if (session?.doc) return session.doc.flush();
       const firstSave = (includeDraft || snapshot.clips.length) && store.drafts.has(snapshot.boardId);
       if (snapshot === savedProject.current && !firstSave) return;
       await store.save(snapshot, false, includeDraft);
@@ -556,9 +605,13 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     saveQueue.current = write.catch(() => {});
     return write;
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (project === latest.current) return;
     latest.current = project;
+    if (connection.current?.doc) {
+      connection.current.doc.update(project);
+      return;
+    }
     setSaveStatus('saving');
     let active = true;
     const timer = setTimeout(() => {
@@ -571,7 +624,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   useEffect(() => {
     const flush = () => persist(latest.current).catch(e => console.error('分镜保存失败', e));
     window.addEventListener('pagehide', flush);
-    return () => { window.removeEventListener('pagehide', flush); flush(); };
+    return () => { window.removeEventListener('pagehide', flush); if (!connection.current?.doc) flush(); };
   }, []);
 
   useEffect(() => {
@@ -639,6 +692,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       const state = file ? await store.uploadCover(project.boardId, file)
         : await window.AgentSpaces.invokeService('selectCover', { boardId: project.boardId, imageId });
       receive(state);
+      channel?.send({ type: 'cover' });
       await persist(latest.current, true);
     } finally { setUploading(false); }
   }

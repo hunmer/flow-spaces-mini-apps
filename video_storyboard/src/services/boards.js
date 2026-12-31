@@ -158,4 +158,45 @@ async function collaborationProject({ projectId, title }, ctx) {
   return !!ctx.user?.id && row?.createdBy === ctx.user.id && row.title === title;
 }
 
-export default { boardQuery, collaborationProject };
+const schema = {
+  collections: { clips: 'id', assets: 'id', assetPrompts: 'id' },
+  fields: ['title', 'notes', 'resolution', 'frameFit', 'exportAspect', 'tracks', 'music', 'deletedAssetIds'],
+};
+
+// 宿主在同一 SQLite 事务中读取最新正文、合并增量、更新摘要和版本。
+function collaborationAdapter({ projectId, documentId }, ctx) {
+  if (documentId !== projectId) throw Error('无效的分镜文档');
+  const db = ctx.db('storyboards');
+  function read() {
+    const row = db.get('SELECT body FROM projects WHERE id=?', [projectId]);
+    if (!row) throw Error('分镜项目不存在');
+    return JSON.parse(row.body);
+  }
+  function write(data) {
+    const { title, resolution, clips, assets, assetPrompts = [], tracks } = data;
+    if (typeof title !== 'string' || !/^\d+x\d+$/.test(resolution) || !tracks ||
+        !Array.isArray(data.deletedAssetIds)) throw Error('无效的分镜项目');
+    const media = new Map(assets.map(a => [a.id, a]));
+    const prompts = new Set(assetPrompts.map(p => p.id));
+    if (assets.some(a => !a.url || typeof a.id !== 'string' || !['audio', 'video', 'image'].includes(a.type)) ||
+        assetPrompts.some(p => typeof p.id !== 'string' || !p.name || !p.prompt)) throw Error('无效的分镜素材');
+    // 两端同时插入或调整时长时，保留顺序与已有空档，向后推开重叠片段。
+    let duration = 0;
+    for (const clip of clips) {
+      if (typeof clip.id !== 'string' || !Number.isFinite(clip.start) || !Number.isFinite(clip.duration) ||
+          clip.duration < 0.1 || !Array.isArray(clip.videoPrompt?.assetIds)) throw Error('无效的分镜片段');
+      clip.start = Math.max(duration, clip.start);
+      duration = Math.round((clip.start + clip.duration) * 1000) / 1000;
+      if (!media.has(clip.sourceId)) clip.sourceId = '';
+      clip.videoPrompt.assetIds = clip.videoPrompt.assetIds.filter(id => media.has(id));
+      if (clip.promptIds) clip.promptIds = clip.promptIds.filter(id => prompts.has(id));
+    }
+    if (data.music && !media.has(data.music.id)) data.music = null;
+    const project = { ...data, boardId: projectId };
+    db.run(`UPDATE projects SET body=?,title=?,resolution=?,clipCount=?,assetCount=?,duration=?,updatedAt=? WHERE id=?`,
+      [JSON.stringify(project), title, resolution, clips.length, assets.length, duration, Date.now(), projectId]);
+  }
+  return { database: 'storyboards', schema, read, write };
+}
+
+export default { boardQuery, collaborationProject, collaborationAdapter, schema };
