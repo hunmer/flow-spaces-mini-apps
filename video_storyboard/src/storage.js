@@ -132,6 +132,20 @@ export function projectStore(api, creatorId) {
     return project;
   }
 
+  // 协同项目先入库再发通知，确保收件人可立即按链接打开空项目。
+  async function createBlank(info, members = [], pending) {
+    const project = pending ? { ...pending, ...info } : await create({ ...blank, ...info });
+    if (pending || members.length) await save(project, false, true);
+    if (members.length) {
+      try {
+        await api.collaboration.create({ projectId: project.boardId, title: project.title, userIds: members });
+      } catch (cause) {
+        throw Object.assign(Error('项目已保存，协同邀请未确认，可重试 · ' + cause.message), { pending: project });
+      }
+    }
+    return project;
+  }
+
   async function read(id) {
     if (drafts.has(id)) return drafts.get(id);
     const row = await request('read', { id });
@@ -166,5 +180,5 @@ export function projectStore(api, creatorId) {
     const page = await request('assets', { owner, boardId, title, current, all, creator, type, oldest, offset });
     return { ...page, rows: page.rows.map(row => row.boardId === boardId ? { ...row, ...assets[row.position] } : row) };
   }
-  return { start, create, read, open, save, list, tabs, drafts, copyProjectInfo, saveClipVideo, uploadCover, assetPage };
+  return { start, create, createBlank, read, open, save, list, tabs, drafts, copyProjectInfo, saveClipVideo, uploadCover, assetPage };
 }

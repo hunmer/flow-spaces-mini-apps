@@ -165,13 +165,30 @@ function Editor({ user }) {
     key={initial.project.boardId} initial={initial.project} layout={initial.layout} store={initial.store} />;
 }
 
+function NewProject({ store, apply, close }) {
+  const pending = useRef(null);
+  async function save(info, members) {
+    try {
+      const project = await store.createBlank(info, members, pending.current);
+      pending.current = project;
+      await apply(project);
+    } catch (e) {
+      if (e.pending) pending.current = e.pending;
+      throw e;
+    }
+  }
+  return <ProjectEditor save={save} close={close}/>;
+}
+
 function EmptyProjects({ exports, covers, user, store, switchTo, defaultModel, lastGeneratedAt }) {
   const [modal, open] = useState(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
   const close = () => open(null);
-  const choose = async id => switchTo(id ? await store.open(id) : await store.create(blank));
+  const choose = async id => !id && window.AgentSpaces.collaboration ? open('new')
+    : switchTo(id ? await store.open(id) : await store.create(blank));
   async function create() {
+    if (window.AgentSpaces.collaboration) return open('new');
     setBusy(true);
     try { await choose(); }
     catch (e) { setFailure(e.message); setBusy(false); }
@@ -188,6 +205,7 @@ function EmptyProjects({ exports, covers, user, store, switchTo, defaultModel, l
       {failure && <small role="alert" className="danger">{failure}</small>}
     </section>
     {modal === 'stats' && <Stats user={user} close={close}/>}
+    {modal === 'new' && <NewProject store={store} apply={switchTo} close={close}/>}
     {modal === 'history' && <ProjectHistory list={store.list} choose={choose} close={close}/>}
     {modal === 'assets' && <AssetLibrary user={user} lastGeneratedAt={lastGeneratedAt} store={store} exports={exports} covers={covers} close={close}/>}
     {modal === 'import' && <ImportDialog close={close} apply={async raw => switchTo(await store.create(raw, defaultModel))}/>}
@@ -265,6 +283,23 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const coverBusy = jobs.some(job => job.cover);
   const [message, error] = useState('');
   const [modal, setModal] = useState(null);
+  const [channel, setChannel] = useState(null);
+  useEffect(() => {
+    const api = window.AgentSpaces.collaboration;
+    if (!api || store.drafts.has(project.boardId)) return;
+    let live = true, room;
+    api.isMember(project.boardId).then(member => {
+      if (!member || !live) return;
+      room = api.join(project.boardId, 'editor');
+      setChannel(room);
+    }).catch(e => { if (live) error('协同连接失败 · ' + e.message); });
+    return () => { live = false; room?.leave(); };
+  }, [project.boardId, store]);
+  useEffect(() => {
+    if (!channel || modal) return;
+    channel.setCursors(root.current);
+    return () => channel.setCursors(null);
+  }, [channel, !!modal]);
   const [uploading, setUploading] = useState(false);
   const latest = useRef(initial);
   const savedProject = useRef(initial);
@@ -453,6 +488,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   async function chooseProject(id, closing) {
     pause();
     await persist(latest.current);
+    if (!id && !closing && window.AgentSpaces.collaboration) return open('new');
     const next = id ? await store.open(id) : closing ? null : await store.create(blank);
     await switchTo(next, history, closing);
   }
@@ -925,6 +961,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         await submitBatch(id, items, false);
         modal.done();
       }}/>}
+    {modal === 'new' && <NewProject store={store} apply={created => switchTo(created, history)} close={() => setModal(null)}/>}
     {modal?.type === 'project-edit' && <ProjectEditor project={modal.project} save={editInfo} close={() => setModal(null)} />}
     {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}
     {modal?.type === 'assets' && <AssetLibrary user={user} lastGeneratedAt={queue.lastGeneratedAt}

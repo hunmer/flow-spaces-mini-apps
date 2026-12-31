@@ -2121,13 +2121,13 @@ test('时间线缩放只重绘缓存帧，按片段时长取样并在素材末�
   assert.deepEqual(sample(124, 62).slice(-5), [119, 120, 121, 121, 121]);
 });
 
-async function storageFixture(t, old = null, creator = 'alice', database, copyText) {
+async function storageFixture(t, old = null, creator = 'alice', database, copyText, collaboration) {
   const { DatabaseSync } = await import('node:sqlite');
   const { projectStore } = await import('../video_storyboard/src/storage.js');
   const db = database || new DatabaseSync(':memory:');
   if (!database) t.after(() => db.close());
   return projectStore({
-    copyText,
+    collaboration, copyText,
     db(name) {
       assert.equal(name, 'storyboards');
       return {
@@ -3986,4 +3986,37 @@ test('分享页复用分镜库和队列，账号独立保存视图，不能转�
   for (const path of ['db/storyboards.sqlite', '../configs/layout.json', '/other/data/' + media]) {
     assert.throws(() => shared.sharedMedia(path, { projectDir: '/workspace' }), /仅可读取/);
   }
+});
+
+test('新建协同分镜先入库再邀请，重试沿用同一项目，只有创建者可开通频道', async t => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { default: boards } = await import('../video_storyboard/src/services/boards.js');
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const attempts = [];
+  const collaboration = { async create(input) {
+    attempts.push(input);
+    assert.equal((await store.read(input.projectId)).title, '夜航');
+    assert.equal(store.drafts.has(input.projectId), false);
+    if (attempts.length === 1) throw Error('断线');
+  } };
+  const store = await storageFixture(t, null, 'alice', db, null, collaboration);
+  await store.start(false);
+  const info = { title: '夜航', resolution: '1920x1080' };
+  const draft = await store.createBlank(info);
+  assert.equal(store.drafts.has(draft.boardId), true);
+  assert.equal(attempts.length, 0);
+  let pending;
+  await assert.rejects(store.createBlank(info, ['bob']), e => {
+    pending = e.pending;
+    return e.message.includes('断线');
+  });
+  const project = await store.createBlank(info, ['bob'], pending);
+  const expected = { projectId: project.boardId, title: info.title, userIds: ['bob'] };
+  assert.deepEqual(attempts, [expected, expected]);
+  assert.equal((await store.list()).length, 1);
+  const ctx = id => ({ user: { id }, db: () => ({ get: (sql, args) => db.prepare(sql).get(...args) }) });
+  assert.equal(await boards.collaborationProject(expected, ctx('alice')), true);
+  assert.equal(await boards.collaborationProject(expected, ctx('bob')), false);
+  assert.equal(await boards.collaborationProject({ ...expected, title: '其他' }, ctx('alice')), false);
 });

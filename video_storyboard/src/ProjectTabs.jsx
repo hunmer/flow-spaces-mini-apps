@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { blank } from './storage.js';
 import { ActionMenu, Button, SelectDialog, Size } from './ui.jsx';
 
 export function ProjectActions({ navigate, open, disabled }) {
@@ -36,26 +37,53 @@ export function ProjectTabs({ project, tabs, disabled, navigate, open }) {
   </div>;
 }
 
-export function ProjectEditor({ project, save, close }) {
+export function ProjectEditor({ project = blank, save, close }) {
+  const creating = project === blank;
+  const [collaborative, setCollaborative] = useState(false);
+  const [members, setMembers] = useState([]);
+  const [users, setUsers] = useState(null);
+  const [search, setSearch] = useState('');
+  useEffect(() => {
+    if (!collaborative) return;
+    let live = true;
+    setError('');
+    window.AgentSpaces.collaboration.users().then(list => { if (live) setUsers(list); })
+      .catch(e => { if (live) setError(e.message); });
+    return () => { live = false; };
+  }, [collaborative]);
   const [title, setTitle] = useState(project.title);
-  const [notes, setNotes] = useState(project.notes);
+  const [notes, setNotes] = useState(project.notes || '');
   const [size, setSize] = useState(project.resolution);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   async function submit(e) {
     e.preventDefault();
+    if (busy || !title.trim() || (collaborative && !members.length)) return;
     setBusy(true);
-    try { await save({ title: title.trim(), notes, resolution: size }); close(); }
+    try { await save({ title: title.trim(), notes, resolution: size }, collaborative ? members : []); close(); }
     catch (e) { setError(e.message); setBusy(false); }
   }
-  return <SelectDialog title="编辑项目" close={close} busy={busy}>
+  return <SelectDialog title={creating ? "新建项目" : "编辑项目"} close={close} busy={busy}>
     <form className="project-edit" onSubmit={submit}>
-      <label>项目标题<input autoFocus value={title} onChange={e => setTitle(e.target.value)} /></label>
+      <label>项目标题<input maxLength={creating ? 160 : undefined} autoFocus value={title} onChange={e => setTitle(e.target.value)} /></label>
       <label>注释<textarea rows={4} value={notes} onChange={e => setNotes(e.target.value)} /></label>
       <Size value={size} onChange={setSize}/>
+      {creating && <label><input type="checkbox" checked={collaborative} disabled={busy}
+        onChange={e => setCollaborative(e.target.checked)}/> 协同项目</label>}
+      {collaborative && <div>
+        <small>邀请已有应用权限的成员共享在线状态和鼠标。项目读写仍按工作区权限执行。</small>
+        <input type="search" placeholder="搜索姓名或账号" aria-label="搜索协同成员" value={search} onChange={e => setSearch(e.target.value)}/>
+        <div className="collaboration-users">
+          {users?.filter(u => (u.name + " " + u.id).toLowerCase().includes(search.trim().toLowerCase())).map(u =>
+            <label key={u.id}><input type="checkbox" checked={members.includes(u.id)} disabled={busy}
+              onChange={e => setMembers(e.target.checked ? [...members, u.id] : members.filter(id => id !== u.id))}/> {u.name} {u.name !== u.id && <small>@{u.id}</small>}</label>)}
+          {!users?.length && !error && <small>{users ? "暂无可选成员，请先分享应用给其他账号" : "正在读取成员…"}</small>}
+        </div>
+        <small>已选 {members.length} 人</small>
+      </div>}
       {error && <small role="alert" className="danger">{error}</small>}
       <div className="bar"><Button disabled={busy} onClick={close}>取消</Button>
-        <button type="submit" className="primary" disabled={busy || !title.trim()}>保存</button></div>
+        <button type="submit" className="primary" disabled={busy || !title.trim() || (collaborative && !members.length)}>{creating ? "创建" : "保存"}</button></div>
     </form>
   </SelectDialog>;
 }

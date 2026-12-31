@@ -153,4 +153,9 @@ async function boardQuery({ op, args = {} }, ctx) {
   throw Error('未知分镜操作');
 }
 
-export default { boardQuery };
+async function collaborationProject({ projectId, title }, ctx) {
+  const row = await ctx.db('storyboards').get('SELECT title, createdBy FROM projects WHERE id = ?', [projectId]);
+  return !!ctx.user?.id && row?.createdBy === ctx.user.id && row.title === title;
+}
+
+export default { boardQuery, collaborationProject };

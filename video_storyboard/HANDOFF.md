@@ -1,6 +1,10 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.91.2](manifest.json)。成片库入口位于资产库顶部的项目范围按钮之后。
+当前版本为 [1.92.0](manifest.json)。
+
+1.92.0 起，宿主通过 allowCollaboration 提供协同 API。[新建项目](src/ProjectTabs.jsx) 选择已获应用访问权的账号，[createBlank](src/storage.js) 先保存再邀请，失败重试沿用 boardId。[服务](src/services/boards.js) 核验创建人及标题，宿主保存成员名单和收件箱。[Studio](src/index.jsx) 按 boardId 加入 editor 组，弹窗暂停鼠标，切换项目退组。协同不增加内容权限或同步编辑快照。宿主 API 见 [README](../../flow_spaces/README.md)。
+
+1.91.2 的成片库入口位于资产库顶部的项目范围按钮之后。
 
 1.91.1 起，成片库按项目只显示创建时间最新且已成功保存文件的导出。播放进度跳转依赖宿主 data/file 的 HTTP Range 支持。
 
@@ -107,6 +111,8 @@
 - 排查 LibTV 节点重名时，核对[工作流模板](../../flow-spaces-workflows/video-generator.json)和[本地工作流](../../flow-spaces-workflows/5130958f-a78e-4c36-8f03-1f2f733b87d7/workflow.json)是否传入 videoNodePrefix，并检查插件返回的 task.nodeName。
 
 ## 已验证和未验证
+
+- 1.92.0 通过 205 项分镜测试。隔离 Chromium 双账号使用构建产物、宿主组件、临时数据库和真实收件箱及 WebSocket 路由验证新建邀请、通知跳转、在线头像、鼠标、弹窗暂停、切换项目退组、个人消息和全部已读。未调用付费生成。
 
 - 1.91.1 通过成片去重、筛选及排序等 7 项测试。宿主接口验证 206、416 和完整下载，Chromium 通过实际 data/file 路由播放临时 WebM，跳至 42 秒再回到 4 秒后继续播放。
 
