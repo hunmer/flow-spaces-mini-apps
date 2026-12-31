@@ -4,12 +4,24 @@
   "version": "1.97.0",
   "requireLogin": true,
   "allowCollaboration": true,
-  "adminView": { "file": "admin.html", "actions": ["generationSettings", "saveGenerationSettings"] },
+  "adminView": {
+    "file": "admin.html",
+    "actions": [
+      "generationSettings",
+      "saveGenerationSettings"
+    ]
+  },
   "type": "react",
   "mainFile": "index.jsx",
   "icon": "🎬",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "tags": ["图像生成", "视频生成", "音频生成", "分镜", "创作"],
+  "tags": [
+    "图像生成",
+    "视频生成",
+    "音频生成",
+    "分镜",
+    "创作"
+  ],
   "enableAgents": true,
   "agentChatPlacement": "dock",
   "agents": [
@@ -30,12 +42,20 @@
       }
     }
   ],
-  "enabledPlugins": ["@flow-spaces/builtin", "workflow.ffmpeg", "workflow.libtv"],
+  "enabledPlugins": [
+    "@flow-spaces/builtin",
+    "workflow.ffmpeg",
+    "workflow.libtv"
+  ],
   "enabledWorkflows": [
     "820bf3b7-9d50-4f6d-966d-8e442960a233",
     "5130958f-a78e-4c36-8f03-1f2f733b87d7",
     "d88dcb7c-7f5f-47c8-962c-89217a2c0ad6",
     "19f5f8a9-305d-43a6-9b05-584597213a8f",
     "c6730a9e-4ca1-43c7-a46d-121c7b55df7d"
-  ]
+  ],
+  "avatarUrl": "icon.png",
+  "backgroundUrl": "cover.jpg",
+  "devices": [],
+  "enabled": true
 }
