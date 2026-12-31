@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.93.1](manifest.json)。
+当前版本为 [1.93.2](manifest.json)。
+
+1.93.2 编辑项目时创建者可增删协同成员和关闭协同，使用宿主 [project、updateMembers、close 和 onRevoked](../../flow_spaces/docs/miniapp/collaboration.md)。旧宿主只读回显。弹窗文字跟随亮暗主题。
 
 1.93.1 新建和编辑共用 [ProjectEditor](src/ProjectTabs.jsx)，协同开关和成员列表使用宿主 BoardUI Checkbox。创建者可在编辑时开启协同，当前项目保存并邀请成功后连接频道，已加入成员只读回显。
 

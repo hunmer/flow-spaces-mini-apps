@@ -293,6 +293,19 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       }
       const room = session.room = api.join(id, 'editor');
       setChannel(room);
+      session.disconnect = () => {
+        if (!live || session.room !== room) return;
+        room.leave();
+        session.doc = session.room = null;
+        setChannel(null);
+        // 退出时不把本地快照整份写回，避免覆盖其他成员刚保存的修改。
+        savedProject.current = latest.current;
+        const pending = session.status === 'saving' || session.status === 'failed';
+        setSaveStatus(pending ? 'failed' : 'saved');
+        if (pending) error('协同已结束，有改动尚未确认保存，请先导出 JSON 备份');
+        else if (!session.closing) error('协同已结束，已退出实时同步');
+      };
+      room.onRevoked?.(session.disconnect);
       if (!room.sync) return; // 兼容仅提供鼠标频道的宿主
       const doc = session.doc = room.sync({
         ...syncOptions(id), initial: syncBase,
@@ -305,7 +318,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
           setPicked(ids => selectionAfterChange(ids, before.clips, next.clips));
         },
         onError(e) { if (live) error('协同同步失败 · ' + e.message); },
-        onStatus(status) { if (live) setSaveStatus(status); },
+        onStatus(status) { session.status = status; if (live) setSaveStatus(status); },
       });
       if (latest.current !== syncBase) doc.update(latest.current);
     });
@@ -540,20 +553,37 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   async function editInfo(patch, members) {
     const target = modal.project;
     const active = target.boardId === project.boardId;
+    const previous = modal.collaborationState?.userIds;
+    const api = window.AgentSpaces.collaboration;
     const before = active && modal.collaborationState === 'owner' ? latest.current : target;
     const changes = Object.fromEntries(Object.entries(patch).filter(([key, value]) => before[key] !== value));
     const snapshot = { ...(active ? latest.current : target), ...changes };
     if (active) {
       update(changes);
-      if (members.length) await persist(snapshot, true);
+      if (previous || members.length) {
+        connection.current?.doc?.update(snapshot);
+        await persist(snapshot, true);
+      }
     } else {
-      const api = window.AgentSpaces.collaboration;
       if (api?.commit && !store.drafts.has(target.boardId) && await api.isMember(target.boardId)) {
         await api.commit(target.boardId, syncOptions(target.boardId), target, snapshot);
       } else await store.save(snapshot, false, !!members.length);
       await changeTabs(tabs.map(t => t.id === target.boardId ? { ...t, title: patch.title } : t), !!members.length);
     }
-    if (members.length) {
+    if (previous) {
+      if (!members.length) {
+        const session = active && connection.current;
+        if (session) session.closing = true;
+        try {
+          await api.close(target.boardId);
+          if (session) session.disconnect?.();
+        } finally {
+          if (session) session.closing = false;
+        }
+      } else if (previous.length !== members.length || members.some(id => !previous.includes(id))) {
+        await api.updateMembers(target.boardId, snapshot.title, members);
+      }
+    } else if (members.length) {
       await store.invite(snapshot, members);
       if (active) setSyncBase(snapshot);
     }

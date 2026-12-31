@@ -4043,6 +4043,13 @@ test('编辑普通分镜可按原 ID 开启协同，区分创建者、其他账�
   await owner.invite(edited, ['bob']);
   assert.deepEqual(invitation, { projectId: id, title: '定稿', userIds: ['bob'] });
   assert.equal(await guest.collaborationState(id), 'member');
+  collaboration.project = async () => ({ owner: true, member: true, userIds: ['bob'] });
+  assert.deepEqual(await owner.collaborationState(id), { userIds: ['bob'] });
+  collaboration.project = async () => ({ owner: false, member: true });
+  assert.equal(await guest.collaborationState(id), 'member');
+  collaboration.project = async () => ({ owner: false, member: false });
+  assert.equal(await owner.collaborationState(id), 'owner');
+  assert.equal(await guest.collaborationState(id), 'other');
   assert.equal((await guest.read(id)).title, '定稿');
   assert.equal((await owner.list()).length, 1);
 });

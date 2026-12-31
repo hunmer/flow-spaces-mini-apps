@@ -40,28 +40,34 @@ export function ProjectTabs({ project, tabs, disabled, navigate, open }) {
 
 export function ProjectEditor({ project = blank, collaborationState, save, close }) {
   const creating = project === blank;
-  const enabled = collaborationState === 'member';
-  const canInvite = creating ? !!window.AgentSpaces.collaboration : collaborationState === 'owner';
-  const [collaborative, setCollaborative] = useState(false);
-  const [members, setMembers] = useState([]);
+  const existing = collaborationState?.userIds;
+  const readOnly = collaborationState === 'member';
+  const canInvite = creating ? !!window.AgentSpaces.collaboration : !!existing || collaborationState === 'owner';
+  const [collaborative, setCollaborative] = useState(!!existing);
+  const [members, setMembers] = useState(existing || []);
   const [users, setUsers] = useState(null);
   const [search, setSearch] = useState('');
   useEffect(() => {
     if (!collaborative) return;
     let live = true;
     setError('');
-    window.AgentSpaces.collaboration.users().then(list => { if (live) setUsers(list); })
+    window.AgentSpaces.collaboration.users().then(list => {
+      if (!live) return;
+      const missing = (existing || []).filter(id => !list.some(user => user.id === id));
+      setUsers([...list, ...missing.map(id => ({ id, name: id, unavailable: true }))]);
+    })
       .catch(e => { if (live) setError(e.message); });
     return () => { live = false; };
-  }, [collaborative]);
+  }, [collaborative, existing]);
   const [title, setTitle] = useState(project.title);
   const [notes, setNotes] = useState(project.notes || '');
   const [size, setSize] = useState(project.resolution);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const invalid = busy || !title.trim() || (collaborative && (!members.length || members.length > 100 || title.trim().length > 160));
   async function submit(e) {
     e.preventDefault();
-    if (busy || !title.trim() || (collaborative && !members.length)) return;
+    if (invalid) return;
     setBusy(true);
     try { await save({ title: title.trim(), notes, resolution: size }, collaborative ? members : []); close(); }
     catch (e) { setError(e.message); setBusy(false); }
@@ -71,25 +77,26 @@ export function ProjectEditor({ project = blank, collaborationState, save, close
       <label>项目标题<input maxLength={creating || collaborative ? 160 : undefined} autoFocus value={title} onChange={e => setTitle(e.target.value)} /></label>
       <label>注释<textarea rows={4} value={notes} onChange={e => setNotes(e.target.value)} /></label>
       <Size value={size} onChange={setSize}/>
-      <Checkbox checked={enabled || collaborative} isDisabled={busy || !canInvite}
+      <Checkbox checked={readOnly || collaborative} isDisabled={busy || !canInvite}
         onCheckedChange={setCollaborative}>协同项目</Checkbox>
-      {!canInvite && !enabled && <small>{collaborationState === 'other' ? '仅项目创建者可开启协同' : '当前无法开启协同'}</small>}
+      {!canInvite && !readOnly && <small>{collaborationState === 'other' ? '仅项目创建者可开启协同' : '当前无法开启协同'}</small>}
+      {existing && !collaborative && <small>保存后所有成员将退出协同，项目内容和工作区权限保留。</small>}
       {collaborative && <div>
         <small>邀请已有应用权限的成员实时同步编辑、在线状态和鼠标。同一字段以后保存的内容为准，项目权限不变。</small>
         <input type="search" placeholder="搜索姓名或账号" aria-label="搜索协同成员" value={search} onChange={e => setSearch(e.target.value)}/>
         <div className="collaboration-users">
           {users?.filter(u => (u.name + " " + u.id).toLowerCase().includes(search.trim().toLowerCase())).map(u =>
-            <Checkbox key={u.id} checked={members.includes(u.id)} isDisabled={busy}
+            <Checkbox key={u.id} checked={members.includes(u.id)} isDisabled={busy || (u.unavailable && !members.includes(u.id))}
               onCheckedChange={checked => setMembers(checked ? [...members, u.id] : members.filter(id => id !== u.id))}>
-              {u.name} {u.name !== u.id && <small>@{u.id}</small>}
+              {u.name} {u.unavailable && <small>已无应用权限，请移除</small>} {u.name !== u.id && <small>@{u.id}</small>}
             </Checkbox>)}
           {!users?.length && !error && <small>{users ? "暂无可选成员，请先分享应用给其他账号" : "正在读取成员…"}</small>}
         </div>
-        <small>已选 {members.length} 人</small>
+        <small>已选 {members.length} 人（限 1 至 100 人）</small>
       </div>}
       {error && <small role="alert" className="danger">{error}</small>}
       <div className="bar"><Button disabled={busy} onClick={close}>取消</Button>
-        <button type="submit" className="primary" disabled={busy || !title.trim() || (collaborative && !members.length)}>{creating ? "创建" : "保存"}</button></div>
+        <button type="submit" className="primary" disabled={invalid}>{creating ? "创建" : "保存"}</button></div>
     </form>
   </SelectDialog>;
 }

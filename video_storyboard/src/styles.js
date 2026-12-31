@@ -42,7 +42,10 @@ export default `
 .vs-app .project-tabs .shot-menu button {justify-content:flex-start;padding:8px 10px;gap:9px}
 .vs-app .project-tab button[role=tab] {display:block;min-width:0;max-width:135px;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .vs-app .project-tab svg {width:14px;height:14px}
-.vs-app .project-edit {display:grid;gap:14px}
+.vs-app .project-edit {display:grid;gap:14px;color:var(--text)}
+.vs-app .project-edit :is(label,label > span,[data-slot=select-value]) {color:var(--text)}
+.vs-app .project-edit :is(input,textarea)::placeholder {color:var(--muted);opacity:1}
+.vs-app .project-edit .primary:enabled:hover {background:light-dark(#305f08,#d5ff9d)}
 .vs-app .project-edit > label:has(> input:not([type=checkbox]), > textarea) {display:block}
 .vs-app .collaboration-users {max-height:160px;overflow:auto;margin:8px 0}
 .vs-app .collaboration-users label {display:flex;padding:6px 0}

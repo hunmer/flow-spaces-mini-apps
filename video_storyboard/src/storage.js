@@ -143,7 +143,11 @@ export function projectStore(api, creatorId) {
   async function collaborationState(id) {
     if (!api.collaboration) return 'unavailable';
     if (drafts.has(id)) return 'owner';
-    if (await api.collaboration.isMember(id)) return 'member';
+    if (api.collaboration.project) {
+      const { owner, member, userIds } = await api.collaboration.project(id);
+      if (owner) return { userIds };
+      if (member) return 'member';
+    } else if (await api.collaboration.isMember(id)) return 'member';
     return await request('isCreator', { id }) ? 'owner' : 'other';
   }
 
