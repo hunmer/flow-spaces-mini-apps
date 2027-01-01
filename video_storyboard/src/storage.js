@@ -193,6 +193,7 @@ export function projectStore(api, creatorId) {
   }
 
   const deleteProject = id => request('delete', { id });
+  const emptyTrash = summary => request('emptyTrash', summary);
   const purgeProject = (id, deletedAt) => request('purge', { id, deletedAt });
   const restoreProject = id => request('restore', { id });
   const list = query => request('list', { query });
@@ -208,5 +209,5 @@ export function projectStore(api, creatorId) {
     const page = await request('assets', { owner, boardId, title, current, all, creator, type, oldest, offset });
     return { ...page, rows: page.rows.map(row => row.boardId === boardId ? { ...row, ...assets[row.position] } : row) };
   }
-  return { start, create, createBlank, collaborationState, invite, read, open, save, list, deleteProject, restoreProject, purgeProject, tabs, drafts, copyProjectInfo, saveClipVideo, uploadCover, assetPage };
+  return { start, create, createBlank, collaborationState, invite, read, open, save, list, deleteProject, restoreProject, purgeProject, emptyTrash, tabs, drafts, copyProjectInfo, saveClipVideo, uploadCover, assetPage };
 }

@@ -4257,4 +4257,24 @@ test('分镜仅本人或管理员可删除，回收站和恢复仅限管理员�
   assert.equal(db.prepare('SELECT id FROM projects WHERE id = ?').get(id), undefined);
   await assert.rejects(admin.restoreProject(id), /状态已变更/);
   await assert.rejects(owner.save(project), /永久删除/);
+
+  const kept = await owner.create(sample);
+  for (let i = 0; i < 11; i++) {
+    const item = await owner.create({ ...sample, title: '清理-' + i });
+    await owner.deleteProject(item.boardId);
+  }
+  const filtered = await admin.list({ ...trash, title: '清理-0' });
+  assert.equal(filtered.total, 1);
+  assert.equal(filtered.trashSummary.total, 11);
+  await assert.rejects(owner.emptyTrash(filtered.trashSummary), /仅管理员/);
+  await assert.rejects(admin.emptyTrash({}), /重新确认/);
+  await admin.restoreProject(filtered.rows[0].id);
+  await assert.rejects(admin.emptyTrash(filtered.trashSummary), /已变更/);
+  await admin.deleteProject(filtered.rows[0].id);
+  const page = await admin.list({ ...trash, page: 2 });
+  assert.equal(page.rows.length, 1);
+  await admin.emptyTrash(page.trashSummary);
+  assert.equal((await admin.list(trash)).total, 0);
+  assert.deepEqual((await owner.list()).map(item => item.id), [kept.boardId]);
+  await assert.rejects(admin.restoreProject(filtered.rows[0].id), /状态已变更/);
 });

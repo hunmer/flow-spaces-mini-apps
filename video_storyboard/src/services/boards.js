@@ -33,6 +33,16 @@ async function boardQuery({ op, args = {} }, ctx) {
         END;`);
     return;
   }
+  if (op === 'emptyTrash') {
+    if (!admin) throw Error('仅管理员可清空回收站');
+    const { total, latest } = args;
+    if (!Number.isSafeInteger(total) || total < 1 || !Number.isSafeInteger(latest)) throw Error('请重新确认清空回收站');
+    // 在同一条语句中校验全库统计，避免确认期间新移入的项目被一并清除。
+    const result = await db.run(`DELETE FROM projects WHERE deletedAt IS NOT NULL AND
+      (SELECT COUNT(*) = ? AND MAX(deletedAt) = ? FROM projects WHERE deletedAt IS NOT NULL)`, [total, latest]);
+    if (!result.changes) throw Error('回收站已变更，请刷新后重新确认');
+    return;
+  }
   if (op === 'purge') {
     if (!admin) throw Error('仅管理员可永久删除项目');
     if (!Number.isSafeInteger(args.deletedAt)) throw Error('请从回收站确认永久删除');
@@ -111,12 +121,13 @@ async function boardQuery({ op, args = {} }, ctx) {
     }
     const where = 'WHERE ' + conditions.join(' AND ');
     const size = 10;
-    const [rows, count, creators] = await Promise.all([
+    const [rows, count, creators, trashSummary] = await Promise.all([
       db.all(`SELECT ${fields} FROM projects ${where} ${order} LIMIT ? OFFSET ?`, [...params, size, (page - 1) * size]),
       db.get(`SELECT COUNT(*) AS total FROM projects ${where}`, params),
       query.loadCreators ? db.all(`SELECT DISTINCT createdBy FROM projects WHERE ${visibility} ORDER BY createdBy`) : undefined,
+      trash ? db.get('SELECT COUNT(*) AS total, MAX(deletedAt) AS latest FROM projects WHERE deletedAt IS NOT NULL') : undefined,
     ]);
-    return { rows, creatorId, admin, total: count.total, pages: Math.ceil(count.total / size),
+    return { rows, creatorId, admin, trashSummary, total: count.total, pages: Math.ceil(count.total / size),
       creators: creators?.map(row => row.createdBy ?? ':unknown') };
   }
   if (op === 'assets') {

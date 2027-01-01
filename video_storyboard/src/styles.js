@@ -617,22 +617,41 @@ export default `
 .vs-app .usage-list {overflow:auto;min-height:80px}
 .vs-app .usage-row {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;overflow-wrap:anywhere;padding:12px 4px;border-top:1px solid var(--line)}
 .vs-app .usage-row>div:last-child {display:grid;justify-items:end;gap:4px}
-.vs-app.vs-select-dialog.project-history {width:760px;gap:12px}
-.vs-app .history-filters {display:grid;grid-template-columns:minmax(0,1fr) 120px 158px 158px auto;align-items:end;gap:10px;color:var(--muted);font-size:12px}
-.vs-app .history-filters>label {display:block;min-width:0}
-.vs-app .history-filters input[type=date],.vs-app .history-filters>button {height:39px}
-@container (max-width:680px) {
-  .vs-app .history-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .vs-app .history-filters>button {height:auto;justify-self:start}
-  .vs-app.project-history .project-list .project-summary>span:last-child {grid-column:2;text-align:left}
-}
+.vs-app.vs-select-dialog.project-history {width:840px;gap:12px}
+.vs-app .history-actions {display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-inline-start:auto}
+.vs-app .history-search,.vs-app .history-filters {display:grid;align-items:end;gap:10px;grid-template-columns:minmax(0,1fr) 182px auto auto}
+.vs-app.project-history [data-slot=select-trigger] svg {width:16px;height:16px}
+.vs-app .history-search .grouped-select [data-slot=select-label] {position:absolute;clip-path:inset(50%)}
+.vs-app .history-search input[type=search],.vs-app .history-search>button,.vs-app .history-filters input[type=date] {height:39px;min-width:0;width:100%;margin:0}
+.vs-app .history-search [aria-expanded=true] {color:var(--accent);border-color:currentColor}
+.vs-app .history-filters {grid-template-columns:repeat(3,minmax(0,1fr));color:var(--muted);font-size:12px}
+.vs-app .history-filters>label {display:grid;min-width:0;gap:7px}
 .vs-app .project-list {display:grid;grid-template-columns:minmax(0,1fr);overflow:auto;gap:8px;max-height:56vh;min-height:0}
-.vs-app .project-list .project-summary {flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;padding:14px;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:10px}
-.vs-app .project-list .project-summary:hover {border-color:#70737d}
-.vs-app .project-list .project-summary[aria-current=true] {border-color:light-dark(#39720954,#c0f47754);background:light-dark(#39720908,#c0f47708)}
-.vs-app .project-list .project-summary>span:last-child {text-align:right;color:var(--accent);font-size:12px}
+.vs-app .project-row {display:flex;align-items:center;gap:8px;padding-inline-end:10px;background:var(--bg);border:1px solid var(--line);border-radius:12px}
+.vs-app .project-row[data-current=true] {border-color:var(--accent)}
+.vs-app .project-row .project-summary {flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;padding:12px;text-align:left;border-radius:11px}
+.vs-app .project-summary:disabled {opacity:1;background:none}
+.vs-app .project-time {text-align:right;color:var(--accent);font-size:12px}
 .vs-app .project-list :is(strong,small) {display:block;overflow:hidden;text-overflow:ellipsis}
-.vs-app .project-list small {margin-top:5px}
+.vs-app .project-list small {margin-top:4px}
+.vs-app.history-confirm {overflow-wrap:anywhere}
+.vs-app.history-confirm small {display:block;margin-top:4px}
+.vs-app .confirm-delete {background:#b42318;color:white;padding:8px 14px;font-weight:600}
+.vs-app .confirm-delete:hover {background:#912018}
+@container (max-width:670px) {
+  .vs-app .history-search {grid-template-columns:minmax(0,1fr) auto auto}
+  .vs-app .history-search input[type=search],.vs-app .history-filters .grouped-select {grid-column:1/-1}
+  .vs-app .history-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .vs-app .project-row .project-summary {grid-template-columns:auto minmax(0,1fr);gap:4px 10px}
+  .vs-app .project-time {grid-column:2;text-align:left}
+  .vs-app .project-time small {display:inline;margin-inline-start:6px}
+}
+@container (max-width:480px) {
+  .vs-app.project-history .bar:has(>.history-actions) {flex-wrap:wrap}
+  .vs-app.project-history .bar:has(>.history-actions) .history-actions {order:1;width:100%;justify-content:space-between}
+  .vs-app .project-row {flex-direction:column;align-items:stretch;padding:0 0 6px;gap:0}
+  .vs-app .project-row>:last-child:not(.project-summary) {align-self:end;margin-inline-end:10px}
+}
 .vs-app .model-defaults {display:grid;gap:10px}
 .vs-app .model-defaults .grouped-select,.vs-app.clip-editor .grouped-select {display:grid;grid-template-columns:95px minmax(0,1fr);align-items:center;gap:9px}
 .vs-app.batch .model-defaults .grouped-select {grid-template-columns:140px minmax(0,1fr)}

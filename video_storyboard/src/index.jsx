@@ -199,7 +199,7 @@ function EmptyProjects({ exports, covers, user, store, switchTo, defaultModel, l
     </section>
     {modal === 'stats' && <Stats user={user} close={close}/>}
     {modal === 'new' && <NewProject store={store} apply={switchTo} close={close}/>}
-    {modal === 'history' && <ProjectHistory list={store.list} remove={store.deleteProject} restore={store.restoreProject} purge={store.purgeProject} choose={choose} close={close}/>}
+    {modal === 'history' && <ProjectHistory list={store.list} remove={store.deleteProject} restore={store.restoreProject} purge={store.purgeProject} emptyTrash={store.emptyTrash} choose={choose} close={close}/>}
     {modal === 'assets' && <AssetLibrary user={user} lastGeneratedAt={lastGeneratedAt} store={store} exports={exports} covers={covers} close={close}/>}
     {modal === 'import' && <ImportDialog close={close} apply={async raw => switchTo(await store.create(raw, defaultModel))}/>}
   </div>;
@@ -1094,7 +1094,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       }}/>}
     {modal === 'new' && <NewProject store={store} apply={created => switchTo(created, history)} close={() => setModal(null)}/>}
     {modal?.type === 'project-edit' && <ProjectEditor project={modal.project} collaborationState={modal.collaborationState} save={editInfo} close={() => setModal(null)} />}
-    {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} remove={deleteProject} restore={store.restoreProject} purge={store.purgeProject} choose={chooseProject} close={() => setModal(null)} />}
+    {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} remove={deleteProject} restore={store.restoreProject} purge={store.purgeProject} emptyTrash={store.emptyTrash} choose={chooseProject} close={() => setModal(null)} />}
     {modal?.type === 'assets' && <AssetLibrary user={user} lastGeneratedAt={queue.lastGeneratedAt}
       project={modal.project} store={store} exports={exports} covers={queue.covers} close={() => setModal(null)}/>}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
