@@ -6,7 +6,7 @@ const initial = { creator: ':me', title: '', modified: false, from: '', to: '', 
 const stamp = value => value == null ? '未记录' : new Date(value).toLocaleString('zh-CN', { hour12: false });
 const creatorLabels = new Map([[':me', '我创建的'], [':all', '全部创建人'], [':unknown', '未记录']]);
 
-export default function ProjectHistory({ current, list, remove, restore, choose, close }) {
+export default function ProjectHistory({ current, list, remove, restore, purge, choose, close }) {
   const defaultCreator = window.AgentSpaces?.shared ? ':all' : initial.creator;
   const [admin, setAdmin] = useState(false);
   const [confirming, setConfirming] = useState(null);
@@ -48,11 +48,11 @@ export default function ProjectHistory({ current, list, remove, restore, choose,
     catch (e) { setError(e.message); setBusy(false); }
   }
 
-  async function move(id) {
+  async function applyAction(action, row) {
     setBusy(true);
     setError('');
     try {
-      await (trash ? restore(id) : remove(id));
+      await action(row.id, row.deletedAt);
       setCreators(null);
       setResult(null);
       change({ page: result.rows.length === 1 && page > 1 ? page - 1 : page });
@@ -91,7 +91,7 @@ export default function ProjectHistory({ current, list, remove, restore, choose,
     </div>}
     {!loading && result?.total === 0 && <div className="empty">{filtered ? '没有符合筛选条件的项目' : trash ? '回收站为空' : '你还没有创建项目，可切换到「全部创建人」查看其他项目。'}</div>}
     {result && <div className="project-list" key={result.page} aria-busy={loading}>
-      {result.rows.map(row => <div key={row.id} className="bar">
+      {result.rows.map(row => <div key={row.id} className="bar" style={{ flexWrap: 'wrap' }}>
         <button className="project-summary" aria-current={row.id === current} disabled={trash || busy || loading}
           title={row.id} onClick={() => row.id === current ? close() : load(row.id)}>
           <Icon name="board" size={20}/>
@@ -103,10 +103,17 @@ export default function ProjectHistory({ current, list, remove, restore, choose,
           </span>
           <span>{trash ? '删除于 ' + stamp(row.deletedAt) : row.id === current ? '当前项目' : '打开'}<small>修改于 {stamp(row.updatedAt)}</small></span>
         </button>
-        {trash ? <Button disabled={busy || loading} onClick={() => move(row.id)}>恢复</Button>
-          : confirming === row.id ? <>
+        {trash ? admin && (confirming === row.id ?
+          <div className="bar" style={{ width: '100%', flexWrap: 'wrap' }}>
+            <span role="alert" className="danger">永久删除后无法恢复，素材和导出文件将保留。</span>
             <Button disabled={busy} onClick={() => setConfirming(null)}>取消</Button>
-            <Button className="danger" disabled={busy || loading} onClick={() => move(row.id)}>确认移入回收站</Button>
+            <Button className="danger" disabled={busy || loading} onClick={() => applyAction(purge, row)}>确认永久删除</Button>
+          </div> : <>
+            <Button disabled={busy || loading} onClick={() => applyAction(restore, row)}>恢复</Button>
+            <Button className="danger" disabled={busy || loading} onClick={() => setConfirming(row.id)}>永久删除</Button>
+          </>) : confirming === row.id ? <>
+            <Button disabled={busy} onClick={() => setConfirming(null)}>取消</Button>
+            <Button className="danger" disabled={busy || loading} onClick={() => applyAction(remove, row)}>确认移入回收站</Button>
           </> : (admin || (result.creatorId && row.createdBy === result.creatorId)) &&
             <Button className="danger" disabled={busy || loading} onClick={() => setConfirming(row.id)}>删除</Button>}
       </div>)}

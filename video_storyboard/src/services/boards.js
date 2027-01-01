@@ -21,7 +21,23 @@ async function boardQuery({ op, args = {} }, ctx) {
     await db.exec(`CREATE INDEX IF NOT EXISTS projects_recent ON projects(updatedAt DESC, opened DESC, id);
       CREATE INDEX IF NOT EXISTS projects_opened ON projects(opened);
       CREATE INDEX IF NOT EXISTS projects_creator ON projects(createdBy, createdAt);
-      CREATE INDEX IF NOT EXISTS projects_created ON projects(createdAt)`);
+      CREATE INDEX IF NOT EXISTS projects_created ON projects(createdAt);
+      CREATE TABLE IF NOT EXISTS purgedProjects (id TEXT PRIMARY KEY);
+      CREATE TRIGGER IF NOT EXISTS remember_project_purge AFTER DELETE ON projects
+        WHEN OLD.deletedAt IS NOT NULL BEGIN
+          INSERT INTO purgedProjects (id) VALUES (OLD.id);
+        END;
+      CREATE TRIGGER IF NOT EXISTS prevent_project_recreation BEFORE INSERT ON projects
+        WHEN EXISTS (SELECT 1 FROM purgedProjects WHERE id = NEW.id) BEGIN
+          SELECT RAISE(ABORT, '项目已永久删除，无法保存');
+        END;`);
+    return;
+  }
+  if (op === 'purge') {
+    if (!admin) throw Error('仅管理员可永久删除项目');
+    if (!Number.isSafeInteger(args.deletedAt)) throw Error('请从回收站确认永久删除');
+    const result = await db.run('DELETE FROM projects WHERE id = ? AND deletedAt = ?', [args.id, args.deletedAt]);
+    if (!result.changes) throw Error('项目状态已变更，请刷新回收站');
     return;
   }
   if (op === 'delete' || op === 'restore') {
@@ -45,7 +61,7 @@ async function boardQuery({ op, args = {} }, ctx) {
     if (!result.changes) throw Error('项目已删除，无法保存');
     return result;
   }
-  if (op === 'hasProjects') return !!await db.get('SELECT 1 FROM projects LIMIT 1');
+  if (op === 'hasProjects') return !!await db.get('SELECT 1 FROM projects UNION ALL SELECT 1 FROM purgedProjects LIMIT 1');
   if (op === 'latest') return db.get('SELECT id, body FROM projects WHERE deletedAt IS NULL ORDER BY opened DESC LIMIT 1');
   if (op === 'isCreator') return !!creatorId && !!await db.get('SELECT 1 FROM projects WHERE deletedAt IS NULL AND id = ? AND createdBy = ?', [args.id, creatorId]);
   if (op === 'read') return db.get('SELECT id, body FROM projects WHERE deletedAt IS NULL AND id = ?', [args.id]);

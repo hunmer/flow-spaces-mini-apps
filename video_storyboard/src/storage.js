@@ -193,6 +193,7 @@ export function projectStore(api, creatorId) {
   }
 
   const deleteProject = id => request('delete', { id });
+  const purgeProject = (id, deletedAt) => request('purge', { id, deletedAt });
   const restoreProject = id => request('restore', { id });
   const list = query => request('list', { query });
   // 当前项目取打开弹窗时的快照，只传排序、分类字段，避免回传内嵌媒体或尚未保存的正文。
@@ -207,5 +208,5 @@ export function projectStore(api, creatorId) {
     const page = await request('assets', { owner, boardId, title, current, all, creator, type, oldest, offset });
     return { ...page, rows: page.rows.map(row => row.boardId === boardId ? { ...row, ...assets[row.position] } : row) };
   }
-  return { start, create, createBlank, collaborationState, invite, read, open, save, list, deleteProject, restoreProject, tabs, drafts, copyProjectInfo, saveClipVideo, uploadCover, assetPage };
+  return { start, create, createBlank, collaborationState, invite, read, open, save, list, deleteProject, restoreProject, purgeProject, tabs, drafts, copyProjectInfo, saveClipVideo, uploadCover, assetPage };
 }
