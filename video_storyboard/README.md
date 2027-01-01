@@ -113,7 +113,9 @@ root 在 Miniapp 列表的分镜卡片点「… → 插件界面」，admin 在�
 
 工具使用与界面「从 JSON 导入」相同的校验和保存逻辑，忽略原项目 ID，创建并打开新项目。用返回的 `boardId` 再次调用 `get_storyboard` 获取新编辑器 ID。空片段列表仅创建草稿。按字段新建和复用当前项目素材仍使用 `create_project`。
 
-分镜助手支持 35 项工具。可用以下指令分步验收。
+已有角色、场景或道具图片时，用 `get_storyboard` 取得 `editor`、图片的 `assets[].id` 和设定的 `assetPrompts[].id`，调用 `assign_image`，例如 `{"editor":"<editor>","assetId":"img-1","promptId":"hero"}`。每次绑定一张，返回 `clipIds`。绑定会移除对应占位，按片段的 `promptIds` 补齐或替换该设定的参考图，跳过首尾帧，不提交生成任务。已绑定其他设定的图片不能直接改绑。
+
+分镜助手支持 36 项工具。可用以下指令分步验收。
 
 - 「把素材库的灯塔图设为第二个镜头的分镜图，提示词改成白色灯塔，先不生成。」助手从 `get_storyboard.shotSlots` 读取片段 ID 和段内起始秒数，再用 `set_shot_image` 写入 `outputIds` 和 `form.prompt`。参考图用 `form.assetIds` 指定。
 - 「用片段的参考图预检第二个镜头。」调用 `generate_shot_image` 并设 `dryRun=true`。用户要求实际生成时才提交计费任务。

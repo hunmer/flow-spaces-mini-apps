@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import api from '../video_storyboard/src/api.js';
 import tools from '../video_storyboard/src/tools.js';
 import { runTool, editClips } from '../video_storyboard/src/agent.js';
-import { normalize } from '../video_storyboard/src/model.js';
+import { libraryByType, normalize, referenceSlots } from '../video_storyboard/src/model.js';
 
 function fixture() {
   const project = normalize({ assets: [{ id: 'img', url: 'https://example.org/a.jpg' }],
@@ -276,8 +276,8 @@ test('助手按镜头设置分镜图、预检并显式生成，保留其他镜�
   await assert.rejects(call('generate_shot_image', target), /队列/);
 });
 
-test('35 项工具均有声明，设定按 ID 更新、拒绝换类型，创建项目可复用素材与设定', async () => {
-  assert.equal(new Set(tools.map(t => t.name)).size, 35);
+test('36 项工具均有声明，设定按 ID 更新、拒绝换类型，创建项目可复用素材与设定', async () => {
+  assert.equal(new Set(tools.map(t => t.name)).size, 36);
   const { ui, call } = assistant();
   const character = { type: 'character', id: 'hero', name: '主角', prompt: '长发' };
   await call('manage_presets', { presets: [character] });
@@ -501,4 +501,53 @@ test('浏览历史项目时允许两种新建工具，保留确认弹窗、提�
     assert.equal((await call('create_project', json)).boardId, 'new-2');
     assert.equal(guarded, 2);
   }
+});
+
+test('assign_image 将已引用的九张图片绑定到设定，补全关联片段，重开后没有占位或重复引用', async () => {
+  const { ui, call } = assistant();
+  const assetPrompts = Array.from({ length: 9 }, (_, i) => ({
+    id: 'p' + i, type: ['character', 'scene', 'prop'][i % 3], name: '设定' + i, prompt: '内容' + i,
+  }));
+  const assets = assetPrompts.map((_, i) => ({ id: 'img' + i, url: 'https://example.org/' + i + '.jpg' }));
+  const ids = assets.map(a => a.id);
+  const promptIds = assetPrompts.map(p => p.id);
+  ui.project = normalize({ assets, assetPrompts, clips: [
+    { id: 'existing', duration: 3, promptIds, videoPrompt: { assetIds: ids } },
+    { id: 'missing', duration: 3, promptIds },
+    { id: 'frames', duration: 3, promptIds, videoPrompt: { mode: 'frames2video', assetIds: ['img0'] } },
+    { id: 'other', duration: 3 },
+  ] });
+  assert.equal(libraryByType(ui.project, 'image').pending.length, 9);
+  for (const i of [8, 4, 7, 0, 1, 2, 3, 5, 6, 0]) {
+    const result = await call('assign_image', { promptId: promptIds[i], assetId: ids[i] });
+    assert.deepEqual(result.clipIds, ['existing', 'missing']);
+  }
+  const saved = normalize(JSON.parse(JSON.stringify(ui.project)));
+  assert.equal(libraryByType(saved, 'image').pending.length, 0);
+  assert.deepEqual(saved.assets.map(a => a.promptId), promptIds);
+  assert.deepEqual(saved.assets.map(a => a.promptName), assetPrompts.map(p => p.name));
+  assert.deepEqual(saved.clips.map(c => c.videoPrompt.assetIds), [ids, ids, ['img0'], []]);
+  assert.ok(referenceSlots(saved.clips[0], saved, saved.assets).every(slot => !slot.pending));
+  assert.equal((await call('get_storyboard')).assets[0].promptId, 'p0');
+});
+
+test('assign_image 拒绝错误类型、跨设定改绑和生成中的设定，替换旧图时同步提示词', async () => {
+  const { ui, call } = assistant();
+  ui.project.assetPrompts = [{ type: 'character', id: 'hero', name: '人物' },
+    { type: 'scene', id: 'room', name: '房间' }, { type: 'voice', id: 's', name: '音色' }];
+  ui.project.assets.push({ type: 'audio', id: 'audio' }, { type: 'image', id: 'old', promptId: 'hero' });
+  const clip = ui.project.clips[0];
+  clip.promptIds = ['hero'];
+  clip.videoPrompt = { ...clip.videoPrompt, assetIds: ['old'], prompt: '特写 @[old]' };
+  const bind = (assetId, promptId) => call('assign_image', { assetId, promptId });
+  await assert.rejects(bind('audio', 'hero'), /图片/);
+  await assert.rejects(bind('img', 's'), /设定/);
+  await assert.rejects(bind('img', 'unknown'), /设定/);
+  await assert.rejects(bind('old', 'room'), /已绑定/);
+  ui.jobs = [{ promptId: 'hero' }];
+  await assert.rejects(bind('img', 'hero'), /正在生成/);
+  ui.jobs = [];
+  await bind('img', 'hero');
+  assert.equal(ui.project.clips[0].videoPrompt.prompt, '特写 @[img]');
+  assert.deepEqual(ui.project.clips[0].videoPrompt.assetIds, ['img']);
 });

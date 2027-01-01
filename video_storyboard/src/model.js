@@ -762,8 +762,19 @@ export function assignVoice(project, assetId, speakerId) {
   const voice = project.assetPrompts?.find(p => p.type === 'voice' && p.id === speakerId);
   const audio = project.assets.find(a => a.id === assetId && a.type === 'audio');
   if (!voice || !audio || (audio.promptId && audio.promptId !== speakerId)) throw Error('请选择对应的发音人和音频');
-  const asset = { ...audio, promptId: speakerId, speakerName: voice.name };
-  const assets = project.assets.map(a => a === audio ? asset : a);
+  return assignPresetAsset(project, { ...audio, promptId: speakerId, speakerName: voice.name });
+}
+
+export function assignImage(project, assetId, promptId) {
+  const preset = project.assetPrompts?.find(p => p.id === promptId && ['character', 'scene', 'prop'].includes(p.type));
+  const image = project.assets.find(a => a.id === assetId && a.type === 'image');
+  if (!preset || !image) throw Error('请选择已有图片和有效的人物、场景或道具设定');
+  if (image.promptId && image.promptId !== promptId) throw Error('图片已绑定其他设定');
+  return assignPresetAsset(project, { ...image, promptId, promptName: preset.name });
+}
+
+function assignPresetAsset(project, asset) {
+  const assets = project.assets.map(a => a.id === asset.id ? asset : a);
   const current = setCurrentVersion({ ...project, assets }, asset);
   return { assets: current.assets, clips: attachPreset(current.clips, current.assets, asset, true) };
 }

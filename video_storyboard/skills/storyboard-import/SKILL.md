@@ -11,7 +11,7 @@ description: 将 Codex 生成的本机分镜图、角色图、视频或音色直
 
 1. 打开目标项目。运行 `node import.mjs list` 或 `node import.mjs list 项目ID`，核对标题、boardId、shotSlots 和已有候选。MCP 用 get_storyboard 获取 editor，切换项目后重新读取。
 2. 按用户指定的镜头匹配 clipId 和段内起点 time。图片生成落盘后，写临时 UTF-8 JSON 清单，执行 `node import.mjs shots 清单.json`。同镜头的候选放到同一个 paths 数组，第一张优先。MCP 用 import_shot_images，传 editor 和 shots。
-3. 整板、角色、场景、道具、音频和成片仅入素材库时，执行 `node import.mjs assets 清单.json`，MCP 用 import_assets，传 editor 和 paths。整板可在片段信息的「导入故事板」窗口切分。已有素材用 set_shot_image 绑定，保留想继续使用的旧 outputIds。
+3. 整板、角色、场景、道具、音频和成片仅入素材库时，执行 `node import.mjs assets 清单.json`，MCP 用 import_assets，传 editor 和 paths。已有图片需要填充人物、场景或道具设定占位时，先用 get_storyboard 核对图片和设定，再调用 assign_image，传 editor、assetId 和 promptId。无需重新生成，按返回的 clipIds 核对关联片段。整板可在片段信息的「导入故事板」窗口切分。已有素材用 set_shot_image 绑定，保留想继续使用的旧 outputIds。
 4. 脚本会回读核对。超时或异常先 list，避免重复写入。不要直接修改数据库或提交付费任务。
 
 分镜图清单示例

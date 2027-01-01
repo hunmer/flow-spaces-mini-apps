@@ -3,7 +3,7 @@ import { requireIds, jobAt, jobInfo, controlJobs } from './agentQueue.js';
 import { fillEmptySubtitles, shotImageDraft, shotPreviews } from './shotTimes.js';
 import { archiveAssets, downloadAssets } from './media.js';
 import { generationForm, generationOptions, aspects, end, insert, remove, reorderClips, resize, resolution, videoModels, videoForm, qualities, videoDurations, uid,
-  assignVoice, assetGeneration, canvasAspects, clipVideoHistory, libraryByType, normalizePresets, normalizeShotImages,
+  assignImage, assignVoice, assetGeneration, canvasAspects, clipVideoHistory, libraryByType, normalizePresets, normalizeShotImages,
   regenerateVideo, regenerationTarget, setCurrentVersion, versionGroups, versionRoot } from './model.js';
 import { exportStatus } from './agentExport.js';
 import { coverHistory, imageModels, imageRatios, imageSizes } from './images.js';
@@ -187,6 +187,15 @@ export async function runTool(name, input, ui) {
       }
       ui.update({ assetPrompts: [...map.values()] });
       return { promptIds: presets.map(p => p.id) };
+    }
+    case 'assign_image': {
+      const { assetId, promptId } = input;
+      check(!jobs.some(j => j.promptId === promptId), '设定正在生成');
+      const patch = assignImage(project, assetId, promptId);
+      ui.update(patch);
+      const clipIds = patch.clips.filter(c => c.videoPrompt.mode !== 'frames2video' &&
+        c.promptIds?.includes(promptId) && c.videoPrompt.assetIds.includes(assetId)).map(c => c.id);
+      return { ok: true, assetId, promptId, clipIds };
     }
     case 'assign_voice':
       ui.update(assignVoice(project, input.assetId, input.speakerId));

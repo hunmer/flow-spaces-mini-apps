@@ -75,6 +75,8 @@ export default [
   tool('query_generation', '回查单个失败的 LibTV 视频，不重新生成。', { jobId: text }, ['jobId']),
   tool('list_asset_versions', '查询素材版本组，assetId 可选，clipId 另查片段成片历史。', { assetId: text, clipId: text }),
   tool('set_asset_version', '切换当前版本，可指定 clipId 同步片段同组引用。clipVideo=true 切换历史成片，需 clipId。', { assetId: text, clipId: text, clipVideo: flag }, ['assetId']),
+  tool('assign_image', '将已有图片 assetId 绑定到 assetPrompts 中的人物、场景或道具 promptId，填充设定占位并同步关联片段参考图，跳过首尾帧。不生成、不计费。返回关联片段 clipIds。',
+    { assetId: text, promptId: text }, ['assetId', 'promptId']),
   tool('assign_voice', '绑定已有音频到 voice 设定并更新相关片段。', { assetId: text, speakerId: text }, ['assetId', 'speakerId']),
   tool('fill_subtitles', '从对白补齐空字幕，保留已有字幕，默认全片。', { clipIds: many }),
   tool('generate_batch', '批量生成图片、视频或先图后视频。dryRun 仅预检，missingOnly 仅补缺视频。可能计费。', { ...batch, action: choice('image', 'video', 'both') }, ['clipIds', 'action']),
