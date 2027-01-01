@@ -41,6 +41,9 @@ export default [
     title: text, notes: text, resolution: text,
     assetPrompts: presets, assetIds: ids, clips: { type: 'array', items: object({ ...fields, prompt: text }) },
   }, ['title']),
+  tool('create_project_from_json', '从完整分镜 JSON 新建独立项目并切换。传入 JSON 对象或 JSON 文本，需包含 clips 数组。保留素材、设定和轨道配置，忽略原 boardId。空片段列表仅创建草稿。', {
+    json: { anyOf: [{ type: 'object' }, { type: 'string', minLength: 1 }] },
+  }, ['json']),
   tool('open_project', '切换项目。将 list_projects 返回的目标项目或草稿的 id 传给 boardId。', { boardId: text }, ['boardId']),
   tool('update_project', '修改当前项目资料、导出分辨率、轨道可见性或配乐。musicId 为空字符串可移除配乐。', {
     title: text, notes: text, resolution: text, musicId: text, exportAspect: text, frameFit: choice('contain', 'cover'),

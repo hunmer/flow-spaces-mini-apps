@@ -1,6 +1,8 @@
 # 视频分镜 Miniapp 交接
 
-当前版本为 [1.99.0](manifest.json)。
+当前版本为 [1.99.1](manifest.json)。
+
+1.99.1 新增 create_project_from_json，复用界面导入流程。无打开项目时 get_storyboard 返回 editor 和空 boardId，可列出、打开、新建或导入项目。
 
 1.99.0 历史项目使用弹窗确认删除。管理员可清空全部回收站，按全库数量和最近删除时间校验，保留素材和导出文件。
 

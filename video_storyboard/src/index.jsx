@@ -183,10 +183,40 @@ function NewProject({ store, apply, close }) {
   return <ProjectEditor save={save} close={close}/>;
 }
 
+function useAgentRequests(editor, agentContext) {
+  const agentBusy = useRef(false);
+  useEffect(() => {
+    const host = window.AgentSpaces;
+    return host.onTaskEvent?.(async (event, data) => {
+      if (event !== 'miniApp.clientRequest' || data?.type !== 'video_storyboard') return;
+      const { name, input } = data.payload;
+      const ui = agentContext.current;
+      if (name === 'get_storyboard' ? input.boardId && input.boardId !== ui.project?.boardId : input.editor !== editor) return;
+      const respond = (result, message) => host.respondClientRequest(data.requestId, result, !message, message);
+      if (agentBusy.current) return respond(null, '上一个分镜操作尚未结束');
+      agentBusy.current = true;
+      try { respond(await runTool(name, input, ui)); }
+      catch (e) { respond(null, e.message || String(e)); }
+      finally { agentBusy.current = false; }
+    });
+  }, [editor, agentContext]);
+}
+
 function EmptyProjects({ exports, covers, user, store, switchTo, defaultModel, lastGeneratedAt }) {
   const [modal, open] = useState(null);
   const close = () => open(null);
   const choose = async id => id ? switchTo(await store.open(id)) : open('new');
+  const [editor] = useState(uid);
+  const agentContext = useRef(null);
+  async function importProject(raw) {
+    const created = await store.create(raw, defaultModel);
+    await switchTo(created);
+    return created.boardId;
+  }
+  useEffect(() => {
+    agentContext.current = { editor, store, blocked: !!modal, listProjects: store.list, chooseProject: choose, importProject };
+  });
+  useAgentRequests(editor, agentContext);
   return <div className="vs-app">
     <style>{styles}</style>
     <section className="empty-projects">
@@ -201,7 +231,7 @@ function EmptyProjects({ exports, covers, user, store, switchTo, defaultModel, l
     {modal === 'new' && <NewProject store={store} apply={switchTo} close={close}/>}
     {modal === 'history' && <ProjectHistory list={store.list} remove={store.deleteProject} restore={store.restoreProject} purge={store.purgeProject} emptyTrash={store.emptyTrash} choose={choose} close={close}/>}
     {modal === 'assets' && <AssetLibrary user={user} lastGeneratedAt={lastGeneratedAt} store={store} exports={exports} covers={covers} close={close}/>}
-    {modal === 'import' && <ImportDialog close={close} apply={async raw => switchTo(await store.create(raw, defaultModel))}/>}
+    {modal === 'import' && <ImportDialog close={close} apply={importProject}/>}
   </div>;
 }
 
@@ -956,7 +986,6 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     catch (e) { error('下载失败 · ' + asset.name + ' · ' + e.message); }
   }
   const [editor] = useState(uid);
-  const agentBusy = useRef(false);
   const agentContext = useRef(null);
   useEffect(() => {
     const submitCurrent = submit => (...args) => {
@@ -973,21 +1002,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       submitAudio: submitCurrent(submitAudio), submitImage: submitCurrent(submitImage), submitBatch: submitCurrent(submitBatch),
       blocked: !!modal || switching || uploading || preparing.length > 0 || queue.revision < 0 };
   });
-  useEffect(() => {
-    const host = window.AgentSpaces;
-    return host.onTaskEvent?.(async (event, data) => {
-      if (event !== 'miniApp.clientRequest' || data?.type !== 'video_storyboard') return;
-      const { name, input } = data.payload;
-      const ui = agentContext.current;
-      if (name === 'get_storyboard' ? input.boardId && input.boardId !== ui.project.boardId : input.editor !== editor) return;
-      const respond = (result, message) => host.respondClientRequest(data.requestId, result, !message, message);
-      if (agentBusy.current) return respond(null, '上一个分镜操作尚未结束');
-      agentBusy.current = true;
-      try { respond(await runTool(name, input, ui)); }
-      catch (e) { respond(null, e.message || String(e)); }
-      finally { agentBusy.current = false; }
-    });
-  }, [editor]);
+  useAgentRequests(editor, agentContext);
   return <ThumbnailBoard.Provider value={project.boardId}>
     <PlaybackContext.Provider value={{ layer: referenceLayer, togglePlay, playShot, promptEdits, savePrompts,
     followPrompt, setFollowPrompt, clock, playing }}><div ref={root} className="vs-app">

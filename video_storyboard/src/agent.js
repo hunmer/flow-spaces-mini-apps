@@ -118,8 +118,12 @@ async function imageModel(mode, requested, fallback) {
 }
 
 export async function runTool(name, input, ui) {
-  const { project, records, jobs, defaultModels, editor } = ui;
-  const { boardId, clips, assets, title, notes, tracks, music } = project;
+  const { project, records, jobs = [], defaultModels, editor } = ui;
+  if (!project) {
+    if (name === 'get_storyboard') return { editor, boardId: null, message: '暂无打开的项目，可新建、从 JSON 创建或打开历史项目' };
+    check(['create_project', 'create_project_from_json', 'list_projects', 'open_project'].includes(name), '请先新建或打开项目');
+  }
+  const { boardId, clips, assets, title, notes, tracks, music } = project || { clips: [], assets: [] };
   const busy = new Set(jobs.map(j => j.clip));
   const total = end(clips.at(-1));
   if (name === 'get_storyboard') {
@@ -237,6 +241,16 @@ export async function runTool(name, input, ui) {
     }
     case 'export_video':
       return ui.exports.start(project, ui.range, input);
+    case 'create_project_from_json': {
+      let raw = input.json;
+      if (typeof raw === 'string') {
+        try { raw = JSON.parse(raw.trim()); }
+        catch { throw Error('分镜 JSON 格式错误，请检查内容'); }
+      }
+      check(raw && typeof raw === 'object' && !Array.isArray(raw), '请提供分镜 JSON 对象或文本');
+      const created = await ui.importProject(raw);
+      return { boardId: created, message: '已从 JSON 新建项目，请重新读取分镜' };
+    }
     case 'create_project': {
       check(input.title?.trim(), '请填写项目名');
       const rows = (input.clips || []).map(({ duration = 5, subtitle, imagePrompt, shotImages, prompt, videoPrompt, sourceId, promptIds, resolution, mark }) =>

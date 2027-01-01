@@ -276,8 +276,8 @@ test('助手按镜头设置分镜图、预检并显式生成，保留其他镜�
   await assert.rejects(call('generate_shot_image', target), /队列/);
 });
 
-test('34 项工具均有声明，设定按 ID 更新、拒绝换类型，创建项目可复用素材与设定', async () => {
-  assert.equal(new Set(tools.map(t => t.name)).size, 34);
+test('35 项工具均有声明，设定按 ID 更新、拒绝换类型，创建项目可复用素材与设定', async () => {
+  assert.equal(new Set(tools.map(t => t.name)).size, 35);
   const { ui, call } = assistant();
   const character = { type: 'character', id: 'hero', name: '主角', prompt: '长发' };
   await call('manage_presets', { presets: [character] });

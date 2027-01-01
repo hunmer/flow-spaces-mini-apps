@@ -4278,3 +4278,46 @@ test('分镜仅本人或管理员可删除，回收站和恢复仅限管理员�
   assert.deepEqual((await owner.list()).map(item => item.id), [kept.boardId]);
   await assert.rejects(admin.restoreProject(filtered.rows[0].id), /状态已变更/);
 });
+
+test('工具从空白页和已打开项目导入完整分镜 JSON，独立保存并拒绝无效输入', async t => {
+  const { default: api } = await import('../video_storyboard/src/api.js');
+  const { runTool } = await import('../video_storyboard/src/agent.js');
+  const store = await storageFixture(t);
+  await store.start(false);
+  const ui = {
+    editor: 'empty', store, records: [], listProjects: store.list,
+    async importProject(raw) {
+      const project = await store.create(raw);
+      ui.project = project;
+      ui.editor = 'editor-' + project.boardId;
+      return project.boardId;
+    },
+  };
+  const ctx = { requestClient: (_, { name, input }) => runTool(name, input, ui) };
+  const empty = await api.get_storyboard({}, ctx);
+  assert.equal(empty.boardId, null);
+  assert.deepEqual(await api.list_projects({ editor: empty.editor }, ctx), []);
+  const json = {
+    boardId: 'original', title: '海边日出', frameFit: 'cover', tracks: { subtitles: false },
+    assets: [{ id: 'coast', url: 'https://example.org/coast.jpg' }],
+    clips: [{ id: 'shot', sourceId: 'coast', duration: 4, prompt: '远景' }],
+  };
+  const create = (json, editor = ui.editor) => api.create_project_from_json({ editor, json }, ctx);
+  const first = await create(json, empty.editor);
+  assert.notEqual(first.boardId, json.boardId);
+  const saved = await store.read(first.boardId);
+  assert.equal(saved.tracks.subtitles, false);
+  assert.equal(saved.frameFit, 'cover');
+  assert.equal(saved.assets[0].url, json.assets[0].url);
+  assert.equal(saved.clips[0].sourceId, 'coast');
+  await assert.rejects(create(json, empty.editor), /已切换/);
+  await assert.rejects(create('{'), /格式错误/);
+  await assert.rejects(create(null), /JSON 对象/);
+  await assert.rejects(create({ title: '缺少片段' }), /缺少片段/);
+  assert.equal(ui.project.boardId, first.boardId);
+  const second = await create(JSON.stringify(json));
+  assert.notEqual(second.boardId, first.boardId);
+  assert.equal((await store.list()).length, 2);
+  const draft = await create({ clips: [] });
+  assert.ok(store.drafts.has(draft.boardId));
+});
