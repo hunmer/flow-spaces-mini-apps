@@ -627,13 +627,16 @@ export default `
 .vs-app .history-filters {grid-template-columns:repeat(3,minmax(0,1fr));color:var(--muted);font-size:12px}
 .vs-app .history-filters>label {display:grid;min-width:0;gap:7px}
 .vs-app .project-list {display:grid;grid-template-columns:minmax(0,1fr);overflow:auto;gap:8px;max-height:56vh;min-height:0}
-.vs-app .project-row {display:flex;align-items:center;gap:8px;padding-inline-end:10px;background:var(--bg);border:1px solid var(--line);border-radius:12px}
+.vs-app .project-row {display:grid;grid-template-columns:144px minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:12px}
 .vs-app .project-row[data-current=true] {border-color:var(--accent)}
-.vs-app .project-row .project-summary {flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;padding:12px;text-align:left;border-radius:11px}
-.vs-app .project-summary:disabled {opacity:1;background:none}
-.vs-app .project-time {text-align:right;color:var(--accent);font-size:12px}
-.vs-app .project-list :is(strong,small) {display:block;overflow:hidden;text-overflow:ellipsis}
-.vs-app .project-list small {margin-top:4px}
+.vs-app .history-cover {display:grid;place-items:center;aspect-ratio:16/9;overflow:hidden;border-radius:8px;background:var(--soft);color:var(--muted)}
+.vs-app .history-cover img {width:100%;height:100%;object-fit:cover;min-height:0}
+.vs-app .project-summary :is(strong,small) {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.vs-app .project-summary small {margin-top:4px}
+.vs-app .project-buttons,.vs-app .history-footer {display:flex;align-items:center;gap:10px}
+.vs-app .project-buttons [aria-current=true] {color:var(--accent);font-size:12px}
+.vs-app .history-footer {flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+.vs-app .history-footer .primary {margin-inline-start:auto}
 .vs-app.history-confirm {overflow-wrap:anywhere}
 .vs-app.history-confirm small {display:block;margin-top:4px}
 .vs-app .confirm-delete {background:#b42318;color:white;padding:8px 14px;font-weight:600}
@@ -642,15 +645,16 @@ export default `
   .vs-app .history-search {grid-template-columns:minmax(0,1fr) auto auto}
   .vs-app .history-search input[type=search],.vs-app .history-filters .grouped-select {grid-column:1/-1}
   .vs-app .history-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .vs-app .project-row .project-summary {grid-template-columns:auto minmax(0,1fr);gap:4px 10px}
-  .vs-app .project-time {grid-column:2;text-align:left}
-  .vs-app .project-time small {display:inline;margin-inline-start:6px}
+  .vs-app .project-row {grid-template-columns:112px minmax(0,1fr);gap:10px}
+  .vs-app .project-buttons {grid-column:1/-1;justify-content:flex-end}
+  .vs-app .project-summary small {white-space:normal;overflow-wrap:anywhere}
 }
 @container (max-width:480px) {
   .vs-app.project-history .bar:has(>.history-actions) {flex-wrap:wrap}
   .vs-app.project-history .bar:has(>.history-actions) .history-actions {order:1;width:100%;justify-content:space-between}
-  .vs-app .project-row {flex-direction:column;align-items:stretch;padding:0 0 6px;gap:0}
-  .vs-app .project-row>:last-child:not(.project-summary) {align-self:end;margin-inline-end:10px}
+  .vs-app .project-row {grid-template-columns:minmax(0,1fr)}
+  .vs-app .history-cover:has(svg) {display:none}
+  .vs-app .history-footer .bar {width:100%}
 }
 .vs-app .model-defaults {display:grid;gap:10px}
 .vs-app .model-defaults .grouped-select,.vs-app.clip-editor .grouped-select {display:grid;grid-template-columns:95px minmax(0,1fr);align-items:center;gap:9px}
