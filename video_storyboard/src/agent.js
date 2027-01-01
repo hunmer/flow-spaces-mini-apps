@@ -166,7 +166,12 @@ export async function runTool(name, input, ui) {
   }
   if (name === 'list_projects') return [...await ui.listProjects(),
     ...Array.from(ui.store.drafts.values(), p => ({ id: p.boardId, title: p.title, draft: true }))];
-  check(!ui.blocked, '请先结束弹窗操作或等待当前提交完成');
+  check(!ui.blocked, '请等待当前提交或切换完成');
+  const creating = name === 'create_project_from_json' || name === 'create_project';
+  if (ui.modal) {
+    check(ui.modal === 'history' && creating && ui.runInHistory, '请先结束弹窗操作或等待当前提交完成');
+  }
+  const createProject = raw => ui.modal ? ui.runInHistory(() => ui.importProject(raw)) : ui.importProject(raw);
   for (const key of ['dryRun', 'missingOnly', 'referencedOnly', 'clipVideo', 'after']) {
     if (input[key] !== undefined) check(typeof input[key] === 'boolean', key + ' 必须是布尔值');
   }
@@ -248,7 +253,7 @@ export async function runTool(name, input, ui) {
         catch { throw Error('分镜 JSON 格式错误，请检查内容'); }
       }
       check(raw && typeof raw === 'object' && !Array.isArray(raw), '请提供分镜 JSON 对象或文本');
-      const created = await ui.importProject(raw);
+      const created = await createProject(raw);
       return { boardId: created, message: '已从 JSON 新建项目，请重新读取分镜' };
     }
     case 'create_project': {
@@ -256,7 +261,7 @@ export async function runTool(name, input, ui) {
       const rows = (input.clips || []).map(({ duration = 5, subtitle, imagePrompt, shotImages, prompt, videoPrompt, sourceId, promptIds, resolution, mark }) =>
         ({ duration, subtitle, imagePrompt, shotImages, prompt, videoPrompt, sourceId, promptIds, resolution, mark: mark && markValue(mark) }));
       const selected = (input.assetIds || []).map(id => assetAt(assets, id));
-      const created = await ui.importProject({ title: input.title, notes: input.notes, resolution: input.resolution,
+      const created = await createProject({ title: input.title, notes: input.notes, resolution: input.resolution,
         assetPrompts: input.assetPrompts, assets: selected, clips: rows });
       return { boardId: created, message: '已新建，请重新读取分镜' };
     }

@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.99.2",
+  "version": "1.99.3",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,12 +16,12 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "a07d268137363ece76a8265419cc5e25",
-  "updatedAt": "2027-01-01T10:05:57.421Z",
+  "md5": "161a1efdac6587db47c92126547d4bd5",
+  "updatedAt": "2027-01-01T10:50:06.808Z",
   "files": [
     {
       "path": "HANDOFF.md",
-      "md5": "9ec2da76b998abfc42d47d796e470c63"
+      "md5": "cd6f697e4e3d9b9e1e72cfb3833e3ee2"
     },
     {
       "path": "README.md",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "28f7e2ce269639aff48cc54fb4093b6f"
+      "md5": "f8eca53dd3d14693b2ef0fea4aabdbe3"
     },
     {
       "path": "icon.png",
@@ -45,19 +45,19 @@
     },
     {
       "path": "manifest.json",
-      "md5": "cdc0824c9af6cb5ee27b5ab73eee3aff"
+      "md5": "97d963c87c2bbc436c64971107099979"
     },
     {
       "path": "skills/storyboard-import/SKILL.md",
-      "md5": "8d9506a3db2428da80f855c75068b64b"
+      "md5": "0eb4c63fee3b4689fa53d7f4388288b8"
     },
     {
       "path": "skills/storyboard-import/import.mjs",
-      "md5": "a800b9e5e66906d22b1acedd58e96fbd"
+      "md5": "f2edb00939a682dde3d718a33fe33abe"
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
-      "md5": "ee27d872415e2ebcbaf2263101ca087d"
+      "md5": "b53b5c4dd6d8c1a720048daef433d135"
     },
     {
       "path": "skills/video-to-storyboard/check.mjs",
@@ -105,7 +105,7 @@
     },
     {
       "path": "src/ProjectHistory.jsx",
-      "md5": "d11a8e41cbd3f2eb63b7360209b6d5f8"
+      "md5": "f3e4274e0b0d8508e45978e3749299db"
     },
     {
       "path": "src/ProjectTabs.jsx",
@@ -145,7 +145,7 @@
     },
     {
       "path": "src/agent.js",
-      "md5": "9efc55776ae811115eb2de884213a2e0"
+      "md5": "466bff1c8e36e93e5a7ba4f4d8b3aad5"
     },
     {
       "path": "src/agentExport.js",
@@ -197,7 +197,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "a0da66ac12b6dc3a8695446ce0c7be4d"
+      "md5": "7f1e8f35d81884eeae7dafe2f1b66971"
     },
     {
       "path": "src/libtv.js",

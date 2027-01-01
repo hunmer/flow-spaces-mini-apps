@@ -3,9 +3,11 @@ name: storyboard-import
 description: 将 Codex 生成的本机分镜图、角色图、视频或音色直接导入 Flow Spaces 视频分镜，按段内时间批量绑定候选图。适用于已打开的 video_storyboard 项目。
 ---
 
-# 导入生成素材
+# 导入剧本和生成素材
 
 在本目录用 Node 22+ 执行 [import.mjs](import.mjs)。脚本连接本机 Flow Spaces，令牌由运行环境通过 FLOW_SPACES_TOKEN 注入，勿写入清单或输出。也可用官方 MCP 的 execute_miniapp_tool，miniapp_id 为 video_storyboard。
+
+新建独立项目时执行 `node import.mjs create story.json`，剧本需包含标题 title 和非空 clips 数组。可以停留在「历史项目」列表，脚本通过 API 创建并按新项目 ID 回读。若正在确认删除、编辑或提交，请保留现场并报告阻塞原因，不要操控应用关闭弹窗或重复创建。
 
 1. 打开目标项目。运行 `node import.mjs list` 或 `node import.mjs list 项目ID`，核对标题、boardId、shotSlots 和已有候选。MCP 用 get_storyboard 获取 editor，切换项目后重新读取。
 2. 按用户指定的镜头匹配 clipId 和段内起点 time。图片生成落盘后，写临时 UTF-8 JSON 清单，执行 `node import.mjs shots 清单.json`。同镜头的候选放到同一个 paths 数组，第一张优先。MCP 用 import_shot_images，传 editor 和 shots。

@@ -476,3 +476,29 @@ test('音视频重生成复用原参数，图片可独立绑定设定，历史�
   assert.equal(ui.project.clips[0].sourceId, 'video');
   await assert.rejects(call('set_asset_version', { clipVideo: true, clipId: 'b', assetId: 'video' }), /历史成片/);
 });
+
+test('浏览历史项目时允许两种新建工具，保留确认弹窗、提交和其他写操作的保护', async () => {
+  for (const project of [null, fixture().project]) {
+    const ui = { ...fixture(), project, modal: 'history' };
+    let imports = 0, guarded = 0;
+    ui.importProject = async () => 'new-' + ++imports;
+    const call = (name, input = {}) => api[name]({ editor: ui.editor, ...input }, {
+      requestClient: (_, { name, input }) => runTool(name, input, ui),
+    });
+    const json = { title: '导入', clips: [{ duration: 3 }] };
+    const create = () => call('create_project_from_json', { json });
+    ui.runInHistory = null;
+    await assert.rejects(create(), /弹窗/);
+    ui.runInHistory = async action => { guarded++; return action(); };
+    await assert.rejects(call('open_project', { boardId: 'other' }), /弹窗/);
+    ui.blocked = true;
+    await assert.rejects(create(), /等待/);
+    ui.blocked = false;
+    ui.modal = 'import';
+    await assert.rejects(create(), /弹窗/);
+    ui.modal = 'history';
+    assert.equal((await create()).boardId, 'new-1');
+    assert.equal((await call('create_project', json)).boardId, 'new-2');
+    assert.equal(guarded, 2);
+  }
+});

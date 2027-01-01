@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useImperativeHandle, useState } from 'react';
 import { boardDirectory } from './filmstrip.js';
 import { timecode } from './model.js';
 import { Button, GroupedSelect, Icon, SelectDialog } from './ui.jsx';
@@ -16,7 +16,7 @@ function ProjectThumbnail({ id, version }) {
   </div>;
 }
 
-export default function ProjectHistory({ covers, current, list, remove, restore, purge, emptyTrash, choose, close }) {
+export default function ProjectHistory({ historyRef, covers, current, list, remove, restore, purge, emptyTrash, choose, close }) {
   const defaultCreator = window.AgentSpaces?.shared ? ':all' : initial.creator;
   const [admin, setAdmin] = useState(false);
   const [showDates, setShowDates] = useState(false);
@@ -51,6 +51,13 @@ export default function ProjectHistory({ covers, current, list, remove, restore,
     }, title && page === 1 ? 200 : 0);
     return () => { live = false; clearTimeout(timer); };
   }, [query]);
+
+  // 浏览历史时可由工具新建项目，确认删除或正在切换时仍保持互斥。
+  useImperativeHandle(historyRef, () => busy || confirming ? null : async create => {
+    setBusy(true);
+    try { return await create(); }
+    finally { setBusy(false); }
+  }, [busy, confirming]);
 
   async function load(id) {
     setBusy(true);

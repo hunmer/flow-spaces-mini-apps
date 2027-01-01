@@ -57,7 +57,7 @@ async function createProject(story, tools) {
     let failure = '未切换到新项目';
     for (const wait of [150, 500, 1200, 2000]) {
       await new Promise(resolve => setTimeout(resolve, wait));
-      const state = await call('get_storyboard', {});
+      const state = await call('get_storyboard', { boardId });
       if (state.boardId !== boardId || !state.editor) continue;
       if (!tracksMatch(state)) {
         failure = '轨道设置未同步';

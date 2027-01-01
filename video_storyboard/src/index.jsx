@@ -185,6 +185,7 @@ function NewProject({ store, apply, close }) {
 
 function useAgentRequests(editor, agentContext) {
   const agentBusy = useRef(false);
+  const historyRef = useRef(null);
   useEffect(() => {
     const host = window.AgentSpaces;
     return host.onTaskEvent?.(async (event, data) => {
@@ -200,6 +201,7 @@ function useAgentRequests(editor, agentContext) {
       finally { agentBusy.current = false; }
     });
   }, [editor, agentContext]);
+  return historyRef;
 }
 
 function EmptyProjects({ exports, covers, user, store, switchTo, defaultModel, lastGeneratedAt }) {
@@ -214,9 +216,9 @@ function EmptyProjects({ exports, covers, user, store, switchTo, defaultModel, l
     return created.boardId;
   }
   useEffect(() => {
-    agentContext.current = { editor, store, blocked: !!modal, listProjects: store.list, chooseProject: choose, importProject };
+    agentContext.current = { editor, store, modal, get runInHistory() { return historyRef.current; }, listProjects: store.list, chooseProject: choose, importProject };
   });
-  useAgentRequests(editor, agentContext);
+  const historyRef = useAgentRequests(editor, agentContext);
   return <div className="vs-app">
     <style>{styles}</style>
     <section className="empty-projects">
@@ -228,7 +230,7 @@ function EmptyProjects({ exports, covers, user, store, switchTo, defaultModel, l
     </section>
     {modal === 'stats' && <Stats user={user} close={close}/>}
     {modal === 'new' && <NewProject store={store} apply={switchTo} close={close}/>}
-    {modal === 'history' && <ProjectHistory covers={covers} list={store.list} remove={store.deleteProject} restore={store.restoreProject} purge={store.purgeProject} emptyTrash={store.emptyTrash} choose={choose} close={close}/>}
+    {modal === 'history' && <ProjectHistory historyRef={historyRef} covers={covers} list={store.list} remove={store.deleteProject} restore={store.restoreProject} purge={store.purgeProject} emptyTrash={store.emptyTrash} choose={choose} close={close}/>}
     {modal === 'assets' && <AssetLibrary user={user} lastGeneratedAt={lastGeneratedAt} store={store} exports={exports} covers={covers} close={close}/>}
     {modal === 'import' && <ImportDialog close={close} apply={importProject}/>}
   </div>;
@@ -999,9 +1001,9 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       getStats: range => window.AgentSpaces.invokeService('getSharedStats', range),
       submitEdit: submitCurrent(submitEdit), mergeEdit, submitVideo: submitCurrent(submitVideo),
       submitAudio: submitCurrent(submitAudio), submitImage: submitCurrent(submitImage), submitBatch: submitCurrent(submitBatch),
-      blocked: !!modal || switching || uploading || preparing.length > 0 || queue.revision < 0 };
+      modal, get runInHistory() { return historyRef.current; }, blocked: switching || uploading || preparing.length > 0 || queue.revision < 0 };
   });
-  useAgentRequests(editor, agentContext);
+  const historyRef = useAgentRequests(editor, agentContext);
   return <ThumbnailBoard.Provider value={project.boardId}>
     <PlaybackContext.Provider value={{ layer: referenceLayer, togglePlay, playShot, promptEdits, savePrompts,
     followPrompt, setFollowPrompt, clock, playing }}><div ref={root} className="vs-app">
@@ -1108,7 +1110,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       }}/>}
     {modal === 'new' && <NewProject store={store} apply={created => switchTo(created, history)} close={() => setModal(null)}/>}
     {modal?.type === 'project-edit' && <ProjectEditor project={modal.project} collaborationState={modal.collaborationState} save={editInfo} close={() => setModal(null)} />}
-    {modal === 'history' && <ProjectHistory covers={queue.covers} current={project.boardId} list={listProjects} remove={deleteProject} restore={store.restoreProject} purge={store.purgeProject} emptyTrash={store.emptyTrash} choose={chooseProject} close={() => setModal(null)} />}
+    {modal === 'history' && <ProjectHistory historyRef={historyRef} covers={queue.covers} current={project.boardId} list={listProjects} remove={deleteProject} restore={store.restoreProject} purge={store.purgeProject} emptyTrash={store.emptyTrash} choose={chooseProject} close={() => setModal(null)} />}
     {modal?.type === 'assets' && <AssetLibrary user={user} lastGeneratedAt={queue.lastGeneratedAt}
       project={modal.project} store={store} exports={exports} covers={queue.covers} close={() => setModal(null)}/>}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
