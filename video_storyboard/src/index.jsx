@@ -220,7 +220,6 @@ function EmptyProjects({ exports, covers, user, store, switchTo, defaultModel, l
   return <div className="vs-app">
     <style>{styles}</style>
     <section className="empty-projects">
-      <strong>暂无打开的项目</strong>
       <AccountButton {...{ user, open }}/>
       <div>
         <ProjectActions navigate={choose} open={open}/>
