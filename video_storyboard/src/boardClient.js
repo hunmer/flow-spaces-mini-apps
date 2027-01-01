@@ -1,6 +1,11 @@
 import boards from './services/boards.js';
 
 export function boardClient(api, id) {
-  if (api.shared) return (op, args) => api.invokeService('boardQuery', { op, args });
-  return (op, args) => boards.boardQuery({ op, args }, { db: name => api.db(name), user: { id } });
+  return (op, args) => {
+    // 历史权限由宿主会话判断，客户端不传角色。
+    if (api.shared || (api.invokeService && ['list', 'delete', 'restore'].includes(op))) {
+      return api.invokeService('boardQuery', { op, args });
+    }
+    return boards.boardQuery({ op, args }, { db: name => api.db(name), user: { id } });
+  };
 }

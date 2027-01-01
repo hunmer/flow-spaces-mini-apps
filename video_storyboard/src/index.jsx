@@ -199,7 +199,7 @@ function EmptyProjects({ exports, covers, user, store, switchTo, defaultModel, l
     </section>
     {modal === 'stats' && <Stats user={user} close={close}/>}
     {modal === 'new' && <NewProject store={store} apply={switchTo} close={close}/>}
-    {modal === 'history' && <ProjectHistory list={store.list} choose={choose} close={close}/>}
+    {modal === 'history' && <ProjectHistory list={store.list} remove={store.deleteProject} restore={store.restoreProject} choose={choose} close={close}/>}
     {modal === 'assets' && <AssetLibrary user={user} lastGeneratedAt={lastGeneratedAt} store={store} exports={exports} covers={covers} close={close}/>}
     {modal === 'import' && <ImportDialog close={close} apply={async raw => switchTo(await store.create(raw, defaultModel))}/>}
   </div>;
@@ -522,6 +522,21 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   async function listProjects(query) {
     await persist(latest.current);
     return store.list(query);
+  }
+  async function deleteProject(id) {
+    const current = id === project.boardId;
+    if (current) {
+      pause();
+      await persist(latest.current);
+    }
+    await store.deleteProject(id);
+    histories.delete(id);
+    if (current) {
+      const [next] = await store.tabs(tabs.map(tab => tab.id));
+      await switchTo(next ? await store.open(next.id) : null, null, id);
+    } else if (tabs.some(tab => tab.id === id)) {
+      await changeTabs(tabs.filter(tab => tab.id !== id));
+    }
   }
   async function shareProject() {
     await persist(latest.current, true);
@@ -1079,7 +1094,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       }}/>}
     {modal === 'new' && <NewProject store={store} apply={created => switchTo(created, history)} close={() => setModal(null)}/>}
     {modal?.type === 'project-edit' && <ProjectEditor project={modal.project} collaborationState={modal.collaborationState} save={editInfo} close={() => setModal(null)} />}
-    {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} choose={chooseProject} close={() => setModal(null)} />}
+    {modal === 'history' && <ProjectHistory current={project.boardId} list={listProjects} remove={deleteProject} restore={store.restoreProject} choose={chooseProject} close={() => setModal(null)} />}
     {modal?.type === 'assets' && <AssetLibrary user={user} lastGeneratedAt={queue.lastGeneratedAt}
       project={modal.project} store={store} exports={exports} covers={queue.covers} close={() => setModal(null)}/>}
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}

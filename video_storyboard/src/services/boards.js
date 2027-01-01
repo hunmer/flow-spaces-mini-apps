@@ -1,15 +1,16 @@
 // 原工作区和分享页共用查询。分享请求只传操作及绑定参数，SQL 在服务端构建。
 async function boardQuery({ op, args = {} }, ctx) {
   const creatorId = ctx.user.id;
+  const admin = !!creatorId && ['admin', 'root'].includes(ctx.user.role);
   const db = ctx.db('storyboards');
   if (op === 'init') {
     await db.exec(`CREATE TABLE IF NOT EXISTS projects (
       id TEXT PRIMARY KEY, title TEXT NOT NULL, resolution TEXT NOT NULL, clipCount INTEGER NOT NULL,
       assetCount INTEGER NOT NULL, duration REAL NOT NULL, updatedAt INTEGER NOT NULL,
-      body TEXT NOT NULL, opened INTEGER NOT NULL, createdBy TEXT, createdAt INTEGER
+      body TEXT NOT NULL, opened INTEGER NOT NULL, createdBy TEXT, createdAt INTEGER, deletedAt INTEGER
     )`);
     const columns = await db.all('PRAGMA table_info(projects)');
-    for (const [name, type] of [['createdBy', 'TEXT'], ['createdAt', 'INTEGER']]) {
+    for (const [name, type] of [['createdBy', 'TEXT'], ['createdAt', 'INTEGER'], ['deletedAt', 'INTEGER']]) {
       if (columns.some(column => column.name === name)) continue;
       try { await db.exec(`ALTER TABLE projects ADD COLUMN ${name} ${type}`); }
       catch (e) {
@@ -23,24 +24,36 @@ async function boardQuery({ op, args = {} }, ctx) {
       CREATE INDEX IF NOT EXISTS projects_created ON projects(createdAt)`);
     return;
   }
+  if (op === 'delete' || op === 'restore') {
+    const restore = op === 'restore';
+    if (!creatorId || ctx.user.role === 'guest' || (restore && !admin)) throw Error('无权操作该项目');
+    const result = await db.run(`UPDATE projects SET deletedAt = ? WHERE id = ?
+      AND deletedAt IS ${restore ? 'NOT NULL' : 'NULL'} AND (? OR createdBy = ?)`,
+      [restore ? null : Date.now(), args.id, admin ? 1 : 0, creatorId]);
+    if (!result.changes) throw Error('项目状态已变更或无权操作');
+    return;
+  }
   if (op === 'save') {
     const { boardId, title, resolution, clips, assets, duration, body, legacy, now } = args;
-    return db.run(`INSERT INTO projects (id, title, resolution, clipCount, assetCount, duration, updatedAt, body, createdBy, createdAt, opened)
+    const result = await db.run(`INSERT INTO projects (id, title, resolution, clipCount, assetCount, duration, updatedAt, body, createdBy, createdAt, opened)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(opened), 0) + 1 FROM projects))
       ON CONFLICT(id) DO UPDATE SET title=excluded.title, resolution=excluded.resolution,
         clipCount=excluded.clipCount, assetCount=excluded.assetCount, duration=excluded.duration,
-        updatedAt=excluded.updatedAt, body=excluded.body`,
+        updatedAt=excluded.updatedAt, body=excluded.body WHERE projects.deletedAt IS NULL`,
       [boardId, title, resolution, clips, assets, duration, now, body,
         legacy ? null : creatorId || null, legacy ? null : now]);
+    if (!result.changes) throw Error('项目已删除，无法保存');
+    return result;
   }
-  if (op === 'latest') return db.get('SELECT id, body FROM projects ORDER BY opened DESC LIMIT 1');
-  if (op === 'isCreator') return !!creatorId && !!await db.get('SELECT 1 FROM projects WHERE id = ? AND createdBy = ?', [args.id, creatorId]);
-  if (op === 'read') return db.get('SELECT id, body FROM projects WHERE id = ?', [args.id]);
-  if (op === 'open') return db.run('UPDATE projects SET opened = (SELECT MAX(opened) + 1 FROM projects) WHERE id = ?', [args.id]);
+  if (op === 'hasProjects') return !!await db.get('SELECT 1 FROM projects LIMIT 1');
+  if (op === 'latest') return db.get('SELECT id, body FROM projects WHERE deletedAt IS NULL ORDER BY opened DESC LIMIT 1');
+  if (op === 'isCreator') return !!creatorId && !!await db.get('SELECT 1 FROM projects WHERE deletedAt IS NULL AND id = ? AND createdBy = ?', [args.id, creatorId]);
+  if (op === 'read') return db.get('SELECT id, body FROM projects WHERE deletedAt IS NULL AND id = ?', [args.id]);
+  if (op === 'open') return db.run('UPDATE projects SET opened = (SELECT MAX(opened) + 1 FROM projects) WHERE deletedAt IS NULL AND id = ?', [args.id]);
   if (op === 'tabs') {
     const { ids } = args;
     if (!Array.isArray(ids)) throw Error('无效的标签页');
-    return db.all(`SELECT id, title FROM projects WHERE id IN (${ids.map(() => '?').join(',')})`, ids);
+    return db.all(`SELECT id, title FROM projects WHERE deletedAt IS NULL AND id IN (${ids.map(() => '?').join(',')})`, ids);
   }
   if (op === 'initStrip') return db.exec('CREATE TABLE IF NOT EXISTS filmstrips (path TEXT PRIMARY KEY, frames INTEGER, width INTEGER)');
   if (op === 'strip') return db.get('SELECT frames, width FROM filmstrips WHERE path = ?', [args.path]);
@@ -52,11 +65,14 @@ async function boardQuery({ op, args = {} }, ctx) {
   // 助手沿用完整摘要。历史窗口按页读取，不传输含内嵌素材的正文。
   if (op === 'list') {
     const { query } = args;
-    const fields = 'id, title, resolution, clipCount, assetCount, duration, updatedAt, createdBy, createdAt';
-    const order = 'ORDER BY updatedAt DESC, opened DESC, id';
-    if (!query) return db.all(`SELECT ${fields} FROM projects ${order}`);
+    const trash = !!query?.trash;
+    if (trash && !admin) throw Error('仅管理员可查看回收站');
+    const visibility = trash ? 'deletedAt IS NOT NULL' : 'deletedAt IS NULL';
+    const fields = 'id, title, resolution, clipCount, assetCount, duration, updatedAt, createdBy, createdAt' + (trash ? ', deletedAt' : '');
+    const order = trash ? 'ORDER BY deletedAt DESC, id' : 'ORDER BY updatedAt DESC, opened DESC, id';
+    if (!query) return db.all(`SELECT ${fields} FROM projects WHERE ${visibility} ${order}`);
     const { creator = ':me', title = '', from, to, modified, page = 1 } = query;
-    const conditions = [], params = [];
+    const conditions = [visibility], params = [];
     if (creator === ':unknown') conditions.push('createdBy IS NULL');
     else if (creator && creator !== ':all') {
       conditions.push('createdBy = ?');
@@ -77,14 +93,14 @@ async function boardQuery({ op, args = {} }, ctx) {
       conditions.push(date + ' < ?');
       params.push(after.setDate(after.getDate() + 1));
     }
-    const where = conditions.length ? 'WHERE ' + conditions.join(' AND ') : '';
+    const where = 'WHERE ' + conditions.join(' AND ');
     const size = 10;
     const [rows, count, creators] = await Promise.all([
       db.all(`SELECT ${fields} FROM projects ${where} ${order} LIMIT ? OFFSET ?`, [...params, size, (page - 1) * size]),
       db.get(`SELECT COUNT(*) AS total FROM projects ${where}`, params),
-      query.loadCreators ? db.all('SELECT DISTINCT createdBy FROM projects ORDER BY createdBy') : undefined,
+      query.loadCreators ? db.all(`SELECT DISTINCT createdBy FROM projects WHERE ${visibility} ORDER BY createdBy`) : undefined,
     ]);
-    return { rows, creatorId, total: count.total, pages: Math.ceil(count.total / size),
+    return { rows, creatorId, admin, total: count.total, pages: Math.ceil(count.total / size),
       creators: creators?.map(row => row.createdBy ?? ':unknown') };
   }
   if (op === 'assets') {
@@ -92,8 +108,8 @@ async function boardQuery({ op, args = {} }, ctx) {
     const params = [owner, boardId, title, current, all ? 1 : 0, boardId, creator, creator];
     const catalog = `WITH boards AS (
         SELECT active.*, COALESCE(p.createdBy, ?) AS owner, p.createdAt
-        FROM (SELECT ? AS id, ? AS title, ? AS body) active LEFT JOIN projects p ON p.id = active.id
-        UNION ALL SELECT id, title, body, createdBy, createdAt FROM projects WHERE ? AND id IS NOT ?
+        FROM (SELECT ? AS id, ? AS title, ? AS body) active LEFT JOIN projects p ON p.id = active.id WHERE p.deletedAt IS NULL
+        UNION ALL SELECT id, title, body, createdBy, createdAt FROM projects WHERE deletedAt IS NULL AND ? AND id IS NOT ?
       ), selected AS (
         SELECT * FROM boards WHERE ? = '' OR owner = ?
       ), presets AS MATERIALIZED (
@@ -119,7 +135,7 @@ async function boardQuery({ op, args = {} }, ctx) {
         counts[type] = (counts[type] || 0) + n;
         if (kind) counts[kind] = (counts[kind] || 0) + n;
       }
-      if (all) creators = (await db.all('SELECT DISTINCT createdBy FROM projects WHERE createdBy IS NOT NULL ORDER BY createdBy')).map(r => r.createdBy);
+      if (all) creators = (await db.all('SELECT DISTINCT createdBy FROM projects WHERE deletedAt IS NULL AND createdBy IS NOT NULL ORDER BY createdBy')).map(r => r.createdBy);
     }
     // 分页前按项目聚拢，同名项目用 ID 区分。时间排序只影响项目内的资产。
     const order = `title COLLATE NOCASE, boardId, stamp ${oldest ? 'ASC' : 'DESC'} NULLS LAST, position`;
@@ -155,7 +171,7 @@ async function boardQuery({ op, args = {} }, ctx) {
 }
 
 async function collaborationProject({ projectId, title }, ctx) {
-  const row = await ctx.db('storyboards').get('SELECT title, createdBy FROM projects WHERE id = ?', [projectId]);
+  const row = await ctx.db('storyboards').get('SELECT title, createdBy FROM projects WHERE deletedAt IS NULL AND id = ?', [projectId]);
   return !!ctx.user?.id && row?.createdBy === ctx.user.id && row.title === title;
 }
 
@@ -169,7 +185,7 @@ function collaborationAdapter({ projectId, documentId }, ctx) {
   if (documentId !== projectId) throw Error('无效的分镜文档');
   const db = ctx.db('storyboards');
   function read() {
-    const row = db.get('SELECT body FROM projects WHERE id=?', [projectId]);
+    const row = db.get('SELECT body FROM projects WHERE deletedAt IS NULL AND id=?', [projectId]);
     if (!row) throw Error('分镜项目不存在');
     return JSON.parse(row.body);
   }
@@ -199,7 +215,7 @@ function collaborationAdapter({ projectId, documentId }, ctx) {
     }
     if (data.music && !media.has(data.music.id)) data.music = null;
     const project = { ...data, boardId: projectId };
-    db.run(`UPDATE projects SET body=?,title=?,resolution=?,clipCount=?,assetCount=?,duration=?,updatedAt=? WHERE id=?`,
+    db.run(`UPDATE projects SET body=?,title=?,resolution=?,clipCount=?,assetCount=?,duration=?,updatedAt=? WHERE deletedAt IS NULL AND id=?`,
       [JSON.stringify(project), title, resolution, clips.length, assets.length, duration, Date.now(), projectId]);
   }
   return { database: 'storyboards', schema, read, write };

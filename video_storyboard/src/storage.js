@@ -130,6 +130,7 @@ export function projectStore(api, creatorId) {
     const old = api.shared ? null : await api.readConfigJson('storyboard.json');
     if (!old) return create(blank);
     const migrated = { ...normalize(old), boardId: old.boardId || 'original' };
+    if (await request('hasProjects')) return create(blank);
     await save(migrated, true);
     return migrated;
   }
@@ -191,6 +192,8 @@ export function projectStore(api, creatorId) {
     return ids.map(id => drafts.has(id) ? { id, title: drafts.get(id).title } : byId.get(id)).filter(Boolean);
   }
 
+  const deleteProject = id => request('delete', { id });
+  const restoreProject = id => request('restore', { id });
   const list = query => request('list', { query });
   // 当前项目取打开弹窗时的快照，只传排序、分类字段，避免回传内嵌媒体或尚未保存的正文。
   async function assetPage(project, { all = true, type = 'all', oldest, creator = '', offset = 0 } = {}) {
@@ -204,5 +207,5 @@ export function projectStore(api, creatorId) {
     const page = await request('assets', { owner, boardId, title, current, all, creator, type, oldest, offset });
     return { ...page, rows: page.rows.map(row => row.boardId === boardId ? { ...row, ...assets[row.position] } : row) };
   }
-  return { start, create, createBlank, collaborationState, invite, read, open, save, list, tabs, drafts, copyProjectInfo, saveClipVideo, uploadCover, assetPage };
+  return { start, create, createBlank, collaborationState, invite, read, open, save, list, deleteProject, restoreProject, tabs, drafts, copyProjectInfo, saveClipVideo, uploadCover, assetPage };
 }

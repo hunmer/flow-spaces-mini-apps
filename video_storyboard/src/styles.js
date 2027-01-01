@@ -624,13 +624,13 @@ export default `
 @container (max-width:680px) {
   .vs-app .history-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
   .vs-app .history-filters>button {height:auto;justify-self:start}
-  .vs-app.project-history .project-list button>span:last-child {grid-column:2;text-align:left}
+  .vs-app.project-history .project-list .project-summary>span:last-child {grid-column:2;text-align:left}
 }
-.vs-app .project-list {display:grid;overflow:auto;gap:8px;max-height:56vh;min-height:0}
-.vs-app .project-list button {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;padding:14px;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:10px}
-.vs-app .project-list button:hover {border-color:#70737d}
-.vs-app .project-list button[aria-current=true] {border-color:light-dark(#39720954,#c0f47754);background:light-dark(#39720908,#c0f47708)}
-.vs-app .project-list button>span:last-child {text-align:right;color:var(--accent);font-size:12px}
+.vs-app .project-list {display:grid;grid-template-columns:minmax(0,1fr);overflow:auto;gap:8px;max-height:56vh;min-height:0}
+.vs-app .project-list .project-summary {flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;padding:14px;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.vs-app .project-list .project-summary:hover {border-color:#70737d}
+.vs-app .project-list .project-summary[aria-current=true] {border-color:light-dark(#39720954,#c0f47754);background:light-dark(#39720908,#c0f47708)}
+.vs-app .project-list .project-summary>span:last-child {text-align:right;color:var(--accent);font-size:12px}
 .vs-app .project-list :is(strong,small) {display:block;overflow:hidden;text-overflow:ellipsis}
 .vs-app .project-list small {margin-top:5px}
 .vs-app .model-defaults {display:grid;gap:10px}

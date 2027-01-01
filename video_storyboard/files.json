@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.97.0",
+  "version": "1.98.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,16 +16,16 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "06970c8b03833c78148b9b4ddcaac180",
-  "updatedAt": "2026-12-31T11:13:18.806Z",
+  "md5": "9ef8d0b049e1dbb911a8715dc72e5781",
+  "updatedAt": "2027-01-01T09:41:06.923Z",
   "files": [
     {
       "path": "HANDOFF.md",
-      "md5": "4534ca0e98e264665238028d058de155"
+      "md5": "cfb97ff31601806f1df824bacfdbd6d7"
     },
     {
       "path": "README.md",
-      "md5": "fe5d59fe64fd95e1ce6f99eefd251396"
+      "md5": "6406a3497c4f4f0b2b2b43c95f22d513"
     },
     {
       "path": "agents.json",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "71703decaa5ac24d3a3febe9b1bd9342"
+      "md5": "ff322870e12821b3f55aa1192c000095"
     },
     {
       "path": "icon.png",
@@ -45,7 +45,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "4b7a7ff937f9ec01c9789b485703c40c"
+      "md5": "249bf2ce05fad253a84066cafaf6d629"
     },
     {
       "path": "skills/storyboard-import/SKILL.md",
@@ -105,7 +105,7 @@
     },
     {
       "path": "src/ProjectHistory.jsx",
-      "md5": "23f3a454145a545f8e1b0d011bc8ed7a"
+      "md5": "18abd33b181e4d95f53700caaf5d5335"
     },
     {
       "path": "src/ProjectTabs.jsx",
@@ -169,7 +169,7 @@
     },
     {
       "path": "src/boardClient.js",
-      "md5": "3a5ba75d5e070662f9bbcb6fee6133f4"
+      "md5": "d9da98aac4a41f13df8680fc00875fea"
     },
     {
       "path": "src/clipEdit.js",
@@ -197,7 +197,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "5e725d55ef81fef4c9d8d6d4f12a4a99"
+      "md5": "1dc5cdfd7a788e34da9af79bbfc9686c"
     },
     {
       "path": "src/libtv.js",
@@ -229,7 +229,7 @@
     },
     {
       "path": "src/services/boards.js",
-      "md5": "7dc52a6a529e11ca5acb5715ae50c709"
+      "md5": "9973c4cfb2b05ce8bfedef8450625a0a"
     },
     {
       "path": "src/services/clipVideo.js",
@@ -253,11 +253,11 @@
     },
     {
       "path": "src/storage.js",
-      "md5": "4c36459af604d0d859055bf87f156159"
+      "md5": "1009832685ac6a60b589be9a6dc3df3b"
     },
     {
       "path": "src/styles.js",
-      "md5": "a355cfd5e4e90b629bec27494226a07a"
+      "md5": "46cbc60ab408b73b9ccd8f846856b06b"
     },
     {
       "path": "src/timelineScroll.js",

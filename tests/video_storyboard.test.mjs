@@ -4204,3 +4204,45 @@ test('无链接启动自动发现协同分镜，优先上次协同，跳过失�
   assert.equal((await guest.start(true, null, normal.boardId)).boardId, normal.boardId);
   assert.equal((await owner.start(true, null, first.boardId)).boardId, first.boardId);
 });
+
+test('分镜仅本人或管理员可删除，回收站和恢复仅限管理员，旧窗口不能覆盖已删除正文', async t => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { default: boards } = await import('../video_storyboard/src/services/boards.js');
+  const { projectStore } = await import('../video_storyboard/src/storage.js');
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const owner = await storageFixture(t, null, 'alice', db);
+  await owner.start(false);
+  const project = await owner.create(sample);
+  const id = project.boardId;
+  function session(role) {
+    const ctx = {
+      user: { id: 'bob', role },
+      db: () => ({
+        all: (sql, args = []) => db.prepare(sql).all(...args),
+        get: (sql, args = []) => db.prepare(sql).get(...args),
+        run: (sql, args) => db.prepare(sql).run(...args),
+      }),
+    };
+    return projectStore({ invokeService: (_, params) => boards.boardQuery(params, ctx) }, 'alice');
+  }
+  const other = session('user'), admin = session('admin');
+  const trash = { creator: ':all', trash: true };
+  await assert.rejects(other.deleteProject(id), /无权/);
+  await owner.deleteProject(id);
+  await assert.rejects(owner.list(trash), /仅管理员/);
+  await assert.rejects(owner.restoreProject(id), /无权/);
+  await assert.rejects(owner.open(id), /未找到/);
+  await assert.rejects(owner.save({ ...project, title: '覆盖' }), /已删除/);
+  assert.deepEqual(await owner.tabs([id]), []);
+  assert.deepEqual(await owner.list(), []);
+  assert.equal((await owner.assetPage(null)).rows.length, 0);
+  const result = await admin.list(trash);
+  assert.ok(result.admin && result.rows[0].deletedAt);
+  assert.equal(result.rows[0].id, id);
+  await admin.restoreProject(id);
+  assert.equal((await owner.read(id)).title, project.title);
+  await admin.deleteProject(id);
+  await session('root').restoreProject(id);
+  assert.equal((await admin.list(trash)).total, 0);
+});
