@@ -412,6 +412,46 @@ try {
   assert.equal(await btn(/插入分镜|并入前格|追加|前插|删除|前移|后移|撤下/).count(), 0);
   await card(2).click();
   await capture('00-example');
+  const boardDialog = await panel.elementHandle();
+  const prev = btn('上一片段'),
+    next = btn('下一片段');
+  const heading = panel.locator(':scope > .bar > strong');
+  const moveClip = async (button, index) => {
+    await button.click();
+    await heading.filter({ hasText: '片段 ' + String(index).padStart(2, '0') + ' ·' }).waitFor();
+    assert.ok(await boardDialog.evaluate((el) => el.open));
+  };
+  assert.ok(await next.isDisabled());
+  const navPrompt = panel.getByLabel('画面分镜提示词');
+  const priorText = await navPrompt.inputValue();
+  failSave = true;
+  await navPrompt.fill('切段保存检查');
+  await prev.click();
+  await panel
+    .getByRole('alert')
+    .filter({ hasText: /模拟绑定断网|写入失败/ })
+    .waitFor();
+  assert.match(await heading.innerText(), /片段 08/);
+  assert.equal(await navPrompt.inputValue(), '切段保存检查');
+  failSave = false;
+  await moveClip(prev, 7);
+  assert.equal((await read()).clips[7].storyboard.cells[1].description, '切段保存检查');
+  assert.equal(await cards.count(), 7);
+  assert.ok(await btn('撤销').isDisabled());
+  assert.match(await panel.getByLabel('分镜文本').innerText(), /猛地拍案/);
+  assert.ok((await prev.isEnabled()) && (await next.isEnabled()));
+  await capture('00-nav-middle');
+  for (let k = 6; k >= 1; k--) await moveClip(prev, k);
+  assert.ok(await prev.isDisabled());
+  await capture('00-nav-first');
+  for (let k = 2; k <= 8; k++) await moveClip(next, k);
+  assert.ok(await next.isDisabled());
+  assert.equal(await cards.count(), 2);
+  await card(2).click();
+  assert.equal(await navPrompt.inputValue(), '切段保存检查');
+  await navPrompt.fill(priorText);
+  await capture('00-nav-last');
+  console.log('故事板原窗连续切换 8 个片段，首尾禁用、保存失败留在当前片段、重试回读与撤销隔离通过');
   await click('用故事板生成视频');
   await video.locator('.board-zoom img').waitFor({ timeout: 15000 });
   assert.ok(await toggleBoard.isChecked());

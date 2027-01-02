@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.101.4",
+  "version": "1.101.5",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,8 +16,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "5de074afc6cf8c5082ac0a18bcb1b236",
-  "updatedAt": "2027-01-02T03:33:09.777Z",
+  "md5": "83e7847e4d59ce3369e92c06fe796bb7",
+  "updatedAt": "2027-01-02T03:35:39.546Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -25,7 +25,7 @@
     },
     {
       "path": "README.md",
-      "md5": "50a9eb1567c0d3e6266b407589a08de8"
+      "md5": "0e61649e1556ac4558cfba2de38c5749"
     },
     {
       "path": "agents.json",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "8fced0662d938317a023a74ce126c9a4"
+      "md5": "a344561dbe65b32268026bee7f4b6fbd"
     },
     {
       "path": "icon.png",
@@ -45,7 +45,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "619851ff5fd8d91b94a5fea8c174bd79"
+      "md5": "d3d117d49e750deeccb6675ec98cf656"
     },
     {
       "path": "skills/storyboard-import/SKILL.md",
@@ -133,7 +133,7 @@
     },
     {
       "path": "src/StoryEditor.jsx",
-      "md5": "ba7fb5a4287105a889f786b57a1a21dd"
+      "md5": "43a1c1bd13d2324ed1875fe34f05ce2c"
     },
     {
       "path": "src/StoryTools.jsx",
@@ -205,7 +205,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "c1feb79c0c894e1eda32da190f781cf8"
+      "md5": "205d09c58c84aece7774f7c8b3d24308"
     },
     {
       "path": "src/libtv.js",
@@ -273,7 +273,7 @@
     },
     {
       "path": "src/styles.js",
-      "md5": "b59b1d35c9d2ecda3a5b3f1199265ab4"
+      "md5": "964f2911c0e32ed1978db47111db79da"
     },
     {
       "path": "src/timelineScroll.js",
@@ -285,7 +285,7 @@
     },
     {
       "path": "src/ui.jsx",
-      "md5": "da3f4e1209ef2476a8ad976979b36c8c"
+      "md5": "bc9e8c5d0ecf482b546d4415653e3a36"
     }
   ]
 }

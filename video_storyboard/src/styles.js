@@ -743,6 +743,7 @@ export default `
 }
 
 .vs-app dialog.sb-editor {width:min(1540px,96vw);height:94dvh;max-height:96dvh;max-width:98vw;overflow:hidden;gap:12px;container-type:inline-size}
+.sb-editor>.bar>strong {min-width:0;flex:1;white-space:normal;overflow-wrap:anywhere;flex-wrap:wrap}
 .sb-editor .sb-columns {display:grid;grid-template-columns:minmax(0,1fr) clamp(325px,29%,450px);gap:18px;min-height:0;flex:1}
 .sb-editor .prompt.expanded .tiptap {height:clamp(180px,32vh,380px)}
 .sb-editor .sb-full {grid-template-columns:1fr}
@@ -788,6 +789,6 @@ export default `
 @container (max-width:930px) {
   .sb-editor .sb-columns:not(.sb-full) {grid-template-columns:1fr;grid-template-rows:minmax(180px,1fr) minmax(140px,1fr)}
   .sb-editor aside {border-left:none;border-top:1px solid var(--line);padding:10px 0}
-  .sb-editor>.bar strong {white-space:normal;flex-wrap:wrap;font-size:12px;flex:1}
+  .sb-editor>.bar>strong {font-size:12px}
 }
 `;

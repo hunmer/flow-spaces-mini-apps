@@ -1180,6 +1180,12 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     {modal?.type === 'shotBoard' && modal.mode==='edit' && (clips.some(c=>c.id===modal.clip.id)
       ? <StoryEditor clip={clips.find(c=>c.id===modal.clip.id)} index={clipIndices.get(modal.clip.id)}
         defaultModel={defaultModels.image} {...{project,records,saveStatus,submitImage,control,refreshQueue,repairErrors,retryRepair}}
+        onSwitch={id => {
+          const clip = latest.current.clips.find(c => c.id === id);
+          if (!clip) throw Error('目标片段已被移除');
+          select(clip);
+          setModal({ type: 'shotBoard', mode: 'edit', clip });
+        }}
         onMention={(mention, initialCell) => open({ parentStory: { ...modal, initialCell }, mention })}
         openVideo={createVideo} initialView={modal.initialView} initialCell={modal.initialCell}
         verify={store.verify} commit={commitStory} flush={flushStory} close={()=>setModal(null)}/>

@@ -188,7 +188,7 @@ export function SelectDialog({ title, actions, close, children, className = '', 
     </DialogContent>
   </Dialog>;
 }
-export function Modal({ title, close, children, className }) {
+export function Modal({ title, actions, close, children, className }) {
   const dialog = useRef(null);
   useEffect(() => {
     const node = dialog.current;
@@ -196,7 +196,7 @@ export function Modal({ title, close, children, className }) {
     return () => node.close();
   }, []);
   return <dialog className={className} ref={dialog} onCancel={e => { e.preventDefault(); e.stopPropagation(); close(); }}>
-    <div className="bar"><strong>{title}</strong><Button title="关闭" icon="close" onClick={close} /></div>
+    <div className="bar"><strong>{title}</strong>{actions}<Button title="关闭" icon="close" onClick={close} /></div>
     {children}
   </dialog>;
 }

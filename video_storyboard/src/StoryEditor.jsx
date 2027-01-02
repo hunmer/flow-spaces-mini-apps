@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal } from './ui.jsx';
+import { Button, Modal } from './ui.jsx';
 import { generationDuration, number, round, uid } from './model.js';
 import Prompt from './Prompt.jsx';
 import ImageDialog from './ImageDialog.jsx';
@@ -43,6 +43,7 @@ export default function StoryEditor({
   flush,
   verify,
   openVideo,
+  onSwitch,
   onMention,
   initialView = 'edit',
   initialCell,
@@ -86,7 +87,7 @@ export default function StoryEditor({
     undo.current = [];
     redo.current = [];
     select([]);
-  }, [prompt]);
+  }, [clip.id, prompt]);
   const jobs = records.filter((j) => j.story?.clipId === clip.id);
   const jobFor = (c) => jobs.findLast((j) => j.story.targets?.includes(c.id) && j.kind === 'image');
   const byId = new Map(assets.map((a) => [a.id, a]));
@@ -348,6 +349,17 @@ export default function StoryEditor({
     go('jobs');
     tell(failures.join(' / '));
   }
+  function switchClip(step) {
+    const next = project.clips[index + step];
+    if (!next) return;
+    run(async () => {
+      await flush();
+      onSwitch(next.id);
+      choose();
+      go('edit');
+      setSplit(null);
+    });
+  }
   function generateVideo() {
     run(async () => {
       await flush();
@@ -393,6 +405,21 @@ export default function StoryEditor({
   return (
     <Modal
       className="sb-editor"
+      actions={
+        <div className="prompt-nav" role="group" aria-label="切换片段">
+          <Button icon="back" title="上一片段" disabled={busy || index === 0} onClick={() => switchClip(-1)}>
+            上一片段
+          </Button>
+          <Button
+            icon="next"
+            title="下一片段"
+            disabled={busy || index === project.clips.length - 1}
+            onClick={() => switchClip(1)}
+          >
+            下一片段
+          </Button>
+        </div>
+      }
       title={
         <>
           片段 {number(index)} · {clip.mark?.note || clip.videoPrompt.title || project.title}
@@ -457,7 +484,7 @@ export default function StoryEditor({
               用故事板生成视频
             </button>
           </div>
-          <div className={'sb-columns' + (collapsed ? ' sb-full' : '')}>
+          <div key={clip.id} className={'sb-columns' + (collapsed ? ' sb-full' : '')}>
             <div className="sb-scroll" hidden={boardMode}>
               <div className="bar">
                 <strong>
