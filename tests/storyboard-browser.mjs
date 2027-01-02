@@ -327,6 +327,7 @@ const click = (name) => btn(name).first().click();
 const open = async () => {
   await page.getByRole('button', { name: '编辑故事板', exact: true }).click();
   await panel.waitFor();
+  assert.equal(await btn(/队列管理|查看成片/).count(), 0);
 };
 const close = async () => {
   await click('关闭');
@@ -758,15 +759,20 @@ try {
   assert.equal(await script.innerText(), original + '保持手势连贯。');
   console.log('TipTap 原文、全屏、切镜、重开和独立画面分镜提示词通过');
   await capture('03-locked');
-  async function complete() {
+  async function complete(inQueue = true) {
     for (let i = 0; i < 200; i++) {
       if (config['generation-queue.json']?.jobs.every((j) => !['running', 'queued'].includes(j.status))) break;
       await sleep(100);
     }
-    await page.locator('dialog.queue-manager .queue-filters').waitFor();
-    assert.equal(await page.locator('dialog[open]').count(), 1);
-    assert.equal(await page.locator('dialog.sb-editor').count(), 0);
-    await click('刷新队列');
+    if (inQueue) {
+      await page.locator('dialog.queue-manager .queue-filters').waitFor();
+      assert.equal(await page.locator('dialog[open]').count(), 1);
+      assert.equal(await page.locator('dialog.sb-editor').count(), 0);
+      assert.equal(await btn('查看成片').count(), 0);
+      await click('刷新队列');
+    } else {
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    }
     await sleep(420);
     for (const j of config['generation-queue.json'].jobs) assert.equal(j.status, 'completed', j.error);
   }
@@ -799,11 +805,10 @@ try {
   await newest.locator('img').waitFor({ timeout: 20000 });
   assert.equal(await waiting.count(), 0);
   assert.ok(await newest.isEnabled());
-  await click('队列管理');
-  await complete();
+  await complete(false);
   assert.equal(calls.at(-1).aspect, '16:9');
   assert.match(calls.at(-1).prompt, /只填充第 2、3、4、5 格/);
-  await click('预览并校正切分');
+  await newest.click();
   const splitImage = panel.locator('.sb-cut-image');
   await splitImage.waitFor();
   assert.equal(await panel.locator('aside, .sb-tiles, input[type=range]').count(), 0);
@@ -967,39 +972,15 @@ try {
   });
   await panel.getByText(/视频任务正在生成中/).waitFor({ timeout: 20000 });
   assert.equal(await page.locator('dialog.queue-manager').count(), 0);
-  await click('队列管理');
-  await btn('刷新队列').waitFor({ timeout: 20000 });
   failSave = true;
-  await complete();
+  await complete(false);
   await btn('仅重试保存与绑定').waitFor();
   await capture('16-retry');
   assert.equal((await read()).clips[6].sourceId, 'old');
   failSave = false;
   await click('仅重试保存与绑定');
-  await click('查看成片');
-  const movie = panel.locator('video');
-  await movie.waitFor();
-  await movie.evaluate(async (v) => {
-    await v.play();
-    v.currentTime = 11.2;
-  });
-  await sleep(350);
-  await movie.evaluate((v) => v.pause());
-  await panel.getByText(/整板已关联/).waitFor();
-  await capture('11-movie');
-  await click('末段回放');
-  await sleep(450);
-  console.log('末段', await movie.evaluate((v) => [v.currentTime, v.duration, v.seekable.length, v.readyState]));
-  assert.ok(await movie.evaluate((v) => v.currentTime >= 17.9));
-  await click(/切换成片 v1/);
-  await sleep(450);
-  assert.equal((await read()).clips[7].start, 84);
-  await movie.evaluate(async (v) => {
-    await v.play();
-    v.pause();
-  });
-  await capture('12-rollback');
-  await click(/切换成片 v2/);
+  await btn('仅重试保存与绑定').waitFor({ state: 'hidden' });
+  assert.equal(await btn(/队列管理|查看成片/).count(), 0);
   await close();
   await reload();
   const result = await state(),
@@ -1154,9 +1135,6 @@ try {
   await video.getByRole('button', { name: /生成视频 · / }).click({ timeout: 16000 });
   await panel.getByText(/视频任务正在生成中/).waitFor({ timeout: 20000 });
   assert.equal(await page.locator('dialog.queue-manager').count(), 0);
-  await click('队列管理');
-  await btn('刷新队列').waitFor({ timeout: 20000 });
-  await click('返回编辑');
   await card(2).click();
   await click('候选 2');
   const chosen = (await ids())[1];
@@ -1175,14 +1153,14 @@ try {
   assert.equal(config['generation-queue.json'].jobs.at(-1).status, 'completed');
   assert.ok(staleResult.assets.some((a) => a.id === config['generation-queue.json'].jobs.at(-1).video.id));
   await select('clip_7');
-  await open();
-  await click('队列管理');
+  await page.getByRole('button', { name: /^队列管理/ }).click();
   await panel
     .getByText(/版本已变化/)
     .first()
     .waitFor();
   await capture('17-stale');
-  await click('返回编辑');
+  await close();
+  await open();
   await card(3).click();
   hold = Promise.withResolvers();
   await click('单独生成分镜图');
@@ -1200,15 +1178,13 @@ try {
   hold.resolve();
   hold = null;
   await sleep(1000);
-  await click('队列管理');
-  await complete();
+  await complete(false);
   const finalBoard = (await state()).clips[6].storyboard;
   assert.equal(finalBoard.cells.length, 6);
   assert.ok(finalBoard.cells[2].locked);
   assert.ok(!finalBoard.cells[2].candidates.includes(config['generation-queue.json'].jobs.at(-1).images[0].id));
   await capture('18-late-image');
   console.log('等待期间改图、锁定、切段及关窗重开通过');
-  await click('返回编辑');
   await click('整板预览');
   await sheet.waitFor({ timeout: 20000 });
   const boardBox = await sheet.boundingBox();

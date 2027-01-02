@@ -826,7 +826,6 @@ export default `
 .sb-cut::after {width:12px;height:32px;border-radius:8px;background:radial-gradient(circle,#233119 1px,transparent 1.5px) center / 100% 6px repeat-y var(--cut)}
 .sb-cut[aria-orientation=horizontal]::after {transform:rotate(90deg)}
 .vs-app .sb-cut:is(:hover,:focus-visible,:active) {--cut:#fff;outline:none}
-.sb-editor .sb-stack video {max-height:40vh;background:#111}
 @container (max-width:930px) {
   .sb-editor .sb-columns:not(.sb-full) {grid-template-columns:1fr;grid-template-rows:minmax(180px,1fr) minmax(140px,1fr)}
   .sb-editor aside {border-left:none;border-top:1px solid var(--line);padding:10px 0}

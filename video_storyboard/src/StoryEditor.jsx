@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Modal } from './ui.jsx';
-import { generationDuration, number, round, uid } from './model.js';
+import { generationDuration, number, uid } from './model.js';
 import Prompt from './Prompt.jsx';
 import ImageDialog from './ImageDialog.jsx';
 import { markedCells, shotObjects } from './shotObjects.js';
@@ -20,8 +20,6 @@ import {
   planImages,
   rowCounts,
   storyText,
-  switchMovie,
-  timed,
   withStory,
 } from './story.js';
 import { fillBoardInput, markedBoardInput, repairInput, storyFile } from './storyCanvas.js';
@@ -32,7 +30,6 @@ const titles = {
   repair: '放大圈选',
   grid: '整板预览',
   split: '检查切分',
-  movie: '片段成片',
 };
 const toggle = (ids, id) => (ids.includes(id) ? ids.filter((v) => v !== id) : [...ids, id]);
 
@@ -44,12 +41,10 @@ export default function StoryEditor({
   saveStatus,
   commit,
   flush,
-  verify,
   openVideo,
   videoToast,
   onSwitch,
   onMention,
-  initialView = 'edit',
   initialCell,
   submitImage,
   defaultModel,
@@ -59,7 +54,7 @@ export default function StoryEditor({
   repairErrors,
   retryRepair,
 }) {
-  const { assets, boardId } = project;
+  const { assets } = project;
   const prompt = clip.videoPrompt.prompt;
   const slots = useMemo(() => boardSlots(clip, assets), [prompt, clip.shotImages, assets]);
   const story = useMemo(() => fixedStory(clip, project, slots), [clip.storyboard, slots]);
@@ -71,14 +66,13 @@ export default function StoryEditor({
       cells.findIndex((c) => c.id === active)
     ),
     cell = cells[i];
-  const [view, page] = useState(initialView),
+  const [view, page] = useState('edit'),
     [collapsed, collapse] = useState(false);
   const boardMode = view === 'grid' || view === 'repair';
   const [notice, tell] = useState(''),
     [busy, wait] = useState(false),
     guard = useRef(false);
   const exportBoard = useRef(null);
-  const queueReturn = useRef('edit');
   const [reviewId, setReviewId] = useState();
   const [marks, setMarks] = useState([]),
     [split, setSplit] = useState();
@@ -94,7 +88,6 @@ export default function StoryEditor({
         points: points.map(([x, y]) => [(x - imageRect[0]) / imageRect[2], (y - imageRect[1]) / imageRect[3]]),
       }))
     : [];
-  const [receipt, setReceipt] = useState('');
   const undo = useRef([]),
     redo = useRef([]),
     typing = useRef();
@@ -150,54 +143,6 @@ export default function StoryEditor({
   useEffect(() => {
     setMarks([]);
   }, [versionKey]);
-  useEffect(() => {
-    if (view !== 'movie' || saveStatus === 'saving') return;
-    let live = true;
-    setReceipt('');
-    verify(boardId)
-      .then((p) => {
-        if (!live) return;
-        const saved = p.clips.find((c) => c.id === clip.id);
-        const version = saved?.storyboard?.versions.find((v) => v.id === saved.sourceId);
-        if (!version?.gridId) return;
-        const present = (id) => p.assets.some((a) => a.id === id);
-        const grid = p.assets.find((a) => a.id === version.gridId);
-        const bound =
-          grid?.storyGrid?.rects.filter(
-            (r) =>
-              present(r.assetId) &&
-              r.sources?.every((link) =>
-                saved.shotImages?.some((row) => row.time >= link.time && row.time < link.end && row.outputIds.includes(r.assetId))
-              )
-          ).length || 0;
-        const ok =
-          grid &&
-          saved.videoPrompt.assetIds.filter((id) => id === grid.id).length === 1 &&
-          present(saved.sourceId) &&
-          saved.sourceId === clip.sourceId &&
-          saved.duration === version.duration;
-        if (saved.sourceId !== clip.sourceId) {
-          setReceipt('回读的成片与当前绑定不一致，请重试保存');
-          return;
-        }
-        setReceipt(
-          (ok ? '整板已关联' : '绑定未完成') +
-            ' · 已绑定 ' +
-            bound +
-            ' 格 · 成片 ' +
-            saved.duration +
-            ' 秒 · 未解决 ' +
-            ((grid?.storyGrid?.rects.length || 0) - bound + Number(!ok)) +
-            ' 项'
-        );
-      })
-      .catch((e) => {
-        if (live) setReceipt('回读失败 · ' + e.message);
-      });
-    return () => {
-      live = false;
-    };
-  }, [view, saveStatus, clip.sourceId]);
   async function run(action) {
     if (guard.current) return;
     guard.current = true;
@@ -427,7 +372,6 @@ export default function StoryEditor({
       }
     }
     if (failures.length === forms.length) throw Error(failures.join(' / '));
-    queueReturn.current = 'edit';
     go('queue', pendingReview);
     tell(failures.join(' / '));
   }
@@ -449,7 +393,6 @@ export default function StoryEditor({
     });
   }
   const visible = cells.filter((c) => byId.has(c.selected)).length;
-  const lines = timed(cells, duration).filter((c) => c.dialogue.trim());
   const stale = preview?.versionKey !== versionKey;
   if (imageDraft && (!imageDraft.input || baseUrl)) {
     const fixedImage = imageDraft.input && {
@@ -477,26 +420,6 @@ export default function StoryEditor({
     return (
       <div className="queue-result">
         {!done && stale && <small>版本已变化，结果仅保留在历史或候选中</small>}
-        {j.media && (
-          <span>
-            {j.media.width} × {j.media.height} · {j.media.duration} 秒 · {j.media.audio ? '有音轨' : '无音轨'}{' '}
-            {j.media.error}
-          </span>
-        )}
-        {j.media?.valid && j.media.confirm && !done && !stale && clip.sourceId === j.sourceId && (
-          <button
-            onClick={() => {
-              const confirmed = {
-                ...j,
-                media: { ...j.media, confirm: false },
-                story: { ...j.story, duration: round(j.media.duration) },
-              };
-              commit({ ...project, clips: applyStoryJob(project.clips, assets, confirmed, [j.video]) }, true);
-            }}
-          >
-            按实际时长应用 · 后续移动 {round(j.media.duration - clip.duration)} 秒
-          </button>
-        )}
         {j.images && j.story.type === 'grid' && !done && (
           <button disabled={stale} onClick={() => openHistory({ job: j, image: j.images[0] })}>
             {j.story.regenerate ? '查看整张分镜并确认' : '预览并校正切分'}
@@ -527,13 +450,10 @@ export default function StoryEditor({
     </div>
   );
   if (view === 'queue') {
-    const back = () => { setReviewId(null); page(queueReturn.current); };
+    const back = () => { setReviewId(null); page('edit'); };
     return renderQueue({
       close: back,
-      actions: <>
-        <button onClick={() => go('movie')}>查看成片</button>
-        <button onClick={back}>返回编辑</button>
-      </>,
+      actions: <button onClick={back}>返回编辑</button>,
       renderResult,
       children: feedback,
     });
@@ -563,8 +483,6 @@ export default function StoryEditor({
             {titles[view]}　{saveStatus === 'saving' ? '保存中…' : saveStatus === 'failed' ? '保存失败' : '已保存'} · v
             {story.revision}
           </small>
-          <button onClick={() => { queueReturn.current = view; page('queue'); }}>队列管理</button>
-          {view === 'edit' && <button onClick={() => go('movie')}>查看成片</button>}
           {view !== 'edit' && !boardMode && <button onClick={() => go('edit')}>返回编辑</button>}
         </>
       }
@@ -834,58 +752,6 @@ export default function StoryEditor({
           }}
         />
       )}
-      {view === 'movie' && (
-        <aside className="sb-stack">
-          {receipt && <b>{receipt}</b>}
-          <strong>片段成片 · {clip.duration} 秒</strong>
-          {byId.get(clip.sourceId)?.type === 'video' && (
-            <Movie
-              asset={byId.get(clip.sourceId)}
-              lines={jobs.find((j) => j.video?.id === clip.sourceId)?.story.cells || lines}
-              key={clip.sourceId}
-            />
-          )}
-          {story.versions.map(
-            (v, k) =>
-              byId.has(v.id) && (
-                <button
-                  key={v.id}
-                  disabled={clip.sourceId === v.id}
-                  onClick={() =>
-                    commit({ ...project, clips: switchMovie(project.clips, clip.id, v.id, v.duration, v.gridId) }, true)
-                  }
-                >
-                  切换成片 v{k + 1} · {v.duration} 秒
-                </button>
-              )
-          )}
-          <button disabled={!cell || busy} onClick={generateVideo}>
-            调整秒数并重新生成
-          </button>
-        </aside>
-      )}
     </Modal>
-  );
-}
-
-function Movie({ asset, lines }) {
-  const player = useRef();
-  function play(start) {
-    player.current.currentTime = start;
-    player.current.play();
-  }
-  return (
-    <>
-      <video ref={player} src={source(asset.url)} controls playsInline width="100%" />
-      <button onClick={() => play(Math.max(0, player.current.duration - 5))}>末段回放</button>
-      <b>逐句核对 · 请人工听验</b>
-      {lines.map((c) => (
-        <label key={c.id}>
-          <input type="checkbox" />
-          <button onClick={() => play(c.start)}>{c.start}s</button>
-          {c.dialogue || '沉默'}
-        </label>
-      ))}
-    </>
   );
 }

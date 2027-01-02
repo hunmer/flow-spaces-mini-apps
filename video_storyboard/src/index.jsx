@@ -1,5 +1,5 @@
 import StoryEditor from './StoryEditor.jsx';
-import { storyVideoDraft, storyVideoJob, withStory } from './story.js';
+import { applyStoryJob, storyVideoDraft, storyVideoJob, withStory } from './story.js';
 import { finishRepair } from './storyCanvas.js';
 import ShotBoard from './ShotBoard.jsx';
 import { bindShots, videoBoardDraft } from './shotBoard.js';
@@ -1070,7 +1070,31 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       modal, get runInHistory() { return historyRef.current; }, blocked: switching || uploading || preparing.length > 0 || queue.revision < 0 };
   });
   const historyRef = useAgentRequests(editor, agentContext);
-  const renderQueue = props => <QueueDialog {...{ summary, control, retry, retryAll, reorder, dismiss, refreshQueue }} {...props}/>;
+  function renderQueue({ renderResult, ...props }) {
+    function result(job) {
+      if (job.story?.type !== 'video') return renderResult?.(job);
+      if (job.status !== 'completed' || !job.media) return null;
+      const { story, media } = job;
+      const clip = clips.find(c => c.id === story.clipId);
+      const board = clip?.storyboard;
+      const done = board?.processed.includes(job.id);
+      const stale = !done && (!board || board.revision !== story.revision || (story.token && board.token !== story.token)
+        || clip.sourceId !== job.sourceId || (story.script != null && story.script !== clip.videoPrompt.prompt));
+      function confirmDuration() {
+        const confirmed = { ...job, media: { ...media, confirm: false }, story: { ...story, duration: round(media.duration) } };
+        const next = applyStoryJob(clips, assets, confirmed, [job.video]);
+        if (next !== clips) update({ clips: next }, 'story-' + clip.id);
+      }
+      return <div className="queue-result">
+        {stale && <small>版本已变化，结果仅保留在历史或候选中</small>}
+        <span>{media.width} × {media.height} · {media.duration} 秒 · {media.audio ? '有音轨' : '无音轨'} {media.error}</span>
+        {media.valid && media.confirm && !done && !stale && <button onClick={confirmDuration}>
+          按实际时长应用 · 后续移动 {round(media.duration - clip.duration)} 秒
+        </button>}
+      </div>;
+    }
+    return <QueueDialog {...{ summary, control, retry, retryAll, reorder, dismiss, refreshQueue }} {...props} renderResult={result}/>;
+  }
   return <ThumbnailBoard.Provider value={project.boardId}>
     <PlaybackContext.Provider value={{ layer: referenceLayer, togglePlay, playShot, promptEdits, savePrompts,
     followPrompt, setFollowPrompt, clock, playing }}><div ref={root} className="vs-app">
@@ -1197,8 +1221,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
           setModal({ type: 'shotBoard', mode: 'edit', clip });
         }}
         onMention={(mention, initialCell) => open({ parentStory: { ...modal, initialCell }, mention })}
-        openVideo={createVideo} videoToast={videoToast} initialView={modal.initialView} initialCell={modal.initialCell}
-        verify={store.verify} commit={commitStory} flush={flushStory} close={()=>setModal(null)}/>
+        openVideo={createVideo} videoToast={videoToast} initialCell={modal.initialCell}
+        commit={commitStory} flush={flushStory} close={()=>setModal(null)}/>
       : <Modal title="片段已被移除" close={()=>setModal(null)}>任务保留在原项目历史中。</Modal>)}
     {modal?.type === 'shotBoard' && modal.mode!=='edit' && <ShotBoard mode={modal.mode} clip={modal.clip} index={clipIndices.get(modal.clip.id)} project={project}
       close={() => setModal(null)} finish={(items, entries) => {
