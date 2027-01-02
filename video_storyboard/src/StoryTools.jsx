@@ -18,7 +18,7 @@ export function useFile(file) {
   return url;
 }
 
-export function boardPosition([x, y, w, h], layout) {
+function boardPosition([x, y, w, h], layout) {
   return {
     left: (x / layout.width) * 100 + '%',
     top: (y / layout.height) * 100 + '%',
@@ -27,14 +27,14 @@ export function boardPosition([x, y, w, h], layout) {
   };
 }
 
-export function RegionEditor({ url, preview, index, choose, regions, setRegions }) {
+export function RegionEditor({ url, preview, index, choose, regions, setRegions, editing, onRegion }) {
   const { layout, imageRects } = preview;
   const rect = imageRects[index];
-  const area = useRef();
   const image = useRef(),
     frame = useRef(),
     stroke = useRef();
-  const [drawing, draw] = useState([]);
+  const [drawing, draw] = useState(null);
+  const target = drawing?.index ?? index;
   const [tool, setTool] = useState('矩形');
   const [zoom, scale] = useState(1),
     [offset, pan] = useState([0, 0]);
@@ -53,69 +53,90 @@ export function RegionEditor({ url, preview, index, choose, regions, setRegions 
     observer.observe(frame.current);
     return () => observer.disconnect();
   }, []);
-  function point(e) {
-    return area.current && pointInImage(e.clientX, e.clientY, area.current.getBoundingClientRect());
+  function cancel() {
+    stroke.current = null;
+    draw(null);
   }
   function start(e) {
-    if (e.button !== 0) return;
-    const p = point(e);
-    if (!p && tool !== '平移') return;
-    stroke.current = { x: e.clientX, y: e.clientY, offset, points: [p] };
+    if (e.button !== 0 || !e.isPrimary) return;
+    const k = Number(e.target.dataset.index);
+    if (tool !== '平移' && !layout.rects[k]) return;
+    const bounds = image.current.getBoundingClientRect();
+    const scale = bounds.width / layout.width;
+    const [x, y, w, h] = imageRects[k] || [];
+    const box = imageRects[k] && {
+      left: bounds.left + x * scale,
+      top: bounds.top + y * scale,
+      width: w * scale,
+      height: h * scale,
+    };
+    const p = box && pointInImage(e.clientX, e.clientY, box);
+    stroke.current = { pointer: e.pointerId, index: k, x: e.clientX, y: e.clientY, offset, box, points: p ? [p] : [] };
     e.currentTarget.setPointerCapture(e.pointerId);
   }
   function move(e) {
     const s = stroke.current;
-    if (!s) return;
-    if (tool === '平移') return pan([s.offset[0] + e.clientX - s.x, s.offset[1] + e.clientY - s.y]);
-    const p = point(e);
-    if (!p) {
-      stroke.current = null;
-      draw([]);
-      return;
-    }
+    if (s?.pointer !== e.pointerId) return;
+    const dx = e.clientX - s.x,
+      dy = e.clientY - s.y;
+    // 只在松手时判定单击，拖动一旦开始便不再触发切镜。
+    if (!s.dragging && Math.hypot(dx, dy) < 5) return;
+    s.dragging = true;
+    if (tool === '平移') return pan([s.offset[0] + dx, s.offset[1] + dy]);
+    const p = s.box && pointInImage(e.clientX, e.clientY, s.box);
+    if (!p || !s.points.length) return cancel();
     const [x, y] = s.points[0];
     s.points = tool === '矩形' ? [[x, y], [p[0], y], p, [x, p[1]]] : [...s.points, p];
-    draw(s.points);
+    draw({ index: s.index, points: s.points });
   }
   function end(e) {
     move(e);
-    const points = stroke.current?.points;
-    if (tool !== '平移' && points && validRegion({ points, instruction: 'ok' }))
-      setRegions([...regions, { points, instruction: '' }]);
-    draw([]);
-    stroke.current = null;
+    const s = stroke.current;
+    if (s?.pointer !== e.pointerId) return;
+    cancel();
+    if (tool === '平移') return;
+    if (!s.dragging) return choose(layout.rects[s.index].id);
+    if (validRegion({ points: s.points, instruction: 'ok' })) onRegion(s.index, { points: s.points, instruction: '' });
   }
   return (
     <>
-      <div className="bar">
-        {['矩形', '自由圈选', '平移'].map((v) => (
-          <button key={v} aria-pressed={tool === v} onClick={() => setTool(v)}>
-            {v}
+      {editing && (
+        <div className="bar">
+          {['矩形', '自由圈选', '平移'].map((v) => (
+            <button key={v} aria-pressed={tool === v} onClick={() => setTool(v)}>
+              {v}
+            </button>
+          ))}
+          <input
+            type="range"
+            aria-label="缩放"
+            min=".5"
+            max="6"
+            step=".1"
+            value={zoom}
+            onChange={(e) => scale(+e.target.value)}
+          />
+          <button
+            onClick={() => {
+              scale(1);
+              pan([0, 0]);
+            }}
+          >
+            {Math.round(zoom * 100)}% · 复位
           </button>
-        ))}
-        <input type="range" aria-label="缩放" min=".5" max="6" step=".1" value={zoom} onChange={(e) => scale(+e.target.value)} />
-        <button
-          onClick={() => {
-            scale(1);
-            pan([0, 0]);
-          }}
-        >
-          {Math.round(zoom * 100)}% · 复位
-        </button>
-        <button onClick={() => setRegions(regions.slice(0, -1))}>撤销上一笔</button>
-        <button onClick={() => setRegions([])}>清空</button>
-      </div>
+          <button onClick={() => setRegions(regions.slice(0, -1))}>撤销上一笔</button>
+          <button onClick={() => setRegions([])}>清空</button>
+        </div>
+      )}
       <div
         ref={frame}
-        className="sb-frame"
+        className={editing ? 'sb-frame' : 'sb-frame sb-sheet'}
         style={{ cursor: tool === '平移' ? 'move' : 'crosshair' }}
         onPointerDown={start}
         onPointerMove={move}
         onPointerUp={end}
-        onPointerCancel={() => {
-          draw([]);
-          stroke.current = null;
-        }}
+        onPointerCancel={cancel}
+        onLostPointerCapture={cancel}
       >
         <div
           style={{
@@ -130,7 +151,7 @@ export function RegionEditor({ url, preview, index, choose, regions, setRegions 
             draggable={false}
             style={{ display: 'block', width: '100%' }}
             src={url}
-            alt="整板圈选"
+            alt={editing ? '整板圈选' : '整板预览'}
             onLoad={({ target }) =>
               setWidth(
                 Math.min(frame.current.clientWidth, (frame.current.clientHeight * target.naturalWidth) / target.naturalHeight)
@@ -138,28 +159,26 @@ export function RegionEditor({ url, preview, index, choose, regions, setRegions 
             }
           />
           {tool !== '平移' &&
-            layout.rects.map(
-              ({ id, rect }, k) =>
-                k !== index &&
-                imageRects[k] && (
-                  <button
-                    key={id}
-                    aria-label={'圈选第 ' + (k + 1) + ' 格'}
-                    style={{ position: 'absolute', ...boardPosition(rect, layout) }}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={() => choose(id)}
-                  />
-                )
-            )}
-          {rect && (
+            layout.rects.map(({ id, rect }, k) => (
+              <button
+                key={id}
+                data-index={k}
+                aria-label={'查看第 ' + (k + 1) + ' 格'}
+                aria-pressed={k === index}
+                style={boardPosition(rect, layout)}
+                onClick={(e) => {
+                  if (e.detail === 0) choose(id);
+                }}
+              />
+            ))}
+          {imageRects[target] && (
             <svg
-              ref={area}
               className="sb-region"
-              style={boardPosition(rect, layout)}
+              style={boardPosition(imageRects[target], layout)}
               viewBox="0 0 1 1"
               preserveAspectRatio="none"
             >
-              {[...regions, { points: drawing }].map(({ points }, i) => (
+              {[...(target === index ? regions : []), ...(drawing ? [drawing] : [])].map(({ points }, i) => (
                 <polygon
                   key={i}
                   points={points.map((p) => p.join(',')).join(' ')}

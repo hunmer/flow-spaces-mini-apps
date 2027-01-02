@@ -22,7 +22,7 @@ import {
   withStory,
 } from './story.js';
 import { repairInput, storyFile } from './storyCanvas.js';
-import { boardPosition, GridReview, RegionControls, RegionEditor, useFile } from './StoryTools.jsx';
+import { GridReview, RegionControls, RegionEditor, useFile } from './StoryTools.jsx';
 
 const titles = {
   edit: '编辑故事板',
@@ -95,7 +95,6 @@ export default function StoryEditor({
   const activeJobs = jobs.filter(pending);
   const reviewCount = cells.filter((c) => c.review).length;
   const duration = Number(generationDuration(clip));
-  const ordered = timed(cells, duration);
   const rows = rowCounts(cells.length);
   const versionKey = JSON.stringify(cells.map((c) => [c.id, c.selected, byId.get(c.selected)?.imageVersion])) + story.ratio;
   useEffect(() => {
@@ -121,7 +120,7 @@ export default function StoryEditor({
   }, [boardMode, versionKey]);
   useEffect(() => {
     setRegions([]);
-  }, [cell?.id, current?.id, current?.imageVersion]);
+  }, [versionKey]);
   useEffect(() => {
     if (view !== 'jobs' || saveStatus === 'saving') return;
     let live = true;
@@ -191,6 +190,7 @@ export default function StoryEditor({
     if (next !== 'grid' && next !== 'repair') show(null);
   }
   function choose(id) {
+    if (id !== cell?.id) setRegions([]);
     setActive(id);
     collapse(false);
   }
@@ -367,24 +367,8 @@ export default function StoryEditor({
     });
   }
   const visible = cells.filter((c) => byId.has(c.selected)).length;
-  const lines = ordered.filter((c) => c.dialogue.trim());
+  const lines = timed(cells, duration).filter((c) => c.dialogue.trim());
   const stale = preview?.versionKey !== versionKey;
-  const gridView = preview && url && !stale && (
-    <div className="sb-sheet">
-      <img src={url} alt="整板预览" />
-      {preview.layout.rects.map(({ id, rect }, k) => (
-        <button
-          key={id}
-          aria-label={'查看第 ' + (k + 1) + ' 格'}
-          style={boardPosition(rect, preview.layout)}
-          onClick={() => {
-            choose(id);
-            if (preview.imageRects[k]) go('repair');
-          }}
-        />
-      ))}
-    </div>
-  );
   if (imageDraft && (!imageDraft.input || baseUrl)) {
     const fixedImage = imageDraft.input && {
       id: imageDraft.baseId,
@@ -570,20 +554,18 @@ export default function StoryEditor({
                 </div>
                 {stale || !url ? (
                   <small>合成故事板…</small>
-                ) : view === 'repair' ? (
-                  <RegionEditor key={cell.id} index={i} {...{ url, preview, choose, regions, setRegions }} />
                 ) : (
-                  <div className="sb-scroll sb-stack">
-                    {gridView}
-                    {ordered.map((c, k) => (
-                      <div key={c.id} className="sb-task">
-                        <b>
-                          第 {k + 1} 格 · {c.start}–{c.end} 秒
-                        </b>
-                        <p>{c.dialogue || '人物沉默'}</p>
-                      </div>
-                    ))}
-                  </div>
+                  <RegionEditor
+                    key={view}
+                    editing={view === 'repair'}
+                    index={i}
+                    {...{ url, preview, choose, regions, setRegions }}
+                    onRegion={(k, region) => {
+                      choose(cells[k].id);
+                      go('repair');
+                      setRegions(k === i ? [...regions, region] : [region]);
+                    }}
+                  />
                 )}
               </div>
             )}

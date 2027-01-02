@@ -412,6 +412,36 @@ try {
   assert.equal(await btn(/插入分镜|并入前格|追加|前插|删除|前移|后移|撤下/).count(), 0);
   await card(2).click();
   await capture('00-example');
+  await click('整板预览');
+  const sheet = panel.locator('.sb-sheet');
+  await sheet.locator('img').waitFor({ timeout: 20000 });
+  assert.equal(await panel.locator('.sb-board .sb-task').count(), 0);
+  await click('查看第 1 格');
+  assert.ok(await sheet.isVisible());
+  assert.match(await panel.getByLabel('分镜文本').innerText(), /抬头/);
+  assert.equal(await panel.getByPlaceholder('区域 1 修改意见').count(), 0);
+  await capture('00-click');
+  const drag = async (box, x, y, dx, dy) => {
+    await page.mouse.move(box.x + x * box.width, box.y + y * box.height);
+    await page.mouse.down();
+    await page.mouse.move(box.x + (x + dx) * box.width, box.y + (y + dy) * box.height, { steps: 8 });
+    await page.mouse.up();
+  };
+  const second = await btn('查看第 2 格').boundingBox();
+  await drag(second, 0.5, 0.5, -0.65, 0.15);
+  assert.ok(await sheet.isVisible());
+  assert.match(await panel.getByLabel('分镜文本').innerText(), /抬头/);
+  await drag(second, 0.33, 0.34, 0.24, 0.26);
+  await panel.getByPlaceholder('区域 1 修改意见').waitFor();
+  assert.match(await panel.getByLabel('分镜文本').innerText(), /追问/);
+  assert.equal(await panel.locator('.sb-region polygon').count(), 1);
+  await capture('00-drag');
+  await click('平移');
+  await drag(await panel.locator('.sb-frame').boundingBox(), 0.28, 0.5, 0.08, 0.05);
+  assert.equal(await panel.locator('.sb-region polygon').count(), 1);
+  assert.match(await panel.getByLabel('分镜文本').innerText(), /追问/);
+  await click('退出编辑');
+  console.log('整板无台词列表，单击只选镜头，跨格拖动取消，拖动另一镜只创建一个选区，平移不切镜');
   const boardDialog = await panel.elementHandle();
   const prev = btn('上一片段'),
     next = btn('下一片段');
@@ -691,6 +721,8 @@ try {
   await panel.locator('.sb-sheet img').waitFor({ timeout: 20000 });
   await checkInline();
   await click('查看第 3 格');
+  assert.ok(await sheet.isVisible());
+  await click('放大圈选');
   await panel.locator('.sb-region').waitFor();
   await checkInline();
   await click('退出编辑');
