@@ -15,6 +15,7 @@ import {
   distinct,
   editStoryText,
   fixedStory,
+  gridHistory,
   pending,
   planImages,
   rowCounts,
@@ -103,6 +104,7 @@ export default function StoryEditor({
   const jobs = records.filter((j) => j.story?.clipId === clip.id);
   const jobFor = (c) => jobs.findLast((j) => j.story.targets?.includes(c.id) && j.kind === 'image');
   const byId = new Map(assets.map((a) => [a.id, a]));
+  const history = gridHistory(jobs, byId);
   const current = byId.get(cell?.selected);
   const activeJobs = jobs.filter(pending);
   const reviewCount = cells.filter((c) => c.review).length;
@@ -217,6 +219,28 @@ export default function StoryEditor({
       setMarks([]);
       show(null);
     }
+  }
+  function openHistory({ job, image }) {
+    const original = job.story;
+    const matches = original.cells.length === cells.length && original.cells.every((c, i) => c.id === cells[i].id);
+    const targets = matches
+      ? planImages(story, jobs, original.targets, assets)
+          .filter((p) => !p.skip)
+          .map((p) => p.cell.id)
+      : [];
+    // 历史重拆是一次新的手动操作。保留原任务的防重和过期保护，只追加候选。
+    const replay = !matches || story.processed.includes(job.id) || outdated(job);
+    setSplit({
+      ...job,
+      id: replay ? uid() : job.id,
+      images: [image],
+      story: {
+        ...original,
+        targets,
+        ...(replay && { originalJobId: job.id, regenerate: false, revision: story.revision, token: story.token, versionKey }),
+      },
+    });
+    go('split');
   }
   function choose(id) {
     setActive(id);
@@ -687,6 +711,28 @@ export default function StoryEditor({
                           )
                       )}
                     </div>
+                    {history.length > 0 && (
+                      <>
+                        <div className="bar">
+                          <b>整板生成历史 · {history.length}</b>
+                          <small>点击图片拆分</small>
+                        </div>
+                        <div className="sb-thumbs sb-history">
+                          {history.map(({ job, image }, k) => (
+                            <button
+                              key={image.id}
+                              disabled={busy}
+                              aria-label={'拆分历史整板 ' + (history.length - k)}
+                              title={new Date(image.generatedAt).toLocaleString()}
+                              onClick={() => openHistory({ job, image })}
+                            >
+                              <img loading="lazy" src={source(image.url)} alt="" />
+                              {job.story.regenerate ? '重新生成' : '整板补图'} · {history.length - k}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
                     <div className="sb-single">
                       <button className="primary" disabled={cell.locked || busy} onClick={() => openImages('single')}>
                         单独生成分镜图
@@ -702,6 +748,7 @@ export default function StoryEditor({
       {view === 'split' && (
         <GridReview
           job={split}
+          saved={story.gridSplits?.[split.images[0].id]}
           revise={() => {
             if (outdated(split)) return tell('版本已变化，请在最新故事板上重新标注');
             setMarks(split.story.marks);

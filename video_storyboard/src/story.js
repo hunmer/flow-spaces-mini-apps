@@ -155,8 +155,7 @@ export function rowCounts(n) {
   return Array.from({ length: Math.ceil(n / 3) }, (_, i) => Math.min(3, n - i * 3));
 }
 
-export function layoutFor(cells, ratio, width, height, cuts = {}) {
-  const rows = rowCounts(cells.length);
+export function layoutFor(cells, ratio, width, height, cuts = {}, rows = rowCounts(cells.length)) {
   const [w, h] = ratio.split(':').map(Number);
   const heights = rows.map((n) => h / w / n);
   const total = heights.reduce((a, b) => a + b, 0);
@@ -179,6 +178,15 @@ export function layoutFor(cells, ratio, width, height, cuts = {}) {
     y = bottom;
   }
   return { width, height, rows, rects };
+}
+
+// jobs 已按项目和片段过滤。只展示仍在素材库中的整板原图，每张返回图都可独立拆分。
+export function gridHistory(jobs, byId) {
+  return jobs
+    .filter((j) => j.status === 'completed' && j.story?.type === 'grid' && j.story.cells?.length && j.story.layout?.rows)
+    .flatMap((job) => (job.images || []).map(({ id }) => ({ job, image: byId.get(id) })))
+    .filter(({ image }) => image?.type === 'image' && image.url)
+    .sort((a, b) => b.image.generatedAt - a.image.generatedAt);
 }
 
 export function planImages(story, jobs, selected, assets) {
@@ -345,7 +353,7 @@ export function applyStoryJob(clips, assets, job, fresh) {
           refs: s.refs,
           options: s.options,
           rect: s.layout?.rects.find((r) => r.id === c.id)?.rect,
-          jobId: job.id,
+          jobId: s.originalJobId || job.id,
           results: ids,
           createdAt: fresh[0].generatedAt,
         },
@@ -354,6 +362,9 @@ export function applyStoryJob(clips, assets, job, fresh) {
   });
   if (updated.every((c, i) => c === board.cells[i])) return clips;
   const next = { ...board, cells: updated, processed: [...board.processed, job.id] };
+  if (s.type === 'split' && s.gridImageId) {
+    next.gridSplits = { ...board.gridSplits, [s.gridImageId]: { rows: s.layout.rows, cuts: s.cuts } };
+  }
   if (adopt) {
     next.grid = undefined;
     next.revision++;

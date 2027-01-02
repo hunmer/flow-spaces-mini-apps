@@ -10,6 +10,7 @@ import { generation, normalize, mergeGenerated } from '../video_storyboard/src/m
 import {
   applyStoryJob,
   fixedStory,
+  gridHistory,
   initialStory,
   layoutFor,
   planImages,
@@ -213,6 +214,38 @@ test('A05 A07 · 缺图、锁定、已有候选、任务与指定格校验', () 
   assert.equal(plan[1].prompt, '');
   assert.match(plan[0].prompt, /动作3/);
   assert.equal(run([board.cells[1].id]).length, 1);
+});
+
+test('整板历史按生成时间排列，保留多图，排除已删除、单镜和未完成结果', () => {
+  const { board } = demo();
+  const story = { type: 'grid', cells: board.cells, layout: layoutFor(board.cells, board.ratio) };
+  const assets = new Map(['old', 'new', 'other'].map((id, generatedAt) => [id, { ...image(id), generatedAt }]));
+  const job = { status: 'completed', story, images: [image('old'), image('removed'), image('new')] };
+  const other = { ...job, images: [image('other')] };
+  const entries = gridHistory([
+    job,
+    { ...other, story: { ...story, type: 'repair' } },
+    { ...other, status: 'failed' },
+    { ...other, status: 'running' },
+  ], assets);
+  assert.deepEqual(entries.map(({ image }) => image.id), ['new', 'old']);
+  assert.ok(entries.every((entry) => entry.job === job));
+});
+
+test('五格整板重拆按实际行列定位并记住校正结果', () => {
+  const { project, board, clip } = demo();
+  const cells = board.cells.slice(0, 5);
+  const cuts = { y0: 0.32, y1: 0.66 };
+  const layout = layoutFor(cells, board.ratio, 600, 300, cuts, [2, 2, 1]);
+  assert.deepEqual(layout.rects[4].rect, [0, 198, 600, 102]);
+  const story = { type: 'split', gridImageId: 'grid', clipId: clip.id, targets: [cells[4].id], layout, cuts, originalJobId: 'first' };
+  const tile = { ...image('new'), cellId: cells[4].id };
+  const clips = applyStoryJob(project.clips, [tile, ...project.assets], { id: 'again', story }, [tile]);
+  const next = clips[0].storyboard;
+  assert.deepEqual(next.gridSplits.grid, { rows: [2, 2, 1], cuts });
+  assert.equal(next.cells[4].selected, cells[4].selected);
+  assert.equal(next.cells[4].review, tile.id);
+  assert.equal(next.cells[4].history.at(-1).jobId, 'first');
 });
 
 test('A06 · 每像素恰好一次，五格异列与六格 2:1，错线不可切', () => {

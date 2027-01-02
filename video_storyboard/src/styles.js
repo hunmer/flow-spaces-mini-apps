@@ -775,6 +775,8 @@ export default `
 .sb-editor :is(.sb-thumbs,.sb-tiles) {display:flex;flex-wrap:wrap;gap:6px}
 .sb-editor .sb-thumbs button {flex-direction:column;padding:4px;font-size:12px}
 .sb-thumbs img {width:68px;height:52px;object-fit:cover;border-radius:5px}
+.sb-editor .sb-history {flex-wrap:nowrap;overflow-x:auto}
+.sb-history img {width:96px;height:64px;object-fit:contain}
 .sb-editor aside:has(.sb-single) {padding-bottom:0}
 .sb-editor .sb-single {position:sticky;bottom:0;margin-top:auto;display:flex;justify-content:flex-end;padding:10px 0;background:var(--panel)}
 .sb-editor .sb-board {min-height:0}

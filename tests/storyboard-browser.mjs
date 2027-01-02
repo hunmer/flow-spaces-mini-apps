@@ -1178,6 +1178,32 @@ try {
     after.cells.map((c) => c.selected)
   );
   console.log('意见回显、标注 PNG 原样传入图生图、不满意返回、确认切分新增版本、锁定与取消勾选、撤销重做和重开通过');
+  const historyButtons = panel.locator('.sb-history button');
+  const requests = calls.length;
+  assert.ok((await historyButtons.count()) >= 2);
+  await panel.locator('aside').evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await capture('23-history');
+  for (const index of [1, 0]) {
+    const entry = historyButtons.nth(index);
+    const url = await entry.locator('img').getAttribute('src');
+    await entry.click();
+    await boxes.first().waitFor();
+    assert.equal(await panel.locator('.sb-scroll img').first().getAttribute('src'), url);
+    assert.equal(await boxes.count(), unlocked.length);
+    assert.equal(await panel.locator('.sb-tiles input:checked').count(), 0);
+    if (index) await click('返回编辑');
+  }
+  await boxes.first().check();
+  await capture('24-history-split');
+  await click('回填 1 格为候选');
+  await card(2).waitFor();
+  const replayed = (await state()).clips[6].storyboard.cells;
+  for (const [i, c] of replayed.entries()) {
+    assert.equal(c.selected, after.cells[i].selected);
+    assert.equal(c.candidates.length, after.cells[i].candidates.length + Number(c.id === unlocked[0].id));
+  }
+  assert.equal(calls.length, requests);
+  console.log('历史原图逐张打开、保留已采用版本、仅为勾选格追加候选、不重复生图通过');
 } catch (e) {
   console.error(e);
   console.error((await page.locator('body').innerText()).slice(-1100));

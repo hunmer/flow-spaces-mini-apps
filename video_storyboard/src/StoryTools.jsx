@@ -33,7 +33,7 @@ export function RegionControls({ locked, regions, proceed }) {
   );
 }
 
-export function GridReview({ job, apply, run, busy, revise }) {
+export function GridReview({ job, saved, apply, run, busy, revise }) {
   const { cells, ratio, targets, regenerate } = job.story;
   // 上传切片期间项目可能更新，使用最新版本检查并回填。
   const latestApply = useRef(apply);
@@ -44,7 +44,8 @@ export function GridReview({ job, apply, run, busy, revise }) {
     };
   }, [apply]);
   const [image, setImage] = useState(),
-    [cuts, setCuts] = useState({}),
+    [rows, setRows] = useState(saved?.rows || job.story.layout.rows),
+    [cuts, setCuts] = useState(saved?.cuts || {}),
     [checked, check] = useState(regenerate ? targets : []);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -63,12 +64,14 @@ export function GridReview({ job, apply, run, busy, revise }) {
       </p>
     );
   const { naturalWidth: w, naturalHeight: h } = image;
+  // 五格整板有时会生成三行等高的 2+2+1，最后一格跨整行。
+  const defaults = rows.join('+') === '2+2+1' ? { y0: 1 / 3, y1: 2 / 3 } : {};
   let layout;
   try {
-    layout = layoutFor(cells, ratio, w, h, cuts);
+    layout = layoutFor(cells, ratio, w, h, { ...defaults, ...cuts }, rows);
   } catch {}
-  if (w < Math.max(...job.story.layout.rows) || h < job.story.layout.rows.length) return <p>整板太小，无法切分。{reject}</p>;
-  const initial = layoutFor(cells, ratio, w, h);
+  if (w < Math.max(...rows) || h < rows.length) return <p>整板太小，无法切分。{reject}</p>;
+  const initial = layoutFor(cells, ratio, w, h, defaults, rows);
   function slider(key, value, label) {
     return (
       <label key={key}>
@@ -100,7 +103,11 @@ export function GridReview({ job, apply, run, busy, revise }) {
     const images = [];
     for (const [i, file] of files.entries())
       if (file) images.push({ ...(await upload(file)), cellId: cells[i].id, generatedAt: Date.now() });
-    latestApply.current?.({ ...job, story: { ...job.story, type: 'split', layout }, images });
+    latestApply.current?.({
+      ...job,
+      story: { ...job.story, type: 'split', layout, cuts, gridImageId: job.images[0].id },
+      images,
+    });
   }
   return (
     <div className="sb-columns">
@@ -147,6 +154,11 @@ export function GridReview({ job, apply, run, busy, revise }) {
         </div>
       </div>
       <aside className="sb-stack">
+        {!targets.length ? (
+          <b>当前没有可拆分的镜头，请检查镜头顺序、锁定状态和进行中的任务。</b>
+        ) : (
+          job.story.originalJobId && <small>重新拆分只新增候选，保留当前采用的分镜图。</small>
+        )}
         {regenerate && (
           <>
             <strong>整张分镜已生成</strong>
@@ -160,6 +172,25 @@ export function GridReview({ job, apply, run, busy, revise }) {
         <strong>
           校正分割线 · {w} × {h}
         </strong>
+        {cells.length === 5 && (
+          <label>
+            每行格数
+            <select
+              value={rows.join('+')}
+              onChange={(e) => {
+                setRows(e.target.value.split('+').map(Number));
+                setCuts({});
+                if (!regenerate) check([]);
+              }}
+            >
+              {['2+3', '3+2', '2+2+1'].map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {initial.rects.map(({ row, col, rect: [x, y, r, b] }) => (
           <div key={row + '-' + col}>
             {!col && row < initial.rows.length - 1 && slider('y' + row, (y + b) / h, '横线 ' + (row + 1))}
