@@ -22,7 +22,7 @@ import {
   withStory,
 } from './story.js';
 import { repairInput, storyFile } from './storyCanvas.js';
-import { GridReview, RegionEditor, useFile } from './StoryTools.jsx';
+import { boardPosition, GridReview, RegionControls, RegionEditor, useFile } from './StoryTools.jsx';
 
 const titles = {
   edit: '编辑故事板',
@@ -68,6 +68,7 @@ export default function StoryEditor({
     cell = cells[i];
   const [view, page] = useState(initialView),
     [collapsed, collapse] = useState(false);
+  const boardMode = view === 'grid' || view === 'repair';
   const [notice, tell] = useState(''),
     [busy, wait] = useState(false),
     guard = useRef(false);
@@ -96,6 +97,27 @@ export default function StoryEditor({
   const ordered = timed(cells, duration);
   const rows = rowCounts(cells.length);
   const versionKey = JSON.stringify(cells.map((c) => [c.id, c.selected, byId.get(c.selected)?.imageVersion])) + story.ratio;
+  useEffect(() => {
+    if (!boardMode || !cells.length) return;
+    let live = true;
+    storyFile(
+      story,
+      assets,
+      cells.map((c) => c.id)
+    ).then(
+      (result) => {
+        if (live) show({ ...result, versionKey });
+      },
+      (error) => {
+        if (!live) return;
+        go('edit');
+        tell(error.message);
+      }
+    );
+    return () => {
+      live = false;
+    };
+  }, [boardMode, versionKey]);
   useEffect(() => {
     setRegions([]);
   }, [cell?.id, current?.id, current?.imageVersion]);
@@ -164,7 +186,8 @@ export default function StoryEditor({
   function go(next) {
     tell('');
     page(next);
-    if (next === 'edit') show(null);
+    if (next !== 'repair') setRegions([]);
+    if (next !== 'grid' && next !== 'repair') show(null);
   }
   function choose(id) {
     setActive(id);
@@ -214,7 +237,7 @@ export default function StoryEditor({
         ),
       });
     }
-    if (view !== 'edit') focus(target.id);
+    if (view === 'jobs') focus(target.id);
   }
   function focus(id) {
     choose(id);
@@ -225,7 +248,7 @@ export default function StoryEditor({
     run(async () => {
       const grid = kind === 'grid',
         repair = kind === 'repair';
-      const ids = repair || !selected.length ? [cell.id] : selected;
+      const ids = kind === 'selected' ? selected : [cell.id];
       const work = grid || kind === 'missing' ? missing : planImages(story, jobs, ids, assets).filter((p) => !p.skip);
       if (!work.length) throw Error('没有可生成的镜头，请检查锁定和任务状态');
       const targets = work.map((p) => p.cell.id);
@@ -337,19 +360,14 @@ export default function StoryEditor({
   const gridView = preview && url && !stale && (
     <div className="sb-sheet">
       <img src={url} alt="整板预览" />
-      {preview.layout.rects.map(({ id, rect: [x, y, w, h] }) => (
+      {preview.layout.rects.map(({ id, rect }, k) => (
         <button
           key={id}
-          aria-label={'查看第 ' + (cells.findIndex((c) => c.id === id) + 1) + ' 格'}
-          style={{
-            left: (x / preview.layout.width) * 100 + '%',
-            top: (y / preview.layout.height) * 100 + '%',
-            width: (w / preview.layout.width) * 100 + '%',
-            height: (h / preview.layout.height) * 100 + '%',
-          }}
+          aria-label={'查看第 ' + (k + 1) + ' 格'}
+          style={boardPosition(rect, preview.layout)}
           onClick={() => {
             choose(id);
-            go(byId.has(cells.find((c) => c.id === id)?.selected) ? 'repair' : 'edit');
+            if (preview.imageRects[k]) go('repair');
           }}
         />
       ))}
@@ -385,14 +403,16 @@ export default function StoryEditor({
           <button onClick={() => go('jobs')}>
             任务 {activeJobs.length} / {jobs.length}
           </button>
-          {view !== 'edit' && <button onClick={() => go('edit')}>返回编辑</button>}
+          {view !== 'edit' && !boardMode && <button onClick={() => go('edit')}>返回编辑</button>}
         </>
       }
       close={() =>
-        run(async () => {
-          await flush();
-          close();
-        })
+        boardMode
+          ? go('edit')
+          : run(async () => {
+              await flush();
+              close();
+            })
       }
     >
       {(notice || busy || saveStatus === 'failed') && (
@@ -401,7 +421,7 @@ export default function StoryEditor({
           {saveStatus === 'failed' && <button onClick={() => run(flush)}>仅重试保存与绑定</button>}
         </div>
       )}
-      {view === 'edit' && (
+      {(view === 'edit' || boardMode) && (
         <>
           <div className="bar sb-actions">
             <button disabled={!undo.current.length} onClick={() => back(undo, redo)}>
@@ -412,9 +432,6 @@ export default function StoryEditor({
             </button>
             <button disabled={!missing.length || busy} onClick={() => openImages('missing')}>
               生成缺图 {missing.length}
-            </button>
-            <button disabled={!cell || busy} onClick={() => openImages('selected')}>
-              生成选中格 {selected.length || ''}
             </button>
             <button disabled={!missing.length || busy} onClick={() => openImages('grid')}>
               整板补图
@@ -432,15 +449,7 @@ export default function StoryEditor({
                 采用缺图结果
               </button>
             )}
-            <button
-              disabled={!cell}
-              onClick={() =>
-                run(async () => {
-                  show({ ...(await storyFile(story, assets)), versionKey });
-                  go('grid');
-                })
-              }
-            >
+            <button disabled={!cell || busy} aria-pressed={view === 'grid'} onClick={() => go(view === 'grid' ? 'edit' : 'grid')}>
               整板预览
             </button>
             <span className="spacer" />
@@ -449,12 +458,17 @@ export default function StoryEditor({
             </button>
           </div>
           <div className={'sb-columns' + (collapsed ? ' sb-full' : '')}>
-            <div className="sb-scroll">
+            <div className="sb-scroll" hidden={boardMode}>
               <div className="bar">
                 <strong>
                   {cells.length} 格 · 已选 {visible} · 待审 {reviewCount}
                 </strong>
                 <small>按视频提示词排列　{duration} 秒</small>
+                {!!selected.length && (
+                  <button disabled={busy} onClick={() => openImages('selected')}>
+                    生成勾选的 {selected.length} 格
+                  </button>
+                )}
                 <button onClick={() => collapse(!collapsed)}>{collapsed ? '显示' : '收起'}属性</button>
               </div>
               {!cell && <p>请先在视频提示词中填写镜头标题，例如「镜头 14｜段内 1.2–3.8 秒｜原片 27.2–29.8 秒」。</p>}
@@ -514,6 +528,38 @@ export default function StoryEditor({
                 })}
               </div>
             </div>
+            {boardMode && (
+              <div className="sb-stack sb-board">
+                <div className="bar">
+                  <button onClick={() => go('edit')}>退出编辑</button>
+                  {preview && !stale && (
+                    <>
+                      <small>
+                        整板 {preview.layout.width} × {preview.layout.height} · 每行 {rows.join(' / ')} 格
+                      </small>
+                      <button onClick={() => download(preview.file, preview.file.name)}>导出整板 PNG</button>
+                    </>
+                  )}
+                </div>
+                {stale || !url ? (
+                  <small>合成故事板…</small>
+                ) : view === 'repair' ? (
+                  <RegionEditor key={cell.id} index={i} {...{ url, preview, choose, regions, setRegions }} />
+                ) : (
+                  <div className="sb-scroll sb-stack">
+                    {gridView}
+                    {ordered.map((c, k) => (
+                      <div key={c.id} className="sb-task">
+                        <b>
+                          第 {k + 1} 格 · {c.start}–{c.end} 秒
+                        </b>
+                        <p>{c.dialogue || '人物沉默'}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             {!collapsed && (
               <aside className="sb-stack">
                 {cell && (
@@ -523,11 +569,18 @@ export default function StoryEditor({
                       <button aria-pressed={cell.locked} onClick={() => edit({ locked: !cell.locked })}>
                         {cell.locked ? '解锁' : '锁定'}
                       </button>
-                      <button disabled={!current} onClick={() => go('repair')}>
+                      <button
+                        disabled={!current}
+                        aria-pressed={view === 'repair'}
+                        onClick={() => go(view === 'repair' ? 'edit' : 'repair')}
+                      >
                         放大圈选
                       </button>
                     </div>
                     <small>{prompt.slice(slots[i].from, slots[i].to)}</small>
+                    {view === 'repair' && (
+                      <RegionControls locked={cell.locked} {...{ regions, setRegions }} proceed={() => openImages('repair')} />
+                    )}
                     <Prompt
                       key={cell.id}
                       dialog
@@ -567,51 +620,17 @@ export default function StoryEditor({
                           )
                       )}
                     </div>
+                    <div className="sb-single">
+                      <button className="primary" disabled={cell.locked || busy} onClick={() => openImages('single')}>
+                        单独生成分镜图
+                      </button>
+                    </div>
                   </>
                 )}
               </aside>
             )}
           </div>
         </>
-      )}
-      {view === 'repair' && current && (
-        <RegionEditor
-          key={current.id}
-          asset={current}
-          locked={cell.locked}
-          {...{ regions, setRegions }}
-          proceed={() => openImages('repair')}
-        />
-      )}
-      {view === 'grid' && (
-        <div className="sb-columns">
-          <div className="sb-scroll sb-stack">
-            {gridView}
-            {preview && !stale && (
-              <div className="bar">
-                <small>
-                  整板 {preview.layout.width} × {preview.layout.height} · 每行 {rows.join(' / ')} 格
-                </small>
-                <button onClick={() => download(preview.file, preview.file.name)}>导出整板 PNG</button>
-              </div>
-            )}
-            {ordered.map((c, k) => (
-              <div key={c.id} className="sb-task">
-                <b>
-                  第 {k + 1} 格 · {c.start}–{c.end} 秒
-                </b>
-                <p>{c.dialogue || '人物沉默'}</p>
-              </div>
-            ))}
-          </div>
-          <aside className="sb-stack">
-            <strong>整板预览 · {cells.length} 格</strong>
-            <small>点击画面进入单格圈选</small>
-            <button className="primary" disabled={busy} onClick={generateVideo}>
-              用故事板生成视频
-            </button>
-          </aside>
-        </div>
       )}
       {view === 'split' && (
         <GridReview

@@ -4,13 +4,15 @@ import { openMedia, upload } from './media.js';
 
 export async function storyFile(story, assets, targets = []) {
   const layout = layoutFor(story.cells, story.ratio);
+  const imageRects = [];
   const cells = story.cells.map((cell, i) => {
     const asset = assets.find((a) => a.type === 'image' && a.id === cell.selected);
     if (!asset && !targets.includes(cell.id)) throw Error('第 ' + (i + 1) + ' 格请先采用有效图片');
-    return { asset, label: String(i + 1) };
+    // 记录等比缩放后的实际绘制范围。局部返修的归一化坐标不含格内留白。
+    return { asset, label: String(i + 1), onDraw: (rect) => (imageRects[i] = rect) };
   });
   const file = await composeBoard(cells, Math.max(...layout.rows), 1, '故事板-v' + story.revision, openMedia, layout);
-  return { file, layout };
+  return { file, layout, imageRects };
 }
 
 export function pointInImage(x, y, bounds) {

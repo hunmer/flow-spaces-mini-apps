@@ -14,7 +14,7 @@ import { normalize } from '../video_storyboard/src/model.js';
 const repo = resolve(import.meta.dirname, '..'),
   host = resolve(repo, '../flow_spaces'),
   root = resolve(repo, '../duanju/projects');
-const output = process.env.STORYBOARD_EVIDENCE || join(import.meta.dirname, 'storyboard-fixed', 'tiptap');
+const output = process.env.STORYBOARD_EVIDENCE || join(import.meta.dirname, 'storyboard-fixed', 'inline');
 mkdirSync(output, { recursive: true });
 const require = createRequire(import.meta.url);
 const { chromium } = require(join(execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim(), 'playwright'));
@@ -431,6 +431,28 @@ try {
   assert.equal(await cards.count(), 7);
   assert.equal(await cards.locator('img').count(), 2);
   await capture('01-candidates');
+  const sevenList = panel.locator('.sb-columns > .sb-scroll');
+  await panel.getByLabel('多选 07').check();
+  await card(1).click();
+  await click('单独生成分镜图');
+  await waitImage();
+  assert.match(await imagePrompt.inputValue(), /猛地拍案/);
+  assert.equal(await imageDialog.getByLabel('当前镜头', { exact: true }).count(), 0);
+  await closePicture();
+  await panel.getByLabel('多选 07').uncheck();
+  await card(1).click();
+  const savedScroll = await sevenList.evaluate((el) => {
+    el.scrollTop = 140;
+    return el.scrollTop;
+  });
+  assert.ok(savedScroll > 0);
+  await click('整板预览');
+  await panel.locator('.sb-sheet img').waitFor({ timeout: 20000 });
+  await capture('01-placeholders');
+  await page.keyboard.press('Escape');
+  await sevenList.waitFor();
+  assert.equal(await sevenList.evaluate((el) => el.scrollTop), savedScroll);
+  console.log('单独生成忽略其他勾选镜头，缺图占位，Esc 恢复列表滚动位置', savedScroll);
   await tool('import_shot_images', { shots });
   await click('刷新候选');
   assert.equal((await state()).assets.length, 10);
@@ -503,9 +525,21 @@ try {
   assert.equal(await panel.getByLabel('素材库选图').count(), 0);
   assert.equal(await panel.getByLabel('添加参考').count(), 0);
   assert.equal(await panel.getByPlaceholder('全局生图风格').count(), 0);
+  assert.equal(
+    await panel
+      .locator('.sb-actions')
+      .getByText(/生成选中格|单独生成分镜图/)
+      .count(),
+    0
+  );
+  const singleButton = btn('单独生成分镜图');
+  const right = await panel.locator('aside').boundingBox();
+  const singleBox = await singleButton.boundingBox();
+  assert.ok(Math.abs(right.x + right.width - singleBox.x - singleBox.width) < 28);
+  assert.ok(Math.abs(right.y + right.height - singleBox.y - singleBox.height) < 28);
   await capture('03-editor');
   await description.fill('');
-  await click(/生成选中格/);
+  await click('单独生成分镜图');
   await waitImage();
   assert.equal(await imagePrompt.inputValue(), '');
   assert.ok(await submitPicture.isDisabled());
@@ -602,11 +636,41 @@ try {
   const ids = async () => (await state()).clips[6].storyboard.cells.map((c) => c.selected);
   const before = await ids();
   assert.ok(before.every(Boolean));
+  const list = panel.locator('.sb-columns > .sb-scroll');
+  const leftScroll = await list.evaluate((el) => ((el.scrollTop = 140), el.scrollTop));
+  const dialogNode = await panel.elementHandle();
+  const scriptNode = await script.elementHandle();
+  const checkInline = async () => {
+    assert.equal(await page.locator('dialog[open]').count(), 1);
+    assert.ok(await dialogNode.evaluate((el) => el.open));
+    assert.ok(await scriptNode.evaluate((el) => el.isConnected));
+    assert.ok(await list.isHidden());
+    assert.ok(await description.isVisible());
+  };
+  await click('整板预览');
+  await panel.locator('.sb-sheet img').waitFor({ timeout: 20000 });
+  await checkInline();
+  await click('查看第 3 格');
+  await panel.locator('.sb-region').waitFor();
+  await checkInline();
+  await click('退出编辑');
+  assert.ok(await list.isVisible());
+  assert.equal(await list.evaluate((el) => el.scrollTop), leftScroll);
+  assert.match(await script.innerText(), /是建国！/);
+  await capture('06-restored');
+  console.log('同一对话框原位预览、圈选，退出后恢复镜头列表、选中镜头及滚动位置');
   for (let pass = 1; pass <= 2; pass++) {
     await click('放大圈选');
     const image = panel.locator('.sb-frame img');
     await page.waitForFunction(() => document.querySelector('.sb-frame img')?.getBoundingClientRect().width > 500);
-    const b = await image.boundingBox();
+    await panel.locator('.sb-region').waitFor();
+    if (pass === 2) {
+      await panel.getByRole('slider', { name: '缩放' }).fill('2');
+      await btn('200% · 复位').waitFor();
+    }
+    const frame = await image.boundingBox();
+    const b = await panel.locator('.sb-region').boundingBox();
+    assert.ok(b.width < frame.width * 0.34 && b.x >= frame.x + frame.width * 0.66);
     const draw = async (x, y, w, h) => {
       await page.mouse.move(b.x + b.width * x, b.y + b.height * y);
       await page.mouse.down();
@@ -630,7 +694,7 @@ try {
     assert.ok(await btn('生成修改版').isDisabled());
     await panel.getByPlaceholder('区域 1 修改意见').fill('孙志强收住笑容，垂眼回避。保持脸型、发型与肤色。');
     await panel.getByPlaceholder('区域 2 修改意见').fill('压低金项链的高光，保留原来形状。');
-    if (pass === 1) await capture('07-regions');
+    await capture(pass === 1 ? '07-regions' : '07-zoom');
     await click('生成修改版');
     await waitImage();
     assert.ok(await pictureRefs.first().isDisabled());
@@ -645,6 +709,11 @@ try {
   const revisions = (await state()).clips[6].storyboard.cells[2].history.filter((h) => h.type === 'repair');
   assert.equal(revisions[1].base, revisions[0].results[0]);
   assert.equal(revisions[0].regions.length, 2);
+  const [u, v] = revisions[0].regions[0].points[0];
+  assert.ok(Math.abs(u - 0.44) < 0.01 && Math.abs(v - 0.37) < 0.01);
+  const [zoomU, zoomV] = revisions[1].regions[0].points[0];
+  assert.ok(Math.abs(zoomU - u) < 0.002 && Math.abs(zoomV - v) < 0.002);
+  console.log('整板 100% 和 200% 圈选坐标', [u, v], [zoomU, zoomV]);
   assert.notEqual(repaired[2], before[2]);
   assert.deepEqual(
     repaired.filter((_, k) => k !== 2),
@@ -653,8 +722,8 @@ try {
   await click('候选 1');
   assert.deepEqual(await ids(), before);
   await click('整板预览');
-  await btn('导出整板 PNG').waitFor();
-  await panel.locator('.sb-sheet img').waitFor();
+  await btn('导出整板 PNG').waitFor({ timeout: 20000 });
+  await panel.locator('.sb-sheet img').waitFor({ timeout: 20000 });
   await capture('09-board');
   await click('用故事板生成视频');
   await video.locator('.board-zoom img').waitFor({ timeout: 15000 });
@@ -776,7 +845,7 @@ try {
   assert.equal(splitIds[5], before[5]);
   assert.equal(new Set(splitIds).size, 6);
   await card(2).click();
-  await click(/生成选中格/);
+  await click('单独生成分镜图');
   await waitImage();
   assert.match(await imagePrompt.inputValue(), /手势连贯|保持前镜/);
   if (!(await pictureRefs.locator('b').count())) await pictureRefs.first().click();
@@ -849,7 +918,7 @@ try {
   await click('返回编辑');
   await card(3).click();
   hold = Promise.withResolvers();
-  await click(/生成选中格/);
+  await click('单独生成分镜图');
   await waitImage();
   assert.match(await imagePrompt.inputValue(), /手势连贯|保持前镜/);
   if (!(await pictureRefs.locator('b').count())) await pictureRefs.first().click();

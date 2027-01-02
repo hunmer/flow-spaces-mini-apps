@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.101.3",
+  "version": "1.101.4",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,8 +16,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "77faf833875817dee2594ba42ef9211c",
-  "updatedAt": "2027-01-02T03:24:01.701Z",
+  "md5": "5de074afc6cf8c5082ac0a18bcb1b236",
+  "updatedAt": "2027-01-02T03:33:09.777Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -25,7 +25,7 @@
     },
     {
       "path": "README.md",
-      "md5": "b4ce5df90c97326bad2eea0ea6f188ba"
+      "md5": "50a9eb1567c0d3e6266b407589a08de8"
     },
     {
       "path": "agents.json",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "fba4fc531658f76403868a0db6d41a6a"
+      "md5": "8fced0662d938317a023a74ce126c9a4"
     },
     {
       "path": "icon.png",
@@ -45,7 +45,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "3565354129417db774348c24b824a565"
+      "md5": "619851ff5fd8d91b94a5fea8c174bd79"
     },
     {
       "path": "skills/storyboard-import/SKILL.md",
@@ -133,11 +133,11 @@
     },
     {
       "path": "src/StoryEditor.jsx",
-      "md5": "e41b9218cd150ee1b0b946cf0dee9cf9"
+      "md5": "ba7fb5a4287105a889f786b57a1a21dd"
     },
     {
       "path": "src/StoryTools.jsx",
-      "md5": "66c0205a34bd70f326393f28d11801ea"
+      "md5": "54b6b90a32a2d74c67bff71eda0171d9"
     },
     {
       "path": "src/Timeline.jsx",
@@ -253,7 +253,7 @@
     },
     {
       "path": "src/shotBoard.js",
-      "md5": "0c292f63947b03ffe64e042bd88266d9"
+      "md5": "2f4553da2c50d8f9c46f6727e87db4aa"
     },
     {
       "path": "src/shotTimes.js",
@@ -269,11 +269,11 @@
     },
     {
       "path": "src/storyCanvas.js",
-      "md5": "12e384fd586bce3934c2a085c623bdfa"
+      "md5": "685767336dfd7574bc4704cae012fbfd"
     },
     {
       "path": "src/styles.js",
-      "md5": "82e527a1d756cc6f72fb47e9bfce125e"
+      "md5": "b59b1d35c9d2ecda3a5b3f1199265ab4"
     },
     {
       "path": "src/timelineScroll.js",

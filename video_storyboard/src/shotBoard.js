@@ -90,7 +90,9 @@ export async function composeBoard(cells, columns, aspect, name, load, layout) {
       const img = await load(cell.asset);
       const scale = Math.min(width / img.naturalWidth, height / img.naturalHeight);
       const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
-      ctx.drawImage(img, x + (width - w) / 2, y + (height - h) / 2, w, h);
+      const rect = [x + (width - w) / 2, y + (height - h) / 2, w, h];
+      ctx.drawImage(img, ...rect);
+      cell.onDraw?.(rect);
     } else {
       ctx.fillStyle = '#454952';
       ctx.fillRect(x + 1, y + 1, width - 2, height - 2);
