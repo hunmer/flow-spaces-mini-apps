@@ -17,6 +17,11 @@ export default function ImageDialog({ coverPreset, project, clip, shot: single, 
   const [attempt, setAttempt] = useState(0);
   const characters = useMemo(() => coverPreset ? coverCharacters(project) : [], [project, coverPreset]);
   const pictures = project.assets.filter(a => a.type === 'image');
+  const objects = shot?.objectImageIds || [];
+  if (objects.length) {
+    const rank = new Map(objects.map((id, i) => [id, i]));
+    pictures.sort((a, b) => (rank.get(a.id) ?? objects.length) - (rank.get(b.id) ?? objects.length));
+  }
   if (fixedImage) pictures.unshift(fixedImage);
   if (imageId) pictures.sort((a, b) => Number(b.id === imageId) - Number(a.id === imageId));
   const [width, height] = (clip || project).resolution.split('x').map(Number);
@@ -91,12 +96,16 @@ export default function ImageDialog({ coverPreset, project, clip, shot: single, 
       {form.promptId && !replace && !referenceTarget && <small>首次生成将为关联片段添加参考图，跳过首尾帧模式。再次生成只存入素材库。</small>}
       {edit && <div>
         <div className="field-title">参考图片 · {assetIds.length} / 4</div>
-        <div className="image-options">
+        <div key={index} className="image-options">
           {!pictures.length && <small>请先在素材库上传图片</small>}
           {options.map(a => {
             const index = assetIds.indexOf(a.id);
+            const preset = objects.includes(a.id) && project.assetPrompts?.find(p => p.id === a.promptId);
+            const object = objects.includes(a.id) && (preset?.name || a.name);
             return <AssetButton key={a.id} asset={a} aria-pressed={index >= 0}
+              {...(object && { 'aria-label': '分镜对象 · ' + object, title: object, 'data-object': preset?.type || 'image' })}
               disabled={a.id === fixedImage?.id || (index < 0 && assetIds.length >= 4)} onClick={() => toggle(a.id)}>
+              {object && <span className="object-name">{object}</span>}
               {index >= 0 && <b>{index + 1}</b>}
             </AssetButton>;
           })}

@@ -493,6 +493,7 @@ export default `
 .vs-asset-preview.vs-shot-gallery {pointer-events:auto;max-height:60vh;overflow:auto;overscroll-behavior:contain}
 .vs-shot-gallery>div+div {margin-top:10px}
 .vs-app .tiptap::highlight(vs-shot-number) {color:light-dark(#6e38ac,#d1b4ff);background:#b887ff1c}
+.vs-app .tiptap::highlight(vs-shot-objects) {color:light-dark(#5045ad,#c0b7ff);background:#9584ff1c}
 .vs-app .tiptap::highlight(vs-shot-scene) {color:light-dark(#08745e,#67e2c1);background:#50dfae16}
 .vs-app .tiptap::highlight(vs-shot-visual) {color:light-dark(#2559aa,#86b3ff);background:#6a9dff1a}
 .vs-app .tiptap::highlight(vs-shot-camera) {color:light-dark(#a82a65,#ffa0c8);background:#ff78b119}
@@ -713,6 +714,9 @@ export default `
 .vs-app .image-options {margin:8px 0;display:flex;flex-wrap:wrap;gap:8px;max-height:132px;overflow:auto}
 .vs-app .image-options button {width:72px;height:54px;padding:0;overflow:hidden;position:relative}
 .vs-app .image-options [aria-pressed=true] {outline:2px solid var(--accent);outline-offset:-2px}
+.vs-app .image-options [data-object=character] img {object-position:center top}
+.vs-app .image-options [data-object=character] .object-name {top:auto;bottom:2px;max-width:calc(100% - 25px)}
+.vs-app .image-options .object-name {position:absolute;left:2px;top:2px;max-width:calc(100% - 4px);padding:1px 4px;border-radius:4px;color:white;background:#101015bf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;line-height:15px}
 .vs-app .image-options b {position:absolute;bottom:3px;right:3px;background:var(--accent);color:light-dark(#fff,#171819);padding:2px 6px;border-radius:4px}
 .vs-app .image-options img {width:100%;height:100%;object-fit:cover}
 @container (max-width:1080px) {

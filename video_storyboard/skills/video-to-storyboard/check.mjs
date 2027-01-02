@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { dialogueSubtitle } from '../../src/shotTimes.js';
+import { withoutShotObjects } from '../../src/shotObjects.js';
+import { dialogueSubtitle, shotPreviews } from '../../src/shotTimes.js';
 import { readFileSync } from 'node:fs';
 import { normalize, generation, end, round, markFirstMentions } from '../../src/model.js';
 
@@ -31,9 +32,24 @@ for (const [i, clip] of project.clips.entries()) {
   }
   const { prompt: expected, missing } = markFirstMentions(input.prompt, tags);
   assert(!missing.size, label + ' 缺少素材名称 · ' + [...missing].join('、'));
-  assert.equal(clip.videoPrompt.prompt, expected, label + ' 请在首次提及素材后按 promptIds 顺序标注 Mixed');
+  assert.equal(withoutShotObjects(clip.videoPrompt.prompt), expected, label + ' 请在首次提及素材后按 promptIds 顺序标注 Mixed');
   assert.equal(clip.videoPrompt.duration, String(Math.ceil(clip.duration)), label + ' 生成秒数错误');
   assert(clip.imagePrompt?.trim() && input.prompt.trim(), label + ' 缺少图片或视频提示词');
+  const visible = new Set((clip.promptIds || []).filter(id => project.assetPrompts.find(p => p.id === id)?.type !== 'voice'));
+  const used = new Set();
+  for (const { label: name, body } of shotPreviews(clip.videoPrompt.prompt)) {
+    const lines = body.split('\n');
+    assert(lines[0].startsWith('对象：') && lines.filter(line => /^对象[：:]/.test(line)).length === 1,
+      name + ' 标题下须有且仅有一行对象引用');
+    const text = lines[0].slice(3).trim();
+    if (text === '无') continue;
+    assert(/^\{\{ Mixed\d+ \}\}(?: +\{\{ Mixed\d+ \}\})*$/.test(text), name + ' 对象请使用 Mixed 引用或无');
+    const ids = [...text.matchAll(/\{\{ Mixed(\d+) \}\}/g)].map(m => clip.promptIds?.[+m[1] - 1]);
+    assert(ids.every(id => visible.has(id)), name + ' 对象必须是本段人物、场景或道具，不能引用音色');
+    assert.equal(new Set(ids).size, ids.length, name + ' 对象重复');
+    ids.forEach(id => used.add(id));
+  }
+  for (const id of visible) assert(used.has(id), label + ' 设定未绑定到任何镜头 · ' + id);
   const shots = input.prompt.split(/(?=^镜头\s*\d+)/m);
   if (!shots[0].startsWith('镜头')) shots.shift();
   let local = 0;

@@ -1,3 +1,4 @@
+import { withoutShotObjects } from './shotObjects.js';
 import { applyStoryJob } from './story.js';
 
 export const uid = () => crypto.randomUUID?.() ?? Date.now() + '-' + Math.random().toString(36).slice(2);
@@ -630,14 +631,15 @@ export function markFirstMentions(text, tags) {
 
 function mixedPrompt(clip, form, refs, mode) {
   const tags = new Map(), fallback = [];
-  const used = new Set([...form.prompt.matchAll(/@\[([^\]]+)\]/g)].map(m => m[1]));
+  const script = withoutShotObjects(form.prompt);
+  const used = new Set([...script.matchAll(/@\[([^\]]+)\]/g)].map(m => m[1]));
   function tag(index) {
     const asset = refs[index];
     return '{{Mixed ' + (index + 1) + '}}' + (asset.type === 'audio' && asset.promptId
       ? '（音色参考，仅模仿声线，不复述样句）' : '');
   }
   // 初稿编号只表示 promptIds 的位置。缺失、移除或重排素材后按实际附件重新编号。
-  const text = form.prompt.replace(/\{\{\s*Mixed(\d+)\s*\}\}/g, (_, n) => {
+  const text = script.replace(/\{\{\s*Mixed(\d+)\s*\}\}/g, (_, n) => {
     const id = clip.promptIds?.[Number(n) - 1];
     const index = id && mode === 'mixed2video' ? refs.findIndex(a => a.promptId === id) : -1;
     if (index < 0 || used.has(refs[index].id)) return '';

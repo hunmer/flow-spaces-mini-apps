@@ -38,7 +38,7 @@ test('未生成的四类 Mixed 都是独立提及，生成后同名人物和音�
   const clip = board.clips[0];
   const pending = mentionOptions(clip, [], board.assetPrompts);
   const doc = promptDocument(clip, pending);
-  assert.deepEqual(mentions(doc).map(m => m.kind), ['character', 'voice', 'scene', 'prop']);
+  assert.deepEqual(mentions(doc).map(m => m.kind), ['character', 'voice', 'character', 'prop', 'scene', 'scene', 'prop']);
   assert.ok(mentions(doc).every(m => m.pending));
   assert.deepEqual(editPrompt(clip, doc, pending, []), { videoPrompt: clip.videoPrompt, promptIds: clip.promptIds });
   const image = { type: 'image', id: 'face', url: 'sample:1', name: '阿岚', promptId: 'C1' };
@@ -46,13 +46,15 @@ test('未生成的四类 Mixed 都是独立提及，生成后同名人物和音�
   const next = saved.clips[0];
   const items = mentionOptions(next, saved.assets, saved.assetPrompts);
   const ready = promptDocument(next, items);
-  assert.deepEqual(mentions(ready).map(m => m.pending), [false, true, true, true]);
+  assert.deepEqual(mentions(ready).map(m => m.pending), [false, true, false, true, true, true, true]);
   assert.equal(items.get('preset:C1').visible, false);
   assert.equal(items.get('asset:face').visible, true);
   assert.equal(next.videoPrompt.prompt, clip.videoPrompt.prompt);
   assert.ok(generation(next, saved.assets).input.prompt.startsWith('阿岚{{Mixed 1}}穿'));
   const deleted = structuredClone(ready);
   deleted.content[0].content.splice(1, 1);
+  assert.deepEqual(editPrompt(next, deleted, items, saved.assets).videoPrompt.assetIds, ['face']);
+  deleted.content[2].content = deleted.content[2].content.filter(n => n.attrs?.id !== 'preset:C1');
   const patch = editPrompt(next, deleted, items, saved.assets);
   assert.deepEqual(patch.promptIds, ['L1', 'D1', 'S1']);
   assert.deepEqual(patch.videoPrompt.assetIds, []);
@@ -87,4 +89,32 @@ test('旧项目按首次提及显示待生成设定，首尾帧选择器只列�
   clip.videoPrompt.mode = 'frames2video';
   const frames = mentionOptions(clip, [{ id: 'a', type: 'image', name: '图' }, { id: 'b', type: 'audio', name: '音' }], raw.assetPrompts);
   assert.deepEqual([...frames.values()].filter(a => a.visible).map(a => a.attrs.id), ['asset:a']);
+});
+
+test('镜头对象按本段编号解析设定图，优先片段选图，不混入音色、整板或其他镜头', async () => {
+  const { shotImageDraft, shotPreviews, promptSpans } = await import('../video_storyboard/src/shotTimes.js');
+  const { shotObjects } = await import('../video_storyboard/src/shotObjects.js');
+  const { clips: [clip], assetPrompts } = normalize(raw);
+  const assets = [['new','C1'],['chosen','C1'],['light','L1'],['base','D1'],['voice','S1'],['board']]
+    .map(([id,promptId]) => ({id, name:id, promptId, currentVersion:id==='new', type:id==='voice'?'audio':'image'}));
+  clip.videoPrompt.assetIds = ['board','voice','chosen','light'];
+  const [shot] = shotPreviews(clip.videoPrompt.prompt);
+  const draft = shotImageDraft(clip, shot, assets, assetPrompts);
+  assert.deepEqual(draft.objectPromptIds, ['C1','D1','L1']);
+  assert.deepEqual(draft.form.assetIds, ['chosen','base','light']);
+  assert.doesNotMatch(draft.form.prompt, /对象：|Mixed/);
+  assert.equal(promptSpans(shot.body).filter(s => s.kind==='objects').length, 1);
+  assert.deepEqual(shotObjects(clip, '对象：@[light] {{ Mixed4 }} @[light]', assets).objectImageIds,['light']);
+  assert.deepEqual(shotImageDraft(clip,{...shot,body:'对象：无\n画面：空镜'},assets).form.assetIds,[]);
+  assert.deepEqual(shotImageDraft(clip,{...shot,row:{form:{assetIds:['board']}}},assets).form.assetIds,['board']);
+  assert.doesNotMatch(generation(clip,assets).input.prompt,/对象：/);
+});
+
+test('整板标注只关联实际圈到的镜头，跨格去重，不包含只接触边界的相邻格', async () => {
+  const { markedCells } = await import('../video_storyboard/src/shotObjects.js');
+  const layout = {rects:[[0,0],[50,0],[0,50],[50,50]].map(([x,y],id)=>({id,rect:[x,y,50,50]}))};
+  const box = {points:[[10,10],[50,10],[50,50],[10,50]]};
+  const triangle = {points:[[10,10],[85,10],[10,85]]};
+  assert.deepEqual(markedCells(layout,[box]),[0]);
+  assert.deepEqual(markedCells(layout,[box,triangle]),[0,1,2]);
 });

@@ -1,4 +1,5 @@
 import { editVideoForm, round, uid, normalizeShotImages } from './model.js';
+import { shotObjects } from './shotObjects.js';
 import { boardSlots, cellRect } from './shotBoard.js';
 import { shotImageDraft, shotScript, dialogueSpans, shotTimes } from './shotTimes.js';
 
@@ -57,9 +58,11 @@ export function initialStory(clip, project, slots = boardSlots(clip, project.ass
       description: s.row?.form.prompt && s.row.form.prompt !== text ? s.row.form.prompt : description,
       dialogue: shotDialogue(text),
       seconds: round(s.end - s.start),
-      refs: s.row?.form.assetIds.length
-        ? s.row.form.assetIds
-        : refs.filter((id) => assets.some((a) => a.id === id && a.type === 'image')),
+      refs:
+        shotObjects(clip, s.body, assets)?.objectImageIds ??
+        (s.row?.form.assetIds.length
+          ? s.row.form.assetIds
+          : refs.filter((id) => assets.some((a) => a.id === id && a.type === 'image'))),
       candidates,
       selected: candidates[0] || '',
       locked: false,

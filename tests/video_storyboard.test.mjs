@@ -1399,11 +1399,16 @@ test('skill 初稿的四类设定均须跨片段引用，单段对白无需设�
   }
   const example = check(raw);
   assert.equal(example.status, 0, example.stderr);
+  for (const line of ['', '对象：{{ Mixed4 }}', '对象：{{ Mixed99 }}', '对象：{{ Mixed2 }} {{ Mixed2 }}']) {
+    const draft = structuredClone(raw);
+    draft.clips[0].videoPrompt.prompt = draft.clips[0].videoPrompt.prompt.replace(/^对象：.*$/m, line);
+    assert.match(check(draft).stderr, /对象/);
+  }
   const missingSubtitle = structuredClone(raw);
   missingSubtitle.clips[1].subtitle = '';
   assert.match(check(missingSubtitle).stderr, /字幕须与本段台词逐句一致/);
   const clip = structuredClone(raw.clips[0]);
-  clip.videoPrompt.prompt = clip.videoPrompt.prompt.replace(/\{\{ Mixed\d+ \}\}/g, '');
+  clip.videoPrompt.prompt = clip.videoPrompt.prompt.replace(/^对象：.*$/m, '对象：无').replace(/\{\{ Mixed\d+ \}\}/g, '');
   const single = check({ ...raw, assetPrompts: [], clips: [{ ...clip, promptIds: [] }] });
   assert.equal(single.status, 0, single.stderr);
   for (const replacement of ['', '{{ Mixed1 }}', '{{ Mixed2 }}{{ Mixed2 }}']) {

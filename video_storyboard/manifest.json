@@ -1,7 +1,7 @@
 {
   "id": "video_storyboard",
   "name": "视频分镜",
-  "version": "1.101.9",
+  "version": "1.101.10",
   "requireLogin": true,
   "allowCollaboration": true,
   "adminView": {

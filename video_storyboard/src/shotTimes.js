@@ -1,3 +1,4 @@
+import { shotObjects, withoutShotObjects } from './shotObjects.js';
 import { number, round, withClipDuration } from './model.js';
 
 const header = /(镜头\s*\d+)\s*[｜|]\s*(段内\s*(\d+(?:\.\d+)?)\s*[–—-]\s*(\d+(?:\.\d+)?)\s*秒)\s*[｜|]\s*(原片\s*(\d+(?:\.\d+)?)\s*[–—-]\s*(\d+(?:\.\d+)?)\s*秒)/gd;
@@ -59,7 +60,7 @@ export function shotPreviews(text, rows = [], assets) {
 }
 
 export function shotScript(clip, shot, assets, presets = [], mentioned = []) {
-  return shot.body.replace(/@\[([^\]]+)\]|\{\{\s*Mixed(\d+)\s*\}\}/g, (token, id, n) => {
+  return withoutShotObjects(shot.body).replace(/@\[([^\]]+)\]|\{\{\s*Mixed(\d+)\s*\}\}/g, (token, id, n) => {
     const preset = n && presets.find(p => p.id === clip.promptIds?.[n - 1]);
     const asset = assets.find(a => id ? a.id === id : preset && a.promptId === preset.id && clip.videoPrompt.assetIds.includes(a.id));
     if (asset?.type === 'image') mentioned.push(asset.id);
@@ -71,9 +72,10 @@ export function shotImageDraft(clip, shot, assets, presets = []) {
   const { row, label, start } = shot;
   const mentioned = [];
   const prompt = shotScript(clip, shot, assets, presets, mentioned);
-  const refs = [...new Set([...mentioned, ...clip.videoPrompt.assetIds])].filter(id => assets.some(a => a.id === id && a.type === 'image'));
+  const objects = shotObjects(clip, shot.body, assets);
+  const refs = objects?.objectImageIds ?? [...new Set([...mentioned, ...clip.videoPrompt.assetIds])].filter(id => assets.some(a => a.id === id && a.type === 'image'));
   const saved = row?.form;
-  return { time: row?.time ?? start, name: row?.name || label,
+  return { ...objects, time: row?.time ?? start, name: row?.name || label,
     form: { ...saved, title: saved?.title || row?.name || label, prompt: saved?.prompt || prompt || clip.imagePrompt || '',
       assetIds: (saved?.assetIds.length ? saved.assetIds : refs).slice(0, 4) } };
 }
@@ -114,13 +116,13 @@ export function fillEmptySubtitles(clips) {
   return changed ? filled : clips;
 }
 
-const fields = { 场景: 'scene', 画面: 'visual', 运镜: 'camera', 音效: 'sound', 转场: 'transition', 时长: 'duration' };
+const fields = { 对象: 'objects', 场景: 'scene', 画面: 'visual', 运镜: 'camera', 音效: 'sound', 转场: 'transition', 时长: 'duration' };
 
 export function promptSpans(text) {
   const dialogue = dialogueSpans(text);
   const spans = [...shotTimes(text), ...dialogue];
   let field;
-  const tokens = /(?<![\p{L}\p{N}])(场景|画面|运镜|音效|转场|时长)[ \t]*[：:]|<([^<>\r\n]*)>|[\r\n]/gu;
+  const tokens = /(?<![\p{L}\p{N}])(对象|场景|画面|运镜|音效|转场|时长)[ \t]*[：:]|<([^<>\r\n]*)>|[\r\n]/gu;
   for (const match of text.matchAll(tokens)) {
     const from = match.index, to = from + match[0].length;
     if (dialogue.some(s => from >= s.from && from < s.to)) continue;

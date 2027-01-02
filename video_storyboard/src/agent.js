@@ -1,3 +1,4 @@
+import { shotObjects } from './shotObjects.js';
 import { bindShots } from './shotBoard.js';
 import { requireIds, jobAt, jobInfo, controlJobs } from './agentQueue.js';
 import { fillEmptySubtitles, shotImageDraft, shotPreviews } from './shotTimes.js';
@@ -136,7 +137,7 @@ export async function runTool(name, input, ui) {
       cover: coverInfo(ui), versions: versionInfo(assets), playing: ui.playing,
       selection: ui.selection, time: ui.time, range: ui.range, total, clips, models,
       shotSlots: clips.flatMap(c => shotPreviews(c.videoPrompt.prompt, c.shotImages, assets).map(s => ({
-        clipId: c.id, label: s.label, time: s.start, end: s.end, outputIds: s.items.map(item => item.asset.id) }))),
+        ...shotObjects(c, s.body, assets), clipId: c.id, label: s.label, time: s.start, end: s.end, outputIds: s.items.map(item => item.asset.id) }))),
       assets: assets.map(({ id, name, type, duration, resolution, promptId }) => ({ id, name, type, duration, resolution, ...(promptId && { promptId }) })),
       assetPrompts: project.assetPrompts,
       jobs: records.map(jobInfo) };

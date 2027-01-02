@@ -3,6 +3,7 @@ import { Button, Modal } from './ui.jsx';
 import { generationDuration, number, round, uid } from './model.js';
 import Prompt from './Prompt.jsx';
 import ImageDialog from './ImageDialog.jsx';
+import { markedCells, shotObjects } from './shotObjects.js';
 import { shotImageDraft } from './shotTimes.js';
 import { download, upload } from './media.js';
 import BoardCanvas from './BoardCanvas.jsx';
@@ -300,25 +301,41 @@ export default function StoryEditor({
         input = await repairInput(current, regions, story.ratio);
       }
       const baseId = input && uid();
+      let objectImageIds = [],
+        references = [];
+      if (input) {
+        const affected = regenerate ? markedCells(input.layout, marks) : targets;
+        const groups = [];
+        for (const [k, target] of cells.entries()) {
+          if (!affected.includes(target.id)) continue;
+          const script = storyText(clip, slots[k], target);
+          const objects = shotObjects(script, script.videoPrompt.prompt, assets);
+          if (objects) groups.push(objects.objectImageIds);
+        }
+        // 跨镜头时，各镜主体先占一个位置，其余对象仍能在参考图列表中切换。
+        objectImageIds = distinct([...groups.map((ids) => ids[0]), ...groups.flat()]);
+        references = groups.length || regenerate ? objectImageIds : distinct(work.flatMap((p) => p.refs));
+      }
       const shots = input
         ? [
             {
+              objectImageIds,
               name: kind === 'repair' ? slots[i].label + ' · 局部返修' : title,
               form: {
                 title,
                 prompt: input.prompt,
                 ratio: input.ratio || story.ratio,
-                assetIds: regenerate ? [baseId] : [baseId, ...distinct(work.flatMap((p) => p.refs)).slice(0, 3)],
+                assetIds: [baseId, ...references.slice(0, 3)],
               },
             },
           ]
         : work.map(({ cell, i, prompt, refs }) => {
-            const draft = shotImageDraft(clip, slots[i], assets, project.assetPrompts);
-            const assetIds = draft.form.assetIds.length
-              ? draft.form.assetIds
-              : refs.length
-                ? refs
-                : [cell.selected].filter(Boolean);
+            const script = storyText(clip, slots[i], cell);
+            const draft = shotImageDraft(script, { ...slots[i], body: script.videoPrompt.prompt }, assets, project.assetPrompts);
+            let assetIds = draft.form.assetIds;
+            if (cell.script && draft.objectImageIds) assetIds = draft.objectImageIds;
+            if (!assetIds.length && !draft.objectImageIds) assetIds = refs;
+            if (!assetIds.length && cell.selected) assetIds = [cell.selected];
             return {
               ...draft,
               name: slots[i].label,
