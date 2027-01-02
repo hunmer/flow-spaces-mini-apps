@@ -157,16 +157,15 @@ export function rowCounts(n) {
 
 export function layoutFor(cells, ratio, width, height, cuts = {}, rows = rowCounts(cells.length)) {
   const [w, h] = ratio.split(':').map(Number);
-  const heights = rows.map((n) => h / w / n);
-  const total = heights.reduce((a, b) => a + b, 0);
-  width ||= Math.floor(Math.min(4096, 4096 / total, Math.max(...rows) * 1280));
+  // 以格数最多的一行确定统一行高，末行不足时只加宽格子。
+  const columns = Math.max(...rows);
+  const total = (rows.length * h) / (columns * w);
+  width ||= Math.floor(Math.min(4096, 4096 / total, columns * 1280));
   height ||= Math.round(width * total);
   const rects = [];
-  let y = 0,
-    sum = 0;
+  let y = 0;
   for (const [r, n] of rows.entries()) {
-    sum += heights[r];
-    const bottom = Math.round(height * (cuts['y' + r] ?? sum / total));
+    const bottom = Math.round(height * (cuts['y' + r] ?? (r + 1) / rows.length));
     let x = 0;
     for (let col = 0; col < n; col++) {
       const right = Math.round(width * (cuts[r + 'x' + col] ?? (col + 1) / n));

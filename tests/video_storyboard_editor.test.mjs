@@ -269,6 +269,15 @@ test('五格整板重拆按实际行列定位并记住校正结果', () => {
   assert.equal(next.cells[4].history.at(-1).jobId, 'first');
 });
 
+test('七格整板按 3+3+1 等高合并，末格横跨整行，按返回图片尺寸等分拆回', () => {
+  const cells = Array.from({ length: 7 }, (_, id) => ({ id }));
+  const layout = layoutFor(cells, '4:3');
+  assert.deepEqual(layout.rects.map(({ rect }) => rect[3]), Array(7).fill(960));
+  assert.deepEqual(layout.rects[6].rect, [0, 1920, 3840, 960]);
+  const split = layoutFor(cells, '4:3', 1200, 901);
+  assert.deepEqual(split.rects.filter(c => !c.col).map(c => c.rect[3]), [300, 301, 300]);
+});
+
 test('A06 · 每像素恰好一次，五格异列与六格 2:1，错线不可切', () => {
   assert.deepEqual(rowCounts(5), [2, 3]);
   assert.deepEqual(rowCounts(7), [3, 3, 1]);
@@ -597,10 +606,10 @@ test('整板补图和圈选重生成共享实际画幅、行高与列界，只�
   const regen = markedBoardInput({}, layout, [{ points: [[0, 0], [100, 0], [100, 100]], instruction: '左上角补光' }]);
   for (const input of [fill, regen]) {
     assert.equal(input.ratio, '16:9');
-    assert.match(input.prompt, /3840×2400（8:5）。输出画幅 16:9/);
+    assert.match(input.prompt, /3840×1920（2:1）。输出画幅 16:9/);
     assert.match(input.prompt, /固定 2 行，共 5 格，从上到下每行格数为 2、3/);
-    assert.match(input.prompt, /第 1 行（从上 0%–60%）.*第 2 格 50%–100%/);
-    assert.match(input.prompt, /第 2 行（从上 60%–100%）.*第 4 格 33.33%–66.67%/);
+    assert.match(input.prompt, /第 1 行（从上 0%–50%）.*第 2 格 50%–100%/);
+    assert.match(input.prompt, /第 2 行（从上 50%–100%）.*第 4 格 33.33%–66.67%/);
   }
   assert.match(fill.prompt, /只填充第 2、3、4 格/);
   assert.match(fill.prompt, /第 1、5 格为已有画面/);

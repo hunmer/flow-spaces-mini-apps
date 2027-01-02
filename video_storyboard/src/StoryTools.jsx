@@ -112,8 +112,14 @@ export function GridReview({ job, saved, apply, run, busy, revise }) {
       </p>
     );
   const { naturalWidth: w, naturalHeight: h } = image;
-  // 五格整板有时会生成三行等高的 2+2+1，最后一格跨整行。
-  const defaults = rows.join('+') === '2+2+1' ? { y0: 1 / 3, y1: 2 / 3 } : {};
+  // 历史底图可能不等高，按原排布重拆时沿用当时的行界。
+  const original = job.story.layout;
+  const defaults = {};
+  if (original.height && original.rows.join('+') === rows.join('+')) {
+    for (const { row, col, rect } of original.rects || []) {
+      if (col === 0 && row > 0) defaults['y' + (row - 1)] = rect[1] / original.height;
+    }
+  }
   let layout;
   try {
     layout = layoutFor(cells, ratio, w, h, { ...defaults, ...cuts }, rows);
