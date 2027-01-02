@@ -47,7 +47,16 @@ function base64(file) {
 export function projectStore(api, creatorId) {
   const request = boardClient(api, creatorId);
   const drafts = new Map();
-  const decode = row => ({ ...normalize(JSON.parse(row.body)), boardId: row.id });
+  const stamps = new Map();
+  const decode = row => {
+    stamps.set(row.id,row.updatedAt);
+    return { ...normalize(JSON.parse(row.body)), boardId: row.id };
+  };
+  async function verify(id) {
+    const row = await request('read',{ id });
+    if (!row) throw Error('未找到已保存的项目');
+    return JSON.parse(row.body);
+  }
 
   async function copyProjectInfo({ boardId, title, resolution, clips, assets }) {
     // 从当前 SQLite 连接定位宿主数据，兼容安装目录和关联的本地目录。
@@ -105,8 +114,10 @@ export function projectStore(api, creatorId) {
     }
     // opened 是打开顺序。后台保存不会抢走用户最近打开的项目。
     // 仅首次入库记录归属，修改和重新打开不会改变创建人，旧配置迁移不推断归属。
-    const now = Date.now();
-    await request('save', { boardId, title, resolution, clips: clips.length, assets: assets.length, duration: end(clips.at(-1)), body: JSON.stringify(project), now, legacy });
+    const expected = stamps.get(boardId);
+    const now = Math.max(Date.now(),(expected || 0)+1);
+    const result = await request('save', { expected, boardId, title, resolution, clips: clips.length, assets: assets.length, duration: end(clips.at(-1)), body: JSON.stringify(project), now, legacy });
+    stamps.set(boardId, result?.updatedAt ?? now);
     drafts.delete(boardId);
   }
 
@@ -209,5 +220,5 @@ export function projectStore(api, creatorId) {
     const page = await request('assets', { owner, boardId, title, current, all, creator, type, oldest, offset });
     return { ...page, rows: page.rows.map(row => row.boardId === boardId ? { ...row, ...assets[row.position] } : row) };
   }
-  return { start, create, createBlank, collaborationState, invite, read, open, save, list, deleteProject, restoreProject, purgeProject, emptyTrash, tabs, drafts, copyProjectInfo, saveClipVideo, uploadCover, assetPage };
+  return { verify, start, create, createBlank, collaborationState, invite, read, open, save, list, deleteProject, restoreProject, purgeProject, emptyTrash, tabs, drafts, copyProjectInfo, saveClipVideo, uploadCover, assetPage };
 }

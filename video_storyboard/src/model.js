@@ -1,3 +1,5 @@
+import { applyStoryJob } from './story.js';
+
 export const uid = () => crypto.randomUUID?.() ?? Date.now() + '-' + Math.random().toString(36).slice(2);
 export const round = n => Math.round(n * 1000) / 1000;
 export const end = clip => clip ? round(clip.start + clip.duration) : 0;
@@ -88,7 +90,7 @@ export function exportSize({ resolution, exportAspect }) {
 export const videoDurations = Array.from({ length: 45 - 2 + 1 }, (_, i) => String(i + 2));
 
 // 与 LibTV 的模型时长范围一致。剪辑保留毫秒，自动生成按整数秒向上取整。
-const durationRanges = {
+export const durationRanges = {
   'happywan': [2, 45], 'wanx3.0': [2, 30], 'wanx3.0-prime': [2, 30],
   'star-video2.5': [4, 30], 'star-video2.5-draft': [4, 30], 'star-video2.5-flash': [4, 30],
   'star-video2': [4, 15], 'star-video2-fast': [4, 15], 'star-video2-mini': [4, 15],
@@ -247,6 +249,12 @@ function needsClipImage(clip, hasPreset, hasImage) {
 }
 
 // 占位独立于已有媒体，可勾选生成，不参与下载、删除、预览或拖放。
+export function storyReferences(clip) {
+  const story = clip.storyboard;
+  if (!story) return [];
+  return [story.grid?.id, ...story.video.refs, ...story.cells.flatMap(c => [c.selected, ...c.refs, ...c.candidates])].filter(Boolean);
+}
+
 export function libraryByType({ assets, assetPrompts = [], clips = [], music }, type, {
   status, usage, history, origin, sort = 'time', direction = sort === 'time' || sort === 'newest' ? 'desc' : 'asc',
   groups = versionGroups(assets),
@@ -265,7 +273,7 @@ export function libraryByType({ assets, assetPrompts = [], clips = [], music }, 
   const showPending = !history && status !== 'ready' && type !== 'video';
   clips.forEach((clip, i) => {
     const refs = clip.videoPrompt.assetIds;
-    for (const id of new Set([clip.sourceId, ...refs])) {
+    for (const id of new Set([clip.sourceId, ...refs, ...storyReferences(clip)])) {
       if (!id) continue;
       if (!usedBy.has(id)) usedBy.set(id, []);
       usedBy.get(id).push(i);
@@ -387,6 +395,8 @@ export function normalize(raw, defaultModel) {
       ...(typeof a.imageVersion === 'string' ? { imageVersion: a.imageVersion } : {}),
       ...(Number.isFinite(a.generatedAt) && { generatedAt: a.generatedAt }),
       ...(video && typeof a.editSourceId === 'string' && { editSourceId: a.editSourceId }),
+      ...(!audio && !video && a.storyGrid?.rects && { storyGrid:a.storyGrid }),
+      ...(!audio && !video && typeof a.shotKey === 'string' && { shotKey:a.shotKey }),
       ...(video && typeof a.uploadedClipId === 'string' && { uploadedClipId: a.uploadedClipId }),
       ...(video && a.generated && typeof a.generatedClipId === 'string' && { generatedClipId: a.generatedClipId }),
       ...(a.currentVersion === true && { currentVersion: true }),
@@ -470,6 +480,7 @@ export function normalize(raw, defaultModel) {
     return { id: String(c.id || uid()), start, duration, resolution: resolution(c.resolution ?? c.分辨率 ?? size),
       ...(/^#[0-9a-f]{6}$/i.test(c.mark?.color) && { mark: { color: c.mark.color, note: String(c.mark.note ?? '') } }),
       ...(promptIds.length && { promptIds: [...new Set(promptIds)] }),
+      ...(c.storyboard?.schema === 1 && Array.isArray(c.storyboard.cells) && { storyboard:c.storyboard }),
       ...(c.shotImages && { shotImages: normalizeShotImages(c.shotImages, byId) }),
       ...(Array.isArray(c.detachedShotJobs) && { detachedShotJobs: c.detachedShotJobs.filter(id => typeof id === 'string') }),
       ...(typeof c.imagePrompt === 'string' ? { imagePrompt: c.imagePrompt } : {}),
@@ -908,6 +919,7 @@ export function mergeGenerated(project, jobs) {
   const generatedAt = job => (job.images?.[0] || job.audio || job.video)?.generatedAt || 0;
   completed.sort((a, b) => generatedAt(a) - generatedAt(b));
   for (const job of completed) {
+    if (job.story?.type === 'repair' && !job.composited) continue;
     const results = job.images || [job.audio || job.video];
     const target = job.referenceTarget;
     const parentId = target?.assetId || job.regenerateId;
@@ -941,7 +953,9 @@ export function mergeGenerated(project, jobs) {
     if (!fresh.length) continue;
     if (versionRootId) regenerated.add(versionRootId);
     additions.unshift(...fresh);
-    if (job.shot && job.images) {
+    if (job.story) {
+      clips = applyStoryJob(clips,[...additions,...project.assets],job,fresh);
+    } else if (job.shot && job.images) {
       clips = applyShotImage(clips, job.shot, [...project.assets, ...additions], fresh, job.id);
     } else if (target) {
       if (fresh[0].id === results[0]?.id) clips = replaceReference(clips, byId, target, fresh[0]);

@@ -68,24 +68,24 @@ export function cellRect(width, height, columns, rows, index) {
   return [left, top, Math.round(width * (x + 1) / columns) - left, Math.round(height * (y + 1) / rows) - top];
 }
 
-function png(canvas, name) {
+export function png(canvas, name) {
   return new Promise((resolve, reject) => canvas.toBlob(blob => blob
     ? resolve(new File([blob], name + '.png', { type: 'image/png' }))
     : reject(Error('无法编码故事板，请降低图片尺寸')), 'image/png'));
 }
 
-export async function composeBoard(cells, columns, aspect, name, load) {
+export async function composeBoard(cells, columns, aspect, name, load, layout) {
   const canvas = document.createElement('canvas');
   const rows = Math.ceil(cells.length / columns);
   const width = Math.floor(Math.min(1536, 4096 / columns, 4096 * aspect / rows));
   const height = Math.floor(width / aspect);
-  canvas.width = width * columns;
-  canvas.height = height * rows;
+  canvas.width = layout?.width ?? width * columns;
+  canvas.height = layout?.height ?? height * rows;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#23262b';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   for (const [i, cell] of cells.entries()) {
-    const [x, y] = cellRect(canvas.width, canvas.height, columns, rows, i);
+    const [x, y, width, height] = layout?.rects[i].rect ?? cellRect(canvas.width, canvas.height, columns, rows, i);
     if (cell.asset) {
       const img = await load(cell.asset);
       const scale = Math.min(width / img.naturalWidth, height / img.naturalHeight);
@@ -104,13 +104,13 @@ export async function composeBoard(cells, columns, aspect, name, load) {
   return png(canvas, name);
 }
 
-export async function splitBoard(image, cells, columns, rows, name) {
+export async function splitBoard(image, cells, columns, rows, name, layout) {
   const canvas = document.createElement('canvas');
   const files = [];
   for (const [i, cell] of cells.entries()) {
     if (!cell) { files.push(null); continue; }
-    const [x, y, w, h] = cellRect(image.naturalWidth, image.naturalHeight, columns, rows, i);
-    if (!w || !h || i >= rows * columns) throw Error('网格与图片尺寸不匹配');
+    const [x, y, w, h] = layout?.rects[i].rect ?? cellRect(image.naturalWidth, image.naturalHeight, columns, rows, i);
+    if (!w || !h || (!layout && i >= rows * columns)) throw Error('网格与图片尺寸不匹配');
     canvas.width = w;
     canvas.height = h;
     canvas.getContext('2d').drawImage(image, x, y, w, h, 0, 0, w, h);

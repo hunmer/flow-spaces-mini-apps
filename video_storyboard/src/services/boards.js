@@ -65,16 +65,17 @@ async function boardQuery({ op, args = {} }, ctx) {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(opened), 0) + 1 FROM projects))
       ON CONFLICT(id) DO UPDATE SET title=excluded.title, resolution=excluded.resolution,
         clipCount=excluded.clipCount, assetCount=excluded.assetCount, duration=excluded.duration,
-        updatedAt=excluded.updatedAt, body=excluded.body WHERE projects.deletedAt IS NULL`,
+        updatedAt=excluded.updatedAt, body=excluded.body WHERE projects.deletedAt IS NULL
+        AND (? IS NULL OR projects.updatedAt = ?)`,
       [boardId, title, resolution, clips, assets, duration, now, body,
-        legacy ? null : creatorId || null, legacy ? null : now]);
-    if (!result.changes) throw Error('项目已删除，无法保存');
-    return result;
+        legacy ? null : creatorId || null, legacy ? null : now, args.expected ?? null, args.expected ?? null]);
+    if (!result.changes) throw Error('项目已删除或外部改稿冲突，无法保存，请重新打开项目');
+    return { ...result, updatedAt: now };
   }
   if (op === 'hasProjects') return !!await db.get('SELECT 1 FROM projects UNION ALL SELECT 1 FROM purgedProjects LIMIT 1');
-  if (op === 'latest') return db.get('SELECT id, body FROM projects WHERE deletedAt IS NULL ORDER BY opened DESC LIMIT 1');
+  if (op === 'latest') return db.get('SELECT id, body, updatedAt FROM projects WHERE deletedAt IS NULL ORDER BY opened DESC LIMIT 1');
   if (op === 'isCreator') return !!creatorId && !!await db.get('SELECT 1 FROM projects WHERE deletedAt IS NULL AND id = ? AND createdBy = ?', [args.id, creatorId]);
-  if (op === 'read') return db.get('SELECT id, body FROM projects WHERE deletedAt IS NULL AND id = ?', [args.id]);
+  if (op === 'read') return db.get('SELECT id, body, updatedAt FROM projects WHERE deletedAt IS NULL AND id = ?', [args.id]);
   if (op === 'open') return db.run('UPDATE projects SET opened = (SELECT MAX(opened) + 1 FROM projects) WHERE deletedAt IS NULL AND id = ?', [args.id]);
   if (op === 'tabs') {
     const { ids } = args;

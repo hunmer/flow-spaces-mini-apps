@@ -1,4 +1,4 @@
-import { exportSize, clipIndexAt, end, round, generation, isLocalVideo, isProjectAsset, resolution, uid } from './model.js';
+import { storyReferences, exportSize, clipIndexAt, end, round, generation, isLocalVideo, isProjectAsset, resolution, uid } from './model.js';
 import { enqueueExport, exportQueue } from './ffmpeg.js';
 import { imageInput } from './images.js';
 import { source } from './sample.js';
@@ -62,7 +62,7 @@ export async function downloadAsset(asset, name) {
 
 export function archiveAssets(project, referencedOnly) {
   if (!referencedOnly) return project.assets;
-  const used = new Set(project.clips.flatMap(c => [c.sourceId, ...c.videoPrompt.assetIds]));
+  const used = new Set(project.clips.flatMap(c => [c.sourceId, ...c.videoPrompt.assetIds, ...storyReferences(c)]));
   for (const clip of project.clips) for (const row of clip.shotImages || []) {
     for (const id of [...row.form.assetIds, ...row.outputIds]) used.add(id);
   }

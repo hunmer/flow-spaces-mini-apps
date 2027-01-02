@@ -749,4 +749,52 @@ export default `
   .vs-app .timeline .hint {gap:5px;padding:0 6px}
   .vs-app .timeline-stats span+span {margin-left:6px;padding-left:6px}
 }
+
+.vs-app dialog.sb-editor {width:min(1540px,96vw);height:94dvh;max-height:96dvh;max-width:98vw;overflow:hidden;gap:12px;container-type:inline-size}
+.sb-editor .sb-columns {display:grid;grid-template-columns:minmax(0,1fr) clamp(325px,29%,450px);gap:18px;min-height:0;flex:1}
+.sb-editor .sb-full {grid-template-columns:1fr}
+.sb-editor :is(.sb-scroll,aside) {overflow:auto;min-width:0;min-height:0;overscroll-behavior:contain;padding:0 6px 10px 0}
+.sb-editor aside {border-left:1px solid var(--line);padding-left:16px}
+.sb-editor .sb-stack {display:flex;flex-direction:column;gap:10px;min-width:0}
+.sb-stack>* {flex-shrink:0}
+.vs-app .sb-editor .bar {gap:6px;flex-wrap:wrap}
+.sb-editor .sb-row {display:flex;align-items:flex-start;gap:12px;margin:10px 0}
+.sb-row>div {flex:1;min-width:0}
+.sb-editor .sb-card,.sb-editor .sb-task {border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);overflow-wrap:anywhere}
+.sb-card {cursor:grab}
+.sb-editor .sb-current {border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.sb-editor .sb-card b,.sb-editor [aria-pressed=true] {color:var(--accent)}
+.sb-editor button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--accent)}
+.vs-app .sb-editor .sb-image {background:#101114;color:#a9afb9;font-size:32px;font-weight:500;width:100%;padding:0;overflow:hidden;margin:8px 0}
+.sb-image img {width:100%;height:100%;object-fit:contain}
+.sb-editor :is(.sb-name,.sb-summary) {white-space:nowrap;text-overflow:ellipsis;overflow:hidden;flex:1;min-width:0}
+.sb-editor .sb-summary {margin-bottom:5px}
+.sb-editor .sb-actions {border-block:1px solid var(--line);padding:9px 0}
+.sb-editor .sb-actions button:not(.primary),.sb-editor aside button:not(.primary) {background:var(--soft);padding:6px 8px}
+.vs-app .sb-editor :is(select,textarea,input[type=number]) {background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px;min-width:0;width:100%;font:inherit}
+.sb-editor textarea {resize:vertical}
+.sb-editor label {white-space:normal;overflow-wrap:anywhere}
+.sb-editor label :is(select,input[type=number]) {flex:1}
+.sb-editor :is(.sb-thumbs,.sb-tiles) {display:flex;flex-wrap:wrap;gap:6px}
+.sb-editor .sb-thumbs button {flex-direction:column;padding:4px;font-size:12px}
+.sb-thumbs img {width:68px;height:52px;object-fit:cover;border-radius:5px}
+.sb-editor .sb-sheet {position:relative;line-height:0}
+.sb-sheet img {display:block;width:100%}
+.sb-sheet button {position:absolute}
+.sb-editor pre {font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}
+.sb-editor .sb-alert {color:light-dark(#964710,#ffbc85);background:#d0842218;white-space:normal;padding:8px;border-radius:7px}
+.vs-app .sb-editor input[type=range] {width:135px;padding:0}
+.sb-editor .sb-frame {overflow:hidden;background:#0d0d10;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;min-height:0;flex:1}
+.sb-editor .sb-tiles label {display:grid;grid-template-columns:18px 1fr;max-width:175px;padding:4px}
+.sb-tiles label div {grid-column:span 2}
+.sb-editor .sb-stack video {max-height:40vh;background:#111}
+@container (max-width:930px) {
+  .sb-editor .sb-columns:not(.sb-full) {grid-template-columns:1fr;grid-template-rows:minmax(180px,1fr) minmax(140px,1fr)}
+  .sb-editor aside {border-left:none;border-top:1px solid var(--line);padding:10px 0}
+  .sb-editor>.bar strong {white-space:normal;flex-wrap:wrap;font-size:12px;flex:1}
+}
+@container (max-width:540px) {
+  .sb-editor .sb-row {flex-wrap:wrap}
+  .sb-row>div {flex:1 1 140px}
+}
 `;

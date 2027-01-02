@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.99.4",
+  "version": "1.100.0",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,8 +16,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "cbf0f512b08e2d853d0e4d76924de9da",
-  "updatedAt": "2027-01-01T11:11:39.351Z",
+  "md5": "dfc05ec25e1a501a4c5975c5fd8ed33b",
+  "updatedAt": "2027-01-02T01:50:55.616Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -25,7 +25,7 @@
     },
     {
       "path": "README.md",
-      "md5": "447b0b2bf0e361d9e704dd220a48d588"
+      "md5": "95ad27b51645751b89779a778554900a"
     },
     {
       "path": "agents.json",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "399dee6be0e58891d7268f5f8443cdc1"
+      "md5": "be89636ffc5120b2dc5860accda43205"
     },
     {
       "path": "icon.png",
@@ -45,7 +45,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "ea55f873ffae50b1807b1ddbde3d5eff"
+      "md5": "4ce7a67b9a8c9fcf45a0f8c72363fd23"
     },
     {
       "path": "skills/storyboard-import/SKILL.md",
@@ -101,7 +101,7 @@
     },
     {
       "path": "src/Panels.jsx",
-      "md5": "3c9db551a1ffe9102ba388723c2677d9"
+      "md5": "b5def5128bda1427c56b8447e9ccfe4f"
     },
     {
       "path": "src/ProjectHistory.jsx",
@@ -132,6 +132,14 @@
       "md5": "68dab5d588c0183d7f278b9e7b08da7d"
     },
     {
+      "path": "src/StoryEditor.jsx",
+      "md5": "5af75a75eb11c7a99ce6ef0d9133cd38"
+    },
+    {
+      "path": "src/StoryTools.jsx",
+      "md5": "2f89f2f472a3a317f6f9b1e2b57190c5"
+    },
+    {
       "path": "src/Timeline.jsx",
       "md5": "cca832bde0d79dcc89579b9a14b1a4f1"
     },
@@ -145,7 +153,7 @@
     },
     {
       "path": "src/agent.js",
-      "md5": "e6e352cdbf5c3168b591a36199d18d62"
+      "md5": "bd8efa7f4b1f3de5d7945187d655164e"
     },
     {
       "path": "src/agentExport.js",
@@ -197,7 +205,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "7f1e8f35d81884eeae7dafe2f1b66971"
+      "md5": "3675ead43763fcfe8fc4d7fa3fa966d8"
     },
     {
       "path": "src/libtv.js",
@@ -205,7 +213,7 @@
     },
     {
       "path": "src/media.js",
-      "md5": "d44a6e73b78a949e4ec336edf91d87f6"
+      "md5": "9d004a6cc02fc361b7045cb32fb0228e"
     },
     {
       "path": "src/mentions.js",
@@ -213,7 +221,7 @@
     },
     {
       "path": "src/model.js",
-      "md5": "7c0340f5633955efa9bfe1b0c3b8b74b"
+      "md5": "817fbba1a2a94886aba2a3813790413e"
     },
     {
       "path": "src/notifications.js",
@@ -229,7 +237,7 @@
     },
     {
       "path": "src/services/boards.js",
-      "md5": "1ac84e7ea5bccd51092e14f18da22216"
+      "md5": "671c1a83c176be03af5273c8809508dd"
     },
     {
       "path": "src/services/clipVideo.js",
@@ -237,15 +245,15 @@
     },
     {
       "path": "src/services/queue.js",
-      "md5": "b7cb991d2d1b83bf29dd2cfd271b87a2"
+      "md5": "3aa7fc73815d548d41fbc8e67a7a6ecb"
     },
     {
       "path": "src/services/shared.js",
-      "md5": "49eebeea3a7213ad8bc49219d2e4fb4a"
+      "md5": "596739d869ac64e91909f4dce7662924"
     },
     {
       "path": "src/shotBoard.js",
-      "md5": "21e04162dca9a818f677cdbb7b6d0f6e"
+      "md5": "0c292f63947b03ffe64e042bd88266d9"
     },
     {
       "path": "src/shotTimes.js",
@@ -253,11 +261,19 @@
     },
     {
       "path": "src/storage.js",
-      "md5": "c27b9ed89332b818865d082c7323b988"
+      "md5": "62321088f479557093d67606147632f7"
+    },
+    {
+      "path": "src/story.js",
+      "md5": "ad56d8cbc4e639a19756a5057386b248"
+    },
+    {
+      "path": "src/storyCanvas.js",
+      "md5": "12e384fd586bce3934c2a085c623bdfa"
     },
     {
       "path": "src/styles.js",
-      "md5": "4b5730933594c5310dcd1e40815bf4bb"
+      "md5": "ed03a024bd1de668c2a30ffcb8876fe6"
     },
     {
       "path": "src/timelineScroll.js",
@@ -265,7 +281,7 @@
     },
     {
       "path": "src/tools.js",
-      "md5": "d9a3e4311f06f7cb629d86adccd3541d"
+      "md5": "a51290d0a1439104893ddf41593edffb"
     },
     {
       "path": "src/ui.jsx",

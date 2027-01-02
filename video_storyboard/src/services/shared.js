@@ -52,7 +52,7 @@ async function sharedWorkspace({ action, params }, ctx) {
       const project = JSON.parse(params.args.body);
       if (!project.boardId || project.boardId !== params.args.boardId || !Array.isArray(project.assets) ||
           !Array.isArray(project.clips)) throw Error('无效的分镜项目');
-      params.args.now = Date.now();
+      params.args.now = Math.max(Date.now(), (Number(params.args.expected) || 0) + 1);
       params.args.legacy = false;
     }
     if (params.op === 'open') return; // 最近打开的项目按账号保存

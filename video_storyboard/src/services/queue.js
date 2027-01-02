@@ -308,6 +308,40 @@ async function saveAsset(projectDir, boardId, asset) {
   }
 }
 
+// 故事板成片只有通过本地原件全片解码与音轨核验，才允许自动上时间线。
+async function inspectMovie(asset, input) {
+  try {
+    const { execFile } = await import('node:child_process');
+    const { promisify } = await import('node:util');
+    const { dirname,join } = await import('node:path');
+    const run = promisify(execFile);
+    const ffmpeg = process.env.FFMPEG_PATH || 'ffmpeg';
+    const ffprobe = process.env.FFPROBE_PATH || join(dirname(ffmpeg),'ffprobe');
+    const args = ['-v','error','-protocol_whitelist','file','-format_whitelist','mov,matroska,webm','-i',asset.url];
+    const options = { timeout:120000,windowsHide:true };
+    const { stdout } = await run(ffprobe,[...args,'-show_entries','stream=codec_type,width,height,avg_frame_rate,duration:format=duration','-of','json'],options);
+    const {streams,format} = JSON.parse(stdout);
+    const video = streams.find(s => s.codec_type === 'video');
+    if (!video) throw Error('缺少视频流');
+    const { width,height } = video;
+    const duration = Number(video.duration) || Number(format.duration);
+    const [n,d] = video.avg_frame_rate.split('/').map(Number);
+    const fps = n/d;
+    const [w,h] = input.aspect.split(':').map(Number);
+    const audio = streams.some(s => s.codec_type === 'audio');
+    const info = {width,height,fps,duration,audio};
+    if (!width || !height || !(duration>0 && fps>0 && isFinite(fps))) throw Error('无法读取尺寸、时长或帧率');
+    asset.duration = +duration.toFixed(3);
+    asset.resolution = width+'x'+height;
+    if (Math.abs(width/height/(w/h)-1) > .015) return {...info,error:'画幅不匹配'};
+    if (input.enableSound === 'on' && !audio) return {...info,error:'缺少音轨'};
+    await run(ffmpeg,['-nostdin','-xerror',...args,'-map','0:v:0','-map','0:a:0?','-f','null','-'],options);
+    return {...info,valid:true,confirm:Math.abs(duration-Number(input.duration))>1/fps+.00001};
+  } catch (e) {
+    return {error:'解码检查失败 · '+(e.code === 'ENOENT' ? '请安装 FFmpeg 与 ffprobe' : '请检查成片文件')};
+  }
+}
+
 async function videoThumbnail(asset, temp) {
   const { execFile } = await import('node:child_process');
   const { promisify } = await import('node:util');
@@ -573,7 +607,24 @@ async function run(ctx, job) {
       result = await ctx.runWorkflow(job.id, audioWorkflowId, input, paused, progress);
       outcome = { status: 'completed', audio: audioResult(result, job) };
     } else if (job.kind === 'image') {
-      result = await ctx.runWorkflow(job.id, imageWorkflows[job.mode], job.input, paused, progress);
+      const accepted = job.story ? event => {
+        if (event.type !== 'workflow:accepted' || !event.executionId) return;
+        const state = read(ctx);
+        const current = state.jobs.find(j => j.id === job.id);
+        if (!current || !executing(current)) return;
+        current.executionId = event.executionId;
+        write(ctx,state);
+      } : undefined;
+      result = await ctx.runWorkflow(job.id, imageWorkflows[job.mode], job.input, paused, progress, accepted);
+      if (job.story && (result?.executionId || result?.timedOut)) {
+        const state = read(ctx);
+        const current = state.jobs.find(j => j.id === job.id);
+        if (current) {
+          current.executionId = result.executionId || current.executionId;
+          current.uncertain = !!result.timedOut;
+          write(ctx,state);
+        }
+      }
       outcome = { status: 'completed', images: imageResults(result, job) };
     } else {
       // 旧队列可能仍保存整片引用，禁止后台恢复时直接提交。
@@ -648,6 +699,7 @@ async function run(ctx, job) {
           });
         }
       }
+      if (job.story?.type === 'video') outcome.media = await inspectMovie(outcome.video,job.input);
       if (job.cover) await saveCover(ctx, job.boardId, outcome.images[0].url);
     }
   } catch (error) {
@@ -746,6 +798,7 @@ function controlQueue({ boardId, ids, action, replacement }, ctx) {
   } else if (action === 'retry') {
     const busy = new Set(jobs.filter(pending).map(j => j.clip));
     for (const job of selected.filter(j => j.status === 'failed')) {
+      if (job.uncertain) throw Error('工作流仍在运行，请先核对原任务');
       if (job.cover && coverBusy(state, job.boardId)) throw Error('该项目已有封面生成任务');
       if (job.shot && shotBusy(jobs, job)) throw Error('该分镜图已在队列中');
       const child = jobs.find(j => j.dependsOn === job.id && j.status === 'skipped');
@@ -878,6 +931,13 @@ function enqueue(job, ctx) {
   if (video && !job.clip && !job.regenerateId) throw Error('请选择片段');
   const state = read(ctx);
   if (state.jobs.some(j => j.id === job.id)) return state;
+  if (job.story && (!job.story.clipId || !Array.isArray(job.story.targets) ||
+      (video ? job.story.type !== 'video' || job.story.clipId !== job.clip || !Array.isArray(job.story.cells)
+        : !job.story.targets.length || !['grid','repair','cell'].includes(job.story.type)))) throw Error('故事板任务参数不完整');
+  if (job.story && !video && state.jobs.some(j => j.boardId === job.boardId && j.story?.clipId === job.story.clipId &&
+      (pending(j) || j.uncertain || j.pendingSave) && j.kind === 'image' && j.story.targets.some(id => job.story.targets.includes(id)))) {
+    throw Error('分镜格已有任务，请先查询原任务');
+  }
   if (job.shot) {
     const { clipId, time, form } = job.shot;
     if (job.kind !== 'image' || job.mode !== 'image_to_image' || job.clip || job.cover || job.replace ||
@@ -890,7 +950,7 @@ function enqueue(job, ctx) {
     throw Error('该片段已在生成队列中');
   }
   checkGeneration(job, generationOptions(null, ctx));
-  if (video && job.clip) state.jobs = state.jobs.filter(j => !(!!j.edit === !!job.edit && j.kind !== 'image' && j.status === 'failed' && j.clip === job.clip && j.boardId === job.boardId));
+  if (video && job.clip) state.jobs = state.jobs.filter(j => j.story || !(!!j.edit === !!job.edit && j.kind !== 'image' && j.status === 'failed' && j.clip === job.clip && j.boardId === job.boardId));
   state.jobs.push({ ...job, owner, usage: undefined, pendingSave: undefined, queryOnly: undefined, videoTask: undefined, status: 'queued' });
   write(ctx, state);
   advance(ctx, state);

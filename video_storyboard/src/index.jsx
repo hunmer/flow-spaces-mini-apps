@@ -1,3 +1,5 @@
+import StoryEditor from './StoryEditor.jsx';
+import { finishRepair } from './storyCanvas.js';
 import ShotBoard from './ShotBoard.jsx';
 import { bindShots, videoBoardDraft } from './shotBoard.js';
 import { runTool } from './agent.js';
@@ -668,6 +670,41 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     dispatch({ type: 'generated', jobs: queue.jobs });
   }, [queue]);
 
+  const finishing = useRef(new Set());
+  const [repairErrors, setRepairErrors] = useState({});
+  async function retryRepair(job) {
+    if (finishing.current.has(job.id)) return;
+    finishing.current.add(job.id);
+    try {
+      const result = await finishRepair(job,latest.current.assets);
+      dispatch({type:'generated',jobs:[result]});
+      setRepairErrors(prev=>({...prev,[job.id]:''}));
+    } catch (e) {
+      setRepairErrors(prev=>({...prev,[job.id]:e.message}));
+    } finally { finishing.current.delete(job.id); }
+  }
+  useEffect(()=>{
+    for (const job of records) {
+      if (job.story?.type !== 'repair' || job.status !== 'completed' || repairErrors[job.id]) continue;
+      if (job.images.some(a=>assets.some(v=>v.id==='repair-'+a.id) || project.deletedAssetIds?.includes('repair-'+a.id))) continue;
+      void retryRepair(job);
+    }
+  },[records,assets]);
+
+  function commitStory(snapshot,immediate) {
+    if (latest.current !== project || !root.current) throw Error('项目已变化，请重新检查分镜');
+    if (snapshot.assets !== assets) {
+      const added = snapshot.assets.filter(a=>!assets.some(v=>a.id===v.id));
+      sync(p=>({...p,assets:[...added,...p.assets]}));
+    }
+    update({clips:snapshot.clips},'story-'+modal.clip.id);
+    if (immediate && !connection.current?.doc) persist(snapshot).catch(e=>error(e.message));
+  }
+  async function flushStory() {
+    await persist(latest.current);
+    setSaveStatus('saved');
+  }
+
   // 对同一个分镜串行写入，切换项目或入队前等待最新快照保存完成。
   function persist(snapshot, includeDraft = false) {
     const write = saveQueue.current.then(async () => {
@@ -911,7 +948,9 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     setPreparing(prev => [...prev, job]);
     try {
       // 入队前写入当前分镜并上传本地素材。服务端确认后不再依赖页面。
-      const [input] = await Promise.all([preparation, persist(snapshot, !!(job.cover || job.promptId))]);
+      const toSave = job.story && job.kind === 'image' && latest.current.clips.some(c=>c.id===job.story.clipId && c.storyboard)
+        ? latest.current : snapshot;
+      const [input] = await Promise.all([preparation, persist(toSave, !!(job.cover || job.promptId))]);
       const service = job.kind === 'image' ? 'enqueueImage' : job.kind === 'audio' ? 'enqueueAudio' : 'enqueueVideo';
       receive(await window.AgentSpaces.invokeService(service, { ...job, boardTitle: project.title, input }));
       if (job.shot) sync(p => ({ ...p, clips: applyShotImage(p.clips, job.shot, p.assets, [], job.id) }));
@@ -1065,7 +1104,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         toggleReference={() => setReference({ ...reference, enabled: !reference.enabled })} clearReference={() => changeReference(null)}
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
         move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, byId, update, clock, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
-      <Inspector openBoard={(clip, mode) => open({ type: 'shotBoard', clip, mode })} editQueue={selected && <EditQueue key={selected.id} records={records.filter(j => j.edit && j.clip === selected.id).reverse()}
+      <Inspector openBoard={(clip, mode) => open({ type: 'shotBoard', clip, mode })} editQueue={selected && <EditQueue key={'queue-'+selected.id} records={records.filter(j => j.edit && j.clip === selected.id).reverse()}
         busy={videoBusy || !!uploading} control={control} apply={applyEdit} preview={previewMedia} error={error}
         retry={retry}/>}
         showVideoInfo={(asset, label) => open({ type: 'videoInfo', asset, label })}
@@ -1118,7 +1157,12 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       referenceTarget={detail.referenceTarget} submit={submitAudio} close={closeDetail}/>}
     {detail?.type === 'createImage' && <ImageDialog shot={detail.shot} coverPreset={detail.coverPreset} imageId={detail.imageId} preset={detail.preset} initialPrompt={detail.initialPrompt}
       defaultModel={defaultModels.image} project={project} clip={detail.clip} referenceTarget={detail.referenceTarget} submit={submitImage} close={closeDetail}/>}
-    {modal?.type === 'shotBoard' && <ShotBoard mode={modal.mode} clip={modal.clip} index={clipIndices.get(modal.clip.id)} project={project}
+    {modal?.type === 'shotBoard' && modal.mode==='edit' && (clips.some(c=>c.id===modal.clip.id)
+      ? <StoryEditor clip={clips.find(c=>c.id===modal.clip.id)} index={clipIndices.get(modal.clip.id)}
+        {...{project,records,saveStatus,enqueue,control,refreshQueue,repairErrors,retryRepair}}
+        verify={store.verify} commit={commitStory} flush={flushStory} close={()=>setModal(null)}/>
+      : <Modal title="片段已被移除" close={()=>setModal(null)}>任务保留在原项目历史中。</Modal>)}
+    {modal?.type === 'shotBoard' && modal.mode!=='edit' && <ShotBoard mode={modal.mode} clip={modal.clip} index={clipIndices.get(modal.clip.id)} project={project}
       close={() => setModal(null)} finish={(items, entries) => {
         if (!clips.includes(modal.clip)) throw Error('分镜已变化，请重新打开故事板');
         saveBoardItems(items, entries);

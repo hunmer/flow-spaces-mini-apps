@@ -168,7 +168,8 @@ export async function runTool(name, input, ui) {
     ...Array.from(ui.store.drafts.values(), p => ({ id: p.boardId, title: p.title, draft: true }))];
   check(!ui.blocked, '请等待当前提交或切换完成');
   const creating = name === 'create_project_from_json' || name === 'create_project';
-  if (ui.modal) {
+  const addingShots = ui.modal?.type === 'shotBoard' && ui.modal.mode === 'edit' && name === 'import_shot_images';
+  if (ui.modal && !addingShots) {
     check(ui.modal === 'history' && creating && ui.runInHistory, '请先结束弹窗操作或等待当前提交完成');
   }
   const createProject = raw => ui.modal ? ui.runInHistory(() => ui.importProject(raw)) : ui.importProject(raw);
@@ -230,20 +231,49 @@ export async function runTool(name, input, ui) {
     case 'import_shot_images': {
       const shots = input.shots;
       check(Array.isArray(shots) && shots.length, '请提供分镜图片');
-      const paths = [];
-      const positions = shots.map(s => {
-        check(Array.isArray(s?.paths) && s.paths.length && s.paths.every(p => typeof p === 'string' && /\.(png|jpe?g|gif|webp|bmp|ico)$/i.test(p)), '请提供分镜图片路径');
-        const start = paths.length;
-        paths.push(...s.paths);
-        return start;
-      });
-      // 先验证所有镜头，避免错误的目标导致部分导入。
-      bindShots(project, shots.map(({ clipId, time }) => ({ clipId, time, outputIds: [] })), jobs);
-      const bindings = items => shots.map(({ clipId, time }, i) => ({
-        clipId, time, outputIds: items.slice(positions[i], positions[i + 1]).map(a => a.id),
-      }));
-      const items = await ui.importAssets(paths, bindings);
-      return { boardId, shots: bindings(items) };
+      // A/B 可以共用同一源镜头。旧调用不带组别时仍要求一次合并传完。
+      const grouped = new Map();
+      for (const [index, shot] of shots.entries()) {
+        const { clipId, time, group } = shot;
+        const key = JSON.stringify([clipId, time]);
+        const entry = grouped.get(key) || { clipId, time, indexes: [] };
+        check(!entry.indexes.length || (group && entry.indexes.every(i => shots[i].group && shots[i].group !== group)),
+          '同一镜头的候选图请合并传入');
+        entry.indexes.push(index);
+        grouped.set(key, entry);
+      }
+      bindShots(project, [...grouped.values()].map(({ clipId, time }) => ({ clipId, time, outputIds: [] })), jobs);
+      const paths = [], keys = [];
+      const positions = [];
+      for (const shot of shots) {
+        check(Array.isArray(shot.paths) && shot.paths.length && shot.paths.every(p => typeof p === 'string' && /\.(png|jpe?g|gif|webp|bmp|ico)$/i.test(p)), '请提供分镜图片路径');
+        const list = [];
+        for (const [i,path] of shot.paths.entries()) {
+          const identity = [shot.clipId,shot.time,shot.group,shot.taskId,shot.taskId ? shot.candidateNumbers?.[i] ?? i+1 : path];
+          const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(identity)));
+          const key = Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
+          const existing = assets.find(a => a.shotKey === key);
+          if (!existing && !keys.includes(key)) { paths.push(path); keys.push(key); }
+          list.push({id:existing?.id,index:keys.indexOf(key)});
+        }
+        positions.push(list);
+      }
+      const bindings = items => {
+        items.forEach((a,i) => { a.shotKey=keys[i]; });
+        return [...grouped.values()].map(({ clipId, time, indexes }) => ({
+          clipId, time, outputIds: [...new Set(indexes.flatMap(i => positions[i].map(p => p.id || items[p.index].id)))],
+        }));
+      };
+      const items = paths.length ? await ui.importAssets(paths,bindings) : [];
+      if (!paths.length) {
+        const entries = bindings(items).filter(entry => {
+          const clip = clips.find(c => c.id === entry.clipId);
+          const slot = shotPreviews(clip.videoPrompt.prompt, clip.shotImages, assets).find(s => s.start === entry.time);
+          return entry.outputIds.some(id => !slot.items.some(item => item.asset.id === id));
+        });
+        if (entries.length) ui.update({ clips: bindShots(project, entries, jobs) });
+      }
+      return {boardId, shots:bindings(items)};
     }
     case 'import_assets': {
       check((input.path !== undefined) !== (input.paths !== undefined), '请提供 path 或 paths 其中一项');

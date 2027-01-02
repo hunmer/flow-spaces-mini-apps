@@ -1,0 +1,729 @@
+// 隔离验收。真实应用、队列、项目存储，模型与宿主外围接口使用固定样例。
+import { createRequire } from 'node:module';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
+import { setTimeout as sleep } from 'node:timers/promises';
+import assert from 'node:assert/strict';
+import queue from '../video_storyboard/src/services/queue.js';
+import boards from '../video_storyboard/src/services/boards.js';
+import { normalize } from '../video_storyboard/src/model.js';
+
+const repo = resolve(import.meta.dirname, '..'),
+  host = resolve(repo, '../flow_spaces'),
+  root = resolve(repo, '../duanju/projects');
+const output = join(import.meta.dirname, 'storyboard-evidence');
+const require = createRequire(import.meta.url);
+const { chromium } = require(join(execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim(), 'playwright'));
+const { build } = require(join(host, 'node_modules/esbuild'));
+const app = join(repo, 'video_storyboard');
+const web = join(host, 'apps/web/node_modules');
+const compiled = await build({
+  stdin: {
+    resolveDir: app,
+    loader: 'jsx',
+    contents: `
+import App from './src/index.jsx';
+import {createRoot} from 'react-dom/client';
+import * as canvas from './src/storyCanvas.js';
+window.testCanvas=canvas;
+createRoot(document.getElementById('app')).render(<App/>);`,
+  },
+  jsx: 'automatic',
+  bundle: true,
+  alias: { react: join(web, 'react'), 'react-dom': join(web, 'react-dom') },
+  nodePaths: [web],
+  write: false,
+  plugins: [
+    {
+      name: 'host',
+      setup(b) {
+        b.onResolve({ filter: /^next-intl$/ }, () => ({ path: 'intl', namespace: 'intl' }));
+        b.onLoad({ filter: /.*/, namespace: 'intl' }, () => ({ contents: 'export const useTranslations=()=>k=>k' }));
+        b.onResolve({ filter: /^@\/lib\/utils$/ }, () => ({ path: join(host, 'apps/web/src/lib/utils.ts') }));
+        b.onResolve({ filter: /^@flow-spaces\/ui$/ }, () => ({ path: 'ui', namespace: 'mock' }));
+        b.onLoad({ filter: /.*/, namespace: 'mock' }, () => ({
+          resolveDir: app,
+          contents: `
+    export {EditorContent,useEditor} from '@tiptap/react';
+    export {default as StarterKit} from '@tiptap/starter-kit';
+    export {default as Placeholder} from '@tiptap/extension-placeholder';
+    export {default as Mention} from '@tiptap/extension-mention';
+    export { Masonry } from '${host}/apps/web/src/components/ui/masonry.tsx';
+    export { HoverCard, HoverCardContent, HoverCardTrigger } from '${host}/apps/web/src/components/ui/hover-card.tsx';
+    const blank=()=>null;
+    export {
+      blank as Checkbox,blank as openMediaGallery,blank as Dialog,blank as DialogContent,blank as DialogTitle,
+      blank as Select,blank as SelectContent,blank as SelectGroup,blank as SelectItem,blank as SelectLabel,blank as SelectTrigger,blank as SelectValue};`,
+        }));
+      },
+    },
+  ],
+});
+const dir = mkdtempSync(join(tmpdir(), 'story-check-'));
+const db = new DatabaseSync(':memory:');
+const storage = {
+  exec: (sql) => db.exec(sql),
+  ...Object.fromEntries(['get', 'run', 'all'].map((op) => [op, (sql, args = []) => db.prepare(sql)[op](...args)])),
+};
+const user = { id: 'tester', role: 'root', name: '测试' };
+const query = (op, args) => boards.boardQuery({ op, args }, { user, db: () => storage });
+const origin = 'http://localhost:15933';
+const fixtures = new Map();
+function asset(file) {
+  const id = String(fixtures.size);
+  fixtures.set('/media/' + id, file);
+  return origin + '/media/' + id;
+}
+const videoDir = join(root, 'storyboard/07/video-16x9');
+const six = join(root, 'storyboard/07/six');
+const raw = JSON.parse(readFileSync(join(root, 'story.json')));
+raw.title = '战友聚会 · 验收副本';
+raw.clips = raw.clips.slice(0, 8);
+const clip = raw.clips[6];
+clip.sourceId = 'old';
+clip.mark = { color: '#009988', note: '老班长质问' };
+raw.assets = [
+  { id: 'old', type: 'video', name: '原成片', url: asset(join(videoDir, 'clip07.mp4')) },
+  {
+    id: 'voice',
+    name: 'S3-3',
+    speakerName: '老班长',
+    promptId: 'S3',
+    type: 'audio',
+    url: asset(join(root, 'voices/S3-3/S3-3 老班长.wav')),
+  },
+];
+clip.videoPrompt.assetIds = ['voice'];
+const boardId = 'acceptance';
+const project = { ...normalize(raw), boardId };
+await query('init');
+await query('save', {
+  boardId,
+  title: raw.title,
+  clips: 8,
+  assets: 2,
+  resolution: project.resolution,
+  body: JSON.stringify(project),
+  duration: 94.5,
+  now: 1,
+});
+const read = async () => JSON.parse((await query('read', { id: boardId })).body);
+const config = {},
+  running = new Set(),
+  calls = [];
+let gridFile = 'storyboard.png',
+  failSave = false,
+  hold;
+const ctx = {
+  user,
+  projectDir: dir,
+  readConfig: (k) => structuredClone(config[k]),
+  writeConfig: (k, v) => {
+    config[k] = structuredClone(v);
+  },
+  listRunningTasks: () => Array.from(running, (taskId) => ({ taskId })),
+  runWorkflow: async (id, workflow, input) => {
+    running.add(id);
+    const job = config['generation-queue.json'].jobs.find((j) => j.id === id);
+    calls.push({
+      id,
+      type: job.story?.type,
+      model: input.model,
+      aspect: input.aspect,
+      duration: input.duration,
+      quality: input.quality,
+      sound: input.enableSound,
+      refs: job.refs.length,
+      targets: job.story?.targets.length,
+      prompt: job.story?.type === 'video' ? input.prompt : undefined,
+    });
+    if (hold) await hold.promise;
+    await sleep(80);
+    const movie = job.story?.type === 'video',
+      grid = job.story?.type === 'grid';
+    const file = job.shot
+      ? join(six, 'shot-2.png')
+      : job.story?.type === 'repair'
+        ? fixtures.get(new URL(input.images[0]).pathname)
+        : movie
+          ? join(videoDir, 'clip07-16x9.mp4')
+          : join(six, grid ? gridFile : 'shot-' + Number(job.name.slice(-2)) + '.png');
+    const url = 'data:' + (movie ? 'video/mp4' : 'image/png') + ';base64,' + readFileSync(file).toString('base64');
+    running.delete(id);
+    return movie
+      ? { executionId: 'sim-video', steps: [{ nodeId: 'node_1782272191524_rvv1lk', output: { result: url } }] }
+      : { executionId: 'sim-' + calls.length, images: [url] };
+  },
+};
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const page = await browser.newPage({ viewport: { width: 1536, height: 1000 }, colorScheme: 'dark' });
+page.setDefaultTimeout(6500);
+page.on('pageerror', (e) => console.error('页面异常', e.message, e.stack?.slice(0, 350)));
+page.on('console', (m) => {
+  if (m.type() === 'error') console.error(m.text().slice(0, 320));
+});
+const shots = ['A', 'B'].map((group, i) => ({
+  clipId: clip.id,
+  time: i ? 12.1 : 0,
+  taskId: 'MJ-07' + group,
+  group,
+  paths: [1, 2, 3, 4].map((n) =>
+    group === 'A' && n === 1 ? join(six, '07A-1 补齐后景战友.png') : join(root, 'mj/frames/07' + group + '-' + n + '.png')
+  ),
+}));
+const allowed = new Set(shots.flatMap((s) => s.paths));
+await page.route('**/*', (route) => {
+  const req = route.request(),
+    u = new URL(req.url()),
+    path = decodeURIComponent(u.pathname);
+
+  if (u.origin !== origin) return route.abort();
+  if (path === '/')
+    return route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><html lang="zh"><meta charset="utf-8"><style>body{margin:0;background:#111;color:white;color-scheme:dark}#app{height:100vh}.relative{position:relative}.w-full{width:100%}</style><div id="app"></div><script src="/app.js"></script></html>',
+    });
+  if (path === '/app.js') return route.fulfill({ contentType: 'application/javascript', body: compiled.outputFiles[0].text });
+  if (path === '/upload') {
+    const file = join(dir, crypto.randomUUID() + '.png');
+    writeFileSync(file, req.postDataBuffer());
+    return route.fulfill({ body: asset(file) });
+  }
+  const file = fixtures.get(path) || path.slice(1);
+  if (!(fixtures.has(path) || file.startsWith(dir + '/') || allowed.has(file)) || !existsSync(file)) {
+    if (file.includes('thumbnails/repair-')) return route.fulfill({ status: 204 });
+    console.warn('未匹配资源', path.slice(-85));
+    return route.abort();
+  }
+  if (file.endsWith('.mp4')) {
+    const data = readFileSync(file),
+      range = req.headers().range?.match(/bytes=(\d+)-(\d*)/);
+    const from = Number(range?.[1] || 0),
+      to = Number(range?.[2] || data.length - 1);
+    return route.fulfill({
+      status: range ? 206 : 200,
+      contentType: 'video/mp4',
+      body: data.subarray(from, to + 1),
+      headers: {
+        'accept-ranges': 'bytes',
+        'access-control-allow-origin': '*',
+        ...(range && { 'content-range': 'bytes ' + from + '-' + to + '/' + data.length }),
+      },
+    });
+  }
+  return route.fulfill({ path: file, headers: { 'access-control-allow-origin': '*' } });
+});
+await page.exposeFunction('rpc', async (name, input) => {
+  if (name === 'db') {
+    if (failSave && input.op === 'run' && input.args[0].includes('INSERT INTO projects')) throw Error('模拟绑定断网');
+    return storage[input.op](...input.args);
+  }
+  if (name === 'boardQuery') return query(input.op, input.args);
+  if (!queue[name]) throw Error('验收宿主不提供 ' + name);
+  return queue[name](input, ctx);
+});
+await page.addInitScript(
+  ({ user, dir }) => {
+    window.AgentSpacesAPI = { getCurrentUser: async () => user };
+    let listener, answer;
+    window.tool = async (name, input = {}) => {
+      if (name !== 'get_storyboard') input.editor = (await window.tool('get_storyboard')).editor;
+      await listener('miniApp.clientRequest', { type: 'video_storyboard', payload: { name, input } });
+      if (answer.error) throw Error(answer.error);
+      return answer.result;
+    };
+    window.AgentSpaces = {
+      readConfigJson: async () => null,
+      writeConfigJson: async () => {},
+      invokeService: window.rpc,
+      db: () =>
+        new Proxy(
+          {},
+          {
+            get:
+              (_, op) =>
+              (...args) =>
+                window.rpc('db', { op, args }),
+          }
+        ),
+      onTaskEvent: (f) => {
+        listener = f;
+      },
+      respondClientRequest: (_, result, ok, error) => {
+        answer = { result, error };
+      },
+      localFileUrl: (path) => location.origin + '/' + path,
+      dataFileUrl: (path) => location.origin + '/' + dir + '/data/' + path,
+      getWorkflowParameterOptions: async () => ['imgapi+nano-banana-3', 'imgapi+gpt-image-2.6'],
+      uploadFile: async (file) => {
+        const url = await (await fetch('/upload', { method: 'POST', body: file })).text();
+        return { url, path: url };
+      },
+      uploadFilesToPublic: async (paths) => paths,
+    };
+  },
+  { user, dir }
+);
+const tool = (name, input) => page.evaluate(([name, input]) => window.tool(name, input), [name, input]);
+const state = () => tool('get_storyboard');
+const select = async (clipId) => {
+  await tool('timeline_control', { action: 'select', clipId });
+  await sleep(120);
+};
+const panel = page.locator('dialog.sb-editor');
+const btn = (name) => panel.getByRole('button', { name, exact: typeof name === 'string' });
+const click = (name) => btn(name).first().click();
+const open = async () => {
+  await page.getByText('编辑故事板', { exact: true }).first().click();
+  await panel.waitFor();
+};
+const close = async () => {
+  await click('关闭');
+  await panel.waitFor({ state: 'hidden' });
+};
+const card = (n) => btn('分镜 ' + String(n).padStart(2, '0'));
+const capture = async (name) => {
+  await sleep(380);
+  await page.screenshot({ path: join(output, name + '.jpg'), quality: 87 });
+  console.log(name);
+};
+const reload = async () => {
+  await page.goto(origin + '/?boardId=' + boardId);
+  await page.waitForFunction(() => !!document.querySelector('.shot-images'));
+  await sleep(200);
+  await select('clip_7');
+};
+try {
+  await reload();
+  const pixelCheck = await page.evaluate(async () => {
+    const { pointInImage, compositeRepair } = window.testCanvas;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1600;
+    canvas.height = 1200;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    async function paint(color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1600, 1200);
+      const img = new Image();
+      img.src = canvas.toDataURL();
+      await img.decode();
+      return img;
+    }
+    const base = await paint('rgb(15,30,45)'),
+      patch = await paint('rgb(51,99,150)');
+    const regions = [
+      {
+        points: [
+          [0.25, 0.25],
+          [0.5, 0.25],
+          [0.5, 0.5],
+          [0.25, 0.5],
+        ],
+        instruction: '脸',
+      },
+      {
+        points: [
+          [0.6, 0.6],
+          [0.8, 0.6],
+          [0.8, 0.8],
+          [0.6, 0.8],
+        ],
+        instruction: '道具',
+      },
+    ];
+    const file = await compositeRepair(base, patch, { originalSize: [1600, 1200], regions, crop: [0, 0, 1600, 1200] });
+    const img = await createImageBitmap(file);
+    ctx.drawImage(img, 0, 0);
+    const { data } = ctx.getImageData(0, 0, 1600, 1200);
+    let outside = 0,
+      inside = 0;
+    for (let y = 0; y < 1200; y++)
+      for (let x = 0; x < 1600; x++) {
+        const i = (y * 1600 + x) * 4;
+        if ((x >= 400 && x < 800 && y >= 300 && y < 600) || (x >= 960 && x < 1280 && y >= 720 && y < 960)) {
+          if (data[i] === 51 && data[i + 1] === 99 && data[i + 2] === 150) inside++;
+        } else if (data[i] !== 15 || data[i + 1] !== 30 || data[i + 2] !== 45) outside++;
+      }
+    return {
+      width: img.width,
+      height: img.height,
+      changedInside: inside,
+      changedOutside: outside,
+      point: pointInImage(300, 150, { left: 100, top: 0, width: 800, height: 600 }),
+      zoomPoint: pointInImage(340, 260, { left: -60, top: -40, width: 1600, height: 1200 }),
+    };
+  });
+  assert.deepEqual(pixelCheck, {
+    width: 1600,
+    height: 1200,
+    changedInside: 196800,
+    changedOutside: 0,
+    point: [0.25, 0.25],
+    zoomPoint: [0.25, 0.25],
+  });
+  console.log('遮罩', pixelCheck);
+  await tool('import_shot_images', { shots });
+  await sleep(250);
+  await open();
+  await capture('01-candidates');
+  await tool('import_shot_images', { shots });
+  await click('刷新候选');
+  assert.equal((await state()).assets.length, 10);
+  await click('候选 2');
+  await click('采用此版');
+  await click('候选 1');
+  await click('采用此版');
+  await card(7).click();
+  await click('候选 4');
+  await click('采用此版');
+  await click('并入前格');
+  await card(2).click();
+  for (const text of ['摘帽', '抱帽微笑', '独立格']) {
+    await click(/插入分镜/);
+    if (text === '独立格') await panel.getByLabel('来源').selectOption('-1');
+    await panel.getByLabel('画面描述').fill(text);
+  }
+  await close();
+  await select('clip_8');
+  await select('clip_7');
+  await reload();
+  await open();
+  const saved = (await state()).clips[6].storyboard;
+  assert.deepEqual(
+    saved.cells.slice(2, 5).map((c) => c.description),
+    ['摘帽', '抱帽微笑', '独立格']
+  );
+  assert.equal(new Set(saved.cells.map((c) => c.id)).size, 9);
+  for (let i = 0; i < 3; i++) {
+    await card(3).click();
+    await click('删除');
+  }
+  await card(2).click();
+  await click('删除');
+  await capture('02-dialogue');
+  await click('撤销');
+  await click('重做');
+  await click('撤销');
+  await card(1).click();
+  await click('锁定');
+  assert.ok(await btn('删除').isDisabled());
+  await card(6).click();
+  await click('锁定');
+  await card(3).dragTo(card(4));
+  await sleep(180);
+  assert.equal((await state()).clips[6].storyboard.cells[2].sources[0].label, '镜头 36');
+  await card(4).dragTo(card(3));
+  const timing = [3.5, 7.3, 2, 1.4, 3.8, 5];
+  for (const [i, t] of timing.entries()) {
+    await card(i + 1).click();
+    await panel.getByLabel('时长权重').fill(String(t));
+  }
+  await card(2).click();
+  const description = panel.getByLabel('画面描述'),
+    text = await description.inputValue();
+  await description.fill('');
+  await click(/生成选中格/);
+  await click('文生图');
+  assert.ok(await btn(/确认提交/).isDisabled());
+  await click('返回编辑');
+  await description.fill(text + '\n保持手势连贯。');
+  await sleep(720);
+  assert.match((await read()).clips[6].storyboard.cells[1].description, /手势连贯/);
+  await close();
+  await reload();
+  await open();
+  await card(2).click();
+  assert.match(await description.inputValue(), /手势连贯/);
+  await capture('03-locked');
+  async function complete() {
+    for (let i = 0; i < 200; i++) {
+      if (config['generation-queue.json']?.jobs.every((j) => !['running', 'queued'].includes(j.status))) break;
+      await sleep(100);
+    }
+    await click('查询原任务');
+    await sleep(420);
+    for (const j of config['generation-queue.json'].jobs) assert.equal(j.status, 'completed', j.error);
+  }
+  const backup = await read();
+  gridFile = 'placeholder.png';
+  await click('整板补图');
+  await btn('确认提交 1 个任务').click({ timeout: 15000 });
+  await complete();
+  await click('预览并校正切分');
+  await panel.getByRole('slider').first().fill('0.46');
+  assert.ok(await btn(/回填/).isDisabled());
+  await capture('04-split');
+  await click('返回编辑');
+  await click(/生成缺图/);
+  await click('文生图');
+  await capture('05-preflight');
+  await click('确认提交 4 个任务');
+  await complete();
+  await click('返回编辑');
+  await click('采用缺图结果');
+  await card(3).click();
+  await capture('06-six');
+  const ids = async () => (await state()).clips[6].storyboard.cells.map((c) => c.selected);
+  const before = await ids();
+  assert.ok(before.every(Boolean));
+  for (let pass = 1; pass <= 2; pass++) {
+    await click('放大圈选');
+    const image = panel.locator('.sb-frame img');
+    await page.waitForFunction(() => document.querySelector('.sb-frame img')?.getBoundingClientRect().width > 500);
+    const b = await image.boundingBox();
+    const draw = async (x, y, w, h) => {
+      await page.mouse.move(b.x + b.width * x, b.y + b.height * y);
+      await page.mouse.down();
+      await page.mouse.move(b.x + b.width * (x + w), b.y + b.height * (y + h), { steps: 8 });
+      await page.mouse.up();
+    };
+    console.log('圈选', b);
+    await draw(0.44, 0.37, 0.27, 0.28);
+    await click('自由圈选');
+    for (const [k, [x, y]] of [
+      [0.78, 0.7],
+      [0.85, 0.69],
+      [0.79, 0.95],
+      [0.73, 0.95],
+      [0.76, 0.82],
+    ].entries()) {
+      await page.mouse.move(b.x + b.width * x, b.y + b.height * y);
+      if (!k) await page.mouse.down();
+    }
+    await page.mouse.up();
+    assert.ok(await btn('生成修改版').isDisabled());
+    await panel.getByPlaceholder('区域 1 修改意见').fill('孙志强收住笑容，垂眼回避。保持脸型、发型与肤色。');
+    await panel.getByPlaceholder('区域 2 修改意见').fill('压低金项链的高光，保留原来形状。');
+    if (pass === 1) await capture('07-regions');
+    await click('生成修改版');
+    await click('确认提交 1 个任务');
+    await complete();
+    await btn('对比与采用').first().click({ timeout: 15000 });
+    if (pass === 1) await capture('08-compare');
+    await click('采用此版');
+  }
+  const repaired = await ids();
+  const revisions = (await state()).clips[6].storyboard.cells[2].history.filter((h) => h.type === 'repair');
+  assert.equal(revisions[1].base, revisions[0].results[0]);
+  assert.equal(revisions[0].regions.length, 2);
+  assert.notEqual(repaired[2], before[2]);
+  assert.deepEqual(
+    repaired.filter((_, k) => k !== 2),
+    before.filter((_, k) => k !== 2)
+  );
+  await click('候选 1');
+  await click('采用此版');
+  assert.deepEqual(await ids(), before);
+  await click('整板预览');
+  await btn('导出整板 PNG').waitFor();
+  await panel.locator('.sb-sheet img').waitFor();
+  await capture('09-board');
+  await click('用故事板生成视频');
+  await panel.getByLabel('视频模型').selectOption('happywan');
+  await panel.getByLabel('视频画幅').selectOption('16:9');
+  await panel.getByLabel('目标秒数').fill('23');
+  await panel
+    .getByLabel('导演要求')
+    .fill('全片唯一说话人是老班长，孙志强和陈建国保持沉默。完整逐字说完五句对白，保留最后动作，无音乐。');
+  await capture('10-preview');
+  await btn('确认提交视频').evaluate((b) => {
+    b.click();
+    b.click();
+  });
+  await btn('查询原任务').waitFor({ timeout: 20000 });
+  failSave = true;
+  await complete();
+  await btn('仅重试保存与绑定').waitFor();
+  await capture('16-retry');
+  assert.equal((await read()).clips[6].sourceId, 'old');
+  failSave = false;
+  await click('仅重试保存与绑定');
+  const movie = panel.locator('video');
+  await movie.waitFor();
+  await movie.evaluate(async (v) => {
+    await v.play();
+    v.currentTime = 11.2;
+  });
+  await sleep(350);
+  await movie.evaluate((v) => v.pause());
+  await panel.getByText(/整板已关联/).waitFor();
+  await capture('11-movie');
+  await click('末段回放');
+  await sleep(450);
+  console.log('末段', await movie.evaluate((v) => [v.currentTime, v.duration, v.seekable.length, v.readyState]));
+  assert.ok(await movie.evaluate((v) => v.currentTime >= 17.9));
+  await click(/切换成片 v1/);
+  await sleep(450);
+  assert.equal((await read()).clips[7].start, 84);
+  await movie.evaluate(async (v) => {
+    await v.play();
+    v.pause();
+  });
+  await capture('12-rollback');
+  await click(/切换成片 v2/);
+  await close();
+  await reload();
+  const result = await state(),
+    c = result.clips[6];
+  assert.equal(c.duration, 23);
+  assert.equal(result.clips[7].start, 92.5);
+  assert.equal(c.videoPrompt.assetIds.filter((id) => id === c.storyboard.grid.id).length, 1);
+  assert.equal(calls.filter((c) => c.type === 'video').length, 1);
+  await tool('timeline_control', { action: 'play' });
+  await sleep(750);
+  assert.ok((await state()).playing);
+  await capture('13-timeline');
+  await tool('timeline_control', { action: 'pause' });
+  writeFileSync(
+    join(output, 'request.json'),
+    JSON.stringify(
+      {
+        mode: '固定文件模拟回调',
+        pixelCheck,
+        revisions,
+        calls,
+        readback: {
+          clip: c.id,
+          duration: c.duration,
+          sourceId: c.sourceId,
+          grid: c.storyboard.grid.id,
+          nextStart: result.clips[7].start,
+          shots: result.shotSlots.filter((s) => s.clipId === c.id),
+          media: config['generation-queue.json'].jobs.at(-1).media,
+        },
+      },
+      null,
+      2
+    )
+  );
+  gridFile = 'storyboard.png';
+  await query('save', {
+    boardId: 'splitcheck',
+    title: backup.title,
+    clips: 8,
+    assets: backup.assets.length,
+    resolution: backup.resolution,
+    body: JSON.stringify({ ...backup, boardId: 'splitcheck' }),
+    duration: 94.5,
+    now: 1,
+  });
+  await page.goto(origin + '/?boardId=splitcheck');
+  await page.waitForFunction(() => !!document.querySelector('.shot-images'));
+  await sleep(200);
+  await select('clip_7');
+  await open();
+  await click('整板补图');
+  await btn('确认提交 1 个任务').click({ timeout: 15000 });
+  await complete();
+  await click('预览并校正切分');
+  await panel.locator('.sb-tiles input').first().waitFor();
+  for (const el of await panel.locator('.sb-tiles input').all()) await el.check();
+  await capture('14-split-good');
+  await click('回填 4 格为候选');
+  await btn('采用缺图结果').waitFor({ timeout: 18000 });
+  await click('采用缺图结果');
+  const splitIds = await ids();
+  assert.equal(splitIds[0], before[0]);
+  assert.equal(splitIds[5], before[5]);
+  assert.equal(new Set(splitIds).size, 6);
+  await card(2).click();
+  await click(/生成选中格/);
+  await click('文生图');
+  await click('确认提交 1 个任务');
+  await complete();
+  assert.deepEqual(await ids(), splitIds);
+  assert.equal((await state()).clips[6].storyboard.cells[1].candidates.length, 2);
+  console.log('整板与逐格重做通过');
+  await close();
+  const legacy = page.locator('dialog.shot-board');
+  await page.getByText('导出故事板', { exact: true }).first().click();
+  await legacy.locator('.primary').click();
+  await legacy.waitFor({ state: 'hidden', timeout: 20000 });
+  await page.getByText('导入故事板', { exact: true }).first().click();
+  await capture('15-legacy');
+  await legacy.locator('.primary').click();
+  await legacy.waitFor({ state: 'hidden', timeout: 20000 });
+  const slots = (await state()).shotSlots.filter((s) => s.clipId === 'clip_7');
+  assert.equal(slots.length, 7);
+  assert.ok(slots[1].outputIds.includes(splitIds[1]));
+  await tool('generate_shot_image', {
+    clipId: 'clip_7',
+    time: 2.3,
+    form: { assetIds: [splitIds[0]], prompt: '伸手指责', ratio: '4:3', resolution: '1k', model: 'imgapi+gpt-image-2.6' },
+  });
+  await sleep(1400);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await sleep(500);
+  assert.equal(config['generation-queue.json'].jobs.at(-1).status, 'completed');
+  assert.equal(
+    (await state()).shotSlots.find((s) => s.clipId === 'clip_7' && s.time === 2.3).outputIds.length,
+    slots[1].outputIds.length + 1
+  );
+  console.log('旧入口导入、导出、单镜生图及回读通过');
+  await open();
+  await card(2).click();
+  hold = Promise.withResolvers();
+  await click('用故事板生成视频');
+  await btn('确认提交视频').click({ timeout: 16000 });
+  await btn('查询原任务').waitFor({ timeout: 20000 });
+  await click('返回编辑');
+  await card(2).click();
+  await click('候选 2');
+  await click('采用此版');
+  const chosen = (await ids())[1];
+  assert.notEqual(chosen, splitIds[1]);
+  await close();
+  await select('clip_8');
+  hold.resolve();
+  hold = null;
+  await sleep(2600);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await sleep(550);
+  const staleResult = await state();
+  assert.equal(staleResult.clips[6].sourceId, 'old');
+  assert.equal(staleResult.clips[7].start, 84);
+  assert.equal(staleResult.clips[6].storyboard.cells[1].selected, chosen);
+  assert.equal(config['generation-queue.json'].jobs.at(-1).status, 'completed');
+  assert.ok(staleResult.assets.some((a) => a.id === config['generation-queue.json'].jobs.at(-1).video.id));
+  await select('clip_7');
+  await open();
+  await click(/^任务 /);
+  await panel
+    .getByText(/版本已变化/)
+    .first()
+    .waitFor();
+  await capture('17-stale');
+  await click('返回编辑');
+  await card(3).click();
+  hold = Promise.withResolvers();
+  await click(/生成选中格/);
+  await click('文生图');
+  await click('确认提交 1 个任务');
+  await btn('查询原任务').waitFor();
+  await click('返回编辑');
+  await card(3).click();
+  await click('删除');
+  await close();
+  await open();
+  hold.resolve();
+  hold = null;
+  await sleep(1000);
+  await click(/^任务 /);
+  await complete();
+  assert.equal((await ids()).length, 5);
+  await capture('18-late-image');
+  console.log('等待期间改图、删格、切段及关窗重开通过');
+} catch (e) {
+  console.error(e);
+  console.error((await page.locator('body').innerText()).slice(-1100));
+  await page.screenshot({ path: join(tmpdir(), 'story-debug.jpg') });
+  throw e;
+} finally {
+  await page.close();
+  await browser.close();
+  db.close();
+  rmSync(dir, { recursive: true, force: true });
+}

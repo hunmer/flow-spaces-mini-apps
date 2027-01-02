@@ -8,6 +8,7 @@ import { openProjectFolder } from './storage.js';
 import { downloadAssets } from './media.js';
 import Prompt, { ShotImagePreview, VideoSettings } from './Prompt.jsx';
 import { removeMention } from './mentions.js';
+import { switchMovie } from './story.js';
 import { shotImageDraft, shotPreviews, shotScript } from './shotTimes.js';
 import { ExportHistory } from './Exports.jsx';
 import { ActionMenu, Button, Choices, GroupedSelect, Icon, Loader, Modal, openContextMenu, Size, Thumb } from './ui.jsx';
@@ -23,7 +24,8 @@ export function ShotImageList({ clip, project, jobs, createImage, change, openBo
   const [hovered, setHovered] = useState(null);
   const shots = useMemo(() => shotPreviews(clip.videoPrompt.prompt, clip.shotImages, assets).sort((a, b) => a.start - b.start),
     [clip.videoPrompt.prompt, clip.shotImages, assets]);
-  if (!shots.length) return null;
+  if (!shots.length) return <div className="shot-images"><div className="bar">分镜图
+    <Button className="secondary" onClick={() => openBoard(clip, 'edit')}>编辑故事板</Button></div></div>;
   const added = [], available = [];
   for (const shot of shots) {
     const job = jobs.find(j => j.shot?.clipId === clip.id && j.shot.time >= shot.start && j.shot.time < shot.end &&
@@ -44,6 +46,7 @@ export function ShotImageList({ clip, project, jobs, createImage, change, openBo
   return <div className="shot-images">
     <div className="bar">
       <div className="field-title">分镜图 <small>{added.length}</small></div>
+      <Button className="secondary" onClick={() => openBoard(clip, 'edit')}>编辑故事板</Button>
       <Button className="secondary" onClick={() => openBoard(clip, 'import')}>导入故事板</Button>
       <Button className="secondary" onClick={() => openBoard(clip, 'export')}>导出故事板</Button>
       <ActionMenu key={clip.id} className="shot-add" icon="plus" width={208} disabled={!available.length} closeOnClick={false}
@@ -542,6 +545,8 @@ export function Inspector({ openBoard, editQueue, cover, showVideoInfo, uploadCl
   const i = clips.indexOf(selected);
   const form = selected?.videoPrompt;
   const change = patch => {
+    const version = selected.storyboard?.versions.find(v => v.id === patch.sourceId);
+    if (version) return update({ clips: switchMovie(clips, selected.id, version.id, version.duration, version.gridId) });
     const apply = p => ({ ...p, clips: p.clips.map(c => c.id === selected.id ? { ...c, ...patch } : c) });
     if ('videoPrompt' in patch || 'resolution' in patch) sync(apply);
     else update({ clips: apply(project).clips }, 'subtitle' in patch ? 'subtitle-' + selected.id : undefined);
