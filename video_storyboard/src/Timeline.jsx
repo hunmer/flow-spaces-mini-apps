@@ -268,7 +268,6 @@ export default function Timeline({ loadStrip, editClip, mark, range, total, clea
     if (!e.repeat) mark(key);
   }}>
     <div className="bar" data-cursor-anchor="timeline-actions">
-      <strong><Icon name="timeline" />时间线</strong>
       <Button title="撤销时间线操作 (⌘/Ctrl+Z)" icon="undo" disabled={!canUndo} onClick={() => move('undo')} />
       <Button title="重做时间线操作 (⌘/Ctrl+Shift+Z)" icon="redo" disabled={!canRedo} onClick={() => move('redo')} />
       <RangeButtons {...{ clock, mark, total }} disabled={!clips.length}/>

@@ -665,8 +665,6 @@ export function Inspector({ openBoard, editQueue, cover, showVideoInfo, uploadCl
             </ActionMenu>}
             {!frames && !slots.length && <small>拖入文件或输入 @ 选择素材</small>}
           </div>
-          {mixed.some(a => a.type === 'audio') && <small>原声已开启 · {mixed.map((a, i) => a.type === 'audio'
-            ? 'Mixed ' + (i + 1) + ' ' + (a.speakerName || a.name) : null).filter(Boolean).join('、')}</small>}
         </div>
         <ShotImageList openBoard={openBoard} clip={selected} project={project} jobs={jobs} createImage={createImage}/>
         <VideoSettings key={'settings-' + selected.id} clip={selected} change={changeForm} hasAudio={mixed.some(a => a.type === 'audio')}/>
