@@ -772,7 +772,7 @@ export default `
 .sb-editor textarea {resize:vertical}
 .sb-editor label {white-space:normal;overflow-wrap:anywhere}
 .sb-editor label :is(select,input[type=number]) {flex:1}
-.sb-editor :is(.sb-thumbs,.sb-tiles) {display:flex;flex-wrap:wrap;gap:6px}
+.sb-editor .sb-thumbs {display:flex;flex-wrap:wrap;gap:6px}
 .sb-editor .sb-thumbs button {flex-direction:column;padding:4px;font-size:12px}
 .sb-thumbs img {width:68px;height:52px;object-fit:cover;border-radius:5px}
 .sb-editor .sb-history {flex-wrap:nowrap;overflow-x:auto}
@@ -787,13 +787,28 @@ export default `
 .sb-editor .sb-frame canvas {max-width:none;max-height:none}
 .sb-editor pre {font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}
 .sb-editor .sb-alert {color:light-dark(#964710,#ffbc85);background:#d0842218;white-space:normal;padding:8px;border-radius:7px}
-.vs-app .sb-editor input[type=range] {width:135px;padding:0}
 .sb-editor .sb-note {position:absolute;z-index:1;width:min(288px,100%);max-height:100%;overflow:auto;padding:10px 12px;border-radius:10px;border:1px solid var(--line);box-shadow:0 4px 24px #0004;background:var(--panel);user-select:text}
 .sb-editor .sb-note button {color:var(--accent);padding:3px 6px}
 .sb-editor .sb-note textarea {resize:none}
 .sb-editor .sb-frame {position:relative;overflow:hidden;background:#0d0d10;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;min-height:0;flex:1}
-.sb-editor .sb-tiles label {display:grid;grid-template-columns:18px 1fr;max-width:175px;padding:4px}
-.sb-tiles label div {grid-column:span 2}
+.sb-editor>.sb-cut-actions>strong {flex:none}
+.vs-app .sb-editor .sb-cut-actions select {width:auto}
+.sb-cut-area {flex:1;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center}
+.sb-cut-image {position:relative;user-select:none;overflow:hidden;border-radius:6px}
+.sb-cut-image img {display:block;width:100%;height:100%;pointer-events:none}
+.vs-app dialog .sb-pick {position:absolute;align-items:flex-start;overflow:hidden;cursor:pointer}
+.sb-pick span {display:flex;align-items:center;gap:6px;margin:12px;padding:4px 8px;border-radius:6px;background:#101318ce;color:white;white-space:nowrap;font-size:12px}
+.sb-pick input {accent-color:#bafb73}
+.sb-pick:has(:checked) span {background:#bafb73;color:#182508;font-weight:600}
+.sb-cut {position:absolute;touch-action:none;display:grid;place-items:center;--cut:#bafb73}
+.sb-cut[aria-orientation=vertical] {width:20px;transform:translateX(-50%);cursor:col-resize}
+.sb-cut[aria-orientation=horizontal] {width:100%;height:20px;transform:translateY(-50%);cursor:row-resize}
+.sb-cut::before,.sb-cut::after {content:'';position:absolute;background:var(--cut);box-shadow:0 0 0 1px #10131870}
+.sb-cut::before {width:2px;height:100%}
+.sb-cut[aria-orientation=horizontal]::before {width:100%;height:2px}
+.sb-cut::after {width:12px;height:32px;border-radius:8px;background:radial-gradient(circle,#233119 1px,transparent 1.5px) center / 100% 6px repeat-y var(--cut)}
+.sb-cut[aria-orientation=horizontal]::after {transform:rotate(90deg)}
+.vs-app .sb-cut:is(:hover,:focus-visible,:active) {--cut:#fff;outline:none}
 .sb-editor .sb-stack video {max-height:40vh;background:#111}
 @container (max-width:930px) {
   .sb-editor .sb-columns:not(.sb-full) {grid-template-columns:1fr;grid-template-rows:minmax(180px,1fr) minmax(140px,1fr)}
