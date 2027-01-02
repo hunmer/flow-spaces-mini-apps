@@ -829,13 +829,13 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   function changeCover(options) {
     return saveCover(options).catch(e => error('保存封面失败 · ' + e.message));
   }
-  async function uploadClipVideo(clipId, file) {
-    if (uploading || switching) return error('请稍后再上传');
+  async function uploadClipVideo(clipId, file, report = error) {
+    if (uploading || switching) return report('请稍后再上传');
     setUploading(clipId);
     try {
       const asset = await store.saveClipVideo(project.boardId, clipId, file);
       dispatch({ type: 'uploadClipVideo', asset });
-    } catch (e) { error('上传成片失败 · ' + e.message); }
+    } catch (e) { report('上传成片失败 · ' + e.message); }
     finally { setUploading(false); }
   }
   function saveBoardItems(items, entries = []) {
@@ -1216,7 +1216,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       }}/>}
     {modal?.type === 'shotBoard' && modal.mode==='edit' && (clips.some(c=>c.id===modal.clip.id)
       ? <StoryEditor clip={clips.find(c=>c.id===modal.clip.id)} index={clipIndices.get(modal.clip.id)}
-        defaultModel={defaultModels.image} {...{project,records,saveStatus,submitImage,refreshQueue}}
+        defaultModel={defaultModels.image} {...{project,records,saveStatus,submitImage,refreshQueue,update,uploadClipVideo,uploading}}
         onSwitch={id => {
           const clip = latest.current.clips.find(c => c.id === id);
           if (!clip) throw Error('目标片段已被移除');

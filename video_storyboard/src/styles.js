@@ -793,6 +793,7 @@ export default `
 .sb-waiting {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px dashed var(--line);border-radius:5px;background:var(--bg)}
 .vs-app .sb-waiting progress {width:72%;height:5px}
 .sb-editor aside:has(.sb-single) {padding-bottom:0}
+.sb-editor .clip-history {border-top:1px solid var(--line);padding-top:12px}
 .sb-editor .sb-single {position:sticky;bottom:0;margin-top:auto;display:flex;justify-content:flex-end;padding:10px 0;background:var(--panel)}
 .sb-editor .sb-columns>aside {padding:12px 16px}
 .sb-editor .sb-board {min-height:0}

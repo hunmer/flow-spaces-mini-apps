@@ -465,7 +465,15 @@ export function VideoInfo({ asset, label, close }) {
   </Modal>;
 }
 
-function ClipVideoHistory({ assets, clip, change, showVideoInfo, uploadClipVideo, uploading }) {
+export function ClipVideoHistory({ project, clip, update, showVideoInfo, uploadClipVideo, uploading }) {
+  const { assets, clips } = project;
+  function selectVersion(sourceId) {
+    if (sourceId === clip.sourceId) return;
+    const version = clip.storyboard?.versions.find(v => v.id === sourceId);
+    update({ clips: version
+      ? switchMovie(clips, clip.id, sourceId, version.duration, version.gridId)
+      : clips.map(c => c.id === clip.id ? { ...c, sourceId } : c) });
+  }
   const input = useRef(null);
   const versions = useMemo(() => clipVideoHistory(assets, clip.id), [assets, clip.id]);
   return <div className="clip-history" role="group" aria-label="历史版本">
@@ -488,8 +496,8 @@ function ClipVideoHistory({ assets, clip, change, showVideoInfo, uploadClipVideo
         : new Date(asset.generatedAt).toLocaleString('zh-CN', { hour12: false });
       const info = asset.uploadedClipId ? '文件信息' : '生成信息';
       return <div key={asset.id} className="clip-version">
-        <AssetButton asset={asset} side="left" aria-pressed={current} aria-label={label + ' · ' + detail}
-          onClick={() => { if (!current) change({ sourceId: asset.id }); }}>
+        <AssetButton asset={asset} side="left" portalRef={input} aria-pressed={current} aria-label={label + ' · ' + detail}
+          onClick={() => selectVersion(asset.id)}>
           <span>
             <b>{label}{current && <em>当前</em>}</b>
             <small title={detail}>{detail}</small>
@@ -519,8 +527,6 @@ export function Inspector({ openBoard, editQueue, cover, showVideoInfo, uploadCl
   const i = clips.indexOf(selected);
   const form = selected?.videoPrompt;
   const change = patch => {
-    const version = selected.storyboard?.versions.find(v => v.id === patch.sourceId);
-    if (version) return update({ clips: switchMovie(clips, selected.id, version.id, version.duration, version.gridId) });
     const apply = p => ({ ...p, clips: p.clips.map(c => c.id === selected.id ? { ...c, ...patch } : c) });
     if ('videoPrompt' in patch || 'resolution' in patch) sync(apply);
     else update({ clips: apply(project).clips }, 'subtitle' in patch ? 'subtitle-' + selected.id : undefined);
@@ -665,7 +671,7 @@ export function Inspector({ openBoard, editQueue, cover, showVideoInfo, uploadCl
         <ShotImageList openBoard={openBoard} clip={selected} project={project} jobs={jobs} createImage={createImage}/>
         <VideoSettings key={'settings-' + selected.id} clip={selected} change={changeForm} hasAudio={mixed.some(a => a.type === 'audio')}/>
         <label>字幕<textarea ref={subtitleInput} rows={3} placeholder="输入当前片段的字幕" value={selected.subtitle} onChange={e => change({ subtitle: e.target.value })}/></label>
-        <ClipVideoHistory showVideoInfo={showVideoInfo} assets={assets} clip={selected} change={change} uploadClipVideo={uploadClipVideo} uploading={uploading}/>
+        <ClipVideoHistory clip={selected} {...{ project, update, showVideoInfo, uploadClipVideo, uploading }}/>
       </div>
       <div className="generate">
         <small>LibTV · {form.model}　/　剪辑 {selected.duration} 秒 · 生成 {generationDuration(selected)} 秒</small>

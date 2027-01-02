@@ -254,6 +254,7 @@ await page.exposeFunction('rpc', async (name, input) => {
     if (failSave && input.op === 'run' && input.args[0].includes('INSERT INTO projects')) throw Error('模拟绑定断网');
     return storage[input.op](...input.args);
   }
+  if (name === 'saveClipVideoChunk') return { id: 'uploaded-test', url: raw.assets[0].url };
   if (name === 'boardQuery') return query(input.op, input.args);
   if (!queue[name]) throw Error('验收宿主不提供 ' + name);
   return queue[name](input, ctx);
@@ -758,6 +759,9 @@ try {
   assert.match(await description.inputValue(), /单图只保留手部特写/);
   assert.equal(await script.innerText(), original + '保持手势连贯。');
   console.log('TipTap 原文、全屏、切镜、重开和独立画面分镜提示词通过');
+  const versions = panel.locator('.clip-history');
+  await versions.getByText('此片段暂无成片').waitFor();
+  assert.ok(await versions.getByRole('button', { name: '上传成片' }).isEnabled());
   await capture('03-locked');
   async function imageSubmitted() {
     await panel.getByText(/分镜图任务正在生成中/).waitFor({ timeout: 45000 });
@@ -975,6 +979,19 @@ try {
   failSave = false;
   await click('仅重试保存与绑定');
   await btn('仅重试保存与绑定').waitFor({ state: 'hidden' });
+  const currentMovie = versions.locator('.clip-version [aria-pressed=true]');
+  await currentMovie.waitFor();
+  await versions.getByText('生成信息', { exact: true }).click();
+  await page.locator('dialog.video-info').getByTitle('关闭').click();
+  await versions.locator('input[type=file]').setInputFiles(join(videoDir, 'clip07.mp4'));
+  await currentMovie.filter({ hasText: '上传' }).waitFor({ timeout: 15000 });
+  await versions.getByText('文件信息', { exact: true }).click();
+  await page.locator('dialog.video-info').getByTitle('关闭').click();
+  await versions.locator('.clip-version button[aria-pressed=false]').click();
+  await currentMovie.filter({ hasText: '版本' }).waitFor();
+  await capture('11-clip-history');
+  assert.equal(await page.locator('.inspector .clip-version').count(), 2);
+  console.log('故事板与片段信息共用成片列表，上传、查看信息和切换版本通过');
   assert.equal(await btn(/队列管理|查看成片/).count(), 0);
   await close();
   await reload();

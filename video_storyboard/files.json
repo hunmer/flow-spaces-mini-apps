@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.101.27",
+  "version": "1.101.28",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,8 +16,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "b4da6959874f50902d115c616f1556f1",
-  "updatedAt": "2027-01-02T08:47:25.511Z",
+  "md5": "0450767f2712c5130d206462e3c837f7",
+  "updatedAt": "2027-01-02T08:55:08.124Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -25,7 +25,7 @@
     },
     {
       "path": "README.md",
-      "md5": "d445d00d028d8c872153f74e8e97cb34"
+      "md5": "53cf71d0b0c6b1803906de6f4dd4f8c6"
     },
     {
       "path": "agents.json",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "bb615d1af0471fe7d6b0962c77a0dde9"
+      "md5": "5f0a39a6ab05a13e9ad3aceba3625379"
     },
     {
       "path": "icon.png",
@@ -45,7 +45,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "ffc0c2a350c784ea0501bf20bf635c87"
+      "md5": "a948afb6fb8deafb16378fef3a64c0c8"
     },
     {
       "path": "skills/storyboard-import/SKILL.md",
@@ -69,7 +69,7 @@
     },
     {
       "path": "src/AssetCard.jsx",
-      "md5": "72e93f956416e07fd5a2e29f882f73ea"
+      "md5": "af4fc3eddd2228f8cb3d44b191c3fd1f"
     },
     {
       "path": "src/AssetLibrary.jsx",
@@ -105,7 +105,7 @@
     },
     {
       "path": "src/Panels.jsx",
-      "md5": "87f351bff00aacf25413ff993a76fcb1"
+      "md5": "e7ab53e83a5130b0a3d41f9af1ed85f9"
     },
     {
       "path": "src/ProjectHistory.jsx",
@@ -137,7 +137,7 @@
     },
     {
       "path": "src/StoryEditor.jsx",
-      "md5": "638f2332b0e7729e3baa6a6a9da99b93"
+      "md5": "35447bf6b7581991b9ef84cc455e9bca"
     },
     {
       "path": "src/StoryTools.jsx",
@@ -213,7 +213,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "a7f293e3df915f5a2606557a64d90590"
+      "md5": "a5622d380c994a697a7ac62342e9a34e"
     },
     {
       "path": "src/libtv.js",
@@ -285,7 +285,7 @@
     },
     {
       "path": "src/styles.js",
-      "md5": "966492882a42d74ed2bb0f23849c2739"
+      "md5": "224e0f67110a4c197b708a9ad42310f1"
     },
     {
       "path": "src/timelineScroll.js",

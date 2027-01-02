@@ -3,6 +3,7 @@ import { Button, Modal } from './ui.jsx';
 import { generationDuration, number, uid } from './model.js';
 import Prompt from './Prompt.jsx';
 import ImageDialog from './ImageDialog.jsx';
+import { ClipVideoHistory, VideoInfo } from './Panels.jsx';
 import { markedCells, shotObjects } from './shotObjects.js';
 import { shotImageDraft } from './shotTimes.js';
 import { download, upload } from './media.js';
@@ -44,6 +45,9 @@ export default function StoryEditor({
   openVideo,
   generationToast,
   notifyImage,
+  update,
+  uploadClipVideo,
+  uploading,
   onSwitch,
   onMention,
   initialCell,
@@ -74,6 +78,7 @@ export default function StoryEditor({
   const [reviewId, setReviewId] = useState();
   const [marks, setMarks] = useState([]),
     [split, setSplit] = useState();
+  const [videoInfo, setVideoInfo] = useState();
   const [imageDraft, setImageDraft] = useState();
   const baseUrl = useFile(imageDraft?.input?.file);
   const [preview, show] = useState(),
@@ -450,6 +455,7 @@ export default function StoryEditor({
             })
       }
     >
+      {videoInfo && <VideoInfo {...videoInfo} close={() => setVideoInfo(null)} />}
       {generationToast}
       {feedback}
       {(view === 'edit' || boardMode) && (
@@ -672,6 +678,11 @@ export default function StoryEditor({
                         </div>
                       </>
                     )}
+                    <ClipVideoHistory
+                      {...{ project, clip, update, uploading }}
+                      uploadClipVideo={(id, file) => uploadClipVideo(id, file, tell)}
+                      showVideoInfo={(asset, label) => setVideoInfo({ asset, label })}
+                    />
                     <div className="sb-single">
                       <button className="primary" disabled={cell.locked || busy} onClick={() => openImages('single')}>
                         单独生成分镜图
