@@ -713,18 +713,30 @@ export default function StoryEditor({
                       <>
                         <div className="bar">
                           <b>整板生成历史 · {history.length}</b>
-                          <small>点击图片拆分</small>
+                          <small>{history.some((entry) => entry.image) ? '点击图片拆分' : '生成后可点击拆分'}</small>
                         </div>
                         <div className="sb-thumbs sb-history">
                           {history.map(({ job, image }, k) => (
                             <button
-                              key={image.id}
-                              disabled={busy}
-                              aria-label={'拆分历史整板 ' + (history.length - k)}
-                              title={new Date(image.generatedAt).toLocaleString()}
-                              onClick={() => openHistory({ job, image })}
+                              key={image?.id || job.id}
+                              disabled={busy || !image}
+                              aria-label={image ? '拆分历史整板 ' + (history.length - k) : undefined}
+                              title={image ? new Date(image.generatedAt).toLocaleString() : undefined}
+                              onClick={image ? () => openHistory({ job, image }) : undefined}
                             >
-                              <img loading="lazy" src={source(image.url)} alt="" />
+                              {image ? (
+                                <img loading="lazy" src={source(image.url)} alt="" />
+                              ) : (
+                                <span className="sb-waiting" role="status">
+                                  {job.pendingSave ? '保存中' : queueLabels[job.status]}
+                                  {job.status === 'running' && (
+                                    <progress
+                                      value={job.progress?.total ? job.progress.done : undefined}
+                                      max={job.progress?.total || 1}
+                                    />
+                                  )}
+                                </span>
+                              )}
                               {job.story.regenerate ? '重新生成' : '整板补图'} · {history.length - k}
                             </button>
                           ))}

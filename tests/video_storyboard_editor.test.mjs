@@ -216,7 +216,7 @@ test('A05 A07 · 缺图、锁定、已有候选、任务与指定格校验', () 
   assert.equal(run([board.cells[1].id]).length, 1);
 });
 
-test('整板历史按生成时间排列，保留多图，排除已删除、单镜和未完成结果', () => {
+test('整板历史按生成时间排列，保留多图，排除已删除、单镜和失败结果', () => {
   const { board } = demo();
   const story = { type: 'grid', cells: board.cells, layout: layoutFor(board.cells, board.ratio) };
   const assets = new Map(['old', 'new', 'other'].map((id, generatedAt) => [id, { ...image(id), generatedAt }]));
@@ -226,10 +226,30 @@ test('整板历史按生成时间排列，保留多图，排除已删除、单�
     job,
     { ...other, story: { ...story, type: 'repair' } },
     { ...other, status: 'failed' },
-    { ...other, status: 'running' },
+    { ...other, status: 'cancelled' },
   ], assets);
   assert.deepEqual(entries.map(({ image }) => image.id), ['new', 'old']);
   assert.ok(entries.every((entry) => entry.job === job));
+});
+
+test('整板补图和重生成各占一格，完成后替换为实际返回图，取消和失败后清除占位', () => {
+  const { board } = demo();
+  const story = { type: 'grid', cells: board.cells, layout: layoutFor(board.cells, board.ratio) };
+  const assets = new Map(['old', 'new', 'more'].map((id, generatedAt) => [id, { ...image(id), generatedAt }]));
+  const done = { id: 'done', status: 'completed', story, images: [image('old')] };
+  const fill = { id: 'fill', status: 'queued', story };
+  const regen = { id: 'regen', status: 'running', story: { ...story, regenerate: true } };
+  const jobs = [done, fill, regen, { ...regen, story: { type: 'cell' } }];
+  const keys = () => gridHistory(jobs, assets).map(({ image, job }) => image?.id || job.id);
+  assert.deepEqual(keys(), ['regen', 'fill', 'old']);
+  regen.status = 'paused';
+  assert.deepEqual(keys(), ['regen', 'fill', 'old']);
+  Object.assign(regen, { status: 'completed', images: [image('new'), image('more')] });
+  assert.deepEqual(keys(), ['fill', 'more', 'new', 'old']);
+  for (const status of ['cancelled', 'failed']) {
+    Object.assign(fill, { status, pendingSave: status === 'failed' });
+    assert.deepEqual(keys(), ['more', 'new', 'old']);
+  }
 });
 
 test('五格整板重拆按实际行列定位并记住校正结果', () => {

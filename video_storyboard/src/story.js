@@ -180,13 +180,24 @@ export function layoutFor(cells, ratio, width, height, cuts = {}, rows = rowCoun
   return { width, height, rows, rects };
 }
 
-// jobs 已按项目和片段过滤。只展示仍在素材库中的整板原图，每张返回图都可独立拆分。
+// 按片段展示整板任务。进行中每个任务占一格，完成后按实际返回的图片展开。
 export function gridHistory(jobs, byId) {
-  return jobs
-    .filter((j) => j.status === 'completed' && j.story?.type === 'grid' && j.story.cells?.length && j.story.layout?.rows)
-    .flatMap((job) => (job.images || []).map(({ id }) => ({ job, image: byId.get(id) })))
-    .filter(({ image }) => image?.type === 'image' && image.url)
-    .sort((a, b) => b.image.generatedAt - a.image.generatedAt);
+  const waiting = [];
+  const ready = [];
+  for (const job of jobs) {
+    if (job.story?.type !== 'grid') continue;
+    if (job.status === 'completed') {
+      if (!job.story.cells?.length || !job.story.layout?.rows) continue;
+      for (const { id } of job.images || []) {
+        const image = byId.get(id);
+        if (image?.type === 'image' && image.url) ready.push({ job, image });
+      }
+    } else if (job.status !== 'failed' && pending(job)) {
+      waiting.push({ job });
+    }
+  }
+  ready.sort((a, b) => b.image.generatedAt - a.image.generatedAt);
+  return [...waiting.reverse(), ...ready];
 }
 
 function hasImage(cell, assets) {
