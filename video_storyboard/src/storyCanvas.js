@@ -103,6 +103,17 @@ export function fillBoardInput(board, cells, targets) {
   return { ...board, ratio, prompt };
 }
 
+export function regenerateBoardInput(board, cells, targets) {
+  const { ratio, constraints } = boardConstraints(board.layout);
+  const prompt = [
+    '按第一张参考图重新生成完整故事板，保持人物、场景、镜头顺序和整体风格一致。仅重绘下列格子，其他格子原样保留。',
+    constraints,
+    ...cells.flatMap((cell, i) => targets.includes(cell.id) ? ['第 ' + (i + 1) + ' 格 · ' + cell.description] : []),
+    '每格独立呈现一个完整镜头，不添加编号、文字或水印。',
+  ].join('\n');
+  return { ...board, ratio, prompt };
+}
+
 export function markedBoardInput(file, layout, marks) {
   const { width, height } = layout;
   const regions = marks.map(({ instruction, points }) => ({

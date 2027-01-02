@@ -567,7 +567,7 @@ try {
   await moveClip(prev, 7);
   assert.equal((await read()).clips[7].storyboard.cells[1].description, '切段保存检查');
   assert.equal(await cards.count(), 7);
-  assert.ok(await btn('撤销').isDisabled());
+  assert.equal(await btn(/^(撤销|重做)$/).count(), 0);
   assert.match(await panel.getByLabel('分镜文本').innerText(), /猛地拍案/);
   assert.ok((await prev.isEnabled()) && (await next.isEnabled()));
   await capture('00-nav-middle');
@@ -581,7 +581,7 @@ try {
   assert.equal(await navPrompt.inputValue(), '切段保存检查');
   await navPrompt.fill(priorText);
   await capture('00-nav-last');
-  console.log('故事板原窗连续切换 8 个片段，首尾禁用、保存失败留在当前片段、重试回读与撤销隔离通过');
+  console.log('故事板原窗连续切换 8 个片段，首尾禁用、保存失败留在当前片段、重试回读通过');
   await click('用故事板生成视频');
   await video.locator('.board-zoom img').waitFor({ timeout: 15000 });
   assert.ok(await toggleBoard.isChecked());
@@ -638,10 +638,6 @@ try {
   assert.notEqual(await card(1).locator('img').getAttribute('src'), firstImage);
   assert.equal(await btn('采用此版').count(), 0);
   await capture('01-switch');
-  await click('撤销');
-  assert.equal(await btn('候选 1').getAttribute('aria-pressed'), 'true');
-  await click('重做');
-  assert.equal(await btn('候选 2').getAttribute('aria-pressed'), 'true');
   await click('候选 1');
   assert.equal(await card(1).locator('img').getAttribute('src'), firstImage);
   const noImage = btn('不采用');
@@ -649,9 +645,6 @@ try {
   const count = await btn(/^候选 [0-9]+$/).count();
   await noImage.click();
   assert.equal(await card(1).locator('img').count(), 0);
-  await click('撤销');
-  assert.equal(await btn('候选 1').getAttribute('aria-pressed'), 'true');
-  await click('重做');
   await close();
   await open();
   await card(1).click();
@@ -687,8 +680,6 @@ try {
   await click('锁定');
   assert.ok(await btn('候选 2').isDisabled());
   assert.ok(await noImage.isDisabled());
-  await click('撤销');
-  await click('重做');
   await card(6).click();
   await click('锁定');
   await card(3).dragTo(card(4));
@@ -882,6 +873,19 @@ try {
   await click('采用缺图结果');
   await card(3).click();
   await capture('06-six');
+  await click('单独生成');
+  await waitImage();
+  assert.equal(await imageDialog.getByLabel('当前镜头', { exact: true }).count(), 0);
+  await closePicture();
+  await click('重生整版');
+  await waitImage();
+  assert.ok(await pictureRefs.first().isDisabled());
+  assert.match(await readImagePrompt(), /重新生成完整故事板/);
+  assert.match(await readImagePrompt(), /第 3 格 ·/);
+  assert.doesNotMatch(await readImagePrompt(), /第 [16] 格 ·|红色标注/);
+  await closePicture();
+  await card(3).waitFor();
+  console.log('无缺图时单独生成与重生整版直接打开表单通过');
   const ids = async () => (await state()).clips[6].storyboard.cells.map((c) => c.selected);
   const before = await ids();
   assert.ok(before.every(Boolean));
@@ -1276,23 +1280,13 @@ try {
     }
   }
   await capture('22-versions');
-  await click('撤销');
-  assert.deepEqual(
-    await ids(),
-    finalBoard.cells.map((c) => c.selected)
-  );
-  await click('重做');
-  assert.deepEqual(
-    await ids(),
-    after.cells.map((c) => c.selected)
-  );
   await close();
   await open();
   assert.deepEqual(
     await ids(),
     after.cells.map((c) => c.selected)
   );
-  console.log('意见回显、标注 PNG 原样传入图生图、不满意返回、确认切分新增版本、锁定与取消勾选、撤销重做和重开通过');
+  console.log('意见回显、标注 PNG 原样传入图生图、不满意返回、确认切分新增版本、锁定与取消勾选和重开通过');
   const historyButtons = panel.locator('.sb-history button');
   const requests = calls.length;
   assert.ok((await historyButtons.count()) >= 2);

@@ -23,7 +23,7 @@ import {
   storyText,
   withStory,
 } from './story.js';
-import { fillBoardInput, markedBoardInput, repairInput, storyFile } from './storyCanvas.js';
+import { fillBoardInput, markedBoardInput, regenerateBoardInput, repairInput, storyFile } from './storyCanvas.js';
 import { GridReview, RegionControls, useFile } from './StoryTools.jsx';
 
 const titles = {
@@ -91,12 +91,7 @@ export default function StoryEditor({
         points: points.map(([x, y]) => [(x - imageRect[0]) / imageRect[2], (y - imageRect[1]) / imageRect[3]]),
       }))
     : [];
-  const undo = useRef([]),
-    redo = useRef([]),
-    typing = useRef();
   useEffect(() => {
-    undo.current = [];
-    redo.current = [];
     select([]);
   }, [clip.id, prompt]);
   const jobs = records.filter((j) => j.story?.clipId === clip.id);
@@ -196,15 +191,9 @@ export default function StoryEditor({
     setActive(id);
     collapse(false);
   }
-  function save(next, group, history = true) {
-    if (next === story) return;
+  function patch(change, group) {
+    const next = { ...story, ...change };
     tell('');
-    if (history) {
-      if (!group || typing.current?.key !== group || Date.now() - typing.current.time > 700)
-        undo.current = [...undo.current.slice(-49), story];
-      typing.current = { key: group, time: Date.now() };
-      redo.current = [];
-    }
     const changed =
       story.ratio !== next.ratio ||
       cells.length !== next.cells.length ||
@@ -212,21 +201,6 @@ export default function StoryEditor({
     const draft = { ...next, revision: story.revision + 1, token: uid(), grid: changed ? undefined : story.grid };
     const clips = project.clips.map((c) => (c === clip ? withStory(c, draft, assets) : c));
     commit({ ...project, clips }, !group);
-  }
-  function back(from, to) {
-    if (!from.current.length) return;
-    const previous = from.current.pop();
-    to.current.push(story);
-    typing.current = null;
-    const restored = { ...previous };
-    restored.cells = restored.cells.map((c) => {
-      const live = cells.find((v) => v.id === c.id);
-      return live ? { ...c, review: c.review ?? '', candidates: distinct([...c.candidates, ...live.candidates]), history: live.history || c.history } : c;
-    });
-    save({ ...restored, versions: story.versions, processed: story.processed }, null, false);
-  }
-  function patch(change, key) {
-    save({ ...story, ...change }, key);
   }
   function edit(change, key) {
     patch({ cells: cells.map((c) => (c === cell ? { ...c, ...change } : c)) }, key && cell.id + key);
@@ -242,14 +216,19 @@ export default function StoryEditor({
   }
   function openImages(kind) {
     run(async () => {
-      const regenerate = kind === 'regenerate';
+      const regenerate = kind === 'regenerate' || kind === 'whole';
+      if (!cell) throw Error('请先在视频提示词中添加镜头');
+      if (kind === 'single' && cell.locked) throw Error('当前镜头已锁定，请先解锁');
       const ids = regenerate ? cells.map((c) => c.id) : kind === 'selected' ? selected : [cell.id];
       const work = kind === 'grid' || kind === 'missing' ? missing : planImages(story, jobs, ids, assets).filter((p) => !p.skip);
       if (!work.length) throw Error('没有可生成的镜头，请检查锁定和任务状态');
       const targets = work.map((p) => p.cell.id);
       let input;
       let title;
-      if (regenerate) {
+      if (kind === 'whole') {
+        title = '重生整版';
+        input = regenerateBoardInput(await storyFile(story, assets, ids), cells, targets);
+      } else if (regenerate) {
         title = '重新生成整张分镜';
         input = markedBoardInput(await markedFile(), preview.layout, marks);
       } else if (kind === 'grid') {
@@ -263,7 +242,7 @@ export default function StoryEditor({
       let objectImageIds = [],
         references = [];
       if (input) {
-        const affected = regenerate ? markedCells(input.layout, marks) : targets;
+        const affected = kind === 'regenerate' ? markedCells(input.layout, marks) : targets;
         const groups = [];
         for (const [k, target] of cells.entries()) {
           if (!affected.includes(target.id)) continue;
@@ -311,7 +290,7 @@ export default function StoryEditor({
   }
   async function submitImages(forms) {
     const { kind, work, targets, input, baseId } = imageDraft;
-    const regenerate = kind === 'regenerate';
+    const regenerate = kind === 'regenerate' || kind === 'whole';
     const grid = kind === 'grid' || regenerate;
     if (
       versionKey !== imageDraft.versionKey ||
@@ -343,7 +322,7 @@ export default function StoryEditor({
         options: { model, ratio, resolution, negativePrompt },
         ratio: story.ratio,
         ...(grid ? { cells, layout: input.layout, versionKey } : { source: cell.sources }),
-        ...(regenerate && { regenerate, marks }),
+        ...(regenerate && { regenerate, marks: kind === 'whole' ? [] : marks }),
         ...(kind === 'repair' && {
           base: current.id,
           imageVersion: current.imageVersion,
@@ -455,17 +434,11 @@ export default function StoryEditor({
       {(view === 'edit' || boardMode) && (
         <>
           <div className="bar sb-actions">
-            <button disabled={!undo.current.length} onClick={() => back(undo, redo)}>
-              撤销
+            <button onClick={() => openImages(missing.length ? 'missing' : 'single')}>
+              {missing.length ? '生成缺图 ' + missing.length : '单独生成'}
             </button>
-            <button disabled={!redo.current.length} onClick={() => back(redo, undo)}>
-              重做
-            </button>
-            <button disabled={!missing.length || busy} onClick={() => openImages('missing')}>
-              生成缺图 {missing.length}
-            </button>
-            <button disabled={!missing.length || busy} onClick={() => openImages('grid')}>
-              整板补图
+            <button onClick={() => openImages(missing.length ? 'grid' : 'whole')}>
+              {missing.length ? '整板补图' : '重生整版'}
             </button>
             {reviewCount > 0 && (
               <button
@@ -708,9 +681,6 @@ export default function StoryEditor({
             const next = [...job.images, ...assets];
             const clips = applyStoryJob(project.clips, next, job, job.images);
             if (clips === project.clips) throw Error('没有可应用的分镜，请检查版本及锁定状态');
-            undo.current = [...undo.current.slice(-49), story];
-            redo.current = [];
-            typing.current = null;
             commit({ ...project, assets: next, clips }, true);
             go('edit');
           }}
