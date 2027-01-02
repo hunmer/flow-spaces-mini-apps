@@ -4,7 +4,8 @@ import { generationDuration, number, round, uid } from './model.js';
 import Prompt from './Prompt.jsx';
 import ImageDialog from './ImageDialog.jsx';
 import { shotImageDraft } from './shotTimes.js';
-import { download, upload } from './media.js';
+import { upload } from './media.js';
+import BoardCanvas from './BoardCanvas.jsx';
 import { source } from './sample.js';
 import { queueLabels } from './queueView.js';
 import { boardSlots } from './shotBoard.js';
@@ -22,7 +23,7 @@ import {
   withStory,
 } from './story.js';
 import { repairInput, storyFile } from './storyCanvas.js';
-import { GridReview, RegionControls, RegionEditor, useFile } from './StoryTools.jsx';
+import { GridReview, RegionControls, useFile } from './StoryTools.jsx';
 
 const titles = {
   edit: '编辑故事板',
@@ -73,12 +74,21 @@ export default function StoryEditor({
   const [notice, tell] = useState(''),
     [busy, wait] = useState(false),
     guard = useRef(false);
-  const [regions, setRegions] = useState([]),
+  const exportBoard = useRef(null);
+  const [marks, setMarks] = useState([]),
     [split, setSplit] = useState();
   const [imageDraft, setImageDraft] = useState();
   const baseUrl = useFile(imageDraft?.input?.file);
   const [preview, show] = useState(),
     url = useFile(preview?.file);
+  // 标注属于整板。只有提交单镜返修时才换算为该镜头原图的坐标。
+  const imageRect = preview?.imageRects[i];
+  const regions = imageRect
+    ? marks.map(({ points, instruction }) => ({
+        instruction,
+        points: points.map(([x, y]) => [(x - imageRect[0]) / imageRect[2], (y - imageRect[1]) / imageRect[3]]),
+      }))
+    : [];
   const [receipt, setReceipt] = useState('');
   const undo = useRef([]),
     redo = useRef([]),
@@ -119,7 +129,7 @@ export default function StoryEditor({
     };
   }, [boardMode, versionKey]);
   useEffect(() => {
-    setRegions([]);
+    setMarks([]);
   }, [versionKey]);
   useEffect(() => {
     if (view !== 'jobs' || saveStatus === 'saving') return;
@@ -186,11 +196,12 @@ export default function StoryEditor({
   function go(next) {
     tell('');
     page(next);
-    if (next !== 'repair') setRegions([]);
-    if (next !== 'grid' && next !== 'repair') show(null);
+    if (next !== 'grid' && next !== 'repair') {
+      setMarks([]);
+      show(null);
+    }
   }
   function choose(id) {
-    if (id !== cell?.id) setRegions([]);
     setActive(id);
     collapse(false);
   }
@@ -548,23 +559,28 @@ export default function StoryEditor({
                       <small>
                         整板 {preview.layout.width} × {preview.layout.height} · 每行 {rows.join(' / ')} 格
                       </small>
-                      <button onClick={() => download(preview.file, preview.file.name)}>导出整板 PNG</button>
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          run(() => {
+                            if (!exportBoard.current) throw Error('正在加载故事板，请稍后导出');
+                            return exportBoard.current();
+                          })
+                        }
+                      >
+                        导出整板 PNG
+                      </button>
                     </>
                   )}
                 </div>
                 {stale || !url ? (
                   <small>合成故事板…</small>
                 ) : (
-                  <RegionEditor
-                    key={view}
-                    editing={view === 'repair'}
-                    index={i}
-                    {...{ url, preview, choose, regions, setRegions }}
-                    onRegion={(k, region) => {
-                      choose(cells[k].id);
-                      go('repair');
-                      setRegions(k === i ? [...regions, region] : [region]);
-                    }}
+                  <BoardCanvas
+                    key={url}
+                    focusRect={view === 'repair' ? imageRect : undefined}
+                    {...{ url, preview, marks, setMarks, exportBoard }}
+                    onError={tell}
                   />
                 )}
               </div>
@@ -588,7 +604,11 @@ export default function StoryEditor({
                     </div>
                     <small>{prompt.slice(slots[i].from, slots[i].to)}</small>
                     {view === 'repair' && (
-                      <RegionControls locked={cell.locked} {...{ regions, setRegions }} proceed={() => openImages('repair')} />
+                      <RegionControls
+                        locked={cell.locked}
+                        {...{ regions, marks, setMarks }}
+                        proceed={() => openImages('repair')}
+                      />
                     )}
                     <Prompt
                       key={cell.id}

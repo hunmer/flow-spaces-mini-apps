@@ -413,35 +413,83 @@ try {
   await card(2).click();
   await capture('00-example');
   await click('整板预览');
-  const sheet = panel.locator('.sb-sheet');
-  await sheet.locator('img').waitFor({ timeout: 20000 });
-  assert.equal(await panel.locator('.sb-board .sb-task').count(), 0);
-  await click('查看第 1 格');
-  assert.ok(await sheet.isVisible());
-  assert.match(await panel.getByLabel('分镜文本').innerText(), /抬头/);
-  assert.equal(await panel.getByPlaceholder('区域 1 修改意见').count(), 0);
-  await capture('00-click');
+  const sheet = panel.locator('.sb-frame[data-ready] .upper-canvas');
+  await sheet.waitFor({ timeout: 20000 });
+  assert.equal(await panel.locator('.sb-board .sb-task, .sb-frame button').count(), 0);
+  await sheet.click({ position: { x: 100, y: 100 } });
+  assert.match(await panel.getByLabel('分镜文本').innerText(), /追问/);
   const drag = async (box, x, y, dx, dy) => {
     await page.mouse.move(box.x + x * box.width, box.y + y * box.height);
     await page.mouse.down();
     await page.mouse.move(box.x + (x + dx) * box.width, box.y + (y + dy) * box.height, { steps: 8 });
     await page.mouse.up();
   };
-  const second = await btn('查看第 2 格').boundingBox();
-  await drag(second, 0.5, 0.5, -0.65, 0.15);
-  assert.ok(await sheet.isVisible());
-  assert.match(await panel.getByLabel('分镜文本').innerText(), /抬头/);
-  await drag(second, 0.33, 0.34, 0.24, 0.26);
-  await panel.getByPlaceholder('区域 1 修改意见').waitFor();
+  const whole = await sheet.boundingBox();
+  await drag(whole, 0.34, 0.23, 0.24, 0.32);
+  await capture('00-draw');
+  await drag(whole, 0.46, 0.39, 0.08, 0.1);
+  await capture('00-move');
+  await drag(whole, 0.66, 0.65, 0.08, 0.12);
+  await capture('00-resize');
   assert.match(await panel.getByLabel('分镜文本').innerText(), /追问/);
-  assert.equal(await panel.locator('.sb-region polygon').count(), 1);
-  await capture('00-drag');
+  const full = panel.locator('.sb-frame .lower-canvas');
+  const getRedBox = () =>
+    full.evaluate((c) => {
+      const { width: w, height: h } = c;
+      const data = c.getContext('2d').getImageData(0, 0, w, h).data;
+      let x0 = w,
+        y0 = h,
+        x1 = 0,
+        y1 = 0;
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          if (data[i] === 255 && data[i + 1] === 56 && data[i + 2] === 56) {
+            x0 = Math.min(x, x0);
+            y0 = Math.min(y, y0);
+            x1 = Math.max(x, x1);
+            y1 = Math.max(y, y1);
+          }
+        }
+      return [x0 / w, y0 / h, x1 / w, y1 / h];
+    });
+  await sheet.click({ position: { x: 30, y: 40 } });
+  await sleep(120);
+  const redBox = await getRedBox();
+  console.log('移动和缩放后的框', redBox);
+  for (const [k, v] of [0.42, 0.33, 0.74, 0.77].entries()) assert.ok(Math.abs(redBox[k] - v) < 0.015);
+  await sheet.click({ position: { x: whole.width * 0.5, y: whole.height * 0.5 } });
+  await panel.getByRole('slider', { name: '缩放' }).fill('1.2');
+  const exportFile = join(output, 'marked.png');
+  const downloading = page.waitForEvent('download');
+  await click('导出整板 PNG');
+  await (await downloading).saveAs(exportFile);
   await click('平移');
-  await drag(await panel.locator('.sb-frame').boundingBox(), 0.28, 0.5, 0.08, 0.05);
-  assert.equal(await panel.locator('.sb-region polygon').count(), 1);
-  assert.match(await panel.getByLabel('分镜文本').innerText(), /追问/);
+  await drag(whole, 0.32, 0.46, 0.07, 0.05);
+  await sleep(150);
+  const diff = await full.evaluate(async (c, data) => {
+    const blob = await (await fetch('data:image/png;base64,' + data)).blob();
+    const bitmap = await createImageBitmap(blob);
+    const w = bitmap.width,
+      h = bitmap.height;
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    const ctx = out.getContext('2d');
+    ctx.drawImage(bitmap, 0, 0);
+    const a = c.getContext('2d').getImageData(0, 0, w, h).data;
+    const b = ctx.getImageData(0, 0, w, h).data;
+    let different = 0;
+    for (let i = 0; i < a.length; i += 4)
+      if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2] || a[i + 3] !== b[i + 3]) different++;
+    return [w, h, different];
+  }, readFileSync(exportFile).toString('base64'));
+  console.log('导出 PNG 宽、高、与整板标注不同的像素数', diff);
+  assert.deepEqual(diff, [2560, 960, 0]);
+  await click('清空');
+  assert.ok(await btn('清空').isDisabled());
   await click('退出编辑');
-  console.log('整板无台词列表，单击只选镜头，跨格拖动取消，拖动另一镜只创建一个选区，平移不切镜');
+  console.log('整板单一 Fabric 画布，空白单击不切镜，跨镜标注、拖动、缩放、导出通过');
   const boardDialog = await panel.elementHandle();
   const prev = btn('上一片段'),
     next = btn('下一片段');
@@ -517,7 +565,7 @@ try {
   });
   assert.ok(savedScroll > 0);
   await click('整板预览');
-  await panel.locator('.sb-sheet img').waitFor({ timeout: 20000 });
+  await sheet.waitFor({ timeout: 20000 });
   await capture('01-placeholders');
   await page.keyboard.press('Escape');
   await sevenList.waitFor();
@@ -718,12 +766,12 @@ try {
     assert.ok(await description.isVisible());
   };
   await click('整板预览');
-  await panel.locator('.sb-sheet img').waitFor({ timeout: 20000 });
+  await sheet.waitFor({ timeout: 20000 });
   await checkInline();
-  await click('查看第 3 格');
+  await sheet.click({ position: { x: 60, y: 60 } });
   assert.ok(await sheet.isVisible());
   await click('放大圈选');
-  await panel.locator('.sb-region').waitFor();
+  await sheet.waitFor({ timeout: 20000 });
   await checkInline();
   await click('退出编辑');
   assert.ok(await list.isVisible());
@@ -733,15 +781,14 @@ try {
   console.log('同一对话框原位预览、圈选，退出后恢复镜头列表、选中镜头及滚动位置');
   for (let pass = 1; pass <= 2; pass++) {
     await click('放大圈选');
-    const image = panel.locator('.sb-frame img');
-    await page.waitForFunction(() => document.querySelector('.sb-frame img')?.getBoundingClientRect().width > 500);
-    await panel.locator('.sb-region').waitFor();
+    const image = sheet;
+    await sheet.waitFor({ timeout: 20000 });
     if (pass === 2) {
       await panel.getByRole('slider', { name: '缩放' }).fill('2');
       await btn('200% · 复位').waitFor();
     }
     const frame = await image.boundingBox();
-    const b = await panel.locator('.sb-region').boundingBox();
+    const b = { x: frame.x + (frame.width * 2) / 3, y: frame.y, width: frame.width / 3, height: frame.height / 2 };
     assert.ok(b.width < frame.width * 0.34 && b.x >= frame.x + frame.width * 0.66);
     const draw = async (x, y, w, h) => {
       await page.mouse.move(b.x + b.width * x, b.y + b.height * y);
@@ -795,7 +842,7 @@ try {
   assert.deepEqual(await ids(), before);
   await click('整板预览');
   await btn('导出整板 PNG').waitFor({ timeout: 20000 });
-  await panel.locator('.sb-sheet img').waitFor({ timeout: 20000 });
+  await sheet.waitFor({ timeout: 20000 });
   await capture('09-board');
   await click('用故事板生成视频');
   await video.locator('.board-zoom img').waitFor({ timeout: 15000 });

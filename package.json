@@ -10,6 +10,7 @@
     "serve": "http-server . -p 8093 -c-1 --cors"
   },
   "devDependencies": {
+    "fabric": "7.4.0",
     "http-server": "^14.1.1"
   }
 }

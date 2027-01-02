@@ -774,9 +774,8 @@ export default `
 .sb-editor aside:has(.sb-single) {padding-bottom:0}
 .sb-editor .sb-single {position:sticky;bottom:0;margin-top:auto;display:flex;justify-content:flex-end;padding:10px 0;background:var(--panel)}
 .sb-editor .sb-board {min-height:0}
-.sb-editor .sb-region {pointer-events:none;position:absolute;outline:2px solid #8fdb52;outline-offset:-2px}
-.vs-app .sb-frame button[data-index] {position:absolute;cursor:inherit;background:transparent;box-shadow:none;border-radius:0;padding:0}
-.vs-app .sb-frame button[data-index]:hover {background:#ffffff0c}
+.sb-editor .sb-frame .canvas-container {flex:none}
+.sb-editor .sb-frame canvas {max-width:none;max-height:none}
 .sb-editor pre {font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}
 .sb-editor .sb-alert {color:light-dark(#964710,#ffbc85);background:#d0842218;white-space:normal;padding:8px;border-radius:7px}
 .vs-app .sb-editor input[type=range] {width:135px;padding:0}
