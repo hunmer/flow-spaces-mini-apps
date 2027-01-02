@@ -311,13 +311,14 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     ...preparing.filter(job => !records.some(j => j.id === job.id))];
   const coverBusy = jobs.some(job => job.cover);
   const [message, error] = useState('');
-  const [videoSubmitted, setVideoSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState(null);
   useEffect(() => {
-    if (!videoSubmitted) return;
-    const timer = setTimeout(() => setVideoSubmitted(false), 3000);
+    if (!submitted) return;
+    const timer = setTimeout(() => setSubmitted(null), 3000);
     return () => clearTimeout(timer);
-  }, [videoSubmitted]);
-  const videoToast = videoSubmitted && <div className="video-toast" role="status">视频任务正在生成中，可在队列管理查看进度</div>;
+  }, [submitted]);
+  const notifyImage = () => setSubmitted({ type: '分镜图' });
+  const generationToast = submitted && <div className="generation-toast" role="status">{submitted.type}任务正在生成中，可在队列管理查看进度</div>;
   const [modal, setModal] = useState(null);
   const [syncBase, setSyncBase] = useState(initial);
   const connection = useRef(null);
@@ -1070,10 +1071,10 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       modal, get runInHistory() { return historyRef.current; }, blocked: switching || uploading || preparing.length > 0 || queue.revision < 0 };
   });
   const historyRef = useAgentRequests(editor, agentContext);
-  function renderQueue({ renderResult, ...props }) {
+  function renderQueue(props) {
     function result(job) {
-      if (job.story?.type !== 'video') return renderResult?.(job);
-      if (job.status !== 'completed' || !job.media) return null;
+      if (repairErrors[job.id]) return <button onClick={() => retryRepair(job)}>{repairErrors[job.id]} · 重试合成</button>;
+      if (job.story?.type !== 'video' || job.status !== 'completed' || !job.media) return null;
       const { story, media } = job;
       const clip = clips.find(c => c.id === story.clipId);
       const board = clip?.storyboard;
@@ -1168,7 +1169,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         upload={(files, slot) => files ? uploadFiles(files, selected.id, false, '', slot) : addFiles(false, selected.id, '', slot)}
         {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, createVideo, select, createImage, createAudio, regenerateAsset, jobs }} busy={videoBusy} />
     </Workspace>
-    {!modal && videoToast}
+    {!modal && generationToast}
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
     {modal?.type === 'mark' && <MarkDialog clip={modal.clip} close={() => setModal(null)} save={mark => {
       update({ clips: clips.map(c => c.id === modal.clip.id ? { ...c, mark: mark || undefined } : c) });
@@ -1209,11 +1210,13 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     {detail?.type === 'createAudio' && <AudioDialog initialPrompt={detail.initialPrompt} initialVoicePrompt={detail.initialVoicePrompt} voice={detail.voice}
       referenceTarget={detail.referenceTarget} submit={submitAudio} close={closeDetail}/>}
     {detail?.type === 'createImage' && <ImageDialog jobs={jobs} shot={detail.shot} coverPreset={detail.coverPreset} imageId={detail.imageId} preset={detail.preset} initialPrompt={detail.initialPrompt}
-      defaultModel={defaultModels.image} project={project} clip={detail.clip} referenceTarget={detail.referenceTarget} submit={submitImage} close={submitted => submitted === true && detail.shot && !modal.parentVideo && !modal.parentStory
-        ? open('queue') : closeDetail()}/>}
+      defaultModel={defaultModels.image} project={project} clip={detail.clip} referenceTarget={detail.referenceTarget} submit={submitImage} close={submitted => {
+        if (submitted === true && detail.shot) notifyImage();
+        closeDetail();
+      }}/>}
     {modal?.type === 'shotBoard' && modal.mode==='edit' && (clips.some(c=>c.id===modal.clip.id)
       ? <StoryEditor clip={clips.find(c=>c.id===modal.clip.id)} index={clipIndices.get(modal.clip.id)}
-        defaultModel={defaultModels.image} {...{project,records,saveStatus,submitImage,renderQueue,refreshQueue,repairErrors,retryRepair}}
+        defaultModel={defaultModels.image} {...{project,records,saveStatus,submitImage,refreshQueue}}
         onSwitch={id => {
           const clip = latest.current.clips.find(c => c.id === id);
           if (!clip) throw Error('目标片段已被移除');
@@ -1221,7 +1224,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
           setModal({ type: 'shotBoard', mode: 'edit', clip });
         }}
         onMention={(mention, initialCell) => open({ parentStory: { ...modal, initialCell }, mention })}
-        openVideo={createVideo} videoToast={videoToast} initialCell={modal.initialCell}
+        openVideo={createVideo} generationToast={generationToast} notifyImage={notifyImage} initialCell={modal.initialCell}
         commit={commitStory} flush={flushStory} close={()=>setModal(null)}/>
       : <Modal title="片段已被移除" close={()=>setModal(null)}>任务保留在原项目历史中。</Modal>)}
     {modal?.type === 'shotBoard' && modal.mode!=='edit' && <ShotBoard mode={modal.mode} clip={modal.clip} index={clipIndices.get(modal.clip.id)} project={project}
@@ -1238,11 +1241,11 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         select(clip, event, field);
         setModal({ ...videoDialog, clip, index: clips.indexOf(clip) });
       }}
-      hidden={!!modal.parentVideo} onMention={openMention}
+      hidden={!!modal.parentVideo} generationToast={generationToast} onMention={openMention}
       referenceTarget={videoDialog.referenceTarget} submit={submitVideo}
       close={submitted => {
         setModal(videoDialog.returnTo?.clip.id === videoDialog.clip.id ? videoDialog.returnTo : null);
-        setVideoSubmitted(submitted);
+        if (submitted) setSubmitted({ type: '视频' });
       }}/>}
     {detail?.type === 'preview' && <Modal title={detail.asset.name} close={closeDetail} className="mention-preview">
       {detail.asset.type === 'video' ? <video src={source(detail.asset.url)} controls/> : <img src={source(detail.asset.url)} alt={detail.asset.name}/>}

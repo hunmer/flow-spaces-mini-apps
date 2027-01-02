@@ -42,17 +42,15 @@ export default function StoryEditor({
   commit,
   flush,
   openVideo,
-  videoToast,
+  generationToast,
+  notifyImage,
   onSwitch,
   onMention,
   initialCell,
   submitImage,
   defaultModel,
-  renderQueue,
   refreshQueue,
   close,
-  repairErrors,
-  retryRepair,
 }) {
   const { assets } = project;
   const prompt = clip.videoPrompt.prompt;
@@ -115,10 +113,10 @@ export default function StoryEditor({
     );
   }
   useEffect(() => {
-    if (view !== 'queue' || !review?.images?.length || review.status !== 'completed' || outdated(review)) return;
+    if (view !== 'edit' || imageDraft || busy || !review?.images?.length || review.status !== 'completed' || outdated(review)) return;
     setSplit(review);
     go('split');
-  }, [view, review, versionKey, story.token]);
+  }, [view, imageDraft, busy, review, versionKey, story.token]);
   useEffect(() => {
     if (!boardMode || !cells.length) return;
     let live = true;
@@ -237,11 +235,6 @@ export default function StoryEditor({
         ),
       });
     }
-    if (view === 'queue') focus(target.id);
-  }
-  function focus(id) {
-    choose(id);
-    go('edit');
   }
   const missing = planImages(story, jobs, null, assets).filter((p) => !p.skip);
   function markedFile() {
@@ -372,7 +365,8 @@ export default function StoryEditor({
       }
     }
     if (failures.length === forms.length) throw Error(failures.join(' / '));
-    go('queue', pendingReview);
+    go('edit', pendingReview);
+    notifyImage();
     tell(failures.join(' / '));
   }
   function switchClip(step) {
@@ -413,51 +407,12 @@ export default function StoryEditor({
       />
     );
   }
-  function renderResult(j) {
-    if (j.story?.clipId !== clip.id || j.status !== 'completed') return null;
-    const done = story.processed.includes(j.id);
-    const stale = outdated(j);
-    return (
-      <div className="queue-result">
-        {!done && stale && <small>版本已变化，结果仅保留在历史或候选中</small>}
-        {j.images && j.story.type === 'grid' && !done && (
-          <button disabled={stale} onClick={() => openHistory({ job: j, image: j.images[0] })}>
-            {j.story.regenerate ? '查看整张分镜并确认' : '预览并校正切分'}
-          </button>
-        )}
-        {repairErrors[j.id] && <button onClick={() => retryRepair(j)}>{repairErrors[j.id]} · 重试合成</button>}
-        {j.images && j.story.type !== 'grid' && (
-          <div className="sb-thumbs">
-            {j.images.map((a) => {
-              const id = j.story.type === 'repair' ? 'repair-' + a.id : a.id;
-              const c = cells.find((c) => j.story.targets.includes(c.id) && c.candidates.includes(id));
-              return (
-                <button key={id} disabled={!c || c.locked} onClick={() => adopt(id, c)}>
-                  <img src={source(byId.get(id)?.url || a.url)} />
-                  {!c ? '历史' : c.locked ? '已锁定' : c.selected === id ? '已采用' : '采用此图'}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    );
-  }
   const feedback = (notice || busy || saveStatus === 'failed') && (
     <div className="sb-alert" role="alert">
       {notice || (busy ? '处理中，请稍候…' : '写入失败，请检查网络或外部改稿冲突。')}
       {saveStatus === 'failed' && <button onClick={() => run(flush)}>仅重试保存与绑定</button>}
     </div>
   );
-  if (view === 'queue') {
-    const back = () => { setReviewId(null); page('edit'); };
-    return renderQueue({
-      close: back,
-      actions: <button onClick={back}>返回编辑</button>,
-      renderResult,
-      children: feedback,
-    });
-  }
   return (
     <Modal
       className="sb-editor"
@@ -495,7 +450,7 @@ export default function StoryEditor({
             })
       }
     >
-      {videoToast}
+      {generationToast}
       {feedback}
       {(view === 'edit' || boardMode) && (
         <>

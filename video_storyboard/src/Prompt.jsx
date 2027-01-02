@@ -373,7 +373,7 @@ export function VideoSettings({ clip, change, hasAudio, usingBoard }) {
   </details>;
 }
 
-export function VideoDialog({ clip, initialStory, clips, index, select, busy, job, control, assets, presets, referenceTarget, submit, close, onMention, hidden }) {
+export function VideoDialog({ generationToast, clip, initialStory, clips, index, select, busy, job, control, assets, presets, referenceTarget, submit, close, onMention, hidden }) {
   const { savePrompts } = useContext(PlaybackContext);
   const [drafts, setDrafts] = useState([clip]);
   function saveDrafts() {
@@ -440,6 +440,7 @@ export function VideoDialog({ clip, initialStory, clips, index, select, busy, jo
   }
   if (hidden) return null;
   return <SelectDialog className="video-dialog" title={clip.regenerateId ? '重新生成视频' : 'AI 生成视频 · 片段 ' + number(index)} close={() => close(false)} busy={pending}>
+    {generationToast}
     <fieldset className="image-form" disabled={pending}>
       <div className="video-column">
         <div><div className="field-title">视频提示词</div><Prompt dialog disabled={pending} clip={draft} assets={assets}

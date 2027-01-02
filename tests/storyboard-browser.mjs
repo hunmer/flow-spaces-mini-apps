@@ -759,20 +759,17 @@ try {
   assert.equal(await script.innerText(), original + '保持手势连贯。');
   console.log('TipTap 原文、全屏、切镜、重开和独立画面分镜提示词通过');
   await capture('03-locked');
-  async function complete(inQueue = true) {
+  async function imageSubmitted() {
+    await panel.getByText(/分镜图任务正在生成中/).waitFor({ timeout: 45000 });
+    assert.equal(await page.locator('dialog.queue-manager').count(), 0);
+  }
+  async function complete(image = true) {
+    if (image) await imageSubmitted();
     for (let i = 0; i < 200; i++) {
       if (config['generation-queue.json']?.jobs.every((j) => !['running', 'queued'].includes(j.status))) break;
       await sleep(100);
     }
-    if (inQueue) {
-      await page.locator('dialog.queue-manager .queue-filters').waitFor();
-      assert.equal(await page.locator('dialog[open]').count(), 1);
-      assert.equal(await page.locator('dialog.sb-editor').count(), 0);
-      assert.equal(await btn('查看成片').count(), 0);
-      await click('刷新队列');
-    } else {
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    }
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await sleep(420);
     for (const j of config['generation-queue.json'].jobs) assert.equal(j.status, 'completed', j.error);
   }
@@ -788,8 +785,7 @@ try {
   await capture('04-grid-dialog');
   hold = Promise.withResolvers();
   await submitPicture.click();
-  await btn('刷新队列').waitFor({ timeout: 45000 });
-  await click('返回编辑');
+  await imageSubmitted();
   const waiting = panel.locator('.sb-history .sb-waiting');
   await waiting.waitFor();
   await close();
@@ -861,7 +857,6 @@ try {
   assert.equal(new Set(generated.map((j) => j.refs[0])).size, 4);
   assert.ok(calls.some((c) => c.type === 'cell' && c.prompt.endsWith('保留手势。')));
   console.log('四个镜头分别提交独立参考图，弹窗内修改的提示词已送达');
-  await click('返回编辑');
   await click('采用缺图结果');
   await card(3).click();
   await capture('06-six');
@@ -931,7 +926,7 @@ try {
     if (pass === 1) await capture('07-repair-dialog');
     await submitPicture.click();
     await complete();
-    await panel.locator('.queue-row').filter({ hasText: '分镜返修' }).getByRole('button', { name: '采用此图' }).last().click({ timeout: 15000 });
+    await panel.locator('.sb-thumbs button').filter({ hasText: '待审' }).last().click({ timeout: 15000 });
     if (pass === 1) await capture('08-adopt');
   }
   const repaired = await ids();
@@ -1047,7 +1042,7 @@ try {
   await complete();
   assert.equal(calls.at(-1).aspect, '16:9');
   assert.match(calls.at(-1).prompt, /只填充第 2、3、4、5 格/);
-  await click('预览并校正切分');
+  await newest.click();
   await panel.locator('.sb-pick input').first().waitFor();
   await click('全选');
   assert.equal(await panel.locator('.sb-pick input:checked').count(), 4);
@@ -1074,10 +1069,9 @@ try {
   assert.equal(config['generation-queue.json'].jobs.at(-1).mode, 'image_to_image');
   assert.equal(calls.at(-1).prompt, '只重做当前镜头，保留动作。');
   assert.equal((await state()).clips[6].storyboard.cells[1].candidates.length, 2);
-  await click('关闭');
   await card(2).waitFor();
   assert.equal(await page.locator('dialog.queue-manager').count(), 0);
-  console.log('整板与逐格重做、关闭队列返回故事板通过');
+  console.log('整板与逐格重做、提示生成中并留在故事板通过');
   await close();
   const legacy = page.locator('dialog.shot-board');
   await page.getByRole('button', { name: '故事板更多操作' }).click();
@@ -1169,8 +1163,7 @@ try {
   if (!(await pictureRefs.locator('b').count())) await pictureRefs.first().click();
   await imagePrompt.fill('只重做当前镜头，保留动作。');
   await submitPicture.click();
-  await btn('刷新队列').waitFor();
-  await click('返回编辑');
+  await imageSubmitted();
   await card(3).click();
   await click('锁定');
   await close();
@@ -1211,7 +1204,6 @@ try {
     assert.match(await readImagePrompt(), /输出画幅 16:9.*\n.*每行格数为 3、3/);
     await capture('20-image-dialog');
     await submitPicture.click();
-    await btn('刷新队列').waitFor({ timeout: 45000 });
     await complete();
     await apply.waitFor({ timeout: 20000 });
     assert.equal(calls.at(-1).aspect, '16:9');
