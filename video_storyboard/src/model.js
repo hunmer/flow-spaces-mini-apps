@@ -510,7 +510,7 @@ export function removeAssets(project, ids) {
     if (videoPrompt.assetIds.length !== 1) delete videoPrompt.tailOnly;
     return { ...clip, sourceId: keep(clip.sourceId) ? clip.sourceId : '',
       ...(clip.shotImages && { shotImages: clip.shotImages.map(row => ({ ...row,
-        form: { ...row.form, assetIds: row.form.assetIds.filter(keep) }, outputIds: row.outputIds.filter(keep) })) }),
+        form: { ...row.form, prompt: clean(row.form.prompt), assetIds: row.form.assetIds.filter(keep) }, outputIds: row.outputIds.filter(keep) })) }),
       ...(clip.imagePrompt && { imagePrompt: clean(clip.imagePrompt) }),
       videoPrompt };
   });

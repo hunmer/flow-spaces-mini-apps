@@ -309,7 +309,8 @@ const panel = page.locator('dialog.sb-editor');
 const imageDialog = page.locator('.vs-select-dialog:has(.image-settings)');
 const submitPicture = imageDialog.getByRole('button', { name: '生成分镜图', exact: true });
 const closePicture = () => imageDialog.getByTitle('关闭', { exact: true }).click();
-const imagePrompt = imageDialog.locator('textarea[name=prompt]');
+const imagePrompt = imageDialog.getByRole('textbox', { name: '图片提示词' });
+const readImagePrompt = () => imagePrompt.locator('p').allTextContents().then(lines => lines.join('\n'));
 const pictureRefs = imageDialog.locator('.image-options button');
 const waitImage = async () => {
   await imageDialog.waitFor({ timeout: 15000 });
@@ -432,7 +433,7 @@ try {
   await capture('00-panel');
   await side.locator('button').first().click();
   await waitImage();
-  assert.match(await imagePrompt.inputValue(), /老班长抬头/);
+  assert.match(await readImagePrompt(), /老班长抬头/);
   await closePicture();
   await open();
   const cards = panel.locator('.sb-card');
@@ -526,7 +527,7 @@ try {
   assert.deepEqual(diff, [2560, 960, 0]);
   await click('重新生成整张分镜');
   await waitImage();
-  assert.match(await imagePrompt.inputValue(), /人物视线向左/);
+  assert.match(await readImagePrompt(), /人物视线向左/);
   await closePicture();
   await sheet.waitFor({ timeout: 20000 });
   await click('清空');
@@ -597,7 +598,7 @@ try {
   await card(1).click();
   await click('单独生成分镜图');
   await waitImage();
-  assert.match(await imagePrompt.inputValue(), /猛地拍案/);
+  assert.match(await readImagePrompt(), /猛地拍案/);
   assert.equal(await imageDialog.getByLabel('当前镜头', { exact: true }).count(), 0);
   await closePicture();
   await panel.getByLabel('多选 07').uncheck();
@@ -702,10 +703,16 @@ try {
   await description.fill('');
   await click('单独生成分镜图');
   await waitImage();
-  assert.equal(await imagePrompt.inputValue(), '');
+  assert.equal((await readImagePrompt()).trim(), '');
   assert.ok(await submitPicture.isDisabled());
   await imagePrompt.fill('镜头 34，老班长伸手');
   assert.ok(await submitPicture.isDisabled());
+  await page.keyboard.insertText('@');
+  await imageDialog.locator('.picker button').first().click();
+  assert.equal(await imagePrompt.locator('[data-type=mention]').count(), 1);
+  assert.equal(await pictureRefs.first().getAttribute('aria-pressed'), 'true');
+  await pictureRefs.first().click();
+  assert.equal(await imagePrompt.locator('[data-type=mention]').count(), 0);
   await pictureRefs.first().click();
   await capture('03-image');
   assert.ok(await submitPicture.isEnabled());
@@ -754,9 +761,9 @@ try {
   await waitImage();
   assert.ok(await pictureRefs.first().isDisabled());
   assert.equal(await pictureRefs.first().getAttribute('aria-pressed'), 'true');
-  assert.match(await imagePrompt.inputValue(), /只填充第 2、3、4、5 格/);
-  assert.match(await imagePrompt.inputValue(), /第 1、6 格为已有画面/);
-  assert.match(await imagePrompt.inputValue(), /输出画幅 16:9.*\n.*每行格数为 3、3/);
+  assert.match(await readImagePrompt(), /只填充第 2、3、4、5 格/);
+  assert.match(await readImagePrompt(), /第 1、6 格为已有画面/);
+  assert.match(await readImagePrompt(), /输出画幅 16:9.*\n.*每行格数为 3、3/);
   await capture('04-grid-dialog');
   hold = Promise.withResolvers();
   await submitPicture.click();
@@ -810,14 +817,14 @@ try {
   await waitImage();
   const shotSelect = imageDialog.getByLabel('当前镜头', { exact: true });
   assert.equal(await shotSelect.locator('option').count(), 4);
-  const firstPrompt = await imagePrompt.inputValue();
+  const firstPrompt = await readImagePrompt();
   assert.match(firstPrompt, /单图只保留手部特写/);
   assert.doesNotMatch(firstPrompt, /保持手势连贯/);
   await imagePrompt.fill(firstPrompt + ' 保留手势。');
   await shotSelect.selectOption('1');
-  assert.notEqual(await imagePrompt.inputValue(), firstPrompt);
+  assert.notEqual(await readImagePrompt(), firstPrompt);
   await shotSelect.selectOption('0');
-  assert.match(await imagePrompt.inputValue(), /保留手势/);
+  assert.match(await readImagePrompt(), /保留手势/);
   for (let i = 0; i < 4; i++) {
     await shotSelect.selectOption(String(i));
     assert.equal(await pictureRefs.locator('b').count(), 0);
@@ -900,7 +907,7 @@ try {
     await click('生成修改版');
     await waitImage();
     assert.ok(await pictureRefs.first().isDisabled());
-    assert.match(await imagePrompt.inputValue(), /金项链/);
+    assert.match(await readImagePrompt(), /金项链/);
     if (pass === 1) await capture('07-repair-dialog');
     await submitPicture.click();
     await complete();
@@ -1032,9 +1039,9 @@ try {
   await waitImage();
   assert.ok(await pictureRefs.first().isDisabled());
   assert.equal(await pictureRefs.first().getAttribute('aria-pressed'), 'true');
-  assert.match(await imagePrompt.inputValue(), /只填充第 2、3、4、5 格/);
-  assert.match(await imagePrompt.inputValue(), /第 1、6 格为已有画面/);
-  assert.match(await imagePrompt.inputValue(), /输出画幅 16:9.*\n.*每行格数为 3、3/);
+  assert.match(await readImagePrompt(), /只填充第 2、3、4、5 格/);
+  assert.match(await readImagePrompt(), /第 1、6 格为已有画面/);
+  assert.match(await readImagePrompt(), /输出画幅 16:9.*\n.*每行格数为 3、3/);
   await capture('04-grid-dialog');
   await submitPicture.click();
   await complete();
@@ -1054,7 +1061,7 @@ try {
   await card(2).click();
   await click('单独生成分镜图');
   await waitImage();
-  assert.match(await imagePrompt.inputValue(), /手势连贯|保持前镜/);
+  assert.match(await readImagePrompt(), /手势连贯|保持前镜/);
   if (!(await pictureRefs.locator('b').count())) await pictureRefs.first().click();
   await imagePrompt.fill('只重做当前镜头，保留动作。');
   await submitPicture.click();
@@ -1127,7 +1134,7 @@ try {
   hold = Promise.withResolvers();
   await click('单独生成分镜图');
   await waitImage();
-  assert.match(await imagePrompt.inputValue(), /手势连贯|保持前镜/);
+  assert.match(await readImagePrompt(), /手势连贯|保持前镜/);
   if (!(await pictureRefs.locator('b').count())) await pictureRefs.first().click();
   await imagePrompt.fill('只重做当前镜头，保留动作。');
   await submitPicture.click();
@@ -1170,9 +1177,9 @@ try {
     await waitImage();
     assert.ok(await pictureRefs.first().isDisabled());
     assert.equal(await pictureRefs.locator('b').count(), 1);
-    assert.match(await imagePrompt.inputValue(), /降低脸部亮度/);
-    assert.match(await imagePrompt.inputValue(), /减弱衣服反光/);
-    assert.match(await imagePrompt.inputValue(), /输出画幅 16:9.*\n.*每行格数为 3、3/);
+    assert.match(await readImagePrompt(), /降低脸部亮度/);
+    assert.match(await readImagePrompt(), /减弱衣服反光/);
+    assert.match(await readImagePrompt(), /输出画幅 16:9.*\n.*每行格数为 3、3/);
     await capture('20-image-dialog');
     await submitPicture.click();
     await btn('查询原任务').waitFor({ timeout: 45000 });

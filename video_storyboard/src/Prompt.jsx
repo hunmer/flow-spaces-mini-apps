@@ -1,7 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { EditorContent, HoverCard, HoverCardContent, HoverCardTrigger, Mention, Placeholder, StarterKit, useEditor } from '@flow-spaces/ui';
 import { generationForm, aspects, attachPreset, clipIndexAt, editVideoForm, generationDuration, number, qualities, references, regenerationNote, round, videoDurations, videoModelGroups, withClipDuration } from './model.js';
-import { editPrompt, mentionAction, mentionOptions, promptDocument } from './mentions.js';
+import { editPrompt, imageMentionOptions, mentionAction, mentionOptions, promptDocument } from './mentions.js';
 import { Button, Choices, GroupedSelect, Icon, Modal, SelectDialog, Thumb, usePortalTheme } from './ui.jsx';
 import AssetCard, { AssetButton, AssetPreview } from './AssetCard.jsx';
 import { PlaybackContext } from './ReferenceVideo.jsx';
@@ -9,11 +9,11 @@ import { centerPlaybackBlock, highlightShots, playbackBlocks, shotImageDraft, sh
 import { useVideoBoard } from './ShotBoard.jsx';
 import { videoSubmitState } from './queueView.js';
 
-const extensions = [
+const extensions = placeholder => [
   StarterKit.configure({ bold: false, italic: false, underline: false, strike: false, code: false, link: false,
     heading: false, blockquote: false, horizontalRule: false, bulletList: false, orderedList: false, listItem: false,
     listKeymap: false, codeBlock: false, trailingNode: false, hardBreak: false }),
-  Placeholder.configure({ placeholder: '描述画面、动作和运镜，输入 @ 引用素材' }),
+  Placeholder.configure({ placeholder }),
   Mention.extend({
     addAttributes() {
       return { ...this.parent(), kind: { default: '' }, pending: { default: false } };
@@ -28,6 +28,9 @@ const extensions = [
     },
   }).configure({ deleteTriggerWithBackspace: true }),
 ];
+
+const videoExtensions = extensions('描述画面、动作和运镜，输入 @ 引用素材');
+const imageExtensions = extensions('描述主体、构图、风格和光线，输入 @ 引用图片');
 
 // @ 标签由 Tiptap 创建，直接以原节点定位浮层，不在可编辑文档中插入触发按钮。
 function PromptBody({ editor, options, side, previews, openShot }) {
@@ -133,7 +136,7 @@ function ShotIcons({ editor, previews, side, openShot }) {
   </div>;
 }
 
-export default function Prompt({ clip, clips = [], clipIndex, singleShot = false, select, assets, presets, change, saveDrafts, onError, onMention, dialog = false, disabled = false }) {
+export default function Prompt({ image = false, clip, clips = [], clipIndex, singleShot = false, select, assets, presets, change, saveDrafts, onError, onMention, dialog = false, disabled = false }) {
   const [fullscreen, setFullscreen] = useState(false);
   const { layer: reference, playShot, promptEdits, savePrompts, followPrompt, setFollowPrompt, clock, playing } = useContext(PlaybackContext);
   const playingIndex = useSyncExternalStore(clock.subscribe,
@@ -154,10 +157,11 @@ export default function Prompt({ clip, clips = [], clipIndex, singleShot = false
   const [menu, setMenu] = useState(null);
   const [index, setIndex] = useState(0);
   const active = useRef(null);
-  const options = useMemo(() => mentionOptions(clip, assets, presets), [clip, assets, presets]);
+  const options = useMemo(() => image ? imageMentionOptions(clip.videoPrompt, assets, presets)
+    : mentionOptions(clip, assets, presets), [image, clip, assets, presets]);
   const content = useMemo(() => promptDocument(clip, options), [clip, options]);
-  const previews = useMemo(() => shotPreviews(clip.videoPrompt.prompt, clip.shotImages, assets),
-    [clip.videoPrompt.prompt, clip.shotImages, assets]);
+  const previews = useMemo(() => image ? [] : shotPreviews(clip.videoPrompt.prompt, clip.shotImages, assets),
+    [image, clip.videoPrompt.prompt, clip.shotImages, assets]);
   const items = menu ? [...options.values()].filter(item => item.visible &&
     item.attrs.label.toLowerCase().includes(menu.query.toLowerCase())) : [];
   function suggest({ editor }) {
@@ -193,9 +197,9 @@ export default function Prompt({ clip, clips = [], clipIndex, singleShot = false
     return true;
   }
   const editorOptions = {
-    extensions, content, autofocus: dialog && !singleShot && !fullscreen ? 'end' : false, editable: !disabled, injectCSS: false,
+    extensions: image ? imageExtensions : videoExtensions, content, autofocus: dialog && !singleShot && !fullscreen ? 'end' : false, editable: !disabled, injectCSS: false,
     editorProps: {
-      attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': singleShot ? '分镜文本' : '视频提示词', spellcheck: 'false' },
+      attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': image ? '图片提示词' : singleShot ? '分镜文本' : '视频提示词', spellcheck: 'false' },
       handleDOMEvents: {
         click: (_, event) => activate(event),
         mousemove(view, event) {
@@ -239,9 +243,10 @@ export default function Prompt({ clip, clips = [], clipIndex, singleShot = false
   });
   useLayoutEffect(() => {
     if (!editor || editor.isDestroyed) return;
+    if (image) return;
     shots.current = highlightShots(editor);
     return () => shots.current.destroy();
-  }, [editor, fullscreen]);
+  }, [editor, fullscreen, image]);
   useEffect(() => {
     if (!editor || editor.isDestroyed || editor.view.composing) return;
     const doc = editor.schema.nodeFromJSON(content);
@@ -325,7 +330,7 @@ export default function Prompt({ clip, clips = [], clipIndex, singleShot = false
         onClick={() => { setMenu(null); setFullscreen(true); }}/>}
     </div>
     {menu && <div className="picker">
-      {!items.length && <small>暂无匹配的素材</small>}
+      {!items.length && <small>{image && clip.videoPrompt.assetIds.length >= 4 ? '已选满 4 张参考图，请先移除一张' : '暂无匹配的素材'}</small>}
       {items.map((item, i) => <AssetButton key={item.attrs.id} asset={item.asset} side="left"
         className={i === index ? 'active' : ''} onMouseDown={e => e.preventDefault()} onClick={() => pick(item)}>
         {!item.asset && <Icon name={item.attrs.kind}/>}
@@ -342,7 +347,7 @@ export default function Prompt({ clip, clips = [], clipIndex, singleShot = false
   </div>;
   // 故事板是原生模态框，挂在页面根部的全屏编辑器会被它挡住。
   if (fullscreen && singleShot) return <Modal className="vs-app prompt-dialog" title="编辑分镜文本" close={closeEditor}>{field}</Modal>;
-  return fullscreen ? <SelectDialog className="prompt-dialog" title="编辑视频提示词" actions={navigation} close={closeEditor}>
+  return fullscreen ? <SelectDialog className="prompt-dialog" title={image ? '编辑图片提示词' : '编辑视频提示词'} actions={navigation} close={closeEditor}>
     {field}
   </SelectDialog> : field;
 }

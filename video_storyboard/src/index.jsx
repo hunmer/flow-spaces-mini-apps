@@ -890,7 +890,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     const job = { id: uid(), boardId: project.boardId, kind: 'image', mode: form.mode, cover: form.cover, clip: preset || shot || story ? undefined : clip?.id,
       ...(story && { story }),
       editId: form.editId, replace: form.replace, imageVersion: assets.find(a => a.id === form.editId)?.imageVersion, referenceTarget,
-      promptId: preset?.id, promptName: preset?.name, name: imageTitle(form, preset), refs: form.assetIds, status: 'preparing' };
+      promptId: preset?.id, promptName: preset?.name, name: imageTitle(form, preset, assets), refs: form.assetIds, status: 'preparing' };
     if (shot) {
       const { title, prompt, negativePrompt, ratio, model, resolution, assetIds, mode } = form;
       job.shot = { clipId: clip.id, time: shot.time, name: shot.name || title.trim(),

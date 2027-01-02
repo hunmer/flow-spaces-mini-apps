@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Choices, SelectDialog } from './ui.jsx';
+import { source } from './sample.js';
+import Prompt from './Prompt.jsx';
+import { removeMention } from './mentions.js';
 import { AssetButton } from './AssetCard.jsx';
 import { imageModels, imageRatios, imageSizes, presetFields } from './images.js';
 import { coverCharacters, generationOptions, regenerationNote } from './model.js';
 
 export default function ImageDialog({ coverPreset, project, clip, shot: single, storyShots, fixedImage, imageId, preset, initialPrompt = '', referenceTarget, close, submit, defaultModel }) {
+  const [preview, setPreview] = useState(null);
   const [index, setIndex] = useState(0);
   const shot = storyShots?.[index] || single;
   const multiple = storyShots?.length > 1;
@@ -59,10 +63,18 @@ export default function ImageDialog({ coverPreset, project, clip, shot: single, 
   const resolution = sizes.includes(settings.resolution) ? settings.resolution : sizes[0];
   const target = edit && pictures.find(a => a.id === (imageId || form.assetIds[0]) && form.assetIds.includes(a.id));
   const replace = !!target && replaceOriginal;
+  const draft = { id: String(index), videoPrompt: form };
+  function updatePrompt({ videoPrompt: next }) {
+    if (next.assetIds.length > 4) throw Error('最多选择 4 张参考图片');
+    if (!edit && next.prompt.match(/@\[[^\]]+\]/g)?.some(tag => !form.prompt.includes(tag))) setMode('image_to_image');
+    if (target && !next.assetIds.includes(target.id)) setReplaceOriginal(false);
+    change({ prompt: next.prompt, assetIds: next.assetIds });
+  }
   function toggle(id) {
     if (id === target?.id) setReplaceOriginal(false);
     const ids = assetIds;
-    change({ assetIds: ids.includes(id) ? ids.filter(v => v !== id) : [...ids, id] });
+    change(ids.includes(id) ? { assetIds: ids.filter(v => v !== id), prompt: removeMention(draft, { id }) }
+      : { assetIds: [...ids, id] });
   }
   const invalid = forms.findIndex(d => !d.prompt.trim() || (edit && !d.assetIds.length));
   async function generate() {
@@ -91,8 +103,13 @@ export default function ImageDialog({ coverPreset, project, clip, shot: single, 
       </select></label>}
       <label>标题<input name="title" placeholder="留空时自动命名" value={form.title}
         onChange={e => change({ title: e.target.value })}/></label>
-      <label>图片提示词<textarea autoFocus name="prompt" rows={coverPreset ? 12 : 6} placeholder="描述主体、构图、风格和光线…" value={form.prompt}
-        onChange={e => change({ prompt: e.target.value })}/></label>
+      <div className={coverPreset ? 'cover-prompt' : 'image-prompt'}>
+        <div className="field-title">图片提示词</div>
+        <Prompt key={index} image dialog disabled={pending} clip={draft} presets={project.assetPrompts}
+          assets={options.filter(a => a.id !== fixedImage?.id)} change={updatePrompt} onError={setError}
+          onMention={({ asset }) => setPreview(asset)}/>
+        {preview && <SelectDialog title={preview.name} close={() => setPreview(null)}><img src={source(preview.url)} alt={preview.name} style={{ width: '100%', maxHeight: '70vh', objectFit: 'contain' }}/></SelectDialog>}
+      </div>
       {form.promptId && !replace && !referenceTarget && <small>首次生成将为关联片段添加参考图，跳过首尾帧模式。再次生成只存入素材库。</small>}
       {edit && <div>
         <div className="field-title">参考图片 · {assetIds.length} / 4</div>

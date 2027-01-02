@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { generation, mergeGenerated, normalize } from '../video_storyboard/src/model.js';
-import { editPrompt, mentionAction, mentionOptions, promptDocument, removeMention } from '../video_storyboard/src/mentions.js';
+import { imagePromptText } from '../video_storyboard/src/images.js';
+import { editPrompt, imageMentionOptions, mentionAction, mentionOptions, promptDocument, removeMention } from '../video_storyboard/src/mentions.js';
 
 const raw = JSON.parse(readFileSync(new URL('../video_storyboard/skills/video-to-storyboard/example.json', import.meta.url)));
 const mentions = doc => doc.content.flatMap(line => line.content.filter(n => n.type === 'mention').map(n => n.attrs));
@@ -117,4 +118,23 @@ test('整板标注只关联实际圈到的镜头，跨格去重，不包含只�
   const triangle = {points:[[10,10],[85,10],[10,85]]};
   assert.deepEqual(markedCells(layout,[box]),[0]);
   assert.deepEqual(markedCells(layout,[box,triangle]),[0,1,2]);
+});
+
+test('图片提示词按对象名称搜索，重复引用只附一张图，提交按参考图顺序编号', () => {
+  const assets = ['背景', '定妆图', '灯', '桌', '椅'].map((name, i) => ({ id: String(i), name, type: 'image' }));
+  assets[1].promptId = 'person';
+  const presets = [{ id: 'person', type: 'character', name: '阿岚' }];
+  const form = { mode: 'image_to_image', assetIds: ['0'], prompt: '背景' };
+  const items = imageMentionOptions(form, assets, presets);
+  assert.equal(items.get('asset:1').attrs.label, '阿岚 · 人物 · 定妆图');
+  const doc = promptDocument({ videoPrompt: { ...form, prompt: '@[1]走近@[1]' } }, items);
+  const { videoPrompt } = editPrompt({ videoPrompt: form }, doc, items, assets);
+  assert.deepEqual(videoPrompt.assetIds, ['0', '1']);
+  assert.equal(imagePromptText(videoPrompt, assets), '定妆图（参考图2）走近定妆图（参考图2）');
+  assert.equal(imagePromptText({ ...videoPrompt, mode: 'text_to_image' }, assets), '定妆图走近定妆图');
+  const cleared = editPrompt({ videoPrompt }, promptDocument({ videoPrompt: form }, items), items, assets);
+  assert.deepEqual(cleared.videoPrompt.assetIds, ['0']);
+  const full = imageMentionOptions({ ...form, assetIds: ['0', '1', '2', '3'] }, assets, presets);
+  assert.equal(full.get('asset:1').visible, true);
+  assert.equal(full.get('asset:4').visible, false);
 });

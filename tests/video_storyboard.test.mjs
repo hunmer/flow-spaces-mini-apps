@@ -16,7 +16,7 @@ import { imageTitle, presetFields } from '../video_storyboard/src/images.js';
 
 test('分镜图保留图生图参数和多张产出，独立于视频引用，删除图片同步清理', () => {
   const assets = ['ref', 'a', 'b'].map(id => ({ id, url: 'https://example.org/' + id + '.png' }));
-  const form = { mode: 'image_to_image', title: '近景', prompt: '转身', negativePrompt: '文字',
+  const form = { mode: 'image_to_image', title: '近景', prompt: '@[ref]转身', negativePrompt: '文字',
     ratio: '16:9', resolution: '2k', model: 'test', assetIds: ['ref'] };
   const shotImages = [{ time: 0.5, name: '回头', form, outputIds: ['a', 'b'] }];
   const project = normalize({ assets, clips: [{ duration: 2, shotImages }] });
@@ -25,7 +25,7 @@ test('分镜图保留图生图参数和多张产出，独立于视频引用，�
   assert.deepEqual(clip.videoPrompt.assetIds, []);
   assert.equal(clip.sourceId, '');
   const changed = normalize({ ...project, ...removeAssets(project, ['ref', 'b']) });
-  assert.deepEqual(changed.clips[0].shotImages[0], { ...shotImages[0], form: { ...form, assetIds: [] }, outputIds: ['a'] });
+  assert.deepEqual(changed.clips[0].shotImages[0], { ...shotImages[0], form: { ...form, prompt: '转身', assetIds: [] }, outputIds: ['a'] });
   const parse = row => normalize({ assets, clips: [{ duration: 2, shotImages: [row] }] });
   assert.throws(() => parse({ time: -1 }), /段内时间/);
   assert.throws(() => parse({ time: 0, outputIds: ['missing'] }), /图片素材/);

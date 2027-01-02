@@ -32,6 +32,20 @@ export function mentionOptions(clip, assets, presets = []) {
   return items;
 }
 
+export function imageMentionOptions(form, pictures, presets = []) {
+  const items = mentionOptions({ videoPrompt: form }, pictures);
+  const byId = new Map(presets.map(p => [p.id, p]));
+  for (const item of items.values()) {
+    const preset = byId.get(item.asset.promptId);
+    if (preset) {
+      item.attrs.kind = preset.type;
+      item.attrs.label = preset.name + ' · ' + labels[preset.type] + (preset.name === item.name ? '' : ' · ' + item.name);
+    }
+    item.visible = form.assetIds.length < 4 || form.assetIds.includes(item.asset.id);
+  }
+  return items;
+}
+
 export function mentionAction({ asset, preset }, clip) {
   if (asset) return asset.type === 'audio' ? asset : { type: 'preview', asset };
   if (preset.type === 'voice') return { type: 'createAudio', voice: preset, initialPrompt: preset.prompt };

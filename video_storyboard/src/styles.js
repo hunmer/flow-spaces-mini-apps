@@ -704,7 +704,7 @@ export default `
 .vs-app .image-form label {display:block;font-size:12px;color:light-dark(#4c5360,#c4c6ce);min-width:0}
 .vs-app .image-form .replace-original {display:flex;align-items:center;gap:6px;margin:8px 0;overflow-wrap:anywhere;cursor:pointer}
 .vs-app .replace-original input {margin:0;accent-color:var(--accent)}
-.vs-app .image-form textarea {font:inherit;line-height:1.6}
+.vs-app .image-prompt .prompt.expanded .tiptap {height:138px}
 .vs-app .voice-settings {font-size:12px;color:var(--muted)}
 .vs-app .voice-settings summary {cursor:pointer}
 .vs-app .voice-settings [role=group] {display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}

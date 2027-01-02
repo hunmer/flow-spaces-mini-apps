@@ -1,6 +1,6 @@
 import { storyReferences, exportSize, clipIndexAt, end, round, generation, isLocalVideo, isProjectAsset, resolution, uid } from './model.js';
 import { enqueueExport, exportQueue } from './ffmpeg.js';
-import { imageInput } from './images.js';
+import { imageInput, imagePromptText } from './images.js';
 import { source } from './sample.js';
 
 export function download(blob, name) {
@@ -204,7 +204,7 @@ async function workflowSource(asset) {
 }
 
 export async function prepareImage(form, assets) {
-  const input = imageInput(form);
+  const input = imageInput({ ...form, prompt: imagePromptText(form, assets) });
   if (form.mode === 'image_to_image') {
     const refs = form.assetIds.map(id => assets.find(a => a.id === id && a.type === 'image'));
     if (!refs.length || refs.length > 4 || refs.includes(undefined)) throw Error('请选择 1 至 4 张参考图片');

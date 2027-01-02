@@ -78,8 +78,17 @@ export function presetFields(preset) {
     resolution: '1k', ratio: preset?.type === 'character' ? '9:16' : '4:3' };
 }
 
-export function imageTitle(form, preset) {
-  return form.title?.trim() || preset?.name || 'AI · ' + form.prompt.trim().slice(0, 18);
+export function imagePromptText(form, assets) {
+  return form.prompt.replace(/@\[([^\]]+)\]/g, (_, id) => {
+    const asset = assets.find(a => a.type === 'image' && a.id === id);
+    if (!asset) throw Error('引用图片已失效，请删除后重新选择');
+    const index = form.mode === 'image_to_image' ? form.assetIds.indexOf(id) : -1;
+    return index < 0 ? asset.name : asset.name + '（参考图' + (index + 1) + '）';
+  });
+}
+
+export function imageTitle(form, preset, assets = []) {
+  return form.title?.trim() || preset?.name || 'AI · ' + imagePromptText(form, assets).trim().slice(0, 18);
 }
 
 export function imageRatios(mode, model) {
