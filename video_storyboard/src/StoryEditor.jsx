@@ -1,19 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from './ui.jsx';
-import { aspects, generationDuration, number, round, uid } from './model.js';
-import { imageModels, imageRatios, imageSizes } from './images.js';
-import { download, prepareImage, upload } from './media.js';
+import { generationDuration, number, round, uid } from './model.js';
+import ImageDialog from './ImageDialog.jsx';
+import { shotImageDraft } from './shotTimes.js';
+import { download, upload } from './media.js';
 import { source } from './sample.js';
 import { queueLabels } from './queueView.js';
 import { boardSlots } from './shotBoard.js';
 import { applyStoryJob, distinct, fixedStory, pending, planImages, rowCounts, switchMovie, timed, withStory } from './story.js';
 import { repairInput, storyFile } from './storyCanvas.js';
-import { Choice, GridReview, References, RegionEditor, useFile } from './StoryTools.jsx';
+import { GridReview, RegionEditor, useFile } from './StoryTools.jsx';
 
-const modes = ['text_to_image', 'image_to_image'];
 const titles = {
   edit: '编辑故事板',
-  images: '生图预检',
   repair: '放大圈选',
   grid: '整板预览',
   split: '检查切分',
@@ -33,7 +32,8 @@ export default function StoryEditor({
   openVideo,
   initialView = 'edit',
   initialCell,
-  enqueue,
+  submitImage,
+  defaultModel,
   control,
   refreshQueue,
   close,
@@ -59,14 +59,11 @@ export default function StoryEditor({
     guard = useRef(false);
   const [regions, setRegions] = useState([]),
     [split, setSplit] = useState();
-  const [batch, plan] = useState('missing'),
-    [models, setModels] = useState({}),
-    [mode, setMode] = useState('image_to_image');
+  const [imageDraft, setImageDraft] = useState();
+  const baseUrl = useFile(imageDraft?.input?.file);
   const [preview, show] = useState(),
     url = useFile(preview?.file);
   const [receipt, setReceipt] = useState('');
-  const [repairPreview, previewRepair] = useState();
-  const repairUrl = useFile(repairPreview?.file);
   const undo = useRef([]),
     redo = useRef([]),
     typing = useRef();
@@ -78,27 +75,13 @@ export default function StoryEditor({
   const jobs = records.filter((j) => j.story?.clipId === clip.id);
   const jobFor = (c) => jobs.findLast((j) => j.story.targets?.includes(c.id) && j.kind === 'image');
   const byId = new Map(assets.map((a) => [a.id, a]));
-  const images = assets.filter((a) => a.type === 'image');
   const current = byId.get(cell?.selected);
   const activeJobs = jobs.filter(pending);
   const reviewCount = cells.filter((c) => c.review).length;
   const duration = Number(generationDuration(clip));
   const ordered = timed(cells, duration);
   const rows = rowCounts(cells.length);
-  const imageMode = batch === 'repair' || batch === 'grid' ? 'image_to_image' : mode;
-  const available = models[imageMode] || [];
-  const model = story.image?.model ?? available[0] ?? '';
-  const sizes = imageSizes(model),
-    ratios = imageRatios(imageMode, model);
-  const options = { model, resolution: story.image?.resolution ?? sizes[0], ratio: story.image?.ratio || story.ratio };
   const versionKey = JSON.stringify(cells.map((c) => [c.id, c.selected, byId.get(c.selected)?.imageVersion])) + story.ratio;
-  useEffect(() => {
-    for (const m of modes)
-      imageModels(m).then(
-        (list) => setModels((prev) => ({ ...prev, [m]: list })),
-        (e) => tell(e.message)
-      );
-  }, []);
   useEffect(() => {
     setRegions([]);
   }, [cell?.id, current?.id, current?.imageVersion]);
@@ -223,123 +206,109 @@ export default function StoryEditor({
     choose(id);
     go('edit');
   }
-  const targets = batch === 'repair' ? [cell?.id] : batch === 'selected' ? (selected.length ? selected : [cell?.id]) : null;
-  const plans = planImages(story, jobs, targets, assets, imageMode, available, options, batch === 'repair');
-  const work = plans.filter((p) => !p.skip && !p.error);
-  const gridRefs = distinct(plans.flatMap((p) => p.refs));
-  const gridPrompt = [
-    '按第一张参考的行列、格线和构图补齐编号处，保留已有画面。所有格子必须独立、完整，不得残留数字、文字或水印。',
-    story.style,
-    ...cells.map((c, k) => k + 1 + ' · ' + c.description),
-  ].join('\n');
-  const invalidImage = !available.includes(model)
-    ? '请选择可用模型'
-    : !sizes.includes(options.resolution) || !ratios.includes(options.ratio)
-      ? '请选择可用的比例和清晰度'
-      : batch === 'grid' &&
-          (gridRefs.length > 3 ||
-            gridRefs.some((id) => !images.some((a) => a.id === id)) ||
-            plans.some((p) => !p.skip && p.error && p.error !== '请选择参考图'))
-        ? '整板最多另加 3 张参考，请检查目标格描述及参考'
-        : '';
-  const gridWork = plans.filter((p) => !p.skip);
-  const count = batch === 'grid' ? Number(gridWork.length > 0) : work.length;
-  async function previewBoard(kind) {
-    const targets =
-      kind === 'fill'
-        ? planImages(story, jobs, null, assets, 'image_to_image', available, options, false)
-            .filter((p) => !p.skip)
-            .map((p) => p.cell.id)
-        : [];
-    show(null);
-    const result = await storyFile(story, assets, targets);
-    show({ ...result, versionKey, targets });
-  }
+  const missing = planImages(story, jobs, null, assets).filter((p) => !p.skip);
   function openImages(kind) {
-    plan(kind);
-    go('images');
-    if (kind === 'grid') run(() => previewBoard('fill'));
+    run(async () => {
+      const grid = kind === 'grid',
+        repair = kind === 'repair';
+      const ids = repair || !selected.length ? [cell.id] : selected;
+      const work = grid || kind === 'missing' ? missing : planImages(story, jobs, ids, assets).filter((p) => !p.skip);
+      if (!work.length) throw Error('没有可生成的镜头，请检查锁定和任务状态');
+      const targets = work.map((p) => p.cell.id);
+      const input = grid
+        ? await storyFile(story, assets, targets)
+        : repair
+          ? await repairInput(current, regions, story.ratio)
+          : null;
+      const baseId = input && uid();
+      const shots = input
+        ? [
+            {
+              name: grid ? '整板补图' : slots[i].label + ' · 局部返修',
+              form: {
+                title: grid ? '整板补图' : '局部返修 · ' + number(i),
+                prompt: grid
+                  ? [
+                      '按第一张参考的行列、格线和构图补齐编号处，保留已有画面。所有格子必须独立、完整，不得残留数字、文字或水印。',
+                      ...cells.map((c, k) => k + 1 + ' · ' + c.description),
+                    ].join('\n')
+                  : input.prompt,
+                ratio: story.ratio,
+                assetIds: [baseId, ...distinct(work.flatMap((p) => p.refs)).slice(0, 3)],
+              },
+            },
+          ]
+        : work.map(({ cell, i, prompt, refs }) => {
+            const draft = shotImageDraft(clip, slots[i], assets, project.assetPrompts);
+            const assetIds = draft.form.assetIds.length
+              ? draft.form.assetIds
+              : refs.length
+                ? refs
+                : [cell.selected].filter(Boolean);
+            return {
+              ...draft,
+              name: slots[i].label,
+              form: {
+                ...draft.form,
+                prompt,
+                ratio: draft.form.ratio || story.ratio,
+                assetIds: assetIds.slice(0, 4),
+              },
+            };
+          });
+      setImageDraft({ kind, work, targets, shots, input, baseId, versionKey, token: story.token });
+    });
   }
-  useEffect(() => {
-    if (view !== 'images' || batch !== 'repair' || !current) return;
-    let live = true;
-    previewRepair(null);
-    repairInput(current, regions, options.ratio).then(
-      (area) => {
-        if (live) previewRepair(area);
-      },
-      (e) => {
-        if (live) tell(e.message);
-      }
-    );
-    return () => {
-      live = false;
-    };
-  }, [view, batch, current?.id, current?.imageVersion, regions, options.ratio]);
-  async function submitImages() {
-    if (!count || invalidImage) return;
-    const grid = batch === 'grid',
-      repair = batch === 'repair';
+  async function submitImages(forms) {
+    const { kind, work, targets, input, baseId } = imageDraft;
+    if (
+      versionKey !== imageDraft.versionKey ||
+      story.token !== imageDraft.token ||
+      jobs.some((j) => pending(j) && j.story.targets.some((id) => targets.includes(id)))
+    )
+      throw Error('分镜或任务已变化，请关闭后重新打开');
+    const base = input && (await upload(input.file));
     const snapshot =
       clip.storyboard === story
         ? project
         : { ...project, clips: project.clips.map((c) => (c === clip ? withStory(c, story, assets) : c)) };
     if (snapshot !== project) commit(snapshot, true);
-    const tasks = grid ? [{ refs: gridRefs, prompt: gridPrompt }] : work;
     const failures = [];
-    for (const task of tasks) {
+    for (const [k, form] of forms.entries()) {
+      const { cell, i } = work[k];
+      const { prompt, model, ratio, resolution, negativePrompt } = form;
+      const refs = form.assetIds.filter((id) => id !== baseId);
+      const data = {
+        type: kind === 'grid' ? 'grid' : kind === 'repair' ? 'repair' : 'cell',
+        clipId: clip.id,
+        revision: story.revision,
+        token: story.token,
+        targets: kind === 'grid' ? targets : [cell.id],
+        prompt,
+        refs,
+        options: { model, ratio, resolution, negativePrompt },
+        ratio: story.ratio,
+        ...(kind === 'grid' ? { cells, layout: input.layout } : { source: cell.sources }),
+        ...(kind === 'repair' && {
+          base: current.id,
+          imageVersion: current.imageVersion,
+          regions,
+          crop: input.crop,
+          originalSize: input.originalSize,
+        }),
+      };
       try {
-        const ids = grid ? gridWork.map((p) => p.cell.id) : [task.cell.id];
-        let input,
-          prompt = task.prompt;
-        const data = {
-          type: grid ? 'grid' : repair ? 'repair' : 'cell',
-          clipId: clip.id,
-          revision: story.revision,
-          token: story.token,
-          targets: ids,
-          options,
-          ratio: story.ratio,
-          source: task.cell?.sources,
-        };
-        if (grid) {
-          if (preview?.versionKey !== versionKey || JSON.stringify(ids) !== JSON.stringify(preview.targets))
-            throw Error('目标已变，请重新预览');
-          data.cells = cells;
-          data.layout = preview.layout;
-          input = await upload(preview.file);
-        } else if (repair) {
-          const area = repairPreview;
-          Object.assign(data, {
-            base: current.id,
-            imageVersion: current.imageVersion,
-            regions,
-            crop: area.crop,
-            originalSize: area.originalSize,
-          });
-          input = await upload(area.file);
-          prompt = area.prompt;
-        }
-        const refs = input ? [input.id, ...task.refs] : task.refs;
-        const form = { ...options, mode: imageMode, prompt, assetIds: refs };
-        const job = {
-          id: uid(),
-          boardId,
-          story: { ...data, prompt, refs: task.refs },
-          kind: 'image',
-          mode: imageMode,
-          refs,
-          name: grid ? '整板补图' : (repair ? '局部返修' : '分镜图') + ' · ' + number(task.i),
-          status: 'preparing',
-        };
-        const prepared = await prepareImage(form, input ? [input, ...assets] : assets);
-        await enqueue(job, prepared, snapshot);
+        await submitImage({ ...form, assetIds: base ? [base.id, ...refs] : refs }, clip, undefined, undefined, {
+          story: data,
+          input: base,
+          snapshot,
+        });
       } catch (e) {
-        failures.push((grid ? '整板' : number(task.i)) + ' · ' + e.message);
+        failures.push((kind === 'grid' ? '整板' : slots[i].label) + ' · ' + e.message);
       }
     }
+    if (failures.length === forms.length) throw Error(failures.join(' / '));
     go('jobs');
-    show(null);
     tell(failures.join(' / '));
   }
   function generateVideo() {
@@ -348,7 +317,6 @@ export default function StoryEditor({
       openVideo(clip, story, cell?.id);
     });
   }
-  const refs = <References assets={images} ids={cell?.refs || []} change={(refs) => edit({ refs })} />;
   const visible = cells.filter((c) => byId.has(c.selected)).length;
   const lines = ordered.filter((c) => c.dialogue.trim());
   const stale = preview?.versionKey !== versionKey;
@@ -373,6 +341,23 @@ export default function StoryEditor({
       ))}
     </div>
   );
+  if (imageDraft && (!imageDraft.input || baseUrl)) {
+    const fixedImage = imageDraft.input && {
+      id: imageDraft.baseId,
+      url: baseUrl,
+      name: imageDraft.input.file.name,
+      type: 'image',
+      crop: imageDraft.input.crop,
+    };
+    return (
+      <ImageDialog
+        {...{ project, clip, defaultModel, fixedImage }}
+        storyShots={imageDraft.shots}
+        submit={submitImages}
+        close={() => setImageDraft(null)}
+      />
+    );
+  }
   return (
     <Modal
       className="sb-editor"
@@ -411,18 +396,13 @@ export default function StoryEditor({
             <button disabled={!redo.current.length} onClick={() => back(redo, undo)}>
               重做
             </button>
-            <button disabled={!cell} onClick={() => openImages('missing')}>
-              生成缺图{' '}
-              {
-                plans.filter(
-                  (p) => !p.cell.locked && !p.cell.selected && !p.cell.candidates.length && !pending(jobFor(p.cell) || {})
-                ).length
-              }
+            <button disabled={!missing.length || busy} onClick={() => openImages('missing')}>
+              生成缺图 {missing.length}
             </button>
-            <button disabled={!cell} onClick={() => openImages('selected')}>
+            <button disabled={!cell || busy} onClick={() => openImages('selected')}>
               生成选中格 {selected.length || ''}
             </button>
-            <button disabled={!cell} onClick={() => openImages('grid')}>
+            <button disabled={!missing.length || busy} onClick={() => openImages('grid')}>
               整板补图
             </button>
             {reviewCount > 0 && (
@@ -442,7 +422,7 @@ export default function StoryEditor({
               disabled={!cell}
               onClick={() =>
                 run(async () => {
-                  await previewBoard('grid');
+                  show({ ...(await storyFile(story, assets)), versionKey });
                   go('grid');
                 })
               }
@@ -588,27 +568,8 @@ export default function StoryEditor({
                           )
                       )}
                     </div>
-                    <select aria-label="素材库选图" disabled={cell.locked} value="" onChange={(e) => adopt(e.target.value)}>
-                      <option value="" disabled>
-                        从项目素材库选图…
-                      </option>
-                      {images.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name}
-                        </option>
-                      ))}
-                    </select>
-                    <b>人物与场景参考</b>
-                    {refs}
                   </>
                 )}
-                <Choice label="单格画幅" values={aspects} value={story.ratio} change={(ratio) => patch({ ratio })} />
-                <textarea
-                  rows="2"
-                  placeholder="全局生图风格"
-                  value={story.style}
-                  onChange={(e) => patch({ style: e.target.value }, 'style')}
-                />
               </aside>
             )}
           </div>
@@ -621,107 +582,7 @@ export default function StoryEditor({
           locked={cell.locked}
           {...{ regions, setRegions }}
           proceed={() => openImages('repair')}
-        >
-          {refs}
-        </RegionEditor>
-      )}
-      {view === 'images' && (
-        <div className="sb-columns">
-          <div className="sb-scroll sb-stack">
-            <strong>
-              {batch === 'grid' ? '整板补图' : batch === 'repair' ? '局部返修' : '逐格生成'} · 预计 {count} 个任务 · 费用暂不可估
-            </strong>
-            {batch === 'grid' && (
-              <>
-                {gridView}
-                <p>参考 1 · 布局底图　{gridRefs.map((id, k) => k + 2 + ' · ' + byId.get(id)?.name).join('　')}</p>
-                <pre>{gridPrompt}</pre>
-              </>
-            )}
-            {batch === 'repair' && (
-              <>
-                {repairUrl && <img src={repairUrl} style={{ maxWidth: '100%', maxHeight: '40vh', objectFit: 'contain' }} />}
-                <pre>{repairPreview?.prompt}</pre>
-                <small>参考 1 · 选区上下文，后续为人物与场景参考</small>
-                {regions.map((r, k) => (
-                  <p key={k}>
-                    区域 {k + 1} · {r.instruction}
-                  </p>
-                ))}
-              </>
-            )}
-            {plans.map((p) => (
-              <div className="sb-task" key={p.cell.id}>
-                <div className="bar">
-                  <b>第 {number(p.i)} 格</b>
-                  {p.skip ? (
-                    '跳过 · ' + p.skip
-                  ) : p.error && !(batch === 'grid' && p.error === '请选择参考图') ? (
-                    <button className="sb-alert" onClick={() => focus(p.cell.id)}>
-                      {p.error} · 定位
-                    </button>
-                  ) : (
-                    '待提交'
-                  )}
-                </div>
-                {!p.skip && batch !== 'grid' && (
-                  <>
-                    <small>
-                      {p.refs.map((id, k) => k + (batch === 'repair' ? 2 : 1) + ' · ' + byId.get(id)?.name).join('　') ||
-                        '无附加参考'}
-                    </small>
-                    {batch !== 'repair' && <pre>{p.prompt}</pre>}
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-          <aside className="sb-stack">
-            {batch !== 'repair' && batch !== 'grid' && (
-              <div className="bar">
-                {modes.map((v, k) => (
-                  <button key={v} aria-pressed={mode === v} onClick={() => setMode(v)}>
-                    {k ? '图生图' : '文生图'}
-                  </button>
-                ))}
-              </div>
-            )}
-            <Choice
-              label="图片模型"
-              values={available}
-              value={model}
-              change={(model) => patch({ image: { ...options, model } })}
-            />
-            <Choice
-              label="生成画幅"
-              values={ratios}
-              value={options.ratio}
-              change={(ratio) => patch({ image: { ...options, ratio } })}
-            />
-            <Choice
-              label="清晰度"
-              values={sizes}
-              value={options.resolution}
-              change={(resolution) => patch({ image: { ...options, resolution } })}
-            />
-            <small>工作流单次请求，返回的全部图片保留为候选。图生图限 1–4 张参考。</small>
-            {invalidImage && <div className="sb-alert">{invalidImage}</div>}
-            <button
-              className="primary"
-              disabled={
-                busy ||
-                !count ||
-                !available.includes(model) ||
-                !!invalidImage ||
-                (batch === 'grid' && stale) ||
-                (batch === 'repair' && !repairPreview)
-              }
-              onClick={() => run(submitImages)}
-            >
-              确认提交 {count} 个任务
-            </button>
-          </aside>
-        </div>
+        />
       )}
       {view === 'grid' && (
         <div className="sb-columns">

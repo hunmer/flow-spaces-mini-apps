@@ -193,8 +193,7 @@ test('A05 A07 · 缺图、锁定、已有候选、任务与指定格校验', () 
     c.candidates = [];
   }
   board.cells[0].locked = board.cells[5].locked = true;
-  const run = (ids = null, jobs = []) =>
-    planImages(board, jobs, ids, project.assets, 'image_to_image', ['m'], { model: 'm' }).filter((p) => !p.skip);
+  const run = (ids = null, jobs = []) => planImages(board, jobs, ids, project.assets).filter((p) => !p.skip);
   assert.deepEqual(
     run().map((p) => p.i),
     [1, 2, 3, 4]
@@ -204,9 +203,12 @@ test('A05 A07 · 缺图、锁定、已有候选、任务与指定格校验', () 
   board.cells[3].description = '';
   const plan = run(null, [{ status: 'queued', story: { targets: [board.cells[4].id] } }]);
   assert.deepEqual(
-    plan.map((p) => p.error),
-    ['请选择参考图', '请填写描述']
+    plan.map((p) => p.i),
+    [2, 3]
   );
+  assert.deepEqual(plan[0].refs, []);
+  assert.equal(plan[1].prompt, '');
+  assert.match(plan[0].prompt, /动作3/);
   assert.equal(run([board.cells[1].id]).length, 1);
 });
 

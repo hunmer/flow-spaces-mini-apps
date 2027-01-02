@@ -19,69 +19,7 @@ export function useFile(file) {
   return url;
 }
 
-export function Choice({ label, value, values, change }) {
-  return (
-    <label>
-      {label}
-      <select aria-label={label} value={value} onChange={(e) => change(e.target.value)}>
-        {!values.includes(value) && (
-          <option value={value} disabled>
-            {value ? value + '（不可用）' : '请选择'}
-          </option>
-        )}
-        {values.map((v) => (
-          <option key={v}>{v}</option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-export function References({ ids, change, assets, audio = false }) {
-  const available = assets.filter((a) => a.type === 'image' || (audio && a.type === 'audio'));
-  return (
-    <div className="sb-stack">
-      {ids.map((id, i) => {
-        const a = available.find((a) => a.id === id);
-        return (
-          <div className="bar" key={id}>
-            {i + 1}
-            {a?.type === 'image' ? <img width="48" height="36" src={source(a.url)} /> : a && '音色'}
-            <span className="sb-name">
-              {a?.speakerName || a?.promptName} {a?.name || '失效参考'}
-            </span>
-            <button
-              disabled={!i}
-              onClick={() => {
-                const next = [...ids];
-                next.splice(i - 1, 0, ...next.splice(i, 1));
-                change(next);
-              }}
-            >
-              上移
-            </button>
-            <button onClick={() => change(ids.filter((v) => v !== id))}>移除</button>
-          </div>
-        );
-      })}
-      <select aria-label="添加参考" value="" onChange={(e) => change([...ids, e.target.value])}>
-        <option value="" disabled>
-          ＋ 添加人物、场景{audio && '或音色'}参考
-        </option>
-        {available
-          .filter((a) => !ids.includes(a.id))
-          .map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.type === 'audio' ? '音色 · ' : ''}
-              {a.speakerName || a.promptName} {a.name}
-            </option>
-          ))}
-      </select>
-    </div>
-  );
-}
-
-export function RegionEditor({ asset, locked, regions, setRegions, proceed, children }) {
+export function RegionEditor({ asset, locked, regions, setRegions, proceed }) {
   const image = useRef(),
     frame = useRef(),
     stroke = useRef();
@@ -222,7 +160,6 @@ export function RegionEditor({ asset, locked, regions, setRegions, proceed, chil
             onChange={(e) => setRegions(regions.map((v) => (v === r ? { ...r, instruction: e.target.value } : v)))}
           />
         ))}
-        {children}
         <button className="primary" disabled={locked || !regions.length || !regions.every(validRegion)} onClick={proceed}>
           {locked ? '请先解锁' : '生成修改版'}
         </button>

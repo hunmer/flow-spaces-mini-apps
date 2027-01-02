@@ -884,10 +884,11 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       promptId: voice?.id, speakerName: voice?.name, referenceTarget,
       name: voice ? '音色基准 · ' + voice.name : form.name || '语音 · ' + input.prompt.slice(0, 18) }, input);
   }
-  function submitImage(form, clip, referenceTarget, shot) {
+  function submitImage(form, clip, referenceTarget, shot, { story, input, snapshot = project } = {}) {
     const preset = !form.replace && project.assetPrompts?.find(p => p.id === form.promptId && p.type !== 'voice');
     // 分镜图独立入队，不占用片段视频和参考图任务的 clip 键。
-    const job = { id: uid(), boardId: project.boardId, kind: 'image', mode: form.mode, cover: form.cover, clip: preset || shot ? undefined : clip?.id,
+    const job = { id: uid(), boardId: project.boardId, kind: 'image', mode: form.mode, cover: form.cover, clip: preset || shot || story ? undefined : clip?.id,
+      ...(story && { story }),
       editId: form.editId, replace: form.replace, imageVersion: assets.find(a => a.id === form.editId)?.imageVersion, referenceTarget,
       promptId: preset?.id, promptName: preset?.name, name: imageTitle(form, preset), refs: form.assetIds, status: 'preparing' };
     if (shot) {
@@ -899,7 +900,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       const { title, prompt, negativePrompt, ratio } = form;
       job.coverForm = { title, prompt, negativePrompt, ratio };
     }
-    return enqueue(job, prepareImage(form, assets));
+    return enqueue(job, prepareImage(form, input ? [input, ...assets] : assets), snapshot);
   }
   function editClip(clip, type) {
     select(clip, null, 'follow');
@@ -1178,7 +1179,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       defaultModel={defaultModels.image} project={project} clip={detail.clip} referenceTarget={detail.referenceTarget} submit={submitImage} close={closeDetail}/>}
     {modal?.type === 'shotBoard' && modal.mode==='edit' && (clips.some(c=>c.id===modal.clip.id)
       ? <StoryEditor clip={clips.find(c=>c.id===modal.clip.id)} index={clipIndices.get(modal.clip.id)}
-        {...{project,records,saveStatus,enqueue,control,refreshQueue,repairErrors,retryRepair}}
+        defaultModel={defaultModels.image} {...{project,records,saveStatus,submitImage,control,refreshQueue,repairErrors,retryRepair}}
         openVideo={createVideo} initialView={modal.initialView} initialCell={modal.initialCell}
         verify={store.verify} commit={commitStory} flush={flushStory} close={()=>setModal(null)}/>
       : <Modal title="片段已被移除" close={()=>setModal(null)}>任务保留在原项目历史中。</Modal>)}

@@ -14,7 +14,7 @@ import { normalize } from '../video_storyboard/src/model.js';
 const repo = resolve(import.meta.dirname, '..'),
   host = resolve(repo, '../flow_spaces'),
   root = resolve(repo, '../duanju/projects');
-const output = process.env.STORYBOARD_EVIDENCE || join(import.meta.dirname, 'storyboard-dialog');
+const output = process.env.STORYBOARD_EVIDENCE || join(import.meta.dirname, 'storyboard-fixed', 'image-dialog');
 mkdirSync(output, { recursive: true });
 const require = createRequire(import.meta.url);
 const { chromium } = require(join(execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim(), 'playwright'));
@@ -139,7 +139,8 @@ const ctx = {
       sound: input.enableSound,
       refs: job.refs.length,
       targets: job.story?.targets.length,
-      prompt: job.story?.type === 'video' ? input.prompt : undefined,
+      prompt: job.story ? input.prompt : undefined,
+      images: input.images?.length,
     });
     if (hold) await hold.promise;
     await sleep(80);
@@ -151,7 +152,7 @@ const ctx = {
         ? fixtures.get(new URL(input.images[0]).pathname)
         : movie
           ? join(videoDir, 'clip07-16x9.mp4')
-          : join(six, grid ? gridFile : 'shot-' + Number(job.name.slice(-2)) + '.png');
+          : join(six, grid ? gridFile : 'shot-' + (Number(job.story.source[0].label.replace(/\D/g, '')) - 32) + '.png');
     const url = 'data:' + (movie ? 'video/mp4' : 'image/png') + ';base64,' + readFileSync(file).toString('base64');
     running.delete(id);
     return movie
@@ -275,6 +276,17 @@ const select = async (clipId) => {
   await sleep(120);
 };
 const panel = page.locator('dialog.sb-editor');
+const imageDialog = page.locator('.vs-select-dialog:has(.image-settings)');
+const submitPicture = imageDialog.getByRole('button', { name: '生成分镜图', exact: true });
+const closePicture = () => imageDialog.getByTitle('关闭', { exact: true }).click();
+const imagePrompt = imageDialog.locator('textarea[name=prompt]');
+const pictureRefs = imageDialog.locator('.image-options button');
+const waitImage = async () => {
+  await imageDialog.waitFor({ timeout: 15000 });
+  assert.equal(await panel.count(), 0);
+  assert.equal(await page.getByText('生图预检', { exact: true }).count(), 0);
+  assert.match(await imageDialog.innerText(), /图生图/);
+};
 const video = page.locator('.vs-select-dialog:has(.video-board)');
 const toggleBoard = video.getByRole('checkbox', { name: /使用故事板/ });
 const closeVideo = () => video.getByTitle('关闭', { exact: true }).click();
@@ -388,6 +400,10 @@ try {
   assert.equal(await side.locator('img').count(), 2);
   assert.equal(await page.locator('.shot-add,.shot-remove').count(), 0);
   await capture('00-panel');
+  await side.locator('button').first().click();
+  await waitImage();
+  assert.match(await imagePrompt.inputValue(), /老班长抬头/);
+  await closePicture();
   await open();
   const cards = panel.locator('.sb-card');
   assert.deepEqual(await cards.evaluateAll((els) => els.map((el) => el.title)), example);
@@ -476,11 +492,24 @@ try {
   await card(2).click();
   const description = panel.getByLabel('画面描述'),
     text = await description.inputValue();
+  assert.equal(await panel.getByLabel('素材库选图').count(), 0);
+  assert.equal(await panel.getByLabel('添加参考').count(), 0);
+  assert.equal(await panel.getByPlaceholder('全局生图风格').count(), 0);
+  await capture('03-editor');
   await description.fill('');
   await click(/生成选中格/);
-  await click('文生图');
-  assert.ok(await btn(/确认提交/).isDisabled());
-  await click('返回编辑');
+  await waitImage();
+  assert.equal(await imagePrompt.inputValue(), '');
+  assert.ok(await submitPicture.isDisabled());
+  await imagePrompt.fill('镜头 34，老班长伸手');
+  assert.ok(await submitPicture.isDisabled());
+  await pictureRefs.first().click();
+  await capture('03-image');
+  assert.ok(await submitPicture.isEnabled());
+  await closePicture();
+  await panel.waitFor();
+  assert.equal(calls.length, 0);
+  console.log('编辑器无重复表单，原图生图弹窗校验提示词和参考图，关闭未提交');
   await description.fill(text + '\n保持手势连贯。');
   await sleep(720);
   assert.match((await read()).clips[6].storyboard.cells[1].description, /手势连贯/);
@@ -502,7 +531,11 @@ try {
   const backup = await read();
   gridFile = 'placeholder.png';
   await click('整板补图');
-  await btn('确认提交 1 个任务').click({ timeout: 15000 });
+  await waitImage();
+  assert.ok(await pictureRefs.first().isDisabled());
+  assert.equal(await pictureRefs.first().getAttribute('aria-pressed'), 'true');
+  await capture('04-grid-dialog');
+  await submitPicture.click();
   await complete();
   await click('预览并校正切分');
   await panel.getByRole('slider').first().fill('0.46');
@@ -510,10 +543,31 @@ try {
   await capture('04-split');
   await click('返回编辑');
   await click(/生成缺图/);
-  await click('文生图');
-  await capture('05-preflight');
-  await click('确认提交 4 个任务');
+  await waitImage();
+  const shotSelect = imageDialog.getByLabel('当前镜头', { exact: true });
+  assert.equal(await shotSelect.locator('option').count(), 4);
+  const firstPrompt = await imagePrompt.inputValue();
+  await imagePrompt.fill(firstPrompt + ' 保留手势。');
+  await shotSelect.selectOption('1');
+  assert.notEqual(await imagePrompt.inputValue(), firstPrompt);
+  await shotSelect.selectOption('0');
+  assert.match(await imagePrompt.inputValue(), /保留手势/);
+  for (let i = 0; i < 4; i++) {
+    await shotSelect.selectOption(String(i));
+    assert.equal(await pictureRefs.locator('b').count(), 0);
+    await pictureRefs.nth(i).click();
+  }
+  await shotSelect.selectOption('0');
+  assert.equal(await pictureRefs.first().getAttribute('aria-pressed'), 'true');
+  await capture('05-batch');
+  await imageDialog.getByRole('button', { name: '生成 4 个镜头' }).click();
   await complete();
+  const generated = config['generation-queue.json'].jobs.filter((j) => j.story?.type === 'cell');
+  assert.equal(generated.length, 4);
+  assert.ok(generated.every((j) => j.refs.length === 1 && j.mode === 'image_to_image'));
+  assert.equal(new Set(generated.map((j) => j.refs[0])).size, 4);
+  assert.ok(calls.some((c) => c.type === 'cell' && c.prompt.endsWith('保留手势。')));
+  console.log('四个镜头分别提交独立参考图，弹窗内修改的提示词已送达');
   await click('返回编辑');
   await click('采用缺图结果');
   await card(3).click();
@@ -551,7 +605,11 @@ try {
     await panel.getByPlaceholder('区域 2 修改意见').fill('压低金项链的高光，保留原来形状。');
     if (pass === 1) await capture('07-regions');
     await click('生成修改版');
-    await click('确认提交 1 个任务');
+    await waitImage();
+    assert.ok(await pictureRefs.first().isDisabled());
+    assert.match(await imagePrompt.inputValue(), /金项链/);
+    if (pass === 1) await capture('07-repair-dialog');
+    await submitPicture.click();
     await complete();
     await btn('采用此图').first().click({ timeout: 15000 });
     if (pass === 1) await capture('08-adopt');
@@ -672,7 +730,11 @@ try {
   await select('clip_7');
   await open();
   await click('整板补图');
-  await btn('确认提交 1 个任务').click({ timeout: 15000 });
+  await waitImage();
+  assert.ok(await pictureRefs.first().isDisabled());
+  assert.equal(await pictureRefs.first().getAttribute('aria-pressed'), 'true');
+  await capture('04-grid-dialog');
+  await submitPicture.click();
   await complete();
   await click('预览并校正切分');
   await panel.locator('.sb-tiles input').first().waitFor();
@@ -687,10 +749,15 @@ try {
   assert.equal(new Set(splitIds).size, 6);
   await card(2).click();
   await click(/生成选中格/);
-  await click('文生图');
-  await click('确认提交 1 个任务');
+  await waitImage();
+  assert.match(await imagePrompt.inputValue(), /手势连贯|保持前镜/);
+  if (!(await pictureRefs.locator('b').count())) await pictureRefs.first().click();
+  await imagePrompt.fill('只重做当前镜头，保留动作。');
+  await submitPicture.click();
   await complete();
   assert.deepEqual(await ids(), splitIds);
+  assert.equal(config['generation-queue.json'].jobs.at(-1).mode, 'image_to_image');
+  assert.equal(calls.at(-1).prompt, '只重做当前镜头，保留动作。');
   assert.equal((await state()).clips[6].storyboard.cells[1].candidates.length, 2);
   console.log('整板与逐格重做通过');
   await close();
@@ -755,8 +822,11 @@ try {
   await card(3).click();
   hold = Promise.withResolvers();
   await click(/生成选中格/);
-  await click('文生图');
-  await click('确认提交 1 个任务');
+  await waitImage();
+  assert.match(await imagePrompt.inputValue(), /手势连贯|保持前镜/);
+  if (!(await pictureRefs.locator('b').count())) await pictureRefs.first().click();
+  await imagePrompt.fill('只重做当前镜头，保留动作。');
+  await submitPicture.click();
   await btn('查询原任务').waitFor();
   await click('返回编辑');
   await card(3).click();

@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.101.1",
+  "version": "1.101.2",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,8 +16,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "0b052c4525673c7a7b7aa8b641e45c9a",
-  "updatedAt": "2027-01-02T02:25:58.110Z",
+  "md5": "16e8fc83261ec7a1e7e808ccba41f6c6",
+  "updatedAt": "2027-01-02T03:17:21.778Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -25,7 +25,7 @@
     },
     {
       "path": "README.md",
-      "md5": "900d1139d5d3b6467fba7000d8cb187a"
+      "md5": "50c9c73e31d1310585be81eb759ddd89"
     },
     {
       "path": "agents.json",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "bfd2b5a0307cb574f5759b527f03418b"
+      "md5": "995abd8ece59b0eed25c87e3337deba7"
     },
     {
       "path": "icon.png",
@@ -45,7 +45,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "53435c6390eb99e92ebd8a7706f35145"
+      "md5": "172488d1fb3d1da9ce64117b02357312"
     },
     {
       "path": "skills/storyboard-import/SKILL.md",
@@ -97,7 +97,7 @@
     },
     {
       "path": "src/ImageDialog.jsx",
-      "md5": "dfbe4e4c54cabefff5ec905f32835d3e"
+      "md5": "5c26ce0f5b76384b95abf13de4273c5e"
     },
     {
       "path": "src/Panels.jsx",
@@ -133,11 +133,11 @@
     },
     {
       "path": "src/StoryEditor.jsx",
-      "md5": "0cdfcfe179fed0d9debb48b6eea5d63e"
+      "md5": "16f215a01a4cc4fa510285be3ec535b1"
     },
     {
       "path": "src/StoryTools.jsx",
-      "md5": "2f89f2f472a3a317f6f9b1e2b57190c5"
+      "md5": "66c0205a34bd70f326393f28d11801ea"
     },
     {
       "path": "src/Timeline.jsx",
@@ -205,7 +205,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "b85dce86b8182c98d37e65c974f8b4db"
+      "md5": "8e82f4d9978d251d7a2dbd1f3aa864e8"
     },
     {
       "path": "src/libtv.js",
@@ -265,7 +265,7 @@
     },
     {
       "path": "src/story.js",
-      "md5": "c0d40240ef9cea0a36ec1a30a99700cf"
+      "md5": "ae096ecce7490ec470cc369c0b34f098"
     },
     {
       "path": "src/storyCanvas.js",

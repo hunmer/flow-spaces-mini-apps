@@ -53,7 +53,6 @@ export function initialStory(clip, project, slots = boardSlots(clip, project.ass
     revision: 0,
     cells,
     unassigned: [],
-    style: '',
     ratio: '4:3',
     versions: [],
     processed: [],
@@ -162,7 +161,7 @@ export function layoutFor(cells, ratio, width, height, cuts = {}) {
   return { width, height, rows, rects };
 }
 
-export function planImages(story, jobs, selected, assets, mode, models, options, repair) {
+export function planImages(story, jobs, selected, assets) {
   return story.cells.map((cell, i) => {
     const busy = jobs.some((j) => pending(j) && j.story?.targets.includes(cell.id));
     const skip = cell.locked
@@ -174,29 +173,15 @@ export function planImages(story, jobs, selected, assets, mode, models, options,
           : cell.selected || cell.candidates.some((id) => assets.some((a) => a.id === id))
             ? '已有图片'
             : '';
-    const refs = cell.refs;
-    const error = !models.includes(options.model)
-      ? '请选择可用模型'
-      : !repair && !cell.description.trim()
-        ? '请填写描述'
-        : mode === 'image_to_image' && !refs.length && !repair
-          ? '请选择参考图'
-          : mode === 'text_to_image' && refs.length
-            ? '请移除参考或选择图生图'
-            : refs.length + (repair ? 1 : 0) > 4
-              ? '最多 4 张参考（含底图）'
-              : refs.some((id) => !assets.some((a) => a.id === id && a.type === 'image'))
-                ? '请重新选择失效参考'
-                : '';
+    const refs = cell.refs.filter((id) => assets.some((a) => a.type === 'image' && a.id === id));
     const prompt = [
-      story.style,
       cell.description,
       story.cells[i - 1]?.description && '保持前镜人物、服饰与光线连续，前镜为' + story.cells[i - 1].description,
       '只呈现当前镜头，禁止拼图、编号、文字和水印。',
     ]
       .filter(Boolean)
       .join('\n');
-    return { cell, i, skip, error, refs, prompt };
+    return { cell, i, skip, refs, prompt: cell.description.trim() ? prompt : '' };
   });
 }
 

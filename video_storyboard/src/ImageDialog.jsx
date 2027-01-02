@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Choices, SelectDialog } from './ui.jsx';
 import { AssetButton } from './AssetCard.jsx';
 import { imageModels, imageRatios, imageSizes, presetFields } from './images.js';
 import { coverCharacters, generationOptions, regenerationNote } from './model.js';
 
-export default function ImageDialog({ coverPreset, project, clip, shot, imageId, preset, initialPrompt = '', referenceTarget, close, submit, defaultModel }) {
+export default function ImageDialog({ coverPreset, project, clip, shot: single, storyShots, fixedImage, imageId, preset, initialPrompt = '', referenceTarget, close, submit, defaultModel }) {
+  const [index, setIndex] = useState(0);
+  const shot = storyShots?.[index] || single;
+  const multiple = storyShots?.length > 1;
+  const submitting = useRef(false);
   const [mode, setMode] = useState(coverPreset?.mode || (shot || imageId ? 'image_to_image' : 'text_to_image'));
   const [replaceOriginal, setReplaceOriginal] = useState(false);
   const [models, setModels] = useState([]);
@@ -13,9 +17,10 @@ export default function ImageDialog({ coverPreset, project, clip, shot, imageId,
   const [attempt, setAttempt] = useState(0);
   const characters = useMemo(() => coverPreset ? coverCharacters(project) : [], [project, coverPreset]);
   const pictures = project.assets.filter(a => a.type === 'image');
+  if (fixedImage) pictures.unshift(fixedImage);
   if (imageId) pictures.sort((a, b) => Number(b.id === imageId) - Number(a.id === imageId));
   const [width, height] = (clip || project).resolution.split('x').map(Number);
-  const [form, setForm] = useState(() => ({
+  const [forms, setForms] = useState(() => (storyShots || [single]).map(item => ({
     title: '', negativePrompt: '', model: defaultModel, resolution: '2k',
     ratio: clip?.videoPrompt.aspect || (width === height ? '1:1' : width > height ? '16:9' : '9:16'),
     assetIds: coverPreset ? characters.slice(0, 4).map(a => a.id)
@@ -23,9 +28,14 @@ export default function ImageDialog({ coverPreset, project, clip, shot, imageId,
     ...(preset && presetFields(preset)),
     prompt: initialPrompt,
     ...coverPreset,
-    ...(shot && Object.fromEntries(Object.entries(shot.form).filter(([, value]) => value !== ''))),
-  }));
-  const change = patch => setForm(prev => ({ ...prev, ...patch }));
+    ...(item && Object.fromEntries(Object.entries(item.form).filter(([, value]) => value !== ''))),
+  })));
+  const form = forms[index];
+  const settings = forms[0];
+  function change(patch) {
+    const shared = 'ratio' in patch || 'model' in patch || 'resolution' in patch;
+    setForms(prev => prev.map((d,i) => shared || index === i ? { ...d, ...patch } : d));
+  }
   const edit = mode === 'image_to_image';
   const options = coverPreset ? [...new Set([...characters, ...pictures])] : pictures;
   const assetIds = edit ? form.assetIds : [];
@@ -37,11 +47,11 @@ export default function ImageDialog({ coverPreset, project, clip, shot, imageId,
       .catch(e => { if (live) setError(e.message); });
     return () => { live = false; };
   }, [mode, attempt, generationOptions]);
-  const model = models.includes(form.model) ? form.model : models[0] || '';
+  const model = models.includes(settings.model) ? settings.model : models[0] || '';
   const sizes = imageSizes(model);
   const ratios = imageRatios(mode, model);
-  const ratio = ratios.includes(form.ratio) ? form.ratio : ratios[0];
-  const resolution = sizes.includes(form.resolution) ? form.resolution : sizes[0];
+  const ratio = ratios.includes(settings.ratio) ? settings.ratio : ratios[0];
+  const resolution = sizes.includes(settings.resolution) ? settings.resolution : sizes[0];
   const target = edit && pictures.find(a => a.id === (imageId || form.assetIds[0]) && form.assetIds.includes(a.id));
   const replace = !!target && replaceOriginal;
   function toggle(id) {
@@ -49,21 +59,31 @@ export default function ImageDialog({ coverPreset, project, clip, shot, imageId,
     const ids = assetIds;
     change({ assetIds: ids.includes(id) ? ids.filter(v => v !== id) : [...ids, id] });
   }
+  const invalid = forms.findIndex(d => !d.prompt.trim() || (edit && !d.assetIds.length));
   async function generate() {
+    if (submitting.current || invalid >= 0 || !model) return;
+    submitting.current = true;
     setPending(true);
     setError('');
     try {
-      await submit({ ...form, cover: !!coverPreset, mode, model, ratio, resolution,
-        editId: shot ? undefined : target?.id, replace, assetIds }, clip, referenceTarget, shot);
+      const request = d => ({ ...d, cover: !!coverPreset, mode, model, ratio, resolution,
+        editId: shot ? undefined : target?.id, replace, assetIds: edit ? d.assetIds : [] });
+      if (storyShots) await submit(forms.map(request));
+      else await submit(request(form), clip, referenceTarget, shot);
       close();
-    } catch (e) { setError(e.message); setPending(false); }
+    } catch (e) { submitting.current = false; setError(e.message); setPending(false); }
   }
-  return <SelectDialog title={shot ? '分镜图 · ' + shot.name + ' · 图生图' : coverPreset ? '智能生成封面' : clip ? '生成片段参考图' : 'AI 生成图片'} close={close} busy={pending}>
-    {!shot && <div className="image-modes">
+  const title = multiple ? '分镜图 · ' + forms.length + ' 个镜头' : shot ? '分镜图 · ' + shot.name
+    : coverPreset ? '智能生成封面' : clip ? '生成片段参考图' : 'AI 生成图片';
+  return <SelectDialog title={shot ? title + (edit ? ' · 图生图' : ' · 文生图') : title} close={close} busy={pending}>
+    {(!shot || (storyShots && !fixedImage)) && <div className="image-modes">
       <button disabled={pending} className={!edit ? 'active' : ''} onClick={() => setMode('text_to_image')}>文生图</button>
       <button disabled={pending} className={edit ? 'active' : ''} onClick={() => setMode('image_to_image')}>图生图</button>
     </div>}
     <fieldset className="image-form" disabled={pending}>
+      {multiple && <label>当前镜头<select aria-label="当前镜头" value={index} onChange={e => setIndex(+e.target.value)}>
+        {storyShots.map((s,i) => <option key={i} value={i}>{s.name}</option>)}
+      </select></label>}
       <label>标题<input name="title" placeholder="留空时自动命名" value={form.title}
         onChange={e => change({ title: e.target.value })}/></label>
       <label>图片提示词<textarea autoFocus name="prompt" rows={coverPreset ? 12 : 6} placeholder="描述主体、构图、风格和光线…" value={form.prompt}
@@ -76,7 +96,7 @@ export default function ImageDialog({ coverPreset, project, clip, shot, imageId,
           {options.map(a => {
             const index = assetIds.indexOf(a.id);
             return <AssetButton key={a.id} asset={a} aria-pressed={index >= 0}
-              disabled={index < 0 && assetIds.length >= 4} onClick={() => toggle(a.id)}>
+              disabled={a.id === fixedImage?.id || (index < 0 && assetIds.length >= 4)} onClick={() => toggle(a.id)}>
               {index >= 0 && <b>{index + 1}</b>}
             </AssetButton>;
           })}
@@ -90,21 +110,26 @@ export default function ImageDialog({ coverPreset, project, clip, shot, imageId,
       <details className="image-settings">
         <summary>图片设置 · {model || (error ? '加载失败' : '读取模型中…')} · {ratio} · {resolution}</summary>
         <Choices label="图片模型" values={models} value={model} change={model => change({ model })}/>
-        <Choices label="比例" values={ratios} value={ratio} change={ratio => change({ ratio })}/>
+        <Choices label="比例" disabled={!!fixedImage?.crop} values={ratios} value={ratio} change={ratio => change({ ratio })}/>
         <Choices label="分辨率" values={sizes} value={resolution} change={resolution => change({ resolution })}/>
         <label>反向提示词<input placeholder="选填，描述需要避免的内容" value={form.negativePrompt}
           onChange={e => change({ negativePrompt: e.target.value })}/></label>
       </details>
     </fieldset>
     {error && <div className="danger">{error} {!models.length && <button onClick={() => setAttempt(n => n + 1)}>重试</button>}</div>}
-    <small>{shot ? '生成结果将保存到素材库和该镜头的分镜图列表，保留原有视频参考素材。'
+    {multiple && invalid >= 0 && <button type="button" disabled={pending} onClick={() => setIndex(invalid)}>
+      {storyShots[invalid].name} · {!forms[invalid].prompt.trim() ? '请填写图片提示词' : '请选择参考图'}
+    </button>}
+    <small>{multiple ? '逐镜编辑提示词和参考图，共用图片设置。结果分别保存到对应镜头。'
+      : fixedImage ? '第一张为固定底图，最多可另选三张参考图。'
+      : shot ? '生成结果将保存到素材库和该镜头的分镜图列表，保留原有视频参考素材。'
       : coverPreset ? '请替换提示词中的占位内容。第一张结果将自动设为视频封面，原图保留在素材库。'
       : referenceTarget && preset ? '第一张结果将同步替换所有片段中这张设定图的画面和引用，旧版保留在生成历史。'
       : referenceTarget ? regenerationNote(referenceTarget)
       : replace ? '第一张结果将替换原图，所有引用同步更新，可撤销。' : clip ? '生成后加入素材库和当前片段的参考素材，保留现有画面。' : '结果将保存到素材库的生成历史。'} 提交可能产生费用。</small>
     <Button className="primary" icon="spark" onClick={generate}
-      disabled={pending || !model || !form.prompt.trim() || (edit && !form.assetIds.length)}>
-      {pending ? '提交中，请勿关闭…' : shot ? '生成分镜图' : coverPreset ? '生成封面' : '生成图片'}
+      disabled={pending || !model || invalid >= 0}>
+      {pending ? '提交中，请勿关闭…' : multiple ? '生成 ' + forms.length + ' 个镜头' : shot ? '生成分镜图' : coverPreset ? '生成封面' : '生成图片'}
     </Button>
   </SelectDialog>;
 }
