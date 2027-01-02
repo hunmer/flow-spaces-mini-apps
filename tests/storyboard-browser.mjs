@@ -14,7 +14,7 @@ import { normalize } from '../video_storyboard/src/model.js';
 const repo = resolve(import.meta.dirname, '..'),
   host = resolve(repo, '../flow_spaces'),
   root = resolve(repo, '../duanju/projects');
-const output = process.env.STORYBOARD_EVIDENCE || join(import.meta.dirname, 'storyboard-fixed');
+const output = process.env.STORYBOARD_EVIDENCE || join(import.meta.dirname, 'storyboard-dialog');
 mkdirSync(output, { recursive: true });
 const require = createRequire(import.meta.url);
 const { chromium } = require(join(execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim(), 'playwright'));
@@ -34,7 +34,7 @@ createRoot(document.getElementById('app')).render(<App/>);`,
   },
   jsx: 'automatic',
   bundle: true,
-  alias: { react: join(web, 'react'), 'react-dom': join(web, 'react-dom') },
+  alias: { '@': join(host, 'apps/web/src'), react: join(web, 'react'), 'react-dom': join(web, 'react-dom') },
   nodePaths: [web],
   write: false,
   plugins: [
@@ -54,10 +54,10 @@ createRoot(document.getElementById('app')).render(<App/>);`,
     export {default as Mention} from '@tiptap/extension-mention';
     export { Masonry } from '${host}/apps/web/src/components/ui/masonry.tsx';
     export { HoverCard, HoverCardContent, HoverCardTrigger } from '${host}/apps/web/src/components/ui/hover-card.tsx';
+    export { Dialog, DialogContent, DialogTitle } from '${host}/apps/web/src/components/ui/dialog.tsx';
+    export { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '${host}/apps/web/src/components/ui/select.tsx';
     const blank=()=>null;
-    export {
-      blank as Checkbox,blank as openMediaGallery,blank as Dialog,blank as DialogContent,blank as DialogTitle,
-      blank as Select,blank as SelectContent,blank as SelectGroup,blank as SelectItem,blank as SelectLabel,blank as SelectTrigger,blank as SelectValue};`,
+    export {blank as Checkbox,blank as openMediaGallery};`,
         }));
       },
     },
@@ -97,7 +97,7 @@ raw.assets = [
     url: asset(join(root, 'voices/S3-3/S3-3 老班长.wav')),
   },
 ];
-clip.videoPrompt.assetIds = ['voice'];
+Object.assign(clip.videoPrompt, { assetIds: ['voice'], model: 'happywan', quality: '480', aspect: '16:9' });
 const boardId = 'acceptance';
 const project = { ...normalize(raw), boardId };
 await query('init');
@@ -185,7 +185,7 @@ await page.route('**/*', (route) => {
   if (path === '/')
     return route.fulfill({
       contentType: 'text/html',
-      body: '<!doctype html><html lang="zh"><meta charset="utf-8"><style>body{margin:0;background:#111;color:white;color-scheme:dark}#app{height:100vh}.relative{position:relative}.w-full{width:100%}</style><div id="app"></div><script src="/app.js"></script></html>',
+      body: '<!doctype html><html lang="zh"><meta charset="utf-8"><style>body{margin:0;background:#111;color:white;color-scheme:dark}#app{height:100vh}.fixed{position:fixed}.inset-0{inset:0}.z-100{z-index:100}.contents{display:contents}[data-slot=dialog-viewport]{inset:0;display:grid;place-items:center}[data-slot=dialog-popup]{box-sizing:border-box}.grouped-select svg{width:16px;height:16px}.fixed:has([data-slot=dialog-popup]){background:#0008}.relative{position:relative}.w-full{width:100%}</style><div id="app"></div><script src="/app.js"></script></html>',
     });
   if (path === '/app.js') return route.fulfill({ contentType: 'application/javascript', body: compiled.outputFiles[0].text });
   if (path === '/upload') {
@@ -275,6 +275,9 @@ const select = async (clipId) => {
   await sleep(120);
 };
 const panel = page.locator('dialog.sb-editor');
+const video = page.locator('.vs-select-dialog:has(.video-board)');
+const toggleBoard = video.getByRole('checkbox', { name: /使用故事板/ });
+const closeVideo = () => video.getByTitle('关闭', { exact: true }).click();
 const btn = (name) => panel.getByRole('button', { name, exact: typeof name === 'string' });
 const click = (name) => btn(name).first().click();
 const open = async () => {
@@ -393,7 +396,19 @@ try {
   assert.equal(await btn(/插入分镜|并入前格|追加|前插|删除|前移|后移|撤下/).count(), 0);
   await card(2).click();
   await capture('00-example');
+  await click('用故事板生成视频');
+  await video.locator('.board-zoom img').waitFor({ timeout: 15000 });
+  assert.ok(await toggleBoard.isChecked());
+  await toggleBoard.uncheck();
+  assert.equal(await video.locator('.board-content').count(), 0);
+  await closeVideo();
+  await panel.waitFor();
   await close();
+  await page.getByRole('button', { name: '生成视频', exact: true }).click();
+  assert.equal(await toggleBoard.isChecked(), false);
+  await closeVideo();
+  assert.equal(calls.length, 0);
+  console.log('复用生成视频，默认勾选、取消勾选、关闭返回和普通入口通过');
   await select('clip_7');
   assert.equal(await side.locator('button').count(), 7);
   await open();
@@ -403,13 +418,20 @@ try {
   await tool('import_shot_images', { shots });
   await click('刷新候选');
   assert.equal((await state()).assets.length, 10);
+  const firstImage = await card(1).locator('img').getAttribute('src');
   await click('候选 2');
-  await click('采用此版');
+  assert.equal(await btn('候选 2').getAttribute('aria-pressed'), 'true');
+  assert.notEqual(await card(1).locator('img').getAttribute('src'), firstImage);
+  assert.equal(await btn('采用此版').count(), 0);
+  await capture('01-switch');
+  await click('撤销');
+  assert.equal(await btn('候选 1').getAttribute('aria-pressed'), 'true');
+  await click('重做');
+  assert.equal(await btn('候选 2').getAttribute('aria-pressed'), 'true');
   await click('候选 1');
-  await click('采用此版');
+  assert.equal(await card(1).locator('img').getAttribute('src'), firstImage);
   await card(7).click();
   await click('候选 4');
-  await click('采用此版');
   await close();
   const sixPrompt = clip.videoPrompt.prompt.replace(/镜头 38｜[\s\S]*?(?=镜头 39｜)/, '');
   await setPrompt('clip_7', sixPrompt);
@@ -422,8 +444,17 @@ try {
   await card(6).click();
   assert.equal(await btn('候选 4').getAttribute('aria-pressed'), 'true');
   await capture('02-prompt');
+  await click('用故事板生成视频');
+  await video.locator('.board-zoom img').waitFor({ timeout: 15000 });
+  assert.match(await video.locator('.board-toggle').innerText(), /2 图 \/ 6 镜/);
+  await video.locator('.board-options summary').click();
+  assert.equal(await video.locator('.board-cards select').last().inputValue(), sourceSlots[6].outputIds[3]);
+  await capture('02-picked');
+  await closeVideo();
+  await panel.waitFor();
   await card(1).click();
   await click('锁定');
+  assert.ok(await btn('候选 2').isDisabled());
   await click('撤销');
   await click('重做');
   await card(6).click();
@@ -522,9 +553,8 @@ try {
     await click('生成修改版');
     await click('确认提交 1 个任务');
     await complete();
-    await btn('对比与采用').first().click({ timeout: 15000 });
-    if (pass === 1) await capture('08-compare');
-    await click('采用此版');
+    await btn('采用此图').first().click({ timeout: 15000 });
+    if (pass === 1) await capture('08-adopt');
   }
   const repaired = await ids();
   const revisions = (await state()).clips[6].storyboard.cells[2].history.filter((h) => h.type === 'repair');
@@ -536,21 +566,23 @@ try {
     before.filter((_, k) => k !== 2)
   );
   await click('候选 1');
-  await click('采用此版');
   assert.deepEqual(await ids(), before);
   await click('整板预览');
   await btn('导出整板 PNG').waitFor();
   await panel.locator('.sb-sheet img').waitFor();
   await capture('09-board');
   await click('用故事板生成视频');
-  await panel.getByLabel('视频模型').selectOption('happywan');
-  await panel.getByLabel('视频画幅').selectOption('16:9');
-  await panel.getByLabel('目标秒数').fill('23');
-  await panel
-    .getByLabel('导演要求')
-    .fill('全片唯一说话人是老班长，孙志强和陈建国保持沉默。完整逐字说完五句对白，保留最后动作，无音乐。');
+  await video.locator('.board-zoom img').waitFor({ timeout: 15000 });
+  assert.ok(await toggleBoard.isChecked());
+  assert.equal(await panel.count(), 0);
+  assert.match(await video.locator('.tiptap').innerText(), /保持手势连贯/);
+  await video.locator('.video-settings summary').click();
+  await video.getByLabel('生成时长（秒）').fill('23');
+  await video.locator('.video-settings summary').click();
   await capture('10-preview');
-  await btn('确认提交视频').evaluate((b) => {
+  await video.evaluate((el) => (el.scrollTop = 0));
+  await capture('10-dialog');
+  await video.getByRole('button', { name: /生成视频 · 23 秒/ }).evaluate((b) => {
     b.click();
     b.click();
   });
@@ -593,6 +625,9 @@ try {
   assert.equal(result.clips[7].start, 92.5);
   assert.equal(c.videoPrompt.assetIds.filter((id) => id === c.storyboard.grid.id).length, 1);
   assert.equal(calls.filter((c) => c.type === 'video').length, 1);
+  assert.equal(c.videoPrompt.prompt, sixPrompt);
+  assert.match(calls.find((c) => c.type === 'video').prompt, /保持手势连贯/);
+  assert.equal(c.storyboard.cells.length, 6);
   await tool('timeline_control', { action: 'play' });
   await sleep(750);
   assert.ok((await state()).playing);
@@ -688,12 +723,11 @@ try {
   await card(2).click();
   hold = Promise.withResolvers();
   await click('用故事板生成视频');
-  await btn('确认提交视频').click({ timeout: 16000 });
+  await video.getByRole('button', { name: /生成视频 · / }).click({ timeout: 16000 });
   await btn('查询原任务').waitFor({ timeout: 20000 });
   await click('返回编辑');
   await card(2).click();
   await click('候选 2');
-  await click('采用此版');
   const chosen = (await ids())[1];
   assert.notEqual(chosen, splitIds[1]);
   await close();

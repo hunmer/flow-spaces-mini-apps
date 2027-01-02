@@ -750,8 +750,6 @@ export default `
 .sb-editor .sb-stack {display:flex;flex-direction:column;gap:10px;min-width:0}
 .sb-stack>* {flex-shrink:0}
 .vs-app .sb-editor .bar {gap:6px;flex-wrap:wrap}
-.sb-editor .sb-row {display:flex;align-items:flex-start;gap:12px;margin:10px 0}
-.sb-row>div {flex:1;min-width:0}
 .sb-editor .sb-card,.sb-editor .sb-task {border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);overflow-wrap:anywhere}
 .sb-editor .sb-cards {display:grid;gap:12px;margin:10px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(200px,(100% + 12px)/var(--columns) - 12px)),1fr))}
 .sb-card {min-width:0;cursor:pointer}
@@ -785,9 +783,5 @@ export default `
   .sb-editor .sb-columns:not(.sb-full) {grid-template-columns:1fr;grid-template-rows:minmax(180px,1fr) minmax(140px,1fr)}
   .sb-editor aside {border-left:none;border-top:1px solid var(--line);padding:10px 0}
   .sb-editor>.bar strong {white-space:normal;flex-wrap:wrap;font-size:12px;flex:1}
-}
-@container (max-width:540px) {
-  .sb-editor .sb-row {flex-wrap:wrap}
-  .sb-row>div {flex:1 1 140px}
 }
 `;

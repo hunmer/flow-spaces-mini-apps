@@ -6,20 +6,21 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { normalize, mergeGenerated } from '../video_storyboard/src/model.js';
+import { generation, normalize, mergeGenerated } from '../video_storyboard/src/model.js';
 import {
   fixedStory,
   initialStory,
   layoutFor,
   planImages,
-  prepareStoryVideo,
+  storyVideoDraft,
+  storyVideoJob,
   rowCounts,
   switchMovie,
   timed,
   withStory,
 } from '../video_storyboard/src/story.js';
 import { pointInImage, validRegion } from '../video_storyboard/src/storyCanvas.js';
-import { boardSlots } from '../video_storyboard/src/shotBoard.js';
+import { boardSlots, videoBoardDraft } from '../video_storyboard/src/shotBoard.js';
 import { projectStore } from '../video_storyboard/src/storage.js';
 import service from '../video_storyboard/src/services/queue.js';
 
@@ -65,7 +66,6 @@ function demo() {
   };
   const clip = project.clips[0],
     board = initialStory(clip, project);
-  board.video.duration = 23;
   clip.storyboard = board;
   const job = {
     id: 'job',
@@ -124,7 +124,7 @@ test('A01 A02 · 不连续镜头按段内时间显示已有图片，缺图占位
   clip.videoPrompt.prompt = '普通提示词';
   const empty = fixedStory(clip, project);
   assert.equal(empty.cells.length, 0);
-  assert.throws(() => prepareStoryVideo(clip, empty, project.assets, 'grid'), /视频提示词/);
+  assert.throws(() => videoBoardDraft(clip, [], [], 1, 'grid'), /至少选择/);
 });
 
 test('A02 A17 · 旧稿自动恢复一镜一格，保留同镜头的采用、锁定、描述和历史', () => {
@@ -287,28 +287,64 @@ test('A09 A10 A12 · 修改仅追加原格，校验父图，提示词移除镜�
   assert.equal(stale.assets[0].id, 'v2');
 });
 
-test('A12 A13 · 版本变化与跨项目回调、引用重排、超限与缺图拦截', () => {
+test('A12 A13 · 使用原视频草稿和生成参数，编辑只应用到对应镜头，引用正确重排', () => {
   const { board, project, clip, job } = demo();
   job.story.script = clip.videoPrompt.prompt;
   omitSecond(clip);
   const next = fixedStory(clip, project);
-  const submit = () => prepareStoryVideo(clip, next, project.assets, 'grid');
-  const { input, refs } = submit();
+  const original = clip.videoPrompt.prompt;
+  next.cells[0].description = '画面：举起茶杯';
+  next.cells[0].dialogue = '老班长说：你好';
+  const draft = storyVideoDraft(clip, next, project);
+  assert.equal(clip.videoPrompt.prompt, original);
+  assert.equal(draft.videoPrompt.model, clip.videoPrompt.model);
+  assert.equal(draft.videoPrompt.duration, clip.videoPrompt.duration);
+  const slots = boardSlots(draft, project.assets);
+  assert.equal(slots.length, 5);
+  assert.match(slots[0].body, /举起茶杯\n老班长说：你好/);
+  assert.equal(slots[1].body, boardSlots(clip, project.assets)[1].body);
+  const video = videoBoardDraft(
+    draft,
+    slots,
+    slots.map((s) => s.start),
+    3,
+    'grid'
+  );
+  const { input, refs } = generation(video, project.assets);
   assert.deepEqual(
     refs.map((a) => a.id),
     ['grid', 'person', 'voice']
   );
   assert.match(input.prompt, /Mixed 3/);
-  assert.doesNotMatch(input.prompt, /动作2|老班长说：台词/);
-  next.video.duration = 46;
-  assert.throws(submit, /拆段/);
-  next.video.duration = 23;
-  next.cells[0].selected = '';
-  assert.throws(submit, /第 1 格/);
+  assert.doesNotMatch(input.prompt, /动作2|老班长说：台词|动作1/);
   assert.equal(mergeGenerated(project, [job]).clips[0].sourceId, 'old');
   assert.equal(mergeGenerated({ ...project, boardId: 'elsewhere' }, [job]).assets.length, project.assets.length);
   board.revision++;
   assert.equal(mergeGenerated(project, [job]).clips[1].start, 14.5);
+});
+
+test('原视频弹窗临时换图及仅文字镜头不改已采用图，回填按实际拼板校验', () => {
+  const { project, clip, board, job } = demo();
+  const picked = ['f', '', 'c', 'd', 'e', 'f'];
+  const grid = project.assets.find((a) => a.id === 'grid');
+  job.story = storyVideoJob(
+    clip,
+    { story: board, picked, columns: 3, times: [0, 2, 3, 4, 5] },
+    grid,
+    project.assets,
+    23,
+    1200,
+    600
+  );
+  assert.deepEqual(
+    grid.storyGrid.rects.map((r) => r.assetId),
+    ['f', 'c', 'd', 'e', 'f']
+  );
+  assert.deepEqual(grid.storyGrid.rects[4].rect, [400, 300, 400, 300]);
+  assert.equal(board.cells[0].selected, 'a');
+  assert.equal(mergeGenerated(project, [job]).clips[0].sourceId, 'v');
+  project.assets.find((a) => a.id === 'f').imageVersion = 'changed';
+  assert.equal(mergeGenerated(project, [job]).clips[0].sourceId, 'old');
 });
 
 test('A14 A15 A18 · 仅应用有效版本，重放回调和旧版切换不漂移', () => {

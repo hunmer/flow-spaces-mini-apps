@@ -1,5 +1,5 @@
-import { generation, round, uid, videoModels, qualities, durationRanges, normalizeShotImages } from './model.js';
-import { boardSlots } from './shotBoard.js';
+import { round, uid, normalizeShotImages } from './model.js';
+import { boardSlots, cellRect } from './shotBoard.js';
 import { shotImageDraft, shotScript, dialogueSpans } from './shotTimes.js';
 
 export const distinct = (ids) => [...new Set(ids.filter(Boolean))];
@@ -48,7 +48,6 @@ export function initialStory(clip, project, slots = boardSlots(clip, project.ass
       locked: false,
     };
   });
-  const voice = assets.filter((a) => refs.includes(a.id) && a.type === 'audio').map((a) => a.speakerName || a.name);
   return {
     schema: 1,
     revision: 0,
@@ -58,15 +57,6 @@ export function initialStory(clip, project, slots = boardSlots(clip, project.ass
     ratio: '4:3',
     versions: [],
     processed: [],
-    video: {
-      model: form.model,
-      aspect: form.aspect || '16:9',
-      quality: form.quality || qualities[0],
-      duration: Math.ceil(clip.duration),
-      enableSound: form.enableSound,
-      refs,
-      direction: voice.length ? '仅' + voice.join('、') + '发声，其他角色保持沉默。' : '',
-    },
   };
 }
 
@@ -210,46 +200,59 @@ export function planImages(story, jobs, selected, assets, mode, models, options,
   });
 }
 
-export function prepareStoryVideo(clip, story, assets, gridId) {
-  const { cells, video } = story;
-  if (!cells.length) throw Error('请先在视频提示词中填写镜头和时间段');
-  const [min, max] = durationRanges[video.model] || [2, 45];
-  if (!videoModels.includes(video.model) || !qualities.includes(video.quality)) throw Error('请重新选择已开放的视频模型和清晰度');
-  if (!Number.isInteger(video.duration) || video.duration < min || video.duration > max)
-    throw Error('请调整为 ' + min + '–' + max + ' 整秒或拆段');
-  const ordered = timed(cells, video.duration);
-  const lines = ordered.map((c, i) => {
-    const check = (msg) => {
-      throw Object.assign(Error('第 ' + (i + 1) + ' 格 · ' + msg), { cell: c.id });
-    };
-    if (!assets.some((a) => a.type === 'image' && a.id === c.selected)) check('缺少有效采用图');
-    if (!c.description.trim()) check('请填写描述');
-    if (c.end <= c.start) check('请调整时长');
-    return i + 1 + ' · ' + c.start + '–' + c.end + ' 秒 ' + c.description + '\n' + (c.dialogue.trim() || '人物沉默');
+// 只给现有视频对话框准备临时剧本。保留标题供 useVideoBoard 解析，未编辑的镜头沿用原文。
+export function storyVideoDraft(clip, story, project) {
+  const slots = boardSlots(clip, project.assets);
+  const original = initialStory(clip, project, slots);
+  const form = clip.videoPrompt;
+  let prompt = form.prompt;
+  const edits = [];
+  slots.forEach((slot, i) => {
+    const cell = story.cells[i],
+      before = original.cells[i];
+    if (cell.description === before.description && cell.dialogue === before.dialogue) return;
+    const start = prompt.indexOf(slot.body, slot.to);
+    if (start < 0) throw Error(slot.label + ' 的内容已变，请重新打开故事板');
+    const text = [cell.description, cell.dialogue.trim() || '人物沉默'].filter(Boolean).join('\n');
+    edits.push({ start, end: start + slot.body.length, text: slot.body ? text : '\n' + text + '\n' });
   });
-  if (video.refs.some((id) => !assets.some((a) => a.id === id && ['image', 'audio'].includes(a.type))))
-    throw Error('请重新选择失效的人物或音色参考');
-  const refs = video.refs.filter((id) => video.enableSound === 'on' || !assets.some((a) => a.id === id && a.type === 'audio'));
-  const header =
-    '第一张参考图为故事板，每行依次 ' +
-    rowCounts(cells.length).join('、') +
-    ' 格。自左向右、从上到下逐镜全屏动态拍摄，禁止展示拼图、黑边、分屏、数字、字幕、标注和水印。';
-  const auto = [header, video.direction, ...lines].filter(Boolean).join('\n');
-  if (video.custom != null && video.reviewed !== auto) throw Error('画面或台词已变，请重新核对手写提示或重置');
-  if (!(video.custom ?? auto).trim()) throw Error('请填写视频提示');
-  const videoPrompt = {
-    model: video.model,
-    quality: video.quality,
-    aspect: video.aspect,
-    enableSound: video.enableSound,
-    duration: String(video.duration),
-    manualDuration: true,
-    assetIds: distinct([gridId, ...refs]),
-    prompt: '@[' + gridId + '] ' + (video.custom ?? auto),
+  for (const e of edits.sort((a, b) => b.start - a.start)) prompt = prompt.slice(0, e.start) + e.text + prompt.slice(e.end);
+  const assetIds = form.assetIds.filter(
+    (id) => !project.assets.some((a) => a.id === id && a.storyGrid?.clipId === clip.id && !prompt.includes('@[' + id + ']'))
+  );
+  return { ...clip, videoPrompt: { ...form, prompt, assetIds } };
+}
+
+// 与普通生成共用视频参数和入队流程，仅为故事板成片保留回填及版本校验数据。
+export function storyVideoJob(clip, board, grid, assets, duration, width, height) {
+  const { story, picked, columns, times } = board;
+  const rows = Math.ceil(times.length / columns);
+  const cells = timed(story.cells, duration).map((cell, i) => ({
+    ...cell,
+    used: picked[i],
+    imageVersion: assets.find((a) => a.id === picked[i])?.imageVersion,
+  }));
+  const rects = cells
+    .filter((c) => c.used)
+    .map((c, i) => ({
+      id: c.id,
+      assetId: c.used,
+      sources: c.sources,
+      rect: cellRect(width, height, columns, rows, i),
+    }));
+  grid.storyGrid = { clipId: clip.id, width, height, rects };
+  return {
+    type: 'video',
+    targets: [],
+    clipId: clip.id,
+    revision: story.revision,
+    token: story.token,
+    script: clip.videoPrompt.prompt,
+    beforeDuration: clip.duration,
+    gridId: grid.id,
+    duration,
+    cells,
   };
-  const draft = { ...clip, videoPrompt };
-  const request = generation(draft, [{ id: gridId, type: 'image', name: '整板参考' }, ...assets]);
-  return { ...request, draft, ordered, auto };
 }
 
 export function switchMovie(clips, clipId, sourceId, duration, gridId) {
@@ -287,7 +290,7 @@ export function applyStoryJob(clips, assets, job, fresh) {
         (c, i) =>
           c.id !== board.cells[i]?.id ||
           c.selected !== board.cells[i]?.selected ||
-          !assets.some((a) => a.id === c.selected && a.imageVersion === c.imageVersion)
+          ((c.used ?? c.selected) && !assets.some((a) => a.id === (c.used ?? c.selected) && a.imageVersion === c.imageVersion))
       )
     )
       return clips;

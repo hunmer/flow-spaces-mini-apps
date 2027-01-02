@@ -366,7 +366,7 @@ export function VideoSettings({ clip, change, hasAudio, usingBoard }) {
   </details>;
 }
 
-export function VideoDialog({ clip, clips, index, select, busy, job, control, assets, presets, referenceTarget, submit, close, onMention, hidden }) {
+export function VideoDialog({ clip, initialStory, clips, index, select, busy, job, control, assets, presets, referenceTarget, submit, close, onMention, hidden }) {
   const { savePrompts } = useContext(PlaybackContext);
   const [drafts, setDrafts] = useState([clip]);
   function saveDrafts() {
@@ -416,21 +416,23 @@ export function VideoDialog({ clip, clips, index, select, busy, job, control, as
     control('query', [query]).then(() => finish(), e => finish(e.message || String(e)));
   }, [job?.queryOnly, job?.id, query, busy, hidden, control]);
   const form = draft.videoPrompt;
-  const story = useVideoBoard(draft, index, assets);
+  const story = useVideoBoard(draft, index, assets, initialStory);
   const disabled = pending || busy || !!label || !form.prompt.trim() || story.blocked;
   const refs = references(draft, assets);
   function change(patch) {
     try { setDraft({ ...draft, videoPrompt: editVideoForm(form, patch, assets) }); setError(''); }
     catch (e) { setError(e.message); }
   }
+  const submitting = useRef(false);
   async function generate() {
-    if (disabled) return;
+    if (disabled || submitting.current) return;
+    submitting.current = true;
     setPending(true);
-    try { await submit(draft, index, referenceTarget, story.board); close(); }
-    catch (e) { setError(e.message); setPending(false); }
+    try { await submit(draft, index, referenceTarget, story.board); close(!!story.board?.story); }
+    catch (e) { submitting.current = false; setError(e.message); setPending(false); }
   }
   if (hidden) return null;
-  return <SelectDialog title={clip.regenerateId ? '重新生成视频' : 'AI 生成视频 · 片段 ' + number(index)} close={close} busy={pending}>
+  return <SelectDialog title={clip.regenerateId ? '重新生成视频' : 'AI 生成视频 · 片段 ' + number(index)} close={() => close(false)} busy={pending}>
     <fieldset className="image-form" disabled={pending}>
       <div><div className="field-title">视频提示词</div><Prompt dialog disabled={pending} clip={draft} assets={assets}
         clips={clips} clipIndex={index} select={switchClip} saveDrafts={saveDrafts}

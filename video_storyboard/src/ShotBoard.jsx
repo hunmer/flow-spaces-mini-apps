@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Modal, Thumb } from './ui.jsx';
 import { download, openMedia, upload } from './media.js';
+import { generationDuration } from './model.js';
+import { sameSource, timed } from './story.js';
 import { source } from './sample.js';
 import { boardDescription, boardSlots, composeBoard, splitBoard } from './shotBoard.js';
 
@@ -132,20 +134,26 @@ export default function ShotBoard({ mode, clip, index, project, finish, close })
 }
 
 // 预览只持有本地 PNG。切换镜头或取消时丢弃旧异步结果，提交时复用同一份文件。
-export function useVideoBoard(clip, index, assets) {
-  const [settings, setSettings] = useState({});
+export function useVideoBoard(clip, index, assets, initialStory) {
+  const [settings, setSettings] = useState(() => initialStory ? {
+    [clip.id]: { enabled: true, ratio: initialStory.ratio, story: initialStory },
+  } : {});
   const [preview, setPreview] = useState(null);
   const state = settings[clip.id] || {};
   const change = patch => setSettings(all => ({ ...all, [clip.id]: { ...all[clip.id], ...patch } }));
   const slots = useMemo(() => boardSlots(clip, assets), [clip.videoPrompt.prompt, clip.shotImages, assets]);
   const enabled = !!state.enabled;
   const images = useMemo(() => assets.filter(a => a.type === 'image'), [assets]);
-  const picked = slots.map(s => state.choices?.[s.start] ?? s.items[0]?.asset.id ?? '');
+  const story = state.story?.cells.length === slots.length &&
+    slots.every((s,i) => sameSource(s, state.story.cells[i].sources[0])) ? state.story : null;
+  const picked = slots.map((s,i) => state.choices?.[s.start] ?? story?.cells[i].selected ?? s.items[0]?.asset.id ?? '');
   const cells = slots.map((s, i) => ({ ...s, asset: images.find(a => a.id === picked[i]) })).filter(s => s.asset);
   const times = cells.map(s => s.start);
   const columns = Math.min(state.cols || columnsFor(cells.length), cells.length);
   const ratio = state.ratio || 'auto';
-  const automatic = boardDescription(slots, times, columns);
+  const timing = story && timed(story.cells, Number(generationDuration(clip)));
+  const automatic = boardDescription(slots, times, columns) + (timing && times.length
+    ? '\n成片按以下时间拍摄，剧本中的段内、原片时间和时长仅供定位。' + timing.map((c,i) => slots[i].label + ' ' + c.start + '–' + c.end + ' 秒').join('，') : '');
   const description = state.text ?? automatic;
   const key = enabled && cells.length ? JSON.stringify([clip.id, index, clip.resolution, columns, ratio,
     cells.map(s => [s.start, s.asset.id, s.asset.url])]) : '';
@@ -198,5 +206,5 @@ export function useVideoBoard(clip, index, assets) {
     </div>}
   </div>;
   return { field, enabled, blocked: enabled && !ready,
-    board: enabled && ready ? { file: current.file, slots, times, columns, description } : undefined };
+    board: enabled && ready ? { file: current.file, slots, times, columns, description, picked, story } : undefined };
 }

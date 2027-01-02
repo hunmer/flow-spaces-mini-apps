@@ -1,23 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from './ui.jsx';
-import { aspects, number, qualities, round, uid, videoModels } from './model.js';
+import { aspects, generationDuration, number, round, uid } from './model.js';
 import { imageModels, imageRatios, imageSizes } from './images.js';
-import { download, openMedia, prepareImage, prepareVideo, upload } from './media.js';
+import { download, prepareImage, upload } from './media.js';
 import { source } from './sample.js';
 import { queueLabels } from './queueView.js';
 import { boardSlots } from './shotBoard.js';
-import {
-  applyStoryJob,
-  distinct,
-  fixedStory,
-  pending,
-  planImages,
-  prepareStoryVideo,
-  rowCounts,
-  switchMovie,
-  timed,
-  withStory,
-} from './story.js';
+import { applyStoryJob, distinct, fixedStory, pending, planImages, rowCounts, switchMovie, timed, withStory } from './story.js';
 import { repairInput, storyFile } from './storyCanvas.js';
 import { Choice, GridReview, References, RegionEditor, useFile } from './StoryTools.jsx';
 
@@ -27,10 +16,8 @@ const titles = {
   images: '生图预检',
   repair: '放大圈选',
   grid: '整板预览',
-  video: '视频提交预览',
   split: '检查切分',
   jobs: '任务与成片',
-  compare: '版本对比',
 };
 const toggle = (ids, id) => (ids.includes(id) ? ids.filter((v) => v !== id) : [...ids, id]);
 
@@ -43,6 +30,9 @@ export default function StoryEditor({
   commit,
   flush,
   verify,
+  openVideo,
+  initialView = 'edit',
+  initialCell,
   enqueue,
   control,
   refreshQueue,
@@ -54,21 +44,20 @@ export default function StoryEditor({
   const prompt = clip.videoPrompt.prompt;
   const slots = useMemo(() => boardSlots(clip, assets), [prompt, clip.shotImages, assets]);
   const story = useMemo(() => fixedStory(clip, project, slots), [clip.storyboard, slots]);
-  const { cells, video } = story;
-  const [active, setActive] = useState(cells[0]?.id),
+  const { cells } = story;
+  const [active, setActive] = useState(initialCell || cells[0]?.id),
     [selected, select] = useState([]);
   const i = Math.max(
       0,
       cells.findIndex((c) => c.id === active)
     ),
     cell = cells[i];
-  const [view, page] = useState('edit'),
+  const [view, page] = useState(initialView),
     [collapsed, collapse] = useState(false);
   const [notice, tell] = useState(''),
     [busy, wait] = useState(false),
     guard = useRef(false);
-  const [compare, look] = useState(''),
-    [regions, setRegions] = useState([]),
+  const [regions, setRegions] = useState([]),
     [split, setSplit] = useState();
   const [batch, plan] = useState('missing'),
     [models, setModels] = useState({}),
@@ -78,7 +67,6 @@ export default function StoryEditor({
   const [receipt, setReceipt] = useState('');
   const [repairPreview, previewRepair] = useState();
   const repairUrl = useFile(repairPreview?.file);
-  const [zoom, setZoom] = useState(1);
   const undo = useRef([]),
     redo = useRef([]),
     typing = useRef();
@@ -92,18 +80,10 @@ export default function StoryEditor({
   const byId = new Map(assets.map((a) => [a.id, a]));
   const images = assets.filter((a) => a.type === 'image');
   const current = byId.get(cell?.selected);
-  const candidate = byId.get(compare);
   const activeJobs = jobs.filter(pending);
-  const missing = cells.filter(
-    (c) =>
-      !c.locked &&
-      !c.selected &&
-      !c.candidates.some((id) => byId.has(id)) &&
-      !activeJobs.some((j) => j.story.targets.includes(c.id))
-  );
-  const previousVideo = jobs.findLast((j) => j.kind === 'video');
   const reviewCount = cells.filter((c) => c.review).length;
-  const ordered = timed(cells, video.duration);
+  const duration = Number(generationDuration(clip));
+  const ordered = timed(cells, duration);
   const rows = rowCounts(cells.length);
   const imageMode = batch === 'repair' || batch === 'grid' ? 'image_to_image' : mode;
   const available = models[imageMode] || [];
@@ -111,12 +91,6 @@ export default function StoryEditor({
   const sizes = imageSizes(model),
     ratios = imageRatios(imageMode, model);
   const options = { model, resolution: story.image?.resolution ?? sizes[0], ratio: story.image?.ratio || story.ratio };
-  const needsQuery =
-    previousVideo?.status === 'failed' &&
-    !previousVideo.pendingSave &&
-    previousVideo.videoTask?.status !== 'failed' &&
-    previousVideo.videoTask?.status !== 'not_submitted';
-  const videoBusy = needsQuery || records.some((j) => j.clip === clip.id && j.kind === 'video' && pending(j));
   const versionKey = JSON.stringify(cells.map((c) => [c.id, c.selected, byId.get(c.selected)?.imageVersion])) + story.ratio;
   useEffect(() => {
     for (const m of modes)
@@ -198,7 +172,6 @@ export default function StoryEditor({
   function choose(id) {
     setActive(id);
     collapse(false);
-    look('');
   }
   function save(next, group, history = true) {
     if (next === story) return;
@@ -235,19 +208,16 @@ export default function StoryEditor({
   function edit(change, key) {
     patch({ cells: cells.map((c) => (c === cell ? { ...c, ...change } : c)) }, key && cell.id + key);
   }
-  function videoChange(change, key) {
-    patch({ video: { ...video, ...change } }, key);
-  }
-  function adopt(id) {
-    if (cell.locked) return;
-    edit({ selected: id, review: '', candidates: distinct([...cell.candidates, id]) });
-    look('');
-    go('edit');
-  }
-  function compareWith(id) {
-    look(id);
-    setZoom(1);
-    go('compare');
+  function adopt(id, target = cell) {
+    if (!target || target.locked || !byId.has(id)) return;
+    if (target.selected !== id || target.review) {
+      patch({
+        cells: cells.map((c) =>
+          c === target ? { ...c, selected: id, review: '', candidates: distinct([...c.candidates, id]) } : c
+        ),
+      });
+    }
+    if (view !== 'edit') focus(target.id);
   }
   function focus(id) {
     choose(id);
@@ -372,79 +342,15 @@ export default function StoryEditor({
     show(null);
     tell(failures.join(' / '));
   }
-  let request, problem;
-  try {
-    request = prepareStoryVideo(clip, story, assets, 'story-preview');
-  } catch (e) {
-    problem = e;
-  }
-  async function submitVideo() {
-    if (problem || videoBusy || preview?.versionKey !== versionKey) throw Error('请刷新整板预览并检查当前任务');
-    const previous = byId.get(story.grid?.id);
-    const grid =
-      previous && story.grid.versionKey === versionKey
-        ? previous
-        : {
-            ...(await upload(preview.file)),
-            storyGrid: {
-              ...preview.layout,
-              clipId: clip.id,
-              rects: preview.layout.rects.map((r, k) => ({ ...r, sources: cells[k].sources })),
-            },
-          };
-    const items = grid === previous ? assets : [grid, ...assets];
-    const { draft, input } = prepareStoryVideo(clip, story, items, grid.id);
-    if (input.prompt !== request.input.prompt) throw Error('引用变化，请重新核对提示');
-    const board = { ...story, grid: { id: grid.id, versionKey } };
-    const snapshot = {
-      ...project,
-      assets: items,
-      clips: project.clips.map((c) => (c === clip ? withStory(c, board, items) : c)),
-    };
-    const refs = draft.videoPrompt.assetIds;
-    for (const id of refs.slice(1)) {
-      const a = byId.get(id);
-      if (a.type === 'audio') {
-        const response = await fetch(source(a.url));
-        if (!response.ok || !(await response.blob()).size) throw Error('音色不可读 · ' + a.name);
-      } else await openMedia(a);
-    }
-    const prepared = await prepareVideo(draft, items);
-    const job = {
-      id: uid(),
-      boardId,
-      clip: clip.id,
-      sourceId: clip.sourceId,
-      name: '故事板视频 · ' + number(index),
-      kind: 'video',
-      refs,
-      status: 'preparing',
-      videoPrompt: draft.videoPrompt,
-      story: {
-        type: 'video',
-        targets: [],
-        clipId: clip.id,
-        revision: story.revision,
-        gridId: grid.id,
-        script: clip.videoPrompt.prompt,
-        beforeDuration: clip.duration,
-        token: story.token,
-        cells: ordered.map((c) => ({ ...c, imageVersion: byId.get(c.selected)?.imageVersion })),
-        duration: video.duration,
-        video,
-        prompt: prepared.prompt,
-        refs,
-      },
-    };
-    commit(snapshot, true);
-    await enqueue(job, prepared, snapshot);
-    go('jobs');
-    show(null);
+  function generateVideo() {
+    run(async () => {
+      await flush();
+      openVideo(clip, story, cell?.id);
+    });
   }
   const refs = <References assets={images} ids={cell?.refs || []} change={(refs) => edit({ refs })} />;
   const visible = cells.filter((c) => byId.has(c.selected)).length;
   const lines = ordered.filter((c) => c.dialogue.trim());
-  const suggestion = Math.ceil(lines.reduce((s, c) => s + c.dialogue.replace(/^.*?[：:]/gm, '').length / 4.8 + 0.35, 1.5));
   const stale = preview?.versionKey !== versionKey;
   const gridView = preview && url && !stale && (
     <div className="sb-sheet">
@@ -544,14 +450,7 @@ export default function StoryEditor({
               整板预览
             </button>
             <span className="spacer" />
-            <button
-              disabled={!cell}
-              className="primary"
-              onClick={() => {
-                go('video');
-                if (visible === cells.length) run(() => previewBoard('video'));
-              }}
-            >
+            <button disabled={!cell || busy} className="primary" onClick={generateVideo}>
               用故事板生成视频
             </button>
           </div>
@@ -561,9 +460,7 @@ export default function StoryEditor({
                 <strong>
                   {cells.length} 格 · 已选 {visible} · 待审 {reviewCount}
                 </strong>
-                <small>
-                  按视频提示词排列　{video.aspect} / {video.quality}P / {video.duration} 秒
-                </small>
+                <small>按视频提示词排列　{duration} 秒</small>
                 <button onClick={() => collapse(!collapsed)}>{collapsed ? '显示' : '收起'}属性</button>
               </div>
               {!cell && <p>请先在视频提示词中填写镜头标题，例如「镜头 14｜段内 1.2–3.8 秒｜原片 27.2–29.8 秒」。</p>}
@@ -595,7 +492,7 @@ export default function StoryEditor({
                         className="sb-image"
                         aria-label={'分镜 ' + number(k)}
                         style={{ aspectRatio: story.ratio.replace(':', '/') }}
-                        onDoubleClick={() => img && (c.selected ? go('repair') : compareWith(img.id))}
+                        onDoubleClick={() => c.selected && go('repair')}
                       >
                         {img ? <img src={source(img.url)} draggable={false} /> : slot.label}
                       </button>
@@ -682,7 +579,8 @@ export default function StoryEditor({
                               key={id}
                               aria-label={'候选 ' + (k + 1)}
                               aria-pressed={id === cell.selected}
-                              onClick={() => compareWith(id)}
+                              disabled={cell.locked}
+                              onClick={() => adopt(id)}
                             >
                               <img src={source(byId.get(id).url)} />
                               {id === cell.selected ? '已采用' : id === cell.review ? '待审' : 'v' + (k + 1)}
@@ -690,7 +588,7 @@ export default function StoryEditor({
                           )
                       )}
                     </div>
-                    <select aria-label="素材库选图" disabled={cell.locked} value="" onChange={(e) => compareWith(e.target.value)}>
+                    <select aria-label="素材库选图" disabled={cell.locked} value="" onChange={(e) => adopt(e.target.value)}>
                       <option value="" disabled>
                         从项目素材库选图…
                       </option>
@@ -726,56 +624,6 @@ export default function StoryEditor({
         >
           {refs}
         </RegionEditor>
-      )}
-      {view === 'compare' && candidate && (
-        <>
-          <div className="bar">
-            左 · 当前采用　/　右 · {candidate.name}
-            <input
-              aria-label="对比缩放"
-              type="range"
-              min="1"
-              max="5"
-              step=".25"
-              value={zoom}
-              onChange={(e) => setZoom(+e.target.value)}
-            />
-            <button
-              onClick={() => {
-                if (cell.review === compare) edit({ review: '' });
-                go('edit');
-              }}
-            >
-              放弃
-            </button>
-            <button disabled={cell.locked} className="primary" onClick={() => adopt(compare)}>
-              采用此版
-            </button>
-            <button
-              disabled={cell.locked}
-              onClick={() => {
-                adopt(compare);
-                go('repair');
-              }}
-            >
-              采用并继续圈选
-            </button>
-          </div>
-          <div className="sb-row sb-scroll">
-            {[current, candidate].map((a, k) => (
-              <div key={k} style={{ overflow: 'auto' }}>
-                {a && <img width={zoom * 100 + '%'} src={source(a.url)} />}
-              </div>
-            ))}
-          </div>
-          {cell.history
-            ?.find((h) => h.results.includes(compare))
-            ?.regions?.map((r, k) => (
-              <div key={k}>
-                区域 {k + 1} · {r.instruction}
-              </div>
-            ))}
-        </>
       )}
       {view === 'images' && (
         <div className="sb-columns">
@@ -875,7 +723,7 @@ export default function StoryEditor({
           </aside>
         </div>
       )}
-      {(view === 'grid' || view === 'video') && (
+      {view === 'grid' && (
         <div className="sb-columns">
           <div className="sb-scroll sb-stack">
             {gridView}
@@ -887,19 +735,6 @@ export default function StoryEditor({
                 <button onClick={() => download(preview.file, preview.file.name)}>导出整板 PNG</button>
               </div>
             )}
-            {problem && (
-              <button className="sb-alert" onClick={() => focus(problem.cell || cell?.id)}>
-                {problem.message} · 返回定位
-              </button>
-            )}
-            {request && view === 'video' && (
-              <>
-                <b>实际引用顺序 · 整板作为首图</b>
-                <span>{request.refs.map((a, k) => k + 1 + ' · ' + (a.speakerName || '') + a.name).join('　')}</span>
-                <b>最终提示词</b>
-                <pre>{request.input.prompt}</pre>
-              </>
-            )}
             {ordered.map((c, k) => (
               <div key={c.id} className="sb-task">
                 <b>
@@ -909,91 +744,13 @@ export default function StoryEditor({
               </div>
             ))}
           </div>
-          {view === 'grid' ? (
-            <aside className="sb-stack">
-              <strong>整板预览 · {cells.length} 格</strong>
-              <small>点击画面进入单格圈选</small>
-              <button className="primary" onClick={() => go('video')}>
-                用故事板生成视频
-              </button>
-            </aside>
-          ) : (
-            <aside className="sb-stack">
-              <Choice label="视频模型" values={videoModels} value={video.model} change={(model) => videoChange({ model })} />
-              <Choice label="视频画幅" values={aspects} value={video.aspect} change={(aspect) => videoChange({ aspect })} />
-              <Choice label="分辨率 P" values={qualities} value={video.quality} change={(quality) => videoChange({ quality })} />
-              <label>
-                目标秒数
-                <input
-                  aria-label="目标秒数"
-                  type="number"
-                  value={video.duration}
-                  onChange={(e) => videoChange({ duration: +e.target.value }, 'duration')}
-                />
-                <input
-                  type="checkbox"
-                  checked={video.enableSound === 'on'}
-                  onChange={(e) => videoChange({ enableSound: e.target.checked ? 'on' : 'off' })}
-                />
-                有声
-              </label>
-              <small>
-                按每秒约 4.8 字、句间停顿和收尾建议 {suggestion} 秒。当前 {clip.duration} 秒，应用后后续片段移动{' '}
-                {round(video.duration - clip.duration)} 秒。
-              </small>
-              <b>人物、场景与音色 · 关闭声音时跳过音色</b>
-              <References
-                assets={assets.filter((a) => !a.storyGrid && !a.shotGrid)}
-                ids={video.refs}
-                audio
-                change={(refs) => videoChange({ refs })}
-              />
-              <textarea
-                rows="2"
-                aria-label="导演要求"
-                value={video.direction}
-                placeholder="说话人、沉默角色和导演要求"
-                onChange={(e) => videoChange({ direction: e.target.value }, 'direction')}
-              />
-              <div className="bar">
-                <b>编辑提示词</b>
-                <button onClick={() => videoChange({ custom: undefined, reviewed: undefined })}>重置自动提示</button>
-              </div>
-              <textarea
-                rows="5"
-                aria-label="编辑提示词"
-                value={video.custom ?? request?.auto ?? ''}
-                onChange={(e) => videoChange({ custom: e.target.value, reviewed: request?.auto || video.reviewed }, 'prompt')}
-              />
-              {video.custom != null && problem && (
-                <button
-                  onClick={() =>
-                    run(() => {
-                      const auto = prepareStoryVideo(
-                        clip,
-                        { ...story, video: { ...video, custom: undefined } },
-                        assets,
-                        'story-preview'
-                      ).auto;
-                      videoChange({ reviewed: auto });
-                    })
-                  }
-                >
-                  已核对镜头与台词
-                </button>
-              )}
-              <small>
-                {needsQuery ? '请先在任务中回查上次视频' : videoBusy ? '片段已有视频任务' : '1 个视频任务 · 费用暂不可估'}
-              </small>
-              <button
-                className="primary"
-                disabled={busy || !!problem || stale || videoBusy || saveStatus === 'failed'}
-                onClick={() => run(submitVideo)}
-              >
-                {previousVideo ? '确认重新生成视频' : '确认提交视频'}
-              </button>
-            </aside>
-          )}
+          <aside className="sb-stack">
+            <strong>整板预览 · {cells.length} 格</strong>
+            <small>点击画面进入单格圈选</small>
+            <button className="primary" disabled={busy} onClick={generateVideo}>
+              用故事板生成视频
+            </button>
+          </aside>
         </div>
       )}
       {view === 'split' && (
@@ -1085,16 +842,9 @@ export default function StoryEditor({
                           const id = j.story.type === 'repair' ? 'repair-' + a.id : a.id;
                           const c = cells.find((c) => j.story.targets.includes(c.id) && c.candidates.includes(id));
                           return (
-                            <button
-                              key={id}
-                              disabled={!c}
-                              onClick={() => {
-                                choose(c.id);
-                                compareWith(id);
-                              }}
-                            >
+                            <button key={id} disabled={!c || c.locked} onClick={() => adopt(id, c)}>
                               <img src={source(byId.get(id)?.url || a.url)} />
-                              {c ? '对比与采用' : '历史'}
+                              {!c ? '历史' : c.locked ? '已锁定' : c.selected === id ? '已采用' : '采用此图'}
                             </button>
                           );
                         })}
@@ -1127,12 +877,7 @@ export default function StoryEditor({
                   </button>
                 )
             )}
-            <button
-              onClick={() => {
-                go('video');
-                run(() => previewBoard('video'));
-              }}
-            >
+            <button disabled={!cell || busy} onClick={generateVideo}>
               调整秒数并重新生成
             </button>
           </aside>

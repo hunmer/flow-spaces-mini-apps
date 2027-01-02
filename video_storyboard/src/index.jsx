@@ -1,4 +1,5 @@
 import StoryEditor from './StoryEditor.jsx';
+import { storyVideoDraft, storyVideoJob, withStory } from './story.js';
 import { finishRepair } from './storyCanvas.js';
 import ShotBoard from './ShotBoard.jsx';
 import { bindShots, videoBoardDraft } from './shotBoard.js';
@@ -7,7 +8,7 @@ import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
 import { projectJobs, protectedClipIds, queueSummary, videoDialogJob } from './queueView.js';
 import { useState, useEffect, useLayoutEffect, useEffectEvent, useMemo, useRef, useReducer, useSyncExternalStore } from 'react';
-import { configureGeneration, generationOptions, appendReferences, applyShotImage, canvasAspects, exportSize, assetGeneration, assignVoice, clipIndexAt, editVideoForm, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
+import { configureGeneration, generationDuration, generationOptions, appendReferences, applyShotImage, canvasAspects, exportSize, assetGeneration, assignVoice, clipIndexAt, editVideoForm, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
 import { presetJob, presetKey } from './batch.js';
 import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, mergeClipVideo, prepareEditVideo, importLocalAssets, prepareImage, prepareVideo, preview, previewSize, upload } from './media.js';
 import { completedSince, notifyCompletion } from './notifications.js';
@@ -856,8 +857,12 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     });
   }
   function createImage(options = {}) { open({ type: 'createImage', ...options }); }
-  function createVideo(clip) {
-    open({ type: 'createVideo', clip, index: clips.indexOf(clip) });
+  function createVideo(clip, story, cell) {
+    const index = clips.indexOf(clip);
+    if (!story) return open({ type: 'createVideo', clip, index });
+    if (latest.current.clips[index] !== clip) throw Error('片段已更新，请重新检查故事板');
+    open({ type: 'createVideo', clip: storyVideoDraft(clip, story, project), index,
+      story, returnTo: { ...modal, initialCell: cell } });
   }
   function createAudio(voice) {
     open({ type: 'createAudio', initialPrompt: voice?.prompt, voice });
@@ -930,15 +935,29 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     return mergeEdit(job, selected).catch(e => { if (e.name !== 'AbortError') error('应用失败 · ' + e.message); });
   }
   async function submitVideo(clip, i, referenceTarget, board) {
-    let snapshot = project;
+    let snapshot = project, story;
     if (board) {
       const item = await upload(board.file);
       item.shotGrid = { clipId: clip.id, columns: board.columns, times: board.times };
       clip = videoBoardDraft(clip, board.slots, board.times, board.columns, item.id, board.description);
-      saveBoardItems([item]);
-      snapshot = { ...latest.current, assets: [item, ...latest.current.assets] };
+      if (board.story) {
+        const current = clips.find(c => c.id === clip.id);
+        if (!current || current.storyboard !== clip.storyboard || current.sourceId !== clip.sourceId)
+          throw Error('片段已变化，请重新打开故事板');
+        const image = await createImageBitmap(board.file);
+        try {
+          story = storyVideoJob(current, board, item, assets, Number(generationDuration(clip)), image.width, image.height);
+        } finally { image.close(); }
+        const saved = withStory(current, { ...board.story, grid: { id: item.id } }, assets);
+        snapshot = { ...project, assets: [item, ...assets], clips: clips.map(c => c === current ? saved : c) };
+        commitStory(snapshot, false);
+      } else {
+        saveBoardItems([item]);
+        snapshot = { ...latest.current, assets: [item, ...latest.current.assets] };
+      }
     }
     const job = { id: uid(), boardId: project.boardId, videoPrompt: clip.videoPrompt, referenceTarget,
+      ...(story && { story, kind: 'video' }),
       ...(clip.regenerateId ? { regenerateId: clip.regenerateId, name: '重新生成视频' }
         : { clip: clip.id, sourceId: clip.sourceId, name: '片段 ' + number(i) }),
       refs: clip.videoPrompt.assetIds, status: 'preparing' };
@@ -1160,6 +1179,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     {modal?.type === 'shotBoard' && modal.mode==='edit' && (clips.some(c=>c.id===modal.clip.id)
       ? <StoryEditor clip={clips.find(c=>c.id===modal.clip.id)} index={clipIndices.get(modal.clip.id)}
         {...{project,records,saveStatus,enqueue,control,refreshQueue,repairErrors,retryRepair}}
+        openVideo={createVideo} initialView={modal.initialView} initialCell={modal.initialCell}
         verify={store.verify} commit={commitStory} flush={flushStory} close={()=>setModal(null)}/>
       : <Modal title="片段已被移除" close={()=>setModal(null)}>任务保留在原项目历史中。</Modal>)}
     {modal?.type === 'shotBoard' && modal.mode!=='edit' && <ShotBoard mode={modal.mode} clip={modal.clip} index={clipIndices.get(modal.clip.id)} project={project}
@@ -1168,7 +1188,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         saveBoardItems(items, entries);
         setModal(null);
       }}/>}
-    {videoDialog && <VideoDialog clip={videoDialog.clip} index={videoDialog.index} assets={assets} presets={project.assetPrompts}
+    {videoDialog && <VideoDialog clip={videoDialog.clip} initialStory={videoDialog.story} index={videoDialog.index} assets={assets} presets={project.assetPrompts}
       clips={clips} job={videoDialogJob(records, videoDialog.clip)} control={control}
       busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && (videoDialog.clip.regenerateId
         ? j.regenerateId === videoDialog.clip.regenerateId : j.clip === videoDialog.clip.id))}
@@ -1177,7 +1197,9 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         setModal({ ...videoDialog, clip, index: clips.indexOf(clip) });
       }}
       hidden={!!modal.parentVideo} onMention={openMention}
-      referenceTarget={videoDialog.referenceTarget} submit={submitVideo} close={() => setModal(null)}/>}
+      referenceTarget={videoDialog.referenceTarget} submit={submitVideo}
+      close={submitted => setModal(videoDialog.returnTo?.clip.id === videoDialog.clip.id
+        ? { ...videoDialog.returnTo, initialView: submitted ? 'jobs' : 'edit' } : null)}/>}
     {detail?.type === 'preview' && <Modal title={detail.asset.name} close={closeDetail} className="mention-preview">
       {detail.asset.type === 'video' ? <video src={source(detail.asset.url)} controls/> : <img src={source(detail.asset.url)} alt={detail.asset.name}/>}
     </Modal>}

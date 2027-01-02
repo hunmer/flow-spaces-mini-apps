@@ -252,7 +252,7 @@ function needsClipImage(clip, hasPreset, hasImage) {
 export function storyReferences(clip) {
   const story = clip.storyboard;
   if (!story) return [];
-  return [story.grid?.id, ...story.video.refs, ...[...story.cells, ...(story.archived || [])].flatMap(c => [c.selected, ...c.refs, ...c.candidates])].filter(Boolean);
+  return [story.grid?.id, ...(story.video?.refs || []), ...[...story.cells, ...(story.archived || [])].flatMap(c => [c.selected, ...c.refs, ...c.candidates])].filter(Boolean);
 }
 
 export function libraryByType({ assets, assetPrompts = [], clips = [], music }, type, {
