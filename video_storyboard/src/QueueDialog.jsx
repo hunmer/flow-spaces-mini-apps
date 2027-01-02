@@ -50,7 +50,7 @@ export function QueueSettings({ concurrency, defaultModels, notifications, save,
     </div>
     <small>图片模型不可用时自动选择可用模型。项目未设置默认视频模型或该模型不可用时，使用此处的视频模型。</small>
     <div className="bar"><strong>完成通知</strong>
-      {[['export', '导出完成通知'], ['video', '视频生成完毕通知']].map(([key, label]) =>
+      {[['export', '导出完成通知'], ['video', '视频生成完毕通知'], ['grid', '故事板图片生成完毕通知']].map(([key, label]) =>
         <label key={key}><input type="checkbox" checked={alerts?.[key] !== false} disabled={pending}
           onChange={e => setAlerts({ ...alerts, [key]: e.target.checked })}/>{label}</label>)}
     </div>

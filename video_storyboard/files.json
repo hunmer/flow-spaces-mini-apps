@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.101.38",
+  "version": "1.101.39",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,16 +16,16 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "c9e4e1f36d4a13e8946d1d0fb5a87aa2",
-  "updatedAt": "2027-01-02T12:50:16.799Z",
+  "md5": "0481f5b2d8bc7ab4fb9ed49dc418907b",
+  "updatedAt": "2027-01-02T12:53:07.643Z",
   "files": [
     {
       "path": "HANDOFF.md",
-      "md5": "ceaee8a05854f6b5b4806eea3aebfc5a"
+      "md5": "06c03ef589f4ad108a86965846a1074d"
     },
     {
       "path": "README.md",
-      "md5": "79ea47dccac6aa9e4cb894d2d3d86c44"
+      "md5": "247d1fd51cd9204bcbc6ab967a14fb9f"
     },
     {
       "path": "agents.json",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "99fc2f98e737e9a8b842a8177c5b1db5"
+      "md5": "6972f20fa84834adbcb21e8100ea7fb4"
     },
     {
       "path": "icon.png",
@@ -45,7 +45,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "5ea0e8b4adead87c13006927065424c5"
+      "md5": "f5d0a84e84f2f95d4ae8f9f3489557dd"
     },
     {
       "path": "skills/storyboard-import/SKILL.md",
@@ -121,7 +121,7 @@
     },
     {
       "path": "src/QueueDialog.jsx",
-      "md5": "1a2b44c281812749e6237c85e99d96a2"
+      "md5": "4c151f3c3f40bb6695f1c32be74175b0"
     },
     {
       "path": "src/ReferenceVideo.jsx",
@@ -213,7 +213,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "14149eeb87697b4f613259a5d819ed03"
+      "md5": "9720380de510c8d2ddc64f134b0d0142"
     },
     {
       "path": "src/libtv.js",
@@ -233,7 +233,7 @@
     },
     {
       "path": "src/notifications.js",
-      "md5": "9b25dc53f1c5d407267e0a8485395858"
+      "md5": "a1428c464f47ea0d35c6b0bb0f2d1a45"
     },
     {
       "path": "src/queueView.js",
@@ -253,7 +253,7 @@
     },
     {
       "path": "src/services/queue.js",
-      "md5": "3aa7fc73815d548d41fbc8e67a7a6ecb"
+      "md5": "c1d40f6746b4e98cb7d96ae911619748"
     },
     {
       "path": "src/services/shared.js",

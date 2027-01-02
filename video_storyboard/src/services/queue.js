@@ -459,7 +459,7 @@ function read(ctx) {
   const state = ctx.readConfig(file) || { revision: 0, jobs: [] };
   // 老队列可能没有并发配置，显式的 null 表示用户选择了串行执行。
   if (state.concurrency === undefined) state.concurrency = { image: 5, video: 3 };
-  state.notifications = { export: state.notifications?.export !== false, video: state.notifications?.video !== false };
+  state.notifications = { export: state.notifications?.export !== false, video: state.notifications?.video !== false, grid: state.notifications?.grid !== false };
   return state;
 }
 function write(ctx, state) {
@@ -554,7 +554,7 @@ function saveSettings({ concurrency, defaultModels, notifications }, ctx) {
   }
   const state = read(ctx);
   if (notifications) {
-    for (const key of ['export', 'video']) {
+    for (const key of ['export', 'video', 'grid']) {
       if (typeof notifications[key] === 'boolean') state.notifications[key] = notifications[key];
     }
   }

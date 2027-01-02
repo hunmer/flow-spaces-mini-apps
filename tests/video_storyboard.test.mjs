@@ -2859,17 +2859,17 @@ test('选区裁切首尾、保留空档并跳过范围外缺失的素材', async
   assert.throws(() => exportClips(project), /片段 1/);
 });
 
-test('新旧队列默认开启两类通知，可独立关闭且并发设置不覆盖通知', () => {
+test('新旧队列默认开启三类通知，可独立关闭且并发设置不覆盖通知', () => {
   const { ctx } = harness();
   const settings = () => service.videoQueue(null, ctx).notifications;
-  assert.deepEqual(settings(), { export: true, video: true });
+  assert.deepEqual(settings(), { export: true, video: true, grid: true });
   ctx.writeConfig('generation-queue.json', { revision: 4, jobs: [], concurrency: null });
-  assert.deepEqual(settings(), { export: true, video: true });
+  assert.deepEqual(settings(), { export: true, video: true, grid: true });
   service.saveSettings({ concurrency: null, notifications: { export: false } }, ctx);
-  assert.deepEqual(settings(), { export: false, video: true });
-  service.saveSettings({ concurrency: null, notifications: { export: true, video: false } }, ctx);
+  assert.deepEqual(settings(), { export: false, video: true, grid: true });
+  service.saveSettings({ concurrency: null, notifications: { export: true, video: false, grid: false } }, ctx);
   service.setQueueConcurrency({ concurrency: { image: 3, video: 2 } }, ctx);
-  assert.deepEqual(settings(), { export: true, video: false });
+  assert.deepEqual(settings(), { export: true, video: false, grid: false });
 });
 
 test('完成通知排除历史、重复快照、图片、失败和取消，支持批量视频和后台导出', async () => {

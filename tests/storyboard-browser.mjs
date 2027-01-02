@@ -269,7 +269,12 @@ await page.addInitScript(
       if (answer.error) throw Error(answer.error);
       return answer.result;
     };
+    window.gridNotifications = [];
     window.AgentSpaces = {
+      sendNotifiction: async (title, body, options) => {
+        if (title === '故事板图片生成完毕') window.gridNotifications.push({ body, ...options });
+        return { ok: true };
+      },
       readConfigJson: async () => null,
       writeConfigJson: async () => {},
       invokeService: window.rpc,
@@ -868,7 +873,10 @@ try {
   await complete(false);
   assert.equal(calls.at(-1).aspect, '16:9');
   assert.match(calls.at(-1).prompt, /只填充第 2、3、4、5 格/);
-  await click(/故事板生成完成，点击拆分/);
+  await close();
+  await page.getByTitle('关闭故事板通知').click();
+  await page.waitForFunction(() => window.gridNotifications.length > 0);
+  await page.evaluate(() => window.gridNotifications.at(-1).onClick());
   const splitImage = panel.locator('.sb-cut-image');
   await splitImage.waitFor();
   assert.equal(await panel.locator('aside, .sb-tiles, input[type=range]').count(), 0);

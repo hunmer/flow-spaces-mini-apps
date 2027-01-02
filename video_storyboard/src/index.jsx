@@ -103,6 +103,17 @@ function Editor({ user }) {
     if (queue.revision < 0) return;
     const ready = completedGrids(previous.current.video, queue.jobs);
     if (ready.length) setGrids(list => [...list, ...ready]);
+    if (queue.notifications?.grid !== false) {
+      for (const entry of ready) {
+        const { job, image } = entry;
+        const title = job.title || tabs.find(tab => tab.id === job.boardId)?.title;
+        const description = [title, job.name, '点击确认拆分'].filter(Boolean).join(' · ');
+        void notifyCompletion('grid', description, window.AgentSpaces, {
+          tag: ['storyboard', job.boardId, job.id, image.id].join(':'),
+          onClick: () => setReview(entry),
+        });
+      }
+    }
     for (const [kind, jobs] of [['video', queue.jobs], ['export', exports.ready !== null && exports.jobs]]) {
       if (!jobs || previous.current[kind] === jobs) continue;
       if (queue.notifications?.[kind] !== false) {
@@ -216,20 +227,30 @@ function useAgentRequests(editor, agentContext) {
   return historyRef;
 }
 
-function GridNotice({ grid, activeId, choose, disabled }) {
-  const [busy, setBusy] = useState(false);
+// 系统和应用内通知共用跳转流程。切换项目后由新挂载的编辑器打开目标片段。
+function useGridNotice(grid, activeId, choose, blocked, openReview) {
   const [failure, setFailure] = useState('');
-  const { job, image } = grid.entry;
-  async function open() {
-    setBusy(true);
+  const navigate = useEffectEvent(async entry => {
+    setFailure('');
     try {
-      if (activeId !== job.boardId) await choose(job.boardId);
-      grid.setReview({ job, image });
-      grid.dismiss(image.id);
-    } catch (e) { setFailure(e.message); setBusy(false); }
-  }
+      if (activeId !== entry.job.boardId) return await choose(entry.job.boardId);
+      grid.setReview(null);
+      grid.dismiss(entry.image.id);
+      openReview(entry);
+    } catch (e) {
+      grid.setReview(null);
+      setFailure(e.message);
+    }
+  });
+  useEffect(() => {
+    if (grid.review && !blocked) void navigate(grid.review);
+  }, [grid.review, activeId, blocked]);
+  if (!grid.entry) return null;
+  const { job, image } = grid.entry;
+  const busy = !!grid.review;
+  const open = () => grid.setReview(grid.entry);
   return <div className="generation-toast grid-notice" role="status">
-    <button disabled={disabled || busy} onClick={open}>
+    <button disabled={blocked || busy} onClick={open}>
       {failure || [job.title, job.name, '故事板生成完成，点击拆分'].filter(Boolean).join(' · ')}
     </button>
     <Button icon="close" title="关闭故事板通知" disabled={busy} onClick={() => grid.dismiss(image.id)}/>
@@ -240,6 +261,7 @@ function EmptyProjects({ grid, exports, covers, user, store, switchTo, defaultMo
   const [modal, open] = useState(null);
   const close = () => open(null);
   const choose = async id => id ? switchTo(await store.open(id)) : open('new');
+  const gridNotice = useGridNotice(grid, null, choose, !!modal);
   const [editor] = useState(uid);
   const agentContext = useRef(null);
   async function importProject(raw) {
@@ -253,7 +275,7 @@ function EmptyProjects({ grid, exports, covers, user, store, switchTo, defaultMo
   const historyRef = useAgentRequests(editor, agentContext);
   return <div className="vs-app">
     <style>{styles}</style>
-    {!modal && grid.entry && <GridNotice key={grid.entry.image.id} grid={grid} choose={choose}/>}
+    {!modal && gridNotice}
     <section className="empty-projects">
       <AccountButton {...{ user, open }}/>
       <div>
@@ -412,8 +434,6 @@ function Studio({ grid, user, queue, receive, exports, initial, layout, store, s
     return () => channel.setCursors(null);
   }, [channel, !!modal]);
   const [uploading, setUploading] = useState(false);
-  const gridNotice = grid.entry && <GridNotice key={grid.entry.image.id} grid={grid} activeId={project.boardId}
-    disabled={switching || uploading || !!preparing.length} choose={chooseProject}/>;
   const latest = useRef(initial);
   const savedProject = useRef(initial);
   const saveQueue = useRef(Promise.resolve());
@@ -576,15 +596,14 @@ function Studio({ grid, user, queue, receive, exports, initial, layout, store, s
       media.findIndex(a => a.id === asset.id));
   }
   function open(value) { pause(); setModal(value); }
-  useEffect(() => {
-    const entry = grid.review;
-    if (!entry || entry.job.boardId !== project.boardId) return;
-    grid.setReview(null);
+  const gridBlocked = switching || uploading || !!preparing.length ||
+    (!!modal && modal !== 'queue' && !(modal.type === 'shotBoard' && modal.mode === 'edit'));
+  const gridNotice = useGridNotice(grid, project.boardId, chooseProject, gridBlocked, entry => {
     const clip = clips.find(c => c.id === entry.job.story.clipId);
     if (!clip || project.deletedAssetIds?.includes(entry.image.id)) return error('对应片段或故事板图片已移除');
     select(clip);
     open({ type: 'shotBoard', mode: 'edit', clip, entry });
-  }, [grid.review, project.boardId]);
+  });
   // 保持视频弹窗的草稿状态，子弹窗单独管理焦点和关闭操作。
   const videoDialog = modal?.type === 'createVideo' ? modal : modal?.parentVideo;
   const detail = modal?.mention || modal;
@@ -1258,7 +1277,7 @@ function Studio({ grid, user, queue, receive, exports, initial, layout, store, s
         closeDetail();
       }}/>}
     {modal?.type === 'shotBoard' && modal.mode==='edit' && (clips.some(c=>c.id===modal.clip.id)
-      ? <StoryEditor entry={modal.entry} gridNotice={gridNotice} dismissGrid={grid.dismiss} clip={clips.find(c=>c.id===modal.clip.id)} index={clipIndices.get(modal.clip.id)}
+      ? <StoryEditor key={modal.entry?.image.id} entry={modal.entry} gridNotice={gridNotice} dismissGrid={grid.dismiss} clip={clips.find(c=>c.id===modal.clip.id)} index={clipIndices.get(modal.clip.id)}
         defaultModel={defaultModels.image} {...{project,records,saveStatus,submitImage,refreshQueue,update,uploadClipVideo,uploading}}
         onSwitch={id => {
           const clip = latest.current.clips.find(c => c.id === id);

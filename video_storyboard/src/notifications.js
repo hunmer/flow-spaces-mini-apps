@@ -5,12 +5,12 @@ export function completedSince(previous, jobs) {
   return jobs.filter(j => j.status === 'completed' && j.kind !== 'image' && j.kind !== 'audio' && !done.has(j.id));
 }
 
-export async function notifyCompletion(kind, description, host = window.AgentSpaces) {
-  const title = kind === 'video' ? '视频生成完毕' : '导出完成';
+export async function notifyCompletion(kind, description, host = window.AgentSpaces, options) {
+  const title = kind === 'grid' ? '故事板图片生成完毕' : kind === 'video' ? '视频生成完毕' : '导出完成';
   try {
     // 宿主原生通知 API 的实际拼写为 sendNotifiction。
     if (host.sendNotifiction && host.getUserSetting?.('notification', 'enabled', true) !== false) {
-      const result = await host.sendNotifiction(title, description);
+      const result = await host.sendNotifiction(title, description, ...(options ? [options] : []));
       if (result?.ok !== false) return;
     }
     await host.sendNotification('issue_completed', title, description);
