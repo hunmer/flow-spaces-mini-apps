@@ -31,7 +31,7 @@ description: 理解参考视频的画面和原声，逐镜拉片，按每段 2�
 
 - 顶层 title 写作品名，notes 写原片总时长、画风、光影色调、表现形式、剪辑节奏及原声音乐情绪变化。默认 resolution 为 "640x480"，tracks 为 {"video":true,"subtitles":false,"music":true}，保留空音轨供添加配乐。assets 为 []。无真实素材时不编造 URL、媒体 ID 或 @ 引用。
 - assetPrompts 为设定数组，每项都含唯一稳定的 id、type、name、prompt。素材库按 type 分类，严格使用人物 "character"、场景 "scene"、道具 "prop"、音色 "voice"。不要只在名称或 ID 中标记类别。只建原片实际需要的设定，跨片段复用同一 ID。各条提示词完整独立，禁止写“同上”。
-  - character 用 C1、C2 等，仅限跨段出镜人物，含跨段出镜的无台词角色。以“人物三视图设定图”起笔，竖版 9:16，浅灰底，柔和左前主光与补光。上排为正面、朝右的侧面头肩特写，清晰展示五官与发型。人物提示词必须完整写入“下排从左到右为正面、朝右的侧面、背面自然站姿，只画颈部至鞋底。三个视角均完全移除头部，颈部上方只留一个纯白实心椭圆，替代整个头部。下排不得出现脸、耳朵、头发或后脑勺，禁止在头后加白底或沿头部画白圈。”写明年龄段、身份、身材、五官气质、发型、服装款式色彩、鞋履、配饰与关键道具。五官与发型描述仅用于上排。各视角的服装、身体比例和光色一致，保留原片材质，实拍保留自然皮肤纹理，禁美颜、文字、水印。
+  - character 用 C1、C2 等，仅限跨段出镜人物，含跨段出镜的无台词角色。以“人物三视图设定图”起笔，竖版 9:16，浅灰底，柔和左前主光与补光。上排为正面、朝右的侧面头肩特写，清晰展示五官与发型。人物提示词必须完整写入“下排为独立的服装三视图，采用隐形人台服装摄影，左起依次为正面、朝右侧面、背面。三套相同服装按角色体型自然撑起，从敞空的衣领完整展示至鞋底，领口内可见衣料内衬，衣领上方完全留空，仅有连续的浅灰背景。下排严禁出现头部、脖子、模特头、白色椭圆或任何占位物。”写明年龄段、身份、身材、五官气质、发型、服装款式色彩、鞋履、配饰与关键道具。五官与发型描述仅用于上排。各视角的服装、身体比例和光色一致，保留原片材质，实拍保留自然皮肤纹理，禁美颜、文字、水印。
   - scene 用 L1、L2 等，仅限跨段空间。实拍以“写实电影感空镜场景设定图”起笔，4:3 广角平视，无人无动物，写时代、布局、前中后景、建筑材质、固定陈设和使用痕迹，透视准确、无文字水印。
   - prop 用 D1、D2 等，仅限跨段出镜且必须辨认的关键道具。以“道具设定图”起笔，4:3 中性背景，完整展示物件的轮廓、比例、材质、颜色、结构和独特标记，保持原片质感，无手持人物、无说明文字或水印。
   - voice 用 S1、S2 等，仅限跨段发声者。name 与视频提示词中的发音人一致，跨段复用同一 ID。真人角色的 description 只用最简短的年龄段和性别描述，末尾固定加“，真实素人录音，禁止动漫风格，禁止配音演员”。例如“二十岁出头青年男声，真实素人录音，禁止动漫风格，禁止配音演员”。不添加音色、语速、语气或表演方式的修饰词。videoPrompt.prompt 中的真人声线也用同一格式，包括只在一段发声的角色。口型、镜头编号和辨识依据写进 notes。prompt 只放试音句“这到底是怎么一回事？”。不要混入音色说明、人物名或音效。角色样本为 2 秒单人干声，只用于视频生成时控制声线，禁止加入配乐或环境声。剧情台词写入对应片段的 videoPrompt.prompt 和 subtitle，不写入试音句。不要猜测服务商音色 ID。
@@ -40,6 +40,24 @@ description: 理解参考视频的画面和原声，逐镜拉片，按每段 2�
 - videoPrompt 为对象，默认 model 为 "wanx3.0"，aspect 为 "4:3"，quality 为 "480"，enableSound 为 "on"，assetIds 为 []，duration 按上述取整。设定 ID 只能填 promptIds，不能填真实媒体引用 assetIds。初稿按下节标注 Mixed，应用提交时按实际素材重新编号。直接写角色名、声线描述和实际台词，不把试音句写入剧情。
 - 每段 promptIds 只列已建且本段需要的设定，每个 ID 一次。有对白也可以没有音色引用。万相 3.0 每段最多 5 条参考音色，单条至少 1 秒，总计最多 15 秒。超限时优先在自然对白边界拆段，重新统计，不丢台词。
 - 在视频提示词中逐句标明谁在说话，区分对白、画外音和旁白。保留原文，不翻译、不改写、不重复跨镜句。纠错时同步修改提示词、设定和引用，其他内容不变，仍返回可导入的完整项目。
+
+## 真人分镜图与首尾帧
+
+真人实拍的 imagePrompt 默认采用未精修的纪实摄影质感，保留原片人物年龄、肤色、服装、天气和现场光源。用户指定其他风格或原片为动画时沿用对应风格。人物三视图、场景和道具设定图仍按上面的分类规则处理。
+
+需要首尾帧时，首帧取首镜起始动作，尾帧取末镜结束状态。每帧只写一个瞬间，明确景别、机位、人物左右位置、视线、手势及道具状态。按剧情保留摘帽、开门等变化。两帧分别构图，不拼图。项目 JSON 仍只写规定字段。
+
+英文提示词模板（方括号按原片替换）：
+
+    Unretouched candid documentary photograph by a local news photographer in [地点]. [景别、人物、当下动作、环境]. [现场光线], honest exposure, lived-in faces in sharp focus, visible pores, fine creases under the eyes, uneven skin tone, ordinary people caught mid gesture, worn fabric, muted true to life colors, one continuous 35mm press photograph --no airbrushed skin, beauty filter, waxy skin, plastic skin, glamour retouching, soft focus, lettering, watermark, collage, split-screen
+
+雪天外景可用 cold winter daylight from the side, snow on shoulders, cheeks reddened by cold。室内按实景改用 available indoor light, warm side lighting from existing fixtures, realistic shadow falloff。手部、物件、背影和空镜删去不适用的人脸描述，改写材质、使用痕迹及对焦位置。避免刻意加重皱纹和泛红。
+
+仅在用户明确要求用 MJ 出图时应用以下参数，参数不写入 videoPrompt 或项目 JSON。首尾帧分别使用上一版对应帧作为单张普通构图参考，沿用项目画幅（示例为 4:3）。
+
+    {"version":"9","aspect_ratio":"4:3","raw":true,"stylize":15,"image_url":["<对应帧的 HTTPS 地址>"],"image_weight":0.3,"n":1}
+
+等价参数为 `--v 9 --raw --s 15 --iw 0.3 --ar 4:3`。无构图参考时同时省略 image_url 和 image_weight。此方案不加 Profile、风格参考、edit_urls 或 Omni，保持 V9 普通生图。核对任务回执的版本、参数及人物连续性后选图。
 
 ## 每段视频提示词
 
