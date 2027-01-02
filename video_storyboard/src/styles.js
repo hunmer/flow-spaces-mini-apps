@@ -784,7 +784,13 @@ export default `
 .vs-app .sb-waiting progress {width:72%;height:5px}
 .sb-editor aside:has(.sb-single) {padding-bottom:0}
 .sb-editor .sb-single {position:sticky;bottom:0;margin-top:auto;display:flex;justify-content:flex-end;padding:10px 0;background:var(--panel)}
+.sb-editor .sb-columns>aside {padding:12px 16px}
 .sb-editor .sb-board {min-height:0}
+.sb-editor .sb-canvas-tools {display:flex;align-items:center;gap:4px;overflow-x:auto;white-space:nowrap}
+.sb-editor .sb-canvas-tools>button {flex:none;width:32px;height:32px;padding:0}
+.sb-canvas-tools>span {flex:none;width:1px;height:18px;background:var(--line);margin:0 4px}
+.sb-canvas-tools>small {flex:1;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis}
+.sb-canvas-tools button[aria-pressed=true] {background:var(--soft)}
 .sb-editor .sb-frame .canvas-container {flex:none}
 .sb-editor .sb-frame canvas {max-width:none;max-height:none}
 .sb-editor pre {font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}

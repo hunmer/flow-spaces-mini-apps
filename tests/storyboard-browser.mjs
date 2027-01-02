@@ -448,6 +448,10 @@ try {
   await click('整板预览');
   const sheet = panel.locator('.sb-frame[data-ready] .upper-canvas');
   await sheet.waitFor({ timeout: 20000 });
+  const tools = panel.locator('.sb-canvas-tools button');
+  assert.equal(await tools.locator('svg').count(), 9);
+  assert.equal(await tools.evaluateAll(buttons => new Set(buttons.map(b => b.offsetTop)).size), 1);
+  assert.ok(await panel.locator('.sb-columns > aside').evaluate(el => parseFloat(getComputedStyle(el).paddingLeft) >= 12));
   assert.equal(await panel.locator('.sb-frame').getAttribute('data-mini-app-source-file'), 'BoardCanvas.jsx');
   assert.equal(await panel.locator('.sb-board .sb-task, .sb-frame button').count(), 0);
   await sheet.click({ position: { x: 100, y: 100 } });

@@ -686,31 +686,20 @@ export default function StoryEditor({
             </div>
             {boardMode && (
               <div className="sb-stack sb-board">
-                <div className="bar">
-                  <button onClick={() => go('edit')}>退出编辑</button>
-                  {preview && !stale && (
-                    <>
-                      <small>
-                        整板 {preview.layout.width} × {preview.layout.height} · 每行 {rows.join(' / ')} 格
-                      </small>
-                      <button disabled={busy} onClick={() => run(async () => download(await markedFile(), preview.file.name))}>
-                        导出整板 PNG
-                      </button>
-                      <button
-                        className="primary"
-                        disabled={busy || !marks.length || marks.some((m) => !m.instruction.trim())}
-                        title="请圈选并为每个区域填写修改意见"
-                        onClick={() => openImages('regenerate')}
-                      >
-                        重新生成整张分镜
-                      </button>
-                    </>
-                  )}
-                </div>
                 {stale || !url ? (
-                  <small>合成故事板…</small>
+                  <div className="sb-canvas-tools">
+                    <Button icon="exit" title="退出编辑" onClick={() => go('edit')} />
+                    <small>合成故事板…</small>
+                  </div>
                 ) : (
-                  <BoardCanvas key={url} {...{ url, preview, marks, setMarks, exportBoard }} onError={tell} />
+                  <BoardCanvas key={url} {...{ url, preview, marks, setMarks, exportBoard }} onError={tell} onExit={() => go('edit')}>
+                    <small>整板 {preview.layout.width} × {preview.layout.height} · 每行 {rows.join(' / ')} 格</small>
+                    <Button icon="download" title="导出整板 PNG" disabled={busy}
+                      onClick={() => run(async () => download(await markedFile(), preview.file.name))} />
+                    <Button icon="spark" className="primary" title="重新生成整张分镜"
+                      disabled={busy || !marks.length || marks.some((m) => !m.instruction.trim())}
+                      onClick={() => openImages('regenerate')} />
+                  </BoardCanvas>
                 )}
               </div>
             )}

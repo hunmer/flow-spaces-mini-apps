@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Canvas, FabricImage, Point, Polygon, Rect } from './fabric.js';
 import { uid } from './model.js';
+import { Button } from './ui.jsx';
 import { png } from './shotBoard.js';
 
 const clamp = (n, max) => Math.max(0, Math.min(n, max));
@@ -20,7 +21,7 @@ function vertices(object) {
   });
 }
 
-export default function BoardCanvas({ url, preview, marks, setMarks, exportBoard, onError }) {
+export default function BoardCanvas({ url, preview, marks, setMarks, exportBoard, onError, onExit, children }) {
   const host = useRef(null),
     api = useRef(null);
   const [tool, setTool] = useState('矩形');
@@ -194,21 +195,17 @@ export default function BoardCanvas({ url, preview, marks, setMarks, exportBoard
   }
   return (
     <>
-      <div className="bar sb-canvas-tools">
-        {['选择', '矩形', '自由圈选'].map((v) => (
-          <button key={v} aria-pressed={tool === v} onClick={() => changeTool(v)}>
-            {v}
-          </button>
+      <div className="sb-canvas-tools" role="group" aria-label="整板标注工具">
+        <Button icon="exit" title="退出编辑" onClick={onExit} />
+        <span />
+        {Object.entries({ 选择: 'pointer', 矩形: 'rectangle', 自由圈选: 'lasso' }).map(([name, icon]) => (
+          <Button key={name} icon={icon} title={name} aria-pressed={tool === name} onClick={() => changeTool(name)} />
         ))}
-        <button disabled={!selected} onClick={() => remove('active')}>
-          删除选中
-        </button>
-        <button disabled={!marks.length} onClick={() => remove('last')}>
-          撤销上一笔
-        </button>
-        <button disabled={!marks.length} onClick={() => remove('all')}>
-          清空
-        </button>
+        <span />
+        <Button icon="trash" title="删除选中" disabled={!selected} onClick={() => remove('active')} />
+        <Button icon="undo" title="撤销上一笔" disabled={!marks.length} onClick={() => remove('last')} />
+        <Button icon="eraser" title="清空" disabled={!marks.length} onClick={() => remove('all')} />
+        {children}
       </div>
       <div className="sb-frame" ref={host}>
         {mark && (
