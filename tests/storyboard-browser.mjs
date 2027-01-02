@@ -576,7 +576,12 @@ try {
   };
   assert.ok(await next.isDisabled());
   const navPrompt = panel.getByLabel('画面分镜提示词');
-  const priorText = await navPrompt.inputValue();
+  const frameText = field => field.evaluate(el => [...el.querySelectorAll('p')].map(p => {
+      const line = p.cloneNode(true);
+      line.querySelectorAll('[data-type=mention]').forEach(tag => tag.remove());
+      return line.textContent;
+    }).join('\n').replace(/^对象： *\n/, ''));
+  const priorText = await frameText(navPrompt);
   failSave = true;
   await navPrompt.fill('切段保存检查');
   await prev.click();
@@ -585,7 +590,7 @@ try {
     .filter({ hasText: /模拟绑定断网|写入失败/ })
     .waitFor();
   assert.match(await heading.innerText(), /片段 08/);
-  assert.equal(await navPrompt.inputValue(), '切段保存检查');
+  assert.equal(await navPrompt.innerText(), '切段保存检查');
   failSave = false;
   await moveClip(prev, 7);
   assert.equal((await read()).clips[7].storyboard.cells[1].description, '切段保存检查');
@@ -601,7 +606,7 @@ try {
   assert.ok(await next.isDisabled());
   assert.equal(await cards.count(), 2);
   await card(2).click();
-  assert.equal(await navPrompt.inputValue(), '切段保存检查');
+  assert.equal(await navPrompt.innerText(), '切段保存检查');
   await navPrompt.fill(priorText);
   await capture('00-nav-last');
   console.log('故事板原窗连续切换 8 个片段，首尾禁用、保存失败留在当前片段、重试回读通过');
@@ -717,7 +722,7 @@ try {
   assert.ok(saved.cells[0].locked && saved.cells[5].locked);
   await card(2).click();
   const description = panel.getByLabel('画面分镜提示词'),
-    text = await description.inputValue(),
+    text = await frameText(description),
     script = panel.getByRole('textbox', { name: '分镜文本' }),
     original = await script.innerText();
   assert.equal(await panel.getByLabel('时长权重').count(), 0);
@@ -727,7 +732,7 @@ try {
   assert.match(original, /音效：.*甩动声/);
   assert.match(original, /转场：硬切/);
   assert.doesNotMatch(original, /还有没有良心|是建国！/);
-  await panel.getByTitle('全屏编辑').click();
+  await panel.getByTitle('全屏编辑').first().click();
   const expanded = page.locator('dialog.prompt-dialog');
   assert.equal(await expanded.locator('.tiptap').innerText(), original);
   await expanded.getByRole('button', { name: '完成' }).click();
@@ -747,6 +752,16 @@ try {
   assert.ok(Math.abs(right.x + right.width - singleBox.x - singleBox.width) < 28);
   assert.ok(Math.abs(right.y + right.height - singleBox.y - singleBox.height) < 28);
   await capture('03-editor');
+  await description.locator('[data-type=mention]').first().waitFor();
+  await panel.locator('.sb-frame-prompt').getByTitle('全屏编辑').click();
+  await expanded.getByLabel('画面分镜提示词').locator('[data-type=mention]').first().waitFor();
+  await expanded.getByRole('button', { name: '完成' }).click();
+  await description.fill('孙志强，手扶桌沿。');
+  const actorTag = description.locator('[data-type=mention]').filter({ hasText: '孙志强' });
+  await actorTag.click();
+  await imageDialog.getByRole('button', { name: '生成图片', exact: true }).waitFor();
+  await closePicture();
+  await actorTag.waitFor();
   await description.fill('');
   await click('单独生成分镜图');
   await waitImage();
@@ -789,7 +804,8 @@ try {
   await reload();
   await open();
   await card(2).click();
-  assert.match(await description.inputValue(), /单图只保留手部特写/);
+  assert.match(await description.innerText(), /单图只保留手部特写/);
+  await actorTag.waitFor();
   assert.equal(await script.innerText(), original + '保持手势连贯。');
   console.log('TipTap 原文、全屏、切镜、重开和独立画面分镜提示词通过');
   const versions = panel.locator('.clip-history');

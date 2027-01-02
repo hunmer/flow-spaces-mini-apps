@@ -16,6 +16,7 @@ import {
   distinct,
   editStoryText,
   fixedStory,
+  frameSummary,
   gridHistory,
   pending,
   planImages,
@@ -80,6 +81,10 @@ export default function StoryEditor({
     [split, setSplit] = useState();
   const [noteObject, setNoteObject] = useState();
   const noteRefs = useMemo(() => noteReferences(marks, assets), [marks, assets]);
+  function openImageMention(item) {
+    if (item.preset && records.some(j => j.promptId === item.preset.id && pending(j))) return tell('该参考图正在生成中');
+    setNoteObject(item);
+  }
   function renderNote(index) {
     const { prompts, promptIds } = noteReferences([marks[index]], assets);
     const videoPrompt = { prompt: prompts[0], assetIds: noteRefs.objectImageIds, promptIds: noteRefs.promptIds };
@@ -87,10 +92,7 @@ export default function StoryEditor({
       clip={{ id: marks[index].id, videoPrompt, promptIds }}
       assets={assets.filter(a => a.type === 'image')} presets={project.assetPrompts}
       change={patch => setMarks(editNote(marks, index, patch, clip, assets, project.assetPrompts))}
-      onError={tell} onMention={item => {
-        if (item.preset && records.some(j => j.promptId === item.preset.id && pending(j))) return tell('该参考图正在生成中');
-        setNoteObject(item);
-      }} />;
+      onError={tell} onMention={openImageMention} />;
   }
   const [videoInfo, setVideoInfo] = useState();
   const [imageDraft, setImageDraft] = useState();
@@ -235,6 +237,23 @@ export default function StoryEditor({
     if (!exportBoard.current || stale) throw Error('正在加载故事板，请稍后重试');
     return exportBoard.current();
   }
+  function frameDraft(cell, script) {
+    return storyImageReferences([{ text: cell.description, descriptionPromptIds: cell.descriptionPromptIds, script }],
+      assets, project.assetPrompts, 4);
+  }
+  function frameEditor() {
+    const script = storyText(clip, slots[i], cell);
+    const { prompts, promptIds, objectImageIds } = frameDraft(cell, script);
+    const videoPrompt = { prompt: prompts[0], promptIds, assetIds: objectImageIds };
+    return <Prompt image dialog singleShot key={'frame-' + cell.id}
+      clip={{ id: cell.id, videoPrompt, promptIds }}
+      assets={assets.filter(a => a.type === 'image')} presets={project.assetPrompts}
+      change={patch => {
+        const [frame] = editNote([{ instruction: videoPrompt.prompt }], 0, patch, script, assets, project.assetPrompts, 4);
+        edit({ description: frame.instruction, descriptionPromptIds: frame.promptIds }, 'description');
+      }}
+      onError={tell} onMention={openImageMention} />;
+  }
   function openImages(kind) {
     run(async () => {
       const regenerate = kind === 'regenerate' || kind === 'whole';
@@ -300,18 +319,20 @@ export default function StoryEditor({
         : work.map(({ cell, i, prompt, refs }) => {
             const script = storyText(clip, slots[i], cell);
             const draft = shotImageDraft(script, { ...slots[i], body: script.videoPrompt.prompt }, assets, project.assetPrompts);
-            const tagged = storyImageReferences([{ text: prompt, script }], assets, project.assetPrompts, 4);
+            const tagged = frameDraft(cell, script);
             let assetIds = draft.form.assetIds;
             if (cell.script && draft.objectImageIds) assetIds = draft.objectImageIds;
             if (!assetIds.length && !draft.objectImageIds) assetIds = refs;
             if (!assetIds.length && cell.selected) assetIds = [cell.selected];
+            // 编辑过的静帧以正文引用为准，避免重新附上已删除的对象。
+            if (cell.descriptionPromptIds) assetIds = [];
             return {
               ...draft,
               objectImageIds: tagged.objectImageIds,
               name: slots[i].label,
               form: {
                 ...draft.form,
-                prompt: tagged.prompts[0],
+                prompt: tagged.prompts[0] + prompt.slice(cell.description.length),
                 promptIds: tagged.promptIds,
                 ratio: draft.form.ratio || story.ratio,
                 assetIds: distinct([...tagged.objectImageIds, ...assetIds]).slice(0, 4 - tagged.promptIds.length),
@@ -547,7 +568,7 @@ export default function StoryEditor({
                       >
                         {img ? <img src={source(img.url)} draggable={false} /> : slot.label}
                       </button>
-                      <div className="sb-summary">{c.description || '待填写描述'}</div>
+                      <div className="sb-summary">{frameSummary(c.description) || '待填写描述'}</div>
                       <div className="bar">
                         <small>
                           段内 {slot.start}–{slot.end} 秒
@@ -623,12 +644,7 @@ export default function StoryEditor({
                       onMention={(action) => onMention(action, cell.id)}
                     />
                     <b>画面分镜提示词</b>
-                    <textarea
-                      rows="4"
-                      aria-label="画面分镜提示词"
-                      value={cell.description}
-                      onChange={(e) => edit({ description: e.target.value }, 'description')}
-                    />
+                    <div className="sb-frame-prompt">{frameEditor()}</div>
                     <div className="bar">
                       <b>候选版本 · {cell.candidates.length}</b>
                       <button onClick={refreshQueue}>刷新候选</button>

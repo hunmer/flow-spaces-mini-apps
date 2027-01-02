@@ -280,3 +280,38 @@ test('修改意见保留手选图片和删除操作，跨区重新编号，生�
   assert.deepEqual(ready.promptIds, ['石桥']);
   assert.equal(ready.prompts[1], '{{ Mixed1 }}上出现小雨@[c]@[b]');
 });
+
+test('技能逐镜静帧按形象描述，从对象行关联图片和待生成设定，正文不补人名', async () => {
+  const { initialStory, storyText } = await import('../video_storyboard/src/story.js');
+  const { boardSlots } = await import('../video_storyboard/src/shotBoard.js');
+  const { storyImageReferences } = await import('../video_storyboard/src/storyCanvas.js');
+  const project = normalize(raw);
+  const clip = project.clips[0];
+  const assets = [{ id: 'face', promptId: 'C1', type: 'image', name: '阿岚' }];
+  const slots = boardSlots(clip, assets);
+  const cell = initialStory(clip, project, slots).cells[0];
+  assert.equal(cell.description, raw.clips[0].shotImages[0].form.prompt);
+  const script = storyText(clip, slots[0], cell);
+  const draft = storyImageReferences([{ text: cell.description, script }], assets, project.assetPrompts, 4);
+  assert.match(draft.prompts[0], /黑色短卷发男子/);
+  assert.doesNotMatch(draft.prompts[0], /阿岚|运镜|台词|转场|时长/);
+  assert.deepEqual(draft.objectImageIds, ['face']);
+  assert.deepEqual(draft.promptIds, ['D1', 'L1']);
+  assert.match(draft.prompts[0], /@\[face\]/);
+});
+
+test('静帧手选版本与待生成引用跨格重排，整板只标记能附带的图片', async () => {
+  const { storyImageReferences } = await import('../video_storyboard/src/storyCanvas.js');
+  const parts = [
+    { text: '左侧@[old]{{ Mixed1 }}', descriptionPromptIds: ['bridge'] },
+    { text: '右侧{{ Mixed1 }}{{ Mixed2 }}{{ Mixed3 }}', descriptionPromptIds: ['lamp','bridge','other'] },
+  ];
+  const assets = [{ id: 'old', type: 'image', promptId: 'coat' }, { id: 'new', type: 'image', promptId: 'coat', currentVersion: true }];
+  const board = storyImageReferences(parts, assets);
+  assert.deepEqual(board.prompts, ['左侧@[old]{{ Mixed1 }}', '右侧{{ Mixed2 }}{{ Mixed1 }}']);
+  assert.deepEqual(board.promptIds, ['bridge', 'lamp']);
+  assert.deepEqual(board.objectImageIds, ['old']);
+  const ready = storyImageReferences(parts, [...assets, { id: 'b', type: 'image', promptId: 'bridge' }]);
+  assert.deepEqual(ready.prompts, ['左侧@[old]@[b]', '右侧{{ Mixed1 }}@[b]']);
+  assert.deepEqual(ready.objectImageIds, ['old','b']);
+});

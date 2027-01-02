@@ -202,11 +202,11 @@ export default function Prompt({ noteLabel, image = false, clip, clips = [], cli
   const editorOptions = {
     extensions: noteLabel ? noteExtensions : image ? imageExtensions : videoExtensions, content, autofocus: dialog && !singleShot && !fullscreen ? 'end' : false, editable: !disabled, injectCSS: false,
     editorProps: {
-      attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': noteLabel || (image ? '图片提示词' : singleShot ? '分镜文本' : '视频提示词'), spellcheck: 'false' },
+      attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': noteLabel || (image && singleShot ? '画面分镜提示词' : image ? '图片提示词' : singleShot ? '分镜文本' : '视频提示词'), spellcheck: 'false' },
       handleDOMEvents: {
         click: (_, event) => activate(event),
         compositionend() {
-          if (noteLabel) requestAnimationFrame(() => finishComposition(n => n + 1));
+          if (noteLabel || (image && singleShot)) requestAnimationFrame(() => finishComposition(n => n + 1));
           return false;
         },
         mousemove(view, event) {
@@ -260,7 +260,7 @@ export default function Prompt({ noteLabel, image = false, clip, clips = [], cli
     if (doc.eq(editor.state.doc)) return;
     let { from, to } = editor.state.selection;
     // 自动在名称后插入标签时，让光标跟随原文，继续输入在标签之后。
-    if (noteLabel) {
+    if (noteLabel || (image && singleShot)) {
       const start = editor.state.doc.content.findDiffStart(doc.content);
       const end = editor.state.doc.content.findDiffEnd(doc.content);
       if (start != null && end && from >= start) {
@@ -363,7 +363,7 @@ export default function Prompt({ noteLabel, image = false, clip, clips = [], cli
     <Button icon="next" title="下一片段" disabled={clipIndex === clips.length - 1} onClick={() => select(clips[clipIndex + 1])}/>
   </div>;
   // 故事板是原生模态框，挂在页面根部的全屏编辑器会被它挡住。
-  if (fullscreen && singleShot) return <Modal className="vs-app prompt-dialog" title="编辑分镜文本" close={closeEditor}>{field}</Modal>;
+  if (fullscreen && singleShot) return <Modal className="vs-app prompt-dialog" title={image ? '编辑画面分镜提示词' : '编辑分镜文本'} close={closeEditor}>{field}</Modal>;
   return fullscreen ? <SelectDialog className="prompt-dialog" title={image ? '编辑图片提示词' : '编辑视频提示词'} actions={navigation} close={closeEditor}>
     {field}
   </SelectDialog> : field;

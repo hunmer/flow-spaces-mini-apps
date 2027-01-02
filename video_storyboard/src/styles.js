@@ -809,6 +809,7 @@ export default `
 .vs-app .sb-alert {color:light-dark(#964710,#ffbc85);background:#d0842218;white-space:normal;padding:8px;border-radius:7px}
 .sb-editor .sb-note {position:absolute;z-index:1;width:min(288px,100%);max-height:100%;overflow:auto;padding:10px 12px;border-radius:10px;border:1px solid var(--line);box-shadow:0 4px 24px #0004;background:var(--panel);user-select:text}
 .sb-editor .sb-note button {color:var(--accent);padding:3px 6px}
+.sb-editor .sb-frame-prompt .prompt.expanded .tiptap {height:clamp(112px,18vh,210px)}
 .sb-editor .sb-note .prompt.expanded .tiptap {min-height:82px;height:96px;resize:none;padding:6px 8px}
 .sb-editor .sb-note .picker {position:static;max-height:120px}
 .sb-editor .sb-frame {position:relative;overflow:hidden;background:#0d0d10;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;min-height:0;flex:1}

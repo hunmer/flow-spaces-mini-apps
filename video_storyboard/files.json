@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.101.34",
+  "version": "1.101.35",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,8 +16,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "d305f4ef074b737d694165d25845a9ba",
-  "updatedAt": "2027-01-02T09:41:17.576Z",
+  "md5": "c52639c5fc75fb4ccafd1be4c596464d",
+  "updatedAt": "2027-01-02T09:53:04.829Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -25,7 +25,7 @@
     },
     {
       "path": "README.md",
-      "md5": "d82c668b5907340870ea2e0a8fce8865"
+      "md5": "3645d2fb6fb07e457b3b15e29d3f4db7"
     },
     {
       "path": "agents.json",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "e027c4caca712947f3ee6576606e7ebd"
+      "md5": "fb9d28af333d4e6ec68ff5b50894b4ca"
     },
     {
       "path": "icon.png",
@@ -45,7 +45,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "d1227ee3d55b788dd9c026bb150c275f"
+      "md5": "29a3b2ba90261ea976f808a1755f01c8"
     },
     {
       "path": "skills/storyboard-import/SKILL.md",
@@ -57,15 +57,15 @@
     },
     {
       "path": "skills/video-to-storyboard/SKILL.md",
-      "md5": "d86be4e3a1787211a59fa020e6b8af48"
+      "md5": "a32db71762b41ce03d2fb893ebbb9cb4"
     },
     {
       "path": "skills/video-to-storyboard/check.mjs",
-      "md5": "88dc26c62b7ff3d7f478ae090694b3ed"
+      "md5": "4acf1153289f42295a3f3e91b0282671"
     },
     {
       "path": "skills/video-to-storyboard/example.json",
-      "md5": "a580f5a5d3585cfe3287ef95d4d0567c"
+      "md5": "3e49559322567e4ca4d2316f45be5131"
     },
     {
       "path": "src/AssetCard.jsx",
@@ -117,7 +117,7 @@
     },
     {
       "path": "src/Prompt.jsx",
-      "md5": "1eebfb2bffdf378e49c4d72fc8048aef"
+      "md5": "de3225d9edc8c264ef726a6bfd85eaac"
     },
     {
       "path": "src/QueueDialog.jsx",
@@ -137,7 +137,7 @@
     },
     {
       "path": "src/StoryEditor.jsx",
-      "md5": "6afed749ecd07b2707fe6ef1a33385fa"
+      "md5": "65b677756ba937e4d7b43faf877cb4d6"
     },
     {
       "path": "src/StoryTools.jsx",
@@ -277,15 +277,15 @@
     },
     {
       "path": "src/story.js",
-      "md5": "3e4c8501032d86b538030c2ab267ecb5"
+      "md5": "871543205f25d087eb22329e5fc4a5fc"
     },
     {
       "path": "src/storyCanvas.js",
-      "md5": "74bb810a47aead7f0f8d954851983f46"
+      "md5": "a41c9bca630374609a673e6f4a224076"
     },
     {
       "path": "src/styles.js",
-      "md5": "92960f6719688edf83c8e618101c549e"
+      "md5": "a64d0d4be3db05f0129aa4149365a4d9"
     },
     {
       "path": "src/timelineScroll.js",

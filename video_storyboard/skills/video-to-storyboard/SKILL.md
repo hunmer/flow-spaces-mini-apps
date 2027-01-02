@@ -1,6 +1,6 @@
 ---
 name: video-to-storyboard
-description: 理解参考视频的画面和原声，逐镜拉片，按每段 2–15 秒生成可直接导入 Flow Spaces 视频分镜 video_storyboard 的项目 JSON，含万相视频提示词、分类标记的人物、场景和道具设定图提示词、音色样句、逐句对白及旁白。用于视频转分镜、参考片拆解、分镜复刻准备、发音人纠错。
+description: 理解参考视频的画面和原声，逐镜拉片，按每段 2–15 秒生成可直接导入 Flow Spaces 视频分镜 video_storyboard 的项目 JSON，含逐镜静帧提示词、万相视频提示词、分类标记的人物、场景和道具设定图提示词、音色样句、逐句对白及旁白。用于视频转分镜、参考片拆解、分镜复刻准备、发音人纠错。
 ---
 
 # 视频转分镜项目
@@ -35,21 +35,31 @@ description: 理解参考视频的画面和原声，逐镜拉片，按每段 2�
   - scene 用 L1、L2 等，仅限跨段空间。实拍以“写实电影感空镜场景设定图”起笔，4:3 广角平视，无人无动物，写时代、布局、前中后景、建筑材质、固定陈设和使用痕迹，透视准确、无文字水印。
   - prop 用 D1、D2 等，仅限跨段出镜且必须辨认的关键道具。以“道具设定图”起笔，4:3 中性背景，完整展示物件的轮廓、比例、材质、颜色、结构和独特标记，保持原片质感，无手持人物、无说明文字或水印。
   - voice 用 S1、S2 等，仅限跨段发声者。name 与视频提示词中的发音人一致，跨段复用同一 ID。真人角色的 description 只用最简短的年龄段和性别描述，末尾固定加“，真实素人录音，禁止动漫风格，禁止配音演员”。例如“二十岁出头青年男声，真实素人录音，禁止动漫风格，禁止配音演员”。不添加音色、语速、语气或表演方式的修饰词。videoPrompt.prompt 中的真人声线也用同一格式，包括只在一段发声的角色。口型、镜头编号和辨识依据写进 notes。prompt 只放试音句“这到底是怎么一回事？”。不要混入音色说明、人物名或音效。角色样本为 2 秒单人干声，只用于视频生成时控制声线，禁止加入配乐或环境声。剧情台词写入对应片段的 videoPrompt.prompt 和 subtitle，不写入试音句。不要猜测服务商音色 ID。
-- clips 按时间排序，每段包含 id、start、duration、promptIds、imagePrompt、videoPrompt、subtitle、sourceId。promptIds 顺序列场景、出镜角色、出镜道具、发声者的设定 ID，例如 ["L1","C1","D1","S1"]。每项设定至少被两个不同片段引用。imagePrompt 写该段代表静帧的画面、构图、人物与光影，独立可生图。sourceId 默认空字符串。
+- clips 按时间排序，每段包含 id、start、duration、promptIds、imagePrompt、shotImages、videoPrompt、subtitle、sourceId。promptIds 顺序列场景、出镜角色、出镜道具、发声者的设定 ID，例如 ["L1","C1","D1","S1"]。每项设定至少被两个不同片段引用。imagePrompt 写该段代表静帧的画面、构图、人物与光影，独立可生图。sourceId 默认空字符串。
 - subtitle 是时间轴可编辑字幕。按发声顺序逐句提取本段 videoPrompt.prompt 中单层花括号内的对白、旁白和画外音原文，多句用 JSON 换行符 \n 分隔。不含外层花括号、说话人标签、音效或素材引用。无台词时填空字符串。字幕轨关闭和视频提示词中的“严禁字幕”均不影响填写 subtitle。
 - videoPrompt 为对象，默认 model 为 "wanx3.0"，aspect 为 "4:3"，quality 为 "480"，enableSound 为 "on"，assetIds 为 []，duration 按上述取整。设定 ID 只能填 promptIds，不能填真实媒体引用 assetIds。初稿按下节标注 Mixed，应用提交时按实际素材重新编号。直接写角色名、声线描述和实际台词，不把试音句写入剧情。
 - 每段 promptIds 只列已建且本段需要的设定，每个 ID 一次。有对白也可以没有音色引用。万相 3.0 每段最多 5 条参考音色，单条至少 1 秒，总计最多 15 秒。超限时优先在自然对白边界拆段，重新统计，不丢台词。
 - 在视频提示词中逐句标明谁在说话，区分对白、画外音和旁白。保留原文，不翻译、不改写、不重复跨镜句。纠错时同步修改提示词、设定和引用，其他内容不变，仍返回可导入的完整项目。
 
+## 画面分镜提示词
+
+每镜交付一份独立的静帧描述和一组对应的对象引用。不能只写笼统的画面内容，也不能复制或缩写视频分镜。片段的 `imagePrompt` 只代表其中一帧，不能代替逐镜提示词。
+
+- 按镜头顺序写入每段的 `shotImages` 数组。每镜一项，`name` 使用镜头标题，`time` 填段内起始秒数，`form.prompt` 填画面分镜提示词。初稿的 `form.assetIds` 和 `outputIds` 均为 []。视频分镜中同一镜头的「对象」行提供人物、场景、道具引用，编辑器据此添加 @ 标签。不要在静帧文字中写人名、角色代号、文件名、Mixed 编号或虚构的 @ 引用。
+- 每镜选一个最能体现剧情的瞬间。写清景别、固定视角、主体在画面中的位置、前后景层次、人物姿态与视线、道具的可见状态、焦点、光源方向和色调。只描述这一帧能看见的细节，空镜无需添加人物。
+- 用稳定的形象特征区分人物，例如“左侧穿靛蓝夹克的黑色短卷发男子”和“右侧穿黄雨衣的高马尾女子”。同一人物跨镜保持特征一致。人物真名、昵称和称谓不得代替外貌。以上要求也适用于片段代表帧和首尾帧，视频对白和发音人标注仍按原文保留。
+- 画面必须能由一次快门拍下。禁止连续动作、先后变化、运镜、转场、时长、台词和音效。例如把“男子举起手电，光束扫过桌面，镜头推近灯座”改写为“侧面近景，左侧黑色短卷发男子身穿靛蓝夹克，右手的黑色手电斜指右下方，光斑中心是铜灯座边缘的半枚燕翅刻痕，冷蓝窗光勾出侧脸轮廓。”
+- 交付前逐镜对照原片，检查每条提示词能否独立绘制一张静止照片，核对形象、左右位置与该镜对象引用。相邻两帧的差异分别写在各自的画面中。
+
 ## 真人分镜图与首尾帧
 
 真人实拍的 imagePrompt 默认采用未精修的纪实摄影质感，保留原片人物年龄、肤色、服装、天气和现场光源。用户指定其他风格或原片为动画时沿用对应风格。人物三视图、场景和道具设定图仍按上面的分类规则处理。
 
-需要首尾帧时，首帧取首镜起始动作，尾帧取末镜结束状态。每帧只写一个瞬间，明确景别、机位、人物左右位置、视线、手势及道具状态。按剧情保留摘帽、开门等变化。两帧分别构图，不拼图。项目 JSON 仍只写规定字段。
+需要首尾帧时，首帧取首镜起始姿态，尾帧取末镜结束状态。每帧只写一个瞬间，明确景别、机位、人物左右位置、视线、手势及道具状态。例如首帧帽子在头上，尾帧帽子在手中。两帧分别构图，不拼图。项目 JSON 仍只写规定字段。
 
 英文提示词模板（方括号按原片替换）：
 
-    Unretouched candid documentary photograph by a local news photographer in [地点]. [景别、人物、当下动作、环境]. [现场光线], honest exposure, lived-in faces in sharp focus, visible pores, fine creases under the eyes, uneven skin tone, ordinary people caught mid gesture, worn fabric, muted true to life colors, one continuous 35mm press photograph --no airbrushed skin, beauty filter, waxy skin, plastic skin, glamour retouching, soft focus, lettering, watermark, collage, split-screen
+    Unretouched candid documentary photograph by a local news photographer in [地点]. [景别、人物、定格姿态、环境]. [现场光线], honest exposure, lived-in faces in sharp focus, visible pores, fine creases under the eyes, uneven skin tone, ordinary people caught mid gesture, worn fabric, muted true to life colors, one continuous 35mm press photograph --no airbrushed skin, beauty filter, waxy skin, plastic skin, glamour retouching, soft focus, lettering, watermark, collage, split-screen
 
 雪天外景可用 cold winter daylight from the side, snow on shoulders, cheeks reddened by cold。室内按实景改用 available indoor light, warm side lighting from existing fixtures, realistic shadow falloff。手部、物件、背影和空镜删去不适用的人脸描述，改写材质、使用痕迹及对焦位置。避免刻意加重皱纹和泛红。
 

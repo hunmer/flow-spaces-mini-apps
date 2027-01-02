@@ -37,7 +37,13 @@ for (const [i, clip] of project.clips.entries()) {
   assert(clip.imagePrompt?.trim() && input.prompt.trim(), label + ' 缺少图片或视频提示词');
   const visible = new Set((clip.promptIds || []).filter(id => project.assetPrompts.find(p => p.id === id)?.type !== 'voice'));
   const used = new Set();
-  for (const { label: name, body } of shotPreviews(clip.videoPrompt.prompt)) {
+  const slots = shotPreviews(clip.videoPrompt.prompt);
+  assert.equal(clip.shotImages?.length, slots.length, label + ' 每镜须有一条画面分镜提示词');
+  for (const [i, { label: name, body, start }] of slots.entries()) {
+    const row = clip.shotImages[i];
+    assert(row.time === start && row.form.prompt.trim(), name + ' 请核对段内起始秒数和画面分镜提示词');
+    assert(!/运镜[：:]|转场[：:]|音效[：:]|时长[：:]|段内.*秒|@\[|\{\{ Mixed/.test(row.form.prompt),
+      name + ' 画面分镜提示词只写单帧构图与可见状态');
     const lines = body.split('\n');
     assert(lines[0].startsWith('对象：') && lines.filter(line => /^对象[：:]/.test(line)).length === 1,
       name + ' 标题下须有且仅有一行对象引用');

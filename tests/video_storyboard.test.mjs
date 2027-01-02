@@ -1399,6 +1399,12 @@ test('skill 初稿的四类设定均须跨片段引用，单段对白无需设�
   }
   const example = check(raw);
   assert.equal(example.status, 0, example.stderr);
+  const noFrame = structuredClone(raw);
+  delete noFrame.clips[0].shotImages;
+  assert.match(check(noFrame).stderr, /画面分镜提示词/);
+  const videoFrame = structuredClone(raw);
+  videoFrame.clips[0].shotImages[0].form.prompt = videoFrame.clips[0].videoPrompt.prompt;
+  assert.match(check(videoFrame).stderr, /单帧构图/);
   for (const line of ['', '对象：{{ Mixed4 }}', '对象：{{ Mixed99 }}', '对象：{{ Mixed2 }} {{ Mixed2 }}']) {
     const draft = structuredClone(raw);
     draft.clips[0].videoPrompt.prompt = draft.clips[0].videoPrompt.prompt.replace(/^对象：.*$/m, line);

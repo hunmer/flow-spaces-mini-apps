@@ -46,7 +46,7 @@ export function initialStory(clip, project, slots = boardSlots(clip, project.ass
     const candidates = distinct(s.items.map((i) => i.asset.id));
     const visual = text
       .split('\n')
-      .filter((line) => /^(场景|画面|景别|运镜)[：:]/.test(line.trim()))
+      .filter((line) => /^(场景|画面|景别)[：:]/.test(line.trim()))
       .join('\n');
     const description = (visual || text)
       .replace(/([\u4e00-\u9fff]{4,})\1/g, '$1')
@@ -204,6 +204,10 @@ function hasImage(cell, assets) {
   return cell.selected || cell.candidates.some((id) => assets.some((a) => a.type === 'image' && a.id === id));
 }
 
+export function frameSummary(text) {
+  return text.replace(/@\[[^\]]+\]|\{\{ Mixed\d+ \}\}/g, '').replace(/^对象[：:] *\n/m, '').trim();
+}
+
 export function planImages(story, jobs, selected, assets) {
   return story.cells.map((cell, i) => {
     const busy = jobs.some((j) => pending(j) && j.story?.targets.includes(cell.id));
@@ -217,9 +221,10 @@ export function planImages(story, jobs, selected, assets) {
             ? '已有图片'
             : '';
     const refs = cell.refs.filter((id) => assets.some((a) => a.type === 'image' && a.id === id));
+    const previous = i && frameSummary(story.cells[i - 1].description);
     const prompt = [
       cell.description,
-      story.cells[i - 1]?.description && '保持前镜人物、服饰与光线连续，前镜为' + story.cells[i - 1].description,
+      previous && '保持前镜人物、服饰与光线连续，前镜为' + previous,
       '只呈现当前镜头，禁止拼图、编号、文字和水印。',
     ]
       .filter(Boolean)

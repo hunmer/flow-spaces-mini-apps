@@ -125,8 +125,13 @@ function namedObjects(text, script, objects, pictures, note, objectPromptIds = [
 export function storyImageReferences(parts, assets, presets = [], limit = 3) {
   const pictures = new Map(assets.filter(a => a.type === 'image').map(a => [a.id, a]));
   const objects = new Map(presets.filter(p => p.type !== 'voice' && p.name).map(p => [p.id, p]));
-  const groups = parts.map(({ text, script, note }) => {
+  const groups = parts.map(({ text, script, note, descriptionPromptIds }) => {
     if (!text.trim()) return { text, ids: [], pending: [] };
+    // 编辑过的静帧保留手选版本和删除操作，每格有独立的待生成编号。
+    if (descriptionPromptIds) {
+      const saved = noteReferences([{ instruction: text, promptIds: descriptionPromptIds }], assets);
+      return { text: saved.prompts[0], ids: saved.objectImageIds.filter(id => pictures.has(id)), pending: saved.promptIds, saved: true };
+    }
     const { objectImageIds: ids, objectPromptIds } = note ? { objectImageIds: [], objectPromptIds: [] }
       : shotObjects(script, script.videoPrompt.prompt, assets, true);
     const named = namedObjects(text, script, objects, pictures, note, objectPromptIds);
@@ -140,7 +145,12 @@ export function storyImageReferences(parts, assets, presets = [], limit = 3) {
   const objectImageIds = distinct([...groups.map(g => g.ids[0]), ...groups.flatMap(g => g.ids)]);
   const refs = objectImageIds.slice(0, limit);
   const promptIds = distinct(groups.flatMap(g => g.pending)).slice(0, limit - refs.length);
-  const prompts = groups.map(({ text, ids, pending }) => {
+  const prompts = groups.map(({ text, ids, pending, saved }) => {
+    if (saved) return text.replace(/@\[([^\]]+)\]|\{\{ Mixed(\d+) \}\}/g, (tag, id, n) => {
+      if (id) return refs.includes(id) ? tag : '';
+      const index = promptIds.indexOf(pending[n - 1]);
+      return index < 0 ? '' : '{{ Mixed' + (index + 1) + ' }}';
+    }).replace(/^对象[：:] *\n/m, '');
     const tags = new Map();
     for (const id of ids) {
       if (!refs.includes(id) || text.includes('@[' + id + ']')) continue;
@@ -155,7 +165,7 @@ export function storyImageReferences(parts, assets, presets = [], limit = 3) {
       tags.set(name, (tags.get(name) || '') + '{{ Mixed' + (index + 1) + ' }}');
     }
     const { prompt, missing } = markFirstMentions(text, tags);
-    const extra = [...missing].map(name => name + tags.get(name)).join(' ');
+    const extra = [...missing].map(name => tags.get(name)).join(' ');
     return (extra ? '对象：' + extra + '\n' : '') + prompt;
   });
   return { prompts, objectImageIds, promptIds };
@@ -180,14 +190,18 @@ export function noteReferences(marks, assets) {
   return { prompts, promptIds, objectImageIds: [...pictures] };
 }
 
-export function editNote(marks, index, patch, script, assets, presets = []) {
+export function editNote(marks, index, patch, script, assets, presets = [], limit = 3) {
   const { videoPrompt: { prompt }, promptIds } = patch;
   const next = marks.slice();
-  const previous = marks[index].instruction;
+  const before = marks[index].instruction;
+  const plain = text => text.replace(/@\[[^\]]+\]|\{\{ Mixed\d+ \}\}/g, '');
+  // 整段粘贴新文案时重新识别同名对象，单独删除标签时尊重删除。
+  const previous = limit === 4 && /@\[|\{\{ Mixed/.test(before) && plain(before) !== plain(prompt)
+    && !/@\[|\{\{ Mixed/.test(prompt) ? '' : before;
   next[index] = { ...marks[index], instruction: prompt, promptIds };
   const refs = noteReferences(next, assets);
-  const available = 3 - refs.promptIds.length - refs.objectImageIds.length;
-  if (available < 0) throw Error('固定底图外，各区域合计最多引用 3 张参考图');
+  const available = limit - refs.promptIds.length - refs.objectImageIds.length;
+  if (available < 0) throw Error(limit === 3 ? '固定底图外，各区域合计最多引用 3 张参考图' : '最多引用 4 张参考图');
   // 只标注新输入的名称，已删除的标签和正在搜索的 @ 关键词保持原样。
   const query = prompt.match(/@([^@\s\[]*)$/)?.[1];
   const pictures = new Map(assets.filter(a => a.type === 'image').map(a => [a.id, a]));
@@ -212,7 +226,7 @@ export function editNote(marks, index, patch, script, assets, presets = []) {
 
 export function boardImageReferences(cells, targets, clip, slots, assets, presets) {
   const parts = cells.flatMap((cell, i) => targets.includes(cell.id)
-    ? [{ text: cell.description, script: storyText(clip, slots[i], cell) }] : []);
+    ? [{ text: cell.description, descriptionPromptIds: cell.descriptionPromptIds, script: storyText(clip, slots[i], cell) }] : []);
   const { prompts, ...refs } = storyImageReferences(parts, assets, presets);
   let n = 0;
   return { ...refs, cells: cells.map(c => targets.includes(c.id) ? { ...c, description: prompts[n++] } : c) };
