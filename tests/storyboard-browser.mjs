@@ -1,6 +1,6 @@
 // 隔离验收。真实应用、队列、项目存储，模型与宿主外围接口使用固定样例。
 import { createRequire } from 'node:module';
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
@@ -21,12 +21,32 @@ const { chromium } = require(join(execFileSync('npm', ['root', '-g'], { encoding
 const { build } = require(join(host, 'node_modules/esbuild'));
 const app = join(repo, 'video_storyboard');
 const web = join(host, 'apps/web/node_modules');
+// 让宿主按源码逐个解析模块，避免 esbuild 直接解析 npm 包而掩盖缺失依赖。
+const src = join(app, 'src');
+const files = Object.fromEntries(
+  readdirSync(src, { recursive: true })
+    .filter((f) => /\.jsx?$/.test(f))
+    .map((f) => [f.replaceAll('\\', '/'), readFileSync(join(src, f), 'utf8')])
+);
 const compiled = await build({
+  define: { 'import.meta.env.DEV': 'true' },
+  loader: { '.css': 'empty' },
   stdin: {
     resolveDir: app,
     loader: 'jsx',
     contents: `
-import App from './src/index.jsx';
+import {useRef} from 'react';
+import {useMiniAppReactRenderer} from '@/components/mini-apps/react-renderer';
+const files = ${JSON.stringify(files)};
+function App() {
+  const containerRef = useRef(null);
+  useMiniAppReactRenderer({
+    projectId:'video_storyboard', enabled:true, containerRef, files,
+    sourceCode:files['index.jsx'], mainFile:'index.jsx',
+    onError:message => { if(message) console.error(message); }
+  });
+  return <div style={{height:'100%'}} ref={containerRef}/>;
+}
 import {createRoot} from 'react-dom/client';
 import * as canvas from './src/storyCanvas.js';
 window.testCanvas=canvas;
@@ -42,8 +62,15 @@ createRoot(document.getElementById('app')).render(<App/>);`,
       name: 'host',
       setup(b) {
         b.onResolve({ filter: /^next-intl$/ }, () => ({ path: 'intl', namespace: 'intl' }));
-        b.onLoad({ filter: /.*/, namespace: 'intl' }, () => ({ contents: 'export const useTranslations=()=>k=>k' }));
+        b.onLoad({ filter: /.*/, namespace: 'intl' }, () => ({
+          contents: 'export const useTranslations=()=>k=>k, getTranslator=()=>k=>k',
+        }));
         b.onResolve({ filter: /^@\/lib\/utils$/ }, () => ({ path: join(host, 'apps/web/src/lib/utils.ts') }));
+        b.onResolve({ filter: /^@\/components\/layout\/locale-provider$/ }, () => ({ path: 'locale', namespace: 'locale' }));
+        b.onLoad({ filter: /.*/, namespace: 'locale' }, () => ({
+          contents: "export const useLocale=()=>({locale:'zh'}), LocaleIntlProvider=({children})=>children;",
+        }));
+        b.onResolve({ filter: /^@\/lib\/ui-exports$/ }, () => ({ path: 'ui', namespace: 'mock' }));
         b.onResolve({ filter: /^@flow-spaces\/ui$/ }, () => ({ path: 'ui', namespace: 'mock' }));
         b.onLoad({ filter: /.*/, namespace: 'mock' }, () => ({
           resolveDir: app,
@@ -415,6 +442,7 @@ try {
   await click('整板预览');
   const sheet = panel.locator('.sb-frame[data-ready] .upper-canvas');
   await sheet.waitFor({ timeout: 20000 });
+  assert.equal(await panel.locator('.sb-frame').getAttribute('data-mini-app-source-file'), 'BoardCanvas.jsx');
   assert.equal(await panel.locator('.sb-board .sb-task, .sb-frame button').count(), 0);
   await sheet.click({ position: { x: 100, y: 100 } });
   assert.match(await panel.getByLabel('分镜文本').innerText(), /追问/);
