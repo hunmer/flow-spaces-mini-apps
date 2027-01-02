@@ -2892,9 +2892,15 @@ test('调用 Miniapp 原生通知，权限不可用时改发通知中心', async
     sendNotification: async (...args) => sent.push(args),
   };
   await notifyCompletion('video', '分镜 · 片段 01', host);
+  const onClick = () => {};
+  await notifyCompletion('grid', '整板', host, { tag: 'grid', onClick, autoCloseMs: 8000 });
   host.sendNotifiction = async () => ({ ok: false, reason: 'denied' });
   await notifyCompletion('export', '分镜', host);
-  assert.deepEqual(sent, [['视频生成完毕', '分镜 · 片段 01'], ['issue_completed', '导出完成', '分镜']]);
+  assert.deepEqual(sent, [
+    ['视频生成完毕', '分镜 · 片段 01', { autoCloseMs: 5000 }],
+    ['故事板图片生成完毕', '整板', { tag: 'grid', onClick, autoCloseMs: 8000 }],
+    ['issue_completed', '导出完成', '分镜'],
+  ]);
 });
 
 test('保存时按逐镜时长重排段内和原片时间，保留引用、原片偏移及片段间空档', async () => {

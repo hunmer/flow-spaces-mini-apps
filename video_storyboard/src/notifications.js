@@ -10,7 +10,7 @@ export async function notifyCompletion(kind, description, host = window.AgentSpa
   try {
     // 宿主原生通知 API 的实际拼写为 sendNotifiction。
     if (host.sendNotifiction && host.getUserSetting?.('notification', 'enabled', true) !== false) {
-      const result = await host.sendNotifiction(title, description, ...(options ? [options] : []));
+      const result = await host.sendNotifiction(title, description, { autoCloseMs: 5000, ...options });
       if (result?.ok !== false) return;
     }
     await host.sendNotification('issue_completed', title, description);
