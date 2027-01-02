@@ -45,6 +45,9 @@ export default function StoryEditor({
   flush,
   openVideo,
   generationToast,
+  gridNotice,
+  dismissGrid,
+  entry,
   notifyImage,
   update,
   uploadClipVideo,
@@ -137,6 +140,7 @@ export default function StoryEditor({
   }
   useEffect(() => {
     if (view !== 'edit' || imageDraft || busy || !review?.images?.length || review.status !== 'completed' || outdated(review)) return;
+    dismissGrid(review.images[0].id);
     setSplit(review);
     go('split');
   }, [view, imageDraft, busy, review, versionKey, story.token]);
@@ -187,7 +191,11 @@ export default function StoryEditor({
       show(null);
     }
   }
+  useEffect(() => {
+    if (entry) openHistory(entry);
+  }, [entry]);
   function openHistory({ job, image }) {
+    dismissGrid(image.id);
     const original = job.story;
     const matches = original.cells.length === cells.length && original.cells.every((c, i) => c.id === cells[i].id);
     const targets = matches
@@ -489,7 +497,7 @@ export default function StoryEditor({
         <img src={source(noteObject.asset.url)} alt={noteObject.asset.name} style={{ maxHeight: '70vh', objectFit: 'contain' }} />
       </Modal>}
       {videoInfo && <VideoInfo {...videoInfo} close={() => setVideoInfo(null)} />}
-      {generationToast}
+      {view === 'edit' && !busy && gridNotice ? gridNotice : generationToast}
       {feedback}
       {(view === 'edit' || boardMode) && (
         <>

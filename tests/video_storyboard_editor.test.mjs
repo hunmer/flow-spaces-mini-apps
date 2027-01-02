@@ -11,6 +11,7 @@ import {
   applyStoryJob,
   fixedStory,
   gridHistory,
+  completedGrids,
   initialStory,
   layoutFor,
   planImages,
@@ -214,6 +215,18 @@ test('A05 A07 · 缺图、锁定、已有候选、任务与指定格校验', () 
   assert.equal(plan[1].prompt, '');
   assert.match(plan[0].prompt, /动作3/);
   assert.equal(run([board.cells[1].id]).length, 1);
+});
+
+test('整板完成通知只包含新完成且可拆分的图片，不重复通知历史或单镜', () => {
+  const { board } = demo();
+  const story = { type: 'grid', cells: board.cells, layout: layoutFor(board.cells, board.ratio) };
+  const job = { id: 'grid', story, status: 'completed', images: [image('one'), image('two')] };
+  const previous = [{ ...job, id: 'old' }, { ...job, status: 'running' }];
+  const jobs = [previous[0], job, { ...job, id: 'cell', story: { ...story, type: 'cell' } },
+    { ...job, id: 'failed', status: 'failed' }];
+  assert.deepEqual(completedGrids(undefined, jobs), []);
+  assert.deepEqual(completedGrids(previous, jobs).map(entry => entry.image.id), ['one', 'two']);
+  assert.deepEqual(completedGrids(jobs, jobs), []);
 });
 
 test('整板历史按生成时间排列，保留多图，排除已删除、单镜和失败结果', () => {

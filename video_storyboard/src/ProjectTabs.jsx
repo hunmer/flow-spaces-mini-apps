@@ -40,7 +40,7 @@ export function ProjectTabs({ project, tabs, disabled, navigate, open }) {
 }
 
 export function ProjectEditor({ project = blank, creating = project === blank, collaborationState, save, close }) {
-  const [video, setVideo] = useState('');
+  const [video, setVideo] = useState(!creating && videoModels.includes(project.defaultVideoModel) ? project.defaultVideoModel : '');
   const existing = collaborationState?.userIds;
   const readOnly = collaborationState === 'member';
   const canInvite = creating ? !!window.AgentSpaces.collaboration : !!existing || collaborationState === 'owner';
@@ -65,12 +65,12 @@ export function ProjectEditor({ project = blank, creating = project === blank, c
   const [size, setSize] = useState(project.resolution);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const invalid = busy || !title.trim() || (creating && !videoModels.includes(video)) || (collaborative && (!members.length || members.length > 100 || title.trim().length > 160));
+  const invalid = busy || !title.trim() || ((creating || video) && !videoModels.includes(video)) || (collaborative && (!members.length || members.length > 100 || title.trim().length > 160));
   async function submit(e) {
     e.preventDefault();
     if (invalid) return;
     setBusy(true);
-    try { await save({ title: title.trim(), notes, resolution: size, ...(creating && { defaultVideoModel: video }) }, collaborative ? members : []); close(); }
+    try { await save({ title: title.trim(), notes, resolution: size, ...(video && { defaultVideoModel: video }) }, collaborative ? members : []); close(); }
     catch (e) { setError(e.message); setBusy(false); }
   }
   return <SelectDialog title={creating ? "新建项目" : "编辑项目"} close={close} busy={busy}>
@@ -78,8 +78,10 @@ export function ProjectEditor({ project = blank, creating = project === blank, c
       <label>项目标题<input maxLength={creating || collaborative ? 160 : undefined} autoFocus value={title} onChange={e => setTitle(e.target.value)} /></label>
       <label>注释<textarea rows={4} value={notes} onChange={e => setNotes(e.target.value)} /></label>
       <Size value={size} onChange={setSize}/>
-      {creating && <GroupedSelect label="默认视频模型" groups={videoModelGroups} value={video}
-        placeholder={videoModels.length ? '请选择视频模型（必选）' : '暂无可用视频模型'} disabled={busy} onChange={setVideo}/>}
+      <GroupedSelect label="默认视频模型" groups={videoModelGroups} value={video}
+        placeholder={!videoModels.length ? '暂无可用视频模型' : creating ? '请选择视频模型（必选）' : '使用全局默认模型'}
+        disabled={busy} onChange={setVideo}/>
+      {!creating && <small>修改后仅对新增片段生效，已有片段的模型保持不变。</small>}
       <Checkbox checked={readOnly || collaborative} isDisabled={busy || !canInvite}
         onCheckedChange={setCollaborative}>协同项目</Checkbox>
       {!canInvite && !readOnly && <small>{collaborationState === 'other' ? '仅项目创建者可开启协同' : '当前无法开启协同'}</small>}

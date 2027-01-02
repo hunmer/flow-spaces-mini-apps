@@ -589,6 +589,9 @@ export default `
 .vs-app dialog,.vs-app.vs-select-dialog {margin:auto;width:460px;max-width:95vw;max-height:90vh;overflow:auto;padding:20px;background:var(--panel);border:1px solid light-dark(#cdd3dc,#41434a);border-radius:16px;color:inherit;box-shadow:0 18px 80px #0008}
 .vs-app dialog[open],.vs-app.vs-select-dialog {display:flex;flex-direction:column;gap:16px}
 .vs-app.vs-select-dialog {height:auto;color:var(--text)}
+.vs-app .generation-toast.grid-notice {display:flex;align-items:center;gap:8px;pointer-events:auto;padding:6px 10px;max-width:90%}
+.vs-app .grid-notice button {background:transparent;color:inherit;border:0}
+.vs-app .grid-notice button:hover {text-decoration:underline}
 .vs-app .generation-toast {position:fixed;bottom:32px;left:50%;transform:translateX(-50%);z-index:20;pointer-events:none;padding:10px 18px;border-radius:10px;background:var(--text);color:var(--panel);box-shadow:0 4px 20px #0003}
 .video-dialog .video-column {display:contents}
 .video-dialog .video-refs {order:1}

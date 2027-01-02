@@ -200,6 +200,14 @@ export function gridHistory(jobs, byId) {
   return [...waiting.reverse(), ...ready];
 }
 
+// 首次加载忽略历史结果，同一任务返回多张图片时逐张通知。
+export function completedGrids(previous, jobs) {
+  if (!previous) return [];
+  const done = new Set(previous.filter(j => j.status === 'completed').map(j => j.id));
+  const grids = jobs.filter(j => j.story?.type === 'grid' && j.status === 'completed' && !done.has(j.id));
+  return gridHistory(grids, new Map(grids.flatMap(j => (j.images || []).map(image => [image.id, image]))));
+}
+
 function hasImage(cell, assets) {
   return cell.selected || cell.candidates.some((id) => assets.some((a) => a.type === 'image' && a.id === id));
 }

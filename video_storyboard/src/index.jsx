@@ -1,5 +1,5 @@
 import StoryEditor from './StoryEditor.jsx';
-import { applyStoryJob, storyVideoDraft, storyVideoJob, withStory } from './story.js';
+import { completedGrids, applyStoryJob, storyVideoDraft, storyVideoJob, withStory } from './story.js';
 import { finishRepair } from './storyCanvas.js';
 import ShotBoard from './ShotBoard.jsx';
 import { bindShots, videoBoardDraft } from './shotBoard.js';
@@ -85,6 +85,12 @@ function Editor({ user }) {
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
   }, []);
+  const [grids, setGrids] = useState([]);
+  const [review, setReview] = useState(null);
+  function dismissGrid(id) {
+    setGrids(list => list.filter(entry => entry.image.id !== id));
+  }
+  const grid = { entry: grids[0], dismiss: dismissGrid, review, setReview };
   const previous = useRef({});
   useEffect(() => window.AgentSpaces?.onConfigChanged?.((path, snapshot) => {
     if (path === 'generation-queue.json') receive(snapshot);
@@ -95,6 +101,8 @@ function Editor({ user }) {
   }), []);
   useEffect(() => {
     if (queue.revision < 0) return;
+    const ready = completedGrids(previous.current.video, queue.jobs);
+    if (ready.length) setGrids(list => [...list, ...ready]);
     for (const [kind, jobs] of [['video', queue.jobs], ['export', exports.ready !== null && exports.jobs]]) {
       if (!jobs || previous.current[kind] === jobs) continue;
       if (queue.notifications?.[kind] !== false) {
@@ -165,9 +173,9 @@ function Editor({ user }) {
     else if (history) histories.current.set(history.project.boardId, history);
     setInitial({ ...initial, project, layout });
   }
-  if (!initial.project) return <EmptyProjects exports={exports} covers={queue.covers} user={user} store={initial.store} switchTo={switchTo}
+  if (!initial.project) return <EmptyProjects grid={grid} exports={exports} covers={queue.covers} user={user} store={initial.store} switchTo={switchTo}
     defaultModel={queue.defaultModels?.video} lastGeneratedAt={queue.lastGeneratedAt}/>;
-  return <Studio {...{ user, queue, receive, exports, tabs, switching, setSwitching, changeTabs, switchTo }} histories={histories.current}
+  return <Studio {...{ grid, user, queue, receive, exports, tabs, switching, setSwitching, changeTabs, switchTo }} histories={histories.current}
     key={initial.project.boardId} initial={initial.project} layout={initial.layout} store={initial.store} />;
 }
 
@@ -208,7 +216,27 @@ function useAgentRequests(editor, agentContext) {
   return historyRef;
 }
 
-function EmptyProjects({ exports, covers, user, store, switchTo, defaultModel, lastGeneratedAt }) {
+function GridNotice({ grid, activeId, choose, disabled }) {
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState('');
+  const { job, image } = grid.entry;
+  async function open() {
+    setBusy(true);
+    try {
+      if (activeId !== job.boardId) await choose(job.boardId);
+      grid.setReview({ job, image });
+      grid.dismiss(image.id);
+    } catch (e) { setFailure(e.message); setBusy(false); }
+  }
+  return <div className="generation-toast grid-notice" role="status">
+    <button disabled={disabled || busy} onClick={open}>
+      {failure || [job.title, job.name, '故事板生成完成，点击拆分'].filter(Boolean).join(' · ')}
+    </button>
+    <Button icon="close" title="关闭故事板通知" disabled={busy} onClick={() => grid.dismiss(image.id)}/>
+  </div>;
+}
+
+function EmptyProjects({ grid, exports, covers, user, store, switchTo, defaultModel, lastGeneratedAt }) {
   const [modal, open] = useState(null);
   const close = () => open(null);
   const choose = async id => id ? switchTo(await store.open(id)) : open('new');
@@ -225,6 +253,7 @@ function EmptyProjects({ exports, covers, user, store, switchTo, defaultModel, l
   const historyRef = useAgentRequests(editor, agentContext);
   return <div className="vs-app">
     <style>{styles}</style>
+    {!modal && grid.entry && <GridNotice key={grid.entry.image.id} grid={grid} choose={choose}/>}
     <section className="empty-projects">
       <AccountButton {...{ user, open }}/>
       <div>
@@ -268,7 +297,7 @@ function Stage({ clock, clips, byId, tracks, total, canApply, w, h, playing, mai
   </button>;
 }
 
-function Studio({ user, queue, receive, exports, initial, layout, store, switchTo, tabs, changeTabs, histories, switching, setSwitching }) {
+function Studio({ grid, user, queue, receive, exports, initial, layout, store, switchTo, tabs, changeTabs, histories, switching, setSwitching }) {
   const [history, dispatch] = useReducer(edit, initial, p => {
     const cached = histories.get(p.boardId);
     if (!cached) return historyFor(p);
@@ -383,6 +412,8 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     return () => channel.setCursors(null);
   }, [channel, !!modal]);
   const [uploading, setUploading] = useState(false);
+  const gridNotice = grid.entry && <GridNotice key={grid.entry.image.id} grid={grid} activeId={project.boardId}
+    disabled={switching || uploading || !!preparing.length} choose={chooseProject}/>;
   const latest = useRef(initial);
   const savedProject = useRef(initial);
   const saveQueue = useRef(Promise.resolve());
@@ -545,6 +576,15 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       media.findIndex(a => a.id === asset.id));
   }
   function open(value) { pause(); setModal(value); }
+  useEffect(() => {
+    const entry = grid.review;
+    if (!entry || entry.job.boardId !== project.boardId) return;
+    grid.setReview(null);
+    const clip = clips.find(c => c.id === entry.job.story.clipId);
+    if (!clip || project.deletedAssetIds?.includes(entry.image.id)) return error('对应片段或故事板图片已移除');
+    select(clip);
+    open({ type: 'shotBoard', mode: 'edit', clip, entry });
+  }, [grid.review, project.boardId]);
   // 保持视频弹窗的草稿状态，子弹窗单独管理焦点和关闭操作。
   const videoDialog = modal?.type === 'createVideo' ? modal : modal?.parentVideo;
   const detail = modal?.mention || modal;
@@ -1172,7 +1212,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         upload={(files, slot) => files ? uploadFiles(files, selected.id, false, '', slot) : addFiles(false, selected.id, '', slot)}
         {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, createVideo, select, createImage, createAudio, regenerateAsset, jobs }} busy={videoBusy} />
     </Workspace>
-    {!modal && generationToast}
+    {!modal && (gridNotice || generationToast)}
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
     {modal?.type === 'mark' && <MarkDialog clip={modal.clip} close={() => setModal(null)} save={mark => {
       update({ clips: clips.map(c => c.id === modal.clip.id ? { ...c, mark: mark || undefined } : c) });
@@ -1218,7 +1258,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         closeDetail();
       }}/>}
     {modal?.type === 'shotBoard' && modal.mode==='edit' && (clips.some(c=>c.id===modal.clip.id)
-      ? <StoryEditor clip={clips.find(c=>c.id===modal.clip.id)} index={clipIndices.get(modal.clip.id)}
+      ? <StoryEditor entry={modal.entry} gridNotice={gridNotice} dismissGrid={grid.dismiss} clip={clips.find(c=>c.id===modal.clip.id)} index={clipIndices.get(modal.clip.id)}
         defaultModel={defaultModels.image} {...{project,records,saveStatus,submitImage,refreshQueue,update,uploadClipVideo,uploading}}
         onSwitch={id => {
           const clip = latest.current.clips.find(c => c.id === id);
