@@ -325,7 +325,7 @@ const closeVideo = () => video.getByTitle('关闭', { exact: true }).click();
 const btn = (name) => panel.getByRole('button', { name, exact: typeof name === 'string' });
 const click = (name) => btn(name).first().click();
 const open = async () => {
-  await page.getByText('编辑故事板', { exact: true }).first().click();
+  await page.getByRole('button', { name: '编辑故事板', exact: true }).click();
   await panel.waitFor();
 };
 const close = async () => {
@@ -431,6 +431,7 @@ try {
   assert.equal(await side.locator('button').count(), 2);
   assert.equal(await side.locator('img').count(), 2);
   assert.equal(await page.locator('.shot-add,.shot-remove').count(), 0);
+  assert.equal(await page.locator('.shot-images > .bar > button svg').count(), 2);
   await capture('00-panel');
   await side.locator('button').first().click();
   await waitImage();
@@ -1081,10 +1082,12 @@ try {
   console.log('整板与逐格重做、关闭队列返回故事板通过');
   await close();
   const legacy = page.locator('dialog.shot-board');
-  await page.getByText('导出故事板', { exact: true }).first().click();
+  await page.getByRole('button', { name: '故事板更多操作' }).click();
+  await page.locator('.shot-images .shot-menu').getByRole('button', { name: '导出', exact: true }).click();
   await legacy.locator('.primary').click();
   await legacy.waitFor({ state: 'hidden', timeout: 20000 });
-  await page.getByText('导入故事板', { exact: true }).first().click();
+  await page.getByRole('button', { name: '故事板更多操作' }).click();
+  await page.locator('.shot-images .shot-menu').getByRole('button', { name: '导入', exact: true }).click();
   await capture('15-legacy');
   await legacy.locator('.primary').click();
   await legacy.waitFor({ state: 'hidden', timeout: 20000 });

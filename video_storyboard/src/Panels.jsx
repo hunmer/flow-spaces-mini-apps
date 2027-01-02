@@ -23,20 +23,20 @@ export function ShotImageList({ clip, project, jobs, createImage, openBoard }) {
   const { assets, assetPrompts } = project;
   const [hovered, setHovered] = useState(null);
   const shots = useMemo(() => boardSlots(clip, assets), [clip.videoPrompt.prompt, clip.shotImages, assets]);
-  if (!shots.length) return <div className="shot-images"><div className="bar">分镜图
-    <Button className="secondary" onClick={() => openBoard(clip, 'edit')}>编辑故事板</Button></div></div>;
   function open(shot) {
     setHovered(null);
     createImage({ clip, shot: shotImageDraft(clip, shot, assets, assetPrompts) });
   }
   return <div className="shot-images">
     <div className="bar">
-      <div className="field-title">分镜图 <small>{shots.length}</small></div>
-      <Button className="secondary" onClick={() => openBoard(clip, 'edit')}>编辑故事板</Button>
-      <Button className="secondary" onClick={() => openBoard(clip, 'import')}>导入故事板</Button>
-      <Button className="secondary" onClick={() => openBoard(clip, 'export')}>导出故事板</Button>
+      <div className="field-title spacer">分镜图 <small>{shots.length}</small></div>
+      <Button icon="edit" title="编辑故事板" onClick={() => openBoard(clip, 'edit')}/>
+      <ActionMenu title="故事板更多操作" className="board-more" width={96} disabled={!shots.length}>
+        <Button onClick={() => openBoard(clip, 'import')}>导入</Button>
+        <Button onClick={() => openBoard(clip, 'export')}>导出</Button>
+      </ActionMenu>
     </div>
-    <div className="shot-image-list">{shots.map(shot => {
+    {!!shots.length && <div className="shot-image-list">{shots.map(shot => {
       const job = jobs.find(j => j.shot?.clipId === clip.id && j.shot.time >= shot.start && j.shot.time < shot.end &&
         !clip.detachedShotJobs?.includes(j.id));
       const range = shot.start + '–' + shot.end + ' 秒';
@@ -52,7 +52,7 @@ export function ShotImageList({ clip, project, jobs, createImage, openBoard }) {
           </button>
         </ShotImagePreview>
       </div>;
-    })}</div>
+    })}</div>}
   </div>;
 }
 

@@ -465,7 +465,8 @@ export default `
 .vs-app .board-mapping {grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
 .vs-app .shot-board [role=alert] {color:light-dark(#b42119,#ff948e)}
 .vs-app .shot-images>.bar {flex-wrap:wrap;gap:5px}
-.vs-app .shot-images>.bar .secondary {padding:4px 7px}
+.vs-app .shot-images>.bar>button {width:28px;height:28px;padding:0}
+.vs-app .shot-images .shot-menu button {padding:8px 12px;justify-content:flex-start}
 .vs-app .shot-board .bar label,.vs-app .board-mapping label {white-space:nowrap}
 .vs-app .shot-board .bar label select,.vs-app .board-mapping select,.vs-app .board-options .bar select {width:auto;margin:0}
 .vs-app .board-cards>div>label {display:block}
