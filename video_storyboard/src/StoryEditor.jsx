@@ -8,16 +8,12 @@ import { queueLabels } from './queueView.js';
 import { boardSlots } from './shotBoard.js';
 import {
   applyStoryJob,
-  arrange,
   distinct,
-  initialStory,
+  fixedStory,
   pending,
   planImages,
   prepareStoryVideo,
-  refreshCandidates,
   rowCounts,
-  sameSource,
-  sourceOf,
   switchMovie,
   timed,
   withStory,
@@ -55,10 +51,10 @@ export default function StoryEditor({
   retryRepair,
 }) {
   const { assets, boardId } = project;
-  const slots = useMemo(() => boardSlots(clip, assets), [clip, assets]);
-  const [seed] = useState(() => clip.storyboard || initialStory(clip, project));
-  const story = clip.storyboard || seed;
-  const { cells, video, unassigned } = story;
+  const prompt = clip.videoPrompt.prompt;
+  const slots = useMemo(() => boardSlots(clip, assets), [prompt, clip.shotImages, assets]);
+  const story = useMemo(() => fixedStory(clip, project, slots), [clip.storyboard, slots]);
+  const { cells, video } = story;
   const [active, setActive] = useState(cells[0]?.id),
     [selected, select] = useState([]);
   const i = Math.max(
@@ -85,8 +81,12 @@ export default function StoryEditor({
   const [zoom, setZoom] = useState(1);
   const undo = useRef([]),
     redo = useRef([]),
-    drag = useRef(),
     typing = useRef();
+  useEffect(() => {
+    undo.current = [];
+    redo.current = [];
+    select([]);
+  }, [prompt]);
   const jobs = records.filter((j) => j.story?.clipId === clip.id);
   const jobFor = (c) => jobs.findLast((j) => j.story.targets?.includes(c.id) && j.kind === 'image');
   const byId = new Map(assets.map((a) => [a.id, a]));
@@ -103,7 +103,6 @@ export default function StoryEditor({
   );
   const previousVideo = jobs.findLast((j) => j.kind === 'video');
   const reviewCount = cells.filter((c) => c.review).length;
-  const mismatch = cells.find((c) => c.sources.some((link) => !slots.some((s) => sameSource(s, link))));
   const ordered = timed(cells, video.duration);
   const rows = rowCounts(cells.length);
   const imageMode = batch === 'repair' || batch === 'grid' ? 'image_to_image' : mode;
@@ -223,7 +222,7 @@ export default function StoryEditor({
     const previous = from.current.pop();
     to.current.push(story);
     typing.current = null;
-    const restored = refreshCandidates(previous, slots);
+    const restored = { ...previous };
     restored.cells = restored.cells.map((c) => {
       const live = cells.find((v) => v.id === c.id);
       return live ? { ...c, candidates: distinct([...c.candidates, ...live.candidates]), history: live.history || c.history } : c;
@@ -238,17 +237,6 @@ export default function StoryEditor({
   }
   function videoChange(change, key) {
     patch({ video: { ...video, ...change } }, key);
-  }
-  function change(action, to, from = i) {
-    const next = arrange(story, action, from, to);
-    if (next === story) return tell('请先解锁固定的首尾帧，或调整插入位置');
-    if (action === 'delete') select(selected.filter((id) => id !== cell.id));
-    if (action === 'insert') {
-      if (!cell) next.cells[to].refs = video.refs.filter((id) => byId.get(id)?.type === 'image');
-      choose(next.cells[to].id);
-    }
-    if (action === 'merge') choose(next.cells[from - 1].id);
-    save(next);
   }
   function adopt(id) {
     if (cell.locked) return;
@@ -322,10 +310,11 @@ export default function StoryEditor({
     if (!count || invalidImage) return;
     const grid = batch === 'grid',
       repair = batch === 'repair';
-    const snapshot = clip.storyboard
-      ? project
-      : { ...project, clips: project.clips.map((c) => (c === clip ? withStory(c, story, assets) : c)) };
-    if (!clip.storyboard) commit(snapshot, true);
+    const snapshot =
+      clip.storyboard === story
+        ? project
+        : { ...project, clips: project.clips.map((c) => (c === clip ? withStory(c, story, assets) : c)) };
+    if (snapshot !== project) commit(snapshot, true);
     const tasks = grid ? [{ refs: gridRefs, prompt: gridPrompt }] : work;
     const failures = [];
     for (const task of tasks) {
@@ -385,7 +374,6 @@ export default function StoryEditor({
   }
   let request, problem;
   try {
-    if (mismatch) throw Object.assign(Error('源镜头已变化，请重新绑定或改为独立分镜'), { cell: mismatch.id });
     request = prepareStoryVideo(clip, story, assets, 'story-preview');
   } catch (e) {
     problem = e;
@@ -511,14 +499,13 @@ export default function StoryEditor({
       {view === 'edit' && (
         <>
           <div className="bar sb-actions">
-            <button onClick={() => change('insert', i + (cell ? 1 : 0))}>＋ 插入分镜</button>
             <button disabled={!undo.current.length} onClick={() => back(undo, redo)}>
               撤销
             </button>
             <button disabled={!redo.current.length} onClick={() => back(redo, undo)}>
               重做
             </button>
-            <button onClick={() => openImages('missing')}>
+            <button disabled={!cell} onClick={() => openImages('missing')}>
               生成缺图{' '}
               {
                 plans.filter(
@@ -575,114 +562,73 @@ export default function StoryEditor({
                   {cells.length} 格 · 已选 {visible} · 待审 {reviewCount}
                 </strong>
                 <small>
-                  {slots.length} 个剧本镜头　{video.aspect} / {video.quality}P / {video.duration} 秒
+                  按视频提示词排列　{video.aspect} / {video.quality}P / {video.duration} 秒
                 </small>
                 <button onClick={() => collapse(!collapsed)}>{collapsed ? '显示' : '收起'}属性</button>
               </div>
-              {!cell && <p>空故事板，请先插入分镜再生成视频。</p>}
-              {mismatch && (
-                <button className="sb-alert" onClick={() => choose(mismatch.id)}>
-                  源镜头已变化 · 定位并重新匹配
-                </button>
-              )}
-              {unassigned.map((line, k) => (
-                <div key={k} className="sb-alert">
-                  待分配台词 · {line}
-                  <button
-                    disabled={!cell}
-                    onClick={() =>
-                      patch({
-                        unassigned: unassigned.filter((_, n) => n !== k),
-                        cells: cells.map((c) =>
-                          c === cell ? { ...c, dialogue: [c.dialogue, line].filter(Boolean).join('\n') } : c
-                        ),
-                      })
-                    }
-                  >
-                    移到当前格
-                  </button>
-                  <button onClick={() => patch({ unassigned: unassigned.filter((_, n) => n !== k) })}>本次排除</button>
-                </div>
-              ))}
-              {rows.map((n, r) => (
-                <div className="sb-row" key={r}>
-                  {Array.from({ length: n }, (_, col) => {
-                    const k = rows.slice(0, r).reduce((a, b) => a + b, 0) + col,
-                      c = ordered[k],
-                      img = byId.get(c.selected),
-                      job = jobFor(c);
-                    return (
-                      <div
-                        key={c.id}
-                        className={'sb-card' + (c.id === cell.id ? ' sb-current' : '')}
-                        draggable
-                        onDragStart={(e) => {
-                          drag.current = k;
-                          e.dataTransfer.setData('text/plain', c.id);
-                        }}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          if (drag.current != null) change('move', k, drag.current);
-                          drag.current = null;
-                        }}
-                        onDragEnd={() => {
-                          drag.current = null;
-                        }}
-                        onClick={() => choose(c.id)}
-                      >
-                        <div className="bar">
-                          <input
-                            type="checkbox"
-                            aria-label={'多选 ' + number(k)}
-                            checked={selected.includes(c.id)}
-                            onChange={() => select(toggle(selected, c.id))}
-                          />
-                          <b>
-                            {number(k)} {c.locked ? '🔒' : ''}
-                          </b>
-                          <span className="sb-name">{c.sources.map((s) => s.label).join(' / ') || '独立'}</span>
-                          <small>{c.candidates.length} 候选</small>
-                        </div>
-                        <button
-                          className="sb-image"
-                          aria-label={'分镜 ' + number(k)}
-                          style={{ aspectRatio: story.ratio.replace(':', '/') }}
-                          onDoubleClick={() => img && go('repair')}
-                        >
-                          {img ? <img src={source(img.url)} draggable={false} /> : number(k)}
-                        </button>
-                        <div className="sb-summary">{c.description || '待填写描述'}</div>
-                        <div className="bar">
-                          <small>
-                            {c.start}–{c.end} 秒
-                          </small>
-                          <b>
-                            {job && pending(job)
-                              ? queueLabels[job.status]
-                              : job?.status === 'failed'
-                                ? '失败'
-                                : c.review
-                                  ? '待审'
-                                  : img
-                                    ? '已采用'
-                                    : c.candidates.length
-                                      ? '待选'
-                                      : '缺图'}
-                          </b>
-                        </div>
+              {!cell && <p>请先在视频提示词中填写镜头标题，例如「镜头 14｜段内 1.2–3.8 秒｜原片 27.2–29.8 秒」。</p>}
+              <div className="sb-cards" style={{ '--columns': cells.length === 4 ? 2 : 3 }}>
+                {cells.map((c, k) => {
+                  const slot = slots[k],
+                    img = byId.get(c.selected || c.review || c.candidates[0]),
+                    job = jobFor(c);
+                  return (
+                    <div
+                      key={c.id}
+                      className={'sb-card' + (c.id === cell.id ? ' sb-current' : '')}
+                      title={prompt.slice(slot.from, slot.to)}
+                      onClick={() => choose(c.id)}
+                    >
+                      <div className="bar">
+                        <input
+                          type="checkbox"
+                          aria-label={'多选 ' + number(k)}
+                          checked={selected.includes(c.id)}
+                          onChange={() => select(toggle(selected, c.id))}
+                        />
+                        <b className="sb-name">
+                          {slot.label} {c.locked ? '🔒' : ''}
+                        </b>
+                        <small>{c.candidates.length} 候选</small>
                       </div>
-                    );
-                  })}
-                </div>
-              ))}
+                      <button
+                        className="sb-image"
+                        aria-label={'分镜 ' + number(k)}
+                        style={{ aspectRatio: story.ratio.replace(':', '/') }}
+                        onDoubleClick={() => img && (c.selected ? go('repair') : compareWith(img.id))}
+                      >
+                        {img ? <img src={source(img.url)} draggable={false} /> : slot.label}
+                      </button>
+                      <div className="sb-summary">{c.description || '待填写描述'}</div>
+                      <div className="bar">
+                        <small>
+                          段内 {slot.start}–{slot.end} 秒
+                        </small>
+                        <b>
+                          {job && pending(job)
+                            ? queueLabels[job.status]
+                            : job?.status === 'failed'
+                              ? '失败'
+                              : c.review
+                                ? '待审'
+                                : c.selected
+                                  ? '已采用'
+                                  : c.candidates.length
+                                    ? '待选'
+                                    : '缺图'}
+                        </b>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
             {!collapsed && (
               <aside className="sb-stack">
                 {cell && (
                   <>
                     <div className="bar">
-                      <strong>当前格 {number(i)}</strong>
+                      <strong>{slots[i].label}</strong>
                       <button aria-pressed={cell.locked} onClick={() => edit({ locked: !cell.locked })}>
                         {cell.locked ? '解锁' : '锁定'}
                       </button>
@@ -690,52 +636,7 @@ export default function StoryEditor({
                         放大圈选
                       </button>
                     </div>
-                    <div className="bar">
-                      <button disabled={!i} onClick={() => change('move', i - 1)}>
-                        前移
-                      </button>
-                      <button disabled={i === cells.length - 1} onClick={() => change('move', i + 1)}>
-                        后移
-                      </button>
-                      <button onClick={() => change('insert', i)}>前插</button>
-                      <button onClick={() => change('insert', cells.length)}>追加</button>
-                      <button disabled={cell.locked || !i || cells[i - 1].locked} onClick={() => change('merge')}>
-                        并入前格
-                      </button>
-                      <button disabled={cell.locked} onClick={() => change('delete')}>
-                        删除
-                      </button>
-                    </div>
-                    <label>
-                      来源
-                      <select
-                        aria-label="来源"
-                        value={
-                          cell.sources.length > 1
-                            ? 'merged'
-                            : slots.findIndex((s) => cell.sources.some((link) => sameSource(s, link)))
-                        }
-                        onChange={(e) => {
-                          const slot = slots[+e.target.value];
-                          edit({
-                            sources: slot ? [sourceOf(slot)] : [],
-                            candidates: distinct([...cell.candidates, ...(slot?.items.map((v) => v.asset.id) || [])]),
-                          });
-                        }}
-                      >
-                        <option value="-1">独立分镜</option>
-                        {cell.sources.length > 1 && (
-                          <option value="merged" disabled>
-                            {cell.sources.map((s) => s.label + ' · ' + s.time + 's').join(' / ')}
-                          </option>
-                        )}
-                        {slots.map((s, k) => (
-                          <option key={k} value={k}>
-                            {s.label} · {s.start}–{s.end} 秒
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <small>{prompt.slice(slots[i].from, slots[i].to)}</small>
                     <label>
                       时长权重
                       <input
@@ -771,18 +672,7 @@ export default function StoryEditor({
                     />
                     <div className="bar">
                       <b>候选版本 · {cell.candidates.length}</b>
-                      <button
-                        onClick={() => {
-                          const next = refreshCandidates(story, slots);
-                          if (next.cells.some((c, k) => c.candidates.length !== cells[k].candidates.length)) patch(next);
-                          refreshQueue();
-                        }}
-                      >
-                        刷新候选
-                      </button>
-                      <button disabled={!cell.selected || cell.locked} onClick={() => adopt('')}>
-                        撤下
-                      </button>
+                      <button onClick={refreshQueue}>刷新候选</button>
                     </div>
                     <div className="sb-thumbs">
                       {cell.candidates.map(
@@ -1089,7 +979,7 @@ export default function StoryEditor({
                     })
                   }
                 >
-                  已核对新格序与台词
+                  已核对镜头与台词
                 </button>
               )}
               <small>

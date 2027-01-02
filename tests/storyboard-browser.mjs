@@ -1,6 +1,6 @@
 // 隔离验收。真实应用、队列、项目存储，模型与宿主外围接口使用固定样例。
 import { createRequire } from 'node:module';
-import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
@@ -14,7 +14,8 @@ import { normalize } from '../video_storyboard/src/model.js';
 const repo = resolve(import.meta.dirname, '..'),
   host = resolve(repo, '../flow_spaces'),
   root = resolve(repo, '../duanju/projects');
-const output = join(import.meta.dirname, 'storyboard-evidence');
+const output = process.env.STORYBOARD_EVIDENCE || join(import.meta.dirname, 'storyboard-fixed');
+mkdirSync(output, { recursive: true });
 const require = createRequire(import.meta.url);
 const { chromium } = require(join(execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim(), 'playwright'));
 const { build } = require(join(host, 'node_modules/esbuild'));
@@ -367,7 +368,37 @@ try {
   console.log('遮罩', pixelCheck);
   await tool('import_shot_images', { shots });
   await sleep(250);
+  const setPrompt = (clipId, prompt, shotImages) =>
+    tool('edit_timeline', {
+      edits: [{ action: 'update', clipId, videoPrompt: { prompt }, shotImages }],
+    });
+  const sourceSlots = (await state()).shotSlots.filter((s) => s.clipId === clip.id);
+  const example = ['镜头 14｜段内 1.2–3.8 秒｜原片 27.2–29.8 秒', '镜头 17｜段内 8.8–11 秒｜原片 34.8–37 秒'];
+  await setPrompt('clip_8', example[0] + '\n画面：老班长抬头。\n' + example[1] + '\n画面：老班长追问。', [
+    { name: '镜头 14', time: 1.2, outputIds: sourceSlots[0].outputIds },
+    { name: '镜头 17', time: 8.8, outputIds: sourceSlots[6].outputIds },
+  ]);
+  await select('clip_8');
+  const side = page.locator('.shot-image-list');
+  await side.scrollIntoViewIfNeeded();
+  assert.equal(await side.locator('button').count(), 2);
+  assert.equal(await side.locator('img').count(), 2);
+  assert.equal(await page.locator('.shot-add,.shot-remove').count(), 0);
+  await capture('00-panel');
   await open();
+  const cards = panel.locator('.sb-card');
+  assert.deepEqual(await cards.evaluateAll((els) => els.map((el) => el.title)), example);
+  assert.equal(await cards.locator('img').count(), 2);
+  assert.equal(await panel.locator('[draggable=true],select[aria-label="来源"]').count(), 0);
+  assert.equal(await btn(/插入分镜|并入前格|追加|前插|删除|前移|后移|撤下/).count(), 0);
+  await card(2).click();
+  await capture('00-example');
+  await close();
+  await select('clip_7');
+  assert.equal(await side.locator('button').count(), 7);
+  await open();
+  assert.equal(await cards.count(), 7);
+  assert.equal(await cards.locator('img').count(), 2);
   await capture('01-candidates');
   await tool('import_shot_images', { shots });
   await click('刷新候选');
@@ -379,43 +410,33 @@ try {
   await card(7).click();
   await click('候选 4');
   await click('采用此版');
-  await click('并入前格');
-  await card(2).click();
-  for (const text of ['摘帽', '抱帽微笑', '独立格']) {
-    await click(/插入分镜/);
-    if (text === '独立格') await panel.getByLabel('来源').selectOption('-1');
-    await panel.getByLabel('画面描述').fill(text);
-  }
   await close();
+  const sixPrompt = clip.videoPrompt.prompt.replace(/镜头 38｜[\s\S]*?(?=镜头 39｜)/, '');
+  await setPrompt('clip_7', sixPrompt);
   await select('clip_8');
   await select('clip_7');
   await reload();
   await open();
-  const saved = (await state()).clips[6].storyboard;
-  assert.deepEqual(
-    saved.cells.slice(2, 5).map((c) => c.description),
-    ['摘帽', '抱帽微笑', '独立格']
-  );
-  assert.equal(new Set(saved.cells.map((c) => c.id)).size, 9);
-  for (let i = 0; i < 3; i++) {
-    await card(3).click();
-    await click('删除');
-  }
-  await card(2).click();
-  await click('删除');
-  await capture('02-dialogue');
-  await click('撤销');
-  await click('重做');
-  await click('撤销');
+  assert.equal(await cards.count(), 6);
+  assert.equal(await side.locator('button').count(), 6);
+  await card(6).click();
+  assert.equal(await btn('候选 4').getAttribute('aria-pressed'), 'true');
+  await capture('02-prompt');
   await card(1).click();
   await click('锁定');
-  assert.ok(await btn('删除').isDisabled());
+  await click('撤销');
+  await click('重做');
   await card(6).click();
   await click('锁定');
   await card(3).dragTo(card(4));
   await sleep(180);
-  assert.equal((await state()).clips[6].storyboard.cells[2].sources[0].label, '镜头 36');
-  await card(4).dragTo(card(3));
+  const saved = (await state()).clips[6].storyboard;
+  assert.deepEqual(
+    saved.cells.map((c) => c.sources[0].label),
+    [33, 34, 35, 36, 37, 39].map((n) => '镜头 ' + n)
+  );
+  assert.equal(new Set(saved.cells.map((c) => c.id)).size, 6);
+  assert.ok(saved.cells[0].locked && saved.cells[5].locked);
   const timing = [3.5, 7.3, 2, 1.4, 3.8, 5];
   for (const [i, t] of timing.entries()) {
     await card(i + 1).click();
@@ -647,7 +668,7 @@ try {
   await legacy.locator('.primary').click();
   await legacy.waitFor({ state: 'hidden', timeout: 20000 });
   const slots = (await state()).shotSlots.filter((s) => s.clipId === 'clip_7');
-  assert.equal(slots.length, 7);
+  assert.equal(slots.length, 6);
   assert.ok(slots[1].outputIds.includes(splitIds[1]));
   await tool('generate_shot_image', {
     clipId: 'clip_7',
@@ -705,7 +726,7 @@ try {
   await btn('查询原任务').waitFor();
   await click('返回编辑');
   await card(3).click();
-  await click('删除');
+  await click('锁定');
   await close();
   await open();
   hold.resolve();
@@ -713,9 +734,12 @@ try {
   await sleep(1000);
   await click(/^任务 /);
   await complete();
-  assert.equal((await ids()).length, 5);
+  const finalBoard = (await state()).clips[6].storyboard;
+  assert.equal(finalBoard.cells.length, 6);
+  assert.ok(finalBoard.cells[2].locked);
+  assert.ok(!finalBoard.cells[2].candidates.includes(config['generation-queue.json'].jobs.at(-1).images[0].id));
   await capture('18-late-image');
-  console.log('等待期间改图、删格、切段及关窗重开通过');
+  console.log('等待期间改图、锁定、切段及关窗重开通过');
 } catch (e) {
   console.error(e);
   console.error((await page.locator('body').innerText()).slice(-1100));

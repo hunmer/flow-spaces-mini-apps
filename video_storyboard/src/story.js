@@ -8,11 +8,11 @@ export const sameSource = (s, link) => s.start === link.time && s.label === link
 export const pending = (j) =>
   ['preparing', 'queued', 'running', 'pausing', 'paused'].includes(j.status) || j.uncertain || !!j.pendingSave;
 
-export function initialStory(clip, project) {
+export function initialStory(clip, project, slots = boardSlots(clip, project.assets)) {
   const { assets, assetPrompts } = project;
   const form = clip.videoPrompt;
   const refs = form.assetIds.filter((id) => assets.some((a) => a.id === id && !a.shotGrid && !a.storyGrid && a.type !== 'video'));
-  const cells = boardSlots(clip, assets).map((s) => {
+  const cells = slots.map((s) => {
     const text = shotScript(clip, s, assets, assetPrompts);
     const candidates = distinct(s.items.map((i) => i.asset.id));
     const dialogue = dialogueSpans(text)
@@ -70,16 +70,41 @@ export function initialStory(clip, project) {
   };
 }
 
-export function refreshCandidates(story, slots) {
+// 结构只读视频提示词。旧稿中的合并格、独立格和已移除镜头留档，不参与预览及生成。
+export function fixedStory(clip, project, slots = boardSlots(clip, project.assets)) {
+  const board = clip.storyboard;
+  if (!board) return initialStory(clip, project, slots);
+  let seed;
+  const unused = [...board.cells, ...(board.archived || [])];
+  const images = new Set(project.assets.filter((a) => a.type === 'image').map((a) => a.id));
+  const cells = slots.map((slot, i) => {
+    const index = unused.findIndex((c) => c.sources.length === 1 && sameSource(slot, c.sources[0]));
+    if (index < 0) {
+      seed ??= initialStory(clip, project, slots);
+      return seed.cells[i];
+    }
+    const [old] = unused.splice(index, 1);
+    const incoming = slot.items.map((item) => item.asset.id);
+    const candidates = distinct([...old.candidates.filter((id) => images.has(id)), ...incoming]);
+    // 生成结果写回镜头后仍需审核，放弃的版本也不能自动采用。
+    const awaitingChoice = !old.selected && old.review != null;
+    const selected = images.has(old.selected) ? old.selected : awaitingChoice ? '' : incoming[0] || '';
+    if (
+      selected === old.selected &&
+      candidates.length === old.candidates.length &&
+      candidates.every((id, k) => id === old.candidates[k])
+    )
+      return old;
+    return { ...old, candidates, selected };
+  });
+  if (!board.unassigned?.length && cells.length === board.cells.length && cells.every((c, i) => c === board.cells[i]))
+    return board;
   return {
-    ...story,
-    cells: story.cells.map((c) => {
-      const incoming = slots
-        .filter((s) => c.sources.some((link) => sameSource(s, link)))
-        .flatMap((s) => s.items.map((i) => i.asset.id));
-      const siblingIds = new Set(story.cells.filter((other) => other.id !== c.id).flatMap((other) => other.candidates));
-      return { ...c, candidates: distinct([...c.candidates, ...incoming.filter((id) => !siblingIds.has(id))]) };
-    }),
+    ...board,
+    cells,
+    archived: unused,
+    grid: undefined,
+    ...(board.unassigned?.length && { archivedDialogue: board.unassigned, unassigned: [] }),
   };
 }
 
@@ -97,50 +122,7 @@ export function timed(cells, duration) {
   });
 }
 
-export function arrange(story, action, index, to) {
-  const cells = [...story.cells],
-    current = cells[index];
-  const unassigned = [...story.unassigned];
-  if (action === 'insert') {
-    cells.splice(to, 0, {
-      id: uid(),
-      sources: current?.sources || [],
-      seconds: 1,
-      description: '',
-      dialogue: '',
-      refs: current?.refs || [],
-      locked: false,
-      selected: '',
-      candidates: [],
-    });
-  } else if (action === 'move' && current && to >= 0 && to < cells.length) {
-    cells.splice(to, 0, ...cells.splice(index, 1));
-  } else if (action === 'merge' && index > 0 && !current.locked && !cells[index - 1].locked) {
-    const prev = cells[index - 1];
-    cells[index - 1] = {
-      ...prev,
-      sources: [...prev.sources, ...current.sources],
-      seconds: round(prev.seconds + current.seconds),
-      description: [prev.description, current.description].join('\n'),
-      dialogue: [prev.dialogue, current.dialogue].filter(Boolean).join('\n'),
-      selected: current.selected || prev.selected,
-      candidates: distinct([...prev.candidates, ...current.candidates]),
-      refs: distinct([...prev.refs, ...current.refs]),
-    };
-    cells.splice(index, 1);
-  } else if (action === 'delete' && !current?.locked && current) {
-    if (current.dialogue.trim()) unassigned.push(current.dialogue);
-    cells.splice(index, 1);
-  } else return story;
-  if (
-    (story.cells[0]?.locked && cells[0] !== story.cells[0]) ||
-    (story.cells.length > 1 && story.cells.at(-1).locked && cells.at(-1) !== story.cells.at(-1))
-  )
-    return story;
-  return { ...story, cells, unassigned };
-}
-
-// 只投影到仍精确匹配的原镜头。一个源镜头的所有采用图按当前格序排在历史候选前。
+// 当前镜头的采用图排在历史候选前，其余镜头的图片保留在原位置。
 export function withStory(clip, storyboard, assets) {
   const rows = [...(clip.shotImages || [])];
   const byId = new Map(assets.map((a) => [a.id, a]));
@@ -229,9 +211,8 @@ export function planImages(story, jobs, selected, assets, mode, models, options,
 }
 
 export function prepareStoryVideo(clip, story, assets, gridId) {
-  const { cells, video, unassigned } = story;
-  if (!cells.length) throw Error('空故事板，请插入分镜');
-  if (unassigned.length) throw Error('请先处理待分配台词');
+  const { cells, video } = story;
+  if (!cells.length) throw Error('请先在视频提示词中填写镜头和时间段');
   const [min, max] = durationRanges[video.model] || [2, 45];
   if (!videoModels.includes(video.model) || !qualities.includes(video.quality)) throw Error('请重新选择已开放的视频模型和清晰度');
   if (!Number.isInteger(video.duration) || video.duration < min || video.duration > max)
@@ -323,9 +304,11 @@ export function applyStoryJob(clips, assets, job, fresh) {
       s.gridId
     );
   }
+  const slots = boardSlots(clip, assets);
   const updated = board.cells.map((c) => {
     if (
       !s.targets.includes(c.id) ||
+      !c.sources.some((link) => slots.some((slot) => sameSource(slot, link))) ||
       c.locked ||
       (s.base && (c.selected !== s.base || !assets.some((a) => a.id === s.base && a.imageVersion === s.imageVersion)))
     )

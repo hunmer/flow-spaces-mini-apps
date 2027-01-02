@@ -8,12 +8,11 @@ import { tmpdir } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { normalize, mergeGenerated } from '../video_storyboard/src/model.js';
 import {
-  arrange,
+  fixedStory,
   initialStory,
   layoutFor,
   planImages,
   prepareStoryVideo,
-  refreshCandidates,
   rowCounts,
   switchMovie,
   timed,
@@ -90,44 +89,97 @@ function demo() {
   return { project, clip, board, job };
 }
 
-test('A01 A02 A17 · 重读候选、同源多格及无源格，旧镜头位按格序去重', () => {
+test('A01 A02 · 不连续镜头按段内时间显示已有图片，缺图占位，空提示没有格子', () => {
+  const { project, clip } = demo();
+  delete clip.storyboard;
+  clip.videoPrompt.prompt = '镜头 17｜段内 8.8–11 秒｜原片 34.8–37 秒\n镜头 14｜段内 1.2–3.8 秒｜原片 27.2–29.8 秒';
+  clip.shotImages = [
+    { ...clip.shotImages[0], time: 1.2 },
+    { ...clip.shotImages[1], time: 3.8 },
+  ];
+  const board = fixedStory(clip, project);
+  assert.deepEqual(
+    board.cells.map((c) => c.sources[0]),
+    [
+      { label: '镜头 14', time: 1.2, end: 3.8 },
+      { label: '镜头 17', time: 8.8, end: 11 },
+    ]
+  );
+  assert.deepEqual(
+    board.cells.map((c) => c.selected),
+    ['a', '']
+  );
+  clip.storyboard = board;
+  clip.shotImages.push({ ...clip.shotImages[1], time: 8.8 });
+  const added = fixedStory(clip, project);
+  assert.deepEqual(
+    added.cells.map((c) => c.selected),
+    ['a', 'b']
+  );
+  assert.equal(added.cells[1].id, board.cells[1].id);
+  board.cells[1].review = 'b';
+  assert.equal(fixedStory(clip, project).cells[1].selected, '');
+  board.cells[1].review = '';
+  assert.equal(fixedStory(clip, project).cells[1].selected, '');
+  clip.videoPrompt.prompt = '普通提示词';
+  const empty = fixedStory(clip, project);
+  assert.equal(empty.cells.length, 0);
+  assert.throws(() => prepareStoryVideo(clip, empty, project.assets, 'grid'), /视频提示词/);
+});
+
+test('A02 A17 · 旧稿自动恢复一镜一格，保留同镜头的采用、锁定、描述和历史', () => {
   const { project, clip, board } = demo();
-  const slots = boardSlots(clip, project.assets);
-  assert.deepEqual(refreshCandidates(board, slots).cells, board.cells);
-  let next = arrange(board, 'insert', 1, 2);
-  next = arrange(next, 'insert', 2, 3);
-  next = arrange(next, 'insert', 3, 4);
-  next.cells[2].selected = 'f';
-  next.cells[3].selected = 'c';
-  next.cells[4].sources = [];
+  const [a, b, c, d, e, f] = board.cells;
+  a.description = '已编辑';
+  a.locked = true;
+  a.history = [{ results: ['a'] }];
+  board.cells = [
+    f,
+    a,
+    { ...b, id: 'extra', sources: [] },
+    { ...e, sources: [...e.sources, ...d.sources] },
+    c,
+    { ...c, id: 'copy' },
+  ];
+  board.unassigned = [b.dialogue];
+  const next = fixedStory(clip, project);
+  assert.deepEqual(
+    next.cells.map((c) => c.selected),
+    ['a', 'b', 'c', 'd', 'e', 'f']
+  );
+  assert.equal(next.cells[0], a);
+  assert.equal(next.cells[1].dialogue, b.dialogue);
+  assert.equal(next.archived.length, 3);
+  assert.equal(next.unassigned.length, 0);
+  assert.equal(new Set(next.cells.map((c) => c.id)).size, 6);
   const result = withStory(clip, next, project.assets);
   const reopened = normalize({ ...project, clips: [result, project.clips[1]] }).clips[0];
-  assert.equal(new Set(reopened.storyboard.cells.map((c) => c.id)).size, 9);
-  assert.deepEqual(reopened.storyboard, next);
+  assert.deepEqual(fixedStory(reopened, project), next);
   assert.equal(reopened.videoPrompt.prompt, clip.videoPrompt.prompt);
   assert.equal(reopened.duration, 14.5);
   assert.deepEqual(
     boardSlots(reopened, project.assets)[1].items.map((i) => i.asset.id),
-    ['b', 'f', 'c']
+    ['b']
   );
-  const empty = initialStory(project.clips[1], project);
-  assert.equal(arrange(empty, 'insert', 0, 0).cells[0].sources.length, 0);
 });
 
-test('A03 A04 · 移动、锁定、删除后待分配台词与时间边界', () => {
+function omitSecond(clip) {
+  clip.videoPrompt.prompt = clip.videoPrompt.prompt.replace(/镜头 2｜[\s\S]*?(?=镜头 3｜)/, '');
+}
+
+test('A03 A04 · 提示词决定格数，恢复镜头找回原稿，输出时间权重独立', () => {
   const { board, clip, project } = demo();
-  board.cells[0].locked = board.cells[5].locked = true;
-  assert.equal(arrange(board, 'delete', 0), board);
-  assert.equal(arrange(board, 'move', 3, 0), board);
-  assert.equal(arrange(board, 'insert', 2, 6), board);
-  assert.equal(arrange(board, 'move', 3, 1).cells[1].selected, 'd');
-  const next = arrange(board, 'delete', 1);
+  const prompt = clip.videoPrompt.prompt;
+  board.cells[1].locked = true;
+  omitSecond(clip);
+  const next = fixedStory(clip, project);
   assert.deepEqual(
     next.cells.map((c) => c.selected),
     ['a', 'c', 'd', 'e', 'f']
   );
-  assert.deepEqual(next.unassigned, ['老班长说：台词']);
-  assert.throws(() => prepareStoryVideo(clip, next, project.assets, 'grid'), /待分配/);
+  clip.storyboard = next;
+  clip.videoPrompt.prompt = prompt;
+  assert.deepEqual(fixedStory(clip, project).cells, board.cells);
   const times = timed(next.cells, 23);
   assert.equal(times[0].start, 0);
   assert.equal(times.at(-1).end, 23);
@@ -210,7 +262,7 @@ test('A08 · 等比留白、缩放和平移后反算，拒绝无效圈选', () =
   );
 });
 
-test('A09 A10 A12 · 修改仅追加原格，校验父图，迟到和删格不覆盖', () => {
+test('A09 A10 A12 · 修改仅追加原格，校验父图，提示词移除镜头后不回填', () => {
   const { project, board } = demo(),
     cell = board.cells[1];
   const job = {
@@ -227,16 +279,19 @@ test('A09 A10 A12 · 修改仅追加原格，校验父图，迟到和删格不�
   assert.equal(merged.clips[0].storyboard.cells[0], board.cells[0]);
   cell.selected = 'd';
   assert.equal(mergeGenerated(project, [job]).clips, project.clips);
-  project.clips[0].storyboard = arrange(board, 'delete', 1);
+  cell.selected = 'b';
+  omitSecond(project.clips[0]);
   const stale = mergeGenerated(project, [job]);
-  assert.equal(stale.clips[0].storyboard.cells.length, 5);
+  assert.equal(stale.clips, project.clips);
+  assert.equal(fixedStory(stale.clips[0], stale).cells.length, 5);
   assert.equal(stale.assets[0].id, 'v2');
 });
 
 test('A12 A13 · 版本变化与跨项目回调、引用重排、超限与缺图拦截', () => {
   const { board, project, clip, job } = demo();
-  const next = arrange(board, 'delete', 1);
-  next.unassigned = [];
+  job.story.script = clip.videoPrompt.prompt;
+  omitSecond(clip);
+  const next = fixedStory(clip, project);
   const submit = () => prepareStoryVideo(clip, next, project.assets, 'grid');
   const { input, refs } = submit();
   assert.deepEqual(
