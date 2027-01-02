@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { openMedia, upload } from './media.js';
 import { layoutFor } from './story.js';
 import { splitBoard } from './shotBoard.js';
@@ -18,7 +18,7 @@ export function useFile(file) {
   return url;
 }
 
-export function RegionControls({ locked, regions, marks, setMarks, proceed }) {
+export function RegionControls({ locked, regions, proceed }) {
   return (
     <div className="sb-stack">
       <strong>局部修改 · {regions.length} 个区域</strong>
@@ -26,15 +26,6 @@ export function RegionControls({ locked, regions, marks, setMarks, proceed }) {
       {regions.some((r) => !validRegion({ ...r, instruction: 'check' })) && (
         <small className="danger">请把标注移到当前镜头内再返修</small>
       )}
-      {marks.map((r, i) => (
-        <textarea
-          key={r.id}
-          rows="3"
-          placeholder={'区域 ' + (i + 1) + ' 修改意见'}
-          value={r.instruction}
-          onChange={(e) => setMarks(marks.map((v) => (v === r ? { ...r, instruction: e.target.value } : v)))}
-        />
-      ))}
       <button className="primary" disabled={locked || !regions.length || !regions.every(validRegion)} onClick={proceed}>
         {locked ? '请先解锁' : '生成修改版'}
       </button>
@@ -42,22 +33,41 @@ export function RegionControls({ locked, regions, marks, setMarks, proceed }) {
   );
 }
 
-export function GridReview({ job, apply, run, busy }) {
+export function GridReview({ job, apply, run, busy, revise }) {
+  const { cells, ratio, targets, regenerate } = job.story;
+  // 上传切片期间项目可能更新，使用最新版本检查并回填。
+  const latestApply = useRef(apply);
+  useEffect(() => {
+    latestApply.current = apply;
+    return () => {
+      latestApply.current = null;
+    };
+  }, [apply]);
   const [image, setImage] = useState(),
     [cuts, setCuts] = useState({}),
-    [checked, check] = useState([]);
+    [checked, check] = useState(regenerate ? targets : []);
   const [error, setError] = useState('');
-  const { cells, ratio, targets } = job.story;
   useEffect(() => {
     openMedia(job.images[0]).then(setImage, (e) => setError(e.message));
   }, [job]);
-  if (!image) return <p>{error || '读取整板…'}</p>;
+  const reject = regenerate && (
+    <button disabled={busy} onClick={revise}>
+      不满意，返回标注
+    </button>
+  );
+  if (!image)
+    return (
+      <p>
+        {error || '读取整板…'}
+        {error && reject}
+      </p>
+    );
   const { naturalWidth: w, naturalHeight: h } = image;
   let layout;
   try {
     layout = layoutFor(cells, ratio, w, h, cuts);
   } catch {}
-  if (w < Math.max(...job.story.layout.rows) || h < job.story.layout.rows.length) return <p>整板太小，无法切分，请逐格补图。</p>;
+  if (w < Math.max(...job.story.layout.rows) || h < job.story.layout.rows.length) return <p>整板太小，无法切分。{reject}</p>;
   const initial = layoutFor(cells, ratio, w, h);
   function slider(key, value, label) {
     return (
@@ -70,7 +80,7 @@ export function GridReview({ job, apply, run, busy }) {
           max=".999"
           value={cuts[key] ?? value}
           onChange={(e) => {
-            check([]);
+            if (!regenerate) check([]);
             setCuts({ ...cuts, [key]: +e.target.value });
           }}
         />
@@ -90,7 +100,7 @@ export function GridReview({ job, apply, run, busy }) {
     const images = [];
     for (const [i, file] of files.entries())
       if (file) images.push({ ...(await upload(file)), cellId: cells[i].id, generatedAt: Date.now() });
-    apply({ ...job, story: { ...job.story, type: 'split', layout }, images });
+    latestApply.current?.({ ...job, story: { ...job.story, type: 'split', layout }, images });
   }
   return (
     <div className="sb-columns">
@@ -137,6 +147,16 @@ export function GridReview({ job, apply, run, busy }) {
         </div>
       </div>
       <aside className="sb-stack">
+        {regenerate && (
+          <>
+            <strong>整张分镜已生成</strong>
+            <small>检查分割线和切片。确认后，勾选的分镜将采用新版本，原图保留在候选中。已锁定的分镜保持不变。</small>
+            <button className="primary" disabled={busy || !checked.length || !layout} onClick={() => run(finish)}>
+              满意，拆分并应用 {checked.length} 格
+            </button>
+            {reject}
+          </>
+        )}
         <strong>
           校正分割线 · {w} × {h}
         </strong>
@@ -149,16 +169,18 @@ export function GridReview({ job, apply, run, busy }) {
         <button
           onClick={() => {
             setCuts({});
-            check([]);
+            if (!regenerate) check([]);
           }}
         >
           重置分割线
         </button>
-        <small>请逐格勾选无残留编号、无混格且完整的切片。未勾选格保留待处理，可逐格补图。锁定帧不切分。</small>
+        {!regenerate && <small>请逐格勾选无残留编号、无混格且完整的切片。未勾选格保留待处理，可逐格补图。锁定帧不切分。</small>}
         {!layout && <b>分割线交叉，请调整</b>}
-        <button className="primary" disabled={busy || !checked.length || !layout} onClick={() => run(finish)}>
-          回填 {checked.length} 格为候选
-        </button>
+        {!regenerate && (
+          <button className="primary" disabled={busy || !checked.length || !layout} onClick={() => run(finish)}>
+            回填 {checked.length} 格为候选
+          </button>
+        )}
       </aside>
     </div>
   );

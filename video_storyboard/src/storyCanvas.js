@@ -1,5 +1,6 @@
 import { composeBoard, png } from './shotBoard.js';
 import { layoutFor } from './story.js';
+import { imageRatios } from './images.js';
 import { openMedia, upload } from './media.js';
 
 export async function storyFile(story, assets, targets = []) {
@@ -32,6 +33,38 @@ export function validRegion({ points, instruction }) {
   return Math.abs(area) > 1e-7;
 }
 
+function regionPrompt(regions, w, h, x, y, width, height) {
+  return regions
+    .map(({ points, instruction }, i) => {
+      const range = (axis, dim, offset, size) => {
+        const values = points.map((p) => Math.round(((p[axis] * dim - offset) * 100) / size));
+        return Math.min(...values) + '%–' + Math.max(...values) + '%';
+      };
+      return '区域 ' + (i + 1) + '（左起 ' + range(0, w, x, width) + '，上起 ' + range(1, h, y, height) + '）' + instruction;
+    })
+    .join('\n');
+}
+
+export function markedBoardInput(file, layout, marks) {
+  const { width, height, rows } = layout;
+  const regions = marks.map(({ instruction, points }) => ({
+    instruction: instruction.trim(),
+    points: points.map(([x, y]) => [x / width, y / height]),
+  }));
+  if (!regions.length || !regions.every(validRegion)) throw Error('请在整板内圈选并为每个区域填写修改意见');
+  const distance = (ratio) => {
+    const [a, b] = ratio.split(':').map(Number);
+    return Math.abs(Math.log((a * height) / (b * width)));
+  };
+  const ratio = imageRatios('image_to_image').sort((a, b) => distance(a) - distance(b))[0];
+  const prompt = [
+    '按第一张参考图重新生成完整故事板。保持原有网格、构图和镜头顺序，从上到下每行格数为 ' + rows.join('、') + '。',
+    '仅按以下意见修改红色标注区域，保持其他画面不变。输出时去除所有红框、圈选线、标注底色和编号，不添加文字或水印。',
+    regionPrompt(regions, width, height, 0, 0, width, height),
+  ].join('\n');
+  return { file, layout, prompt, ratio };
+}
+
 function canvas(w, h) {
   const c = document.createElement('canvas');
   c.width = w;
@@ -59,15 +92,7 @@ export async function repairInput(asset, regions, ratio) {
     y = Math.round((top + bottom - height) / 2);
   const crop = canvas(width, height);
   crop.getContext('2d').drawImage(image, -x, -y);
-  const prompt = regions
-    .map(({ points, instruction }, i) => {
-      const range = (axis, dim, offset, size) => {
-        const values = points.map((p) => Math.round(((p[axis] * dim - offset) * 100) / size));
-        return Math.min(...values) + '%–' + Math.max(...values) + '%';
-      };
-      return '区域 ' + (i + 1) + '（左起 ' + range(0, w, x, width) + '，上起 ' + range(1, h, y, height) + '）' + instruction;
-    })
-    .join('\n');
+  const prompt = regionPrompt(regions, w, h, x, y, width, height);
   return {
     file: await png(crop, '局部底图'),
     crop: [x, y, width, height],

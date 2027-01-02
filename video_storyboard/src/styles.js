@@ -779,7 +779,10 @@ export default `
 .sb-editor pre {font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}
 .sb-editor .sb-alert {color:light-dark(#964710,#ffbc85);background:#d0842218;white-space:normal;padding:8px;border-radius:7px}
 .vs-app .sb-editor input[type=range] {width:135px;padding:0}
-.sb-editor .sb-frame {overflow:hidden;background:#0d0d10;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;min-height:0;flex:1}
+.sb-editor .sb-note {position:absolute;z-index:1;width:min(288px,100%);max-height:100%;overflow:auto;padding:10px 12px;border-radius:10px;border:1px solid var(--line);box-shadow:0 4px 24px #0004;background:var(--panel);user-select:text}
+.sb-editor .sb-note button {color:var(--accent);padding:3px 6px}
+.sb-editor .sb-note textarea {resize:none}
+.sb-editor .sb-frame {position:relative;overflow:hidden;background:#0d0d10;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;min-height:0;flex:1}
 .sb-editor .sb-tiles label {display:grid;grid-template-columns:18px 1fr;max-width:175px;padding:4px}
 .sb-tiles label div {grid-column:span 2}
 .sb-editor .sb-stack video {max-height:40vh;background:#111}

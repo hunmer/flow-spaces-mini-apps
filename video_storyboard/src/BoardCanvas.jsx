@@ -2,11 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Canvas, FabricImage, Point, Polygon, Rect } from './fabric.js';
 import { uid } from './model.js';
 import { png } from './shotBoard.js';
-import { download } from './media.js';
 
 const clamp = (n, max) => Math.max(0, Math.min(n, max));
 
-// 对象变换后的顶点始终使用整板原始像素，和屏幕缩放、平移无关。
+// 对象变换后的顶点始终使用整板原始像素，与显示尺寸无关。
 function vertices(object) {
   const matrix = object.calcTransformMatrix();
   const w = object.width / 2,
@@ -21,11 +20,12 @@ function vertices(object) {
   });
 }
 
-export default function BoardCanvas({ url, focusRect, preview, marks, setMarks, exportBoard, onError }) {
+export default function BoardCanvas({ url, preview, marks, setMarks, exportBoard, onError }) {
   const host = useRef(null),
     api = useRef(null);
   const [tool, setTool] = useState('矩形');
-  const [zoom, setZoom] = useState(1);
+  const [note, setNote] = useState(null);
+  const mark = marks.find((m) => m.id === note?.id);
   const [selected, select] = useState(false);
 
   useEffect(() => {
@@ -62,33 +62,31 @@ export default function BoardCanvas({ url, focusRect, preview, marks, setMarks, 
     };
     let draft,
       start,
-      pan,
-      offset = [0, 0],
+      clicked,
       factor = 1;
-    const state = {
-      canvas,
-      center: (rect) => {
-        if (!rect) return;
-        const [x, y, w, h] = rect;
-        offset = [(width / 2 - x - w / 2) * factor, (height / 2 - y - h / 2) * factor];
-        resize();
-      },
-      tool: '矩形',
-      zoom: 1,
-      resize,
-      remove,
-    };
+    const state = { canvas, tool: '矩形', remove };
     api.current = state;
-    function resize(reset = false) {
-      if (reset) offset = [0, 0];
-      factor = Math.min(frame.clientWidth / width, frame.clientHeight / height) * state.zoom;
+    function showNote(obj) {
+      const box = obj.getBoundingRect();
+      const w = frame.clientWidth,
+        h = frame.clientHeight;
+      const left = (w - width * factor) / 2 + box.left * factor;
+      const right = left + box.width * factor;
+      const top = (h - height * factor) / 2 + box.top * factor;
+      const x = right + 300 <= w ? right + 12 : left >= 300 ? left - 300 : (left + right - 288) / 2;
+      const y = right + 300 <= w || left >= 300 ? top : top + box.height * factor + 12;
+      setNote({ id: obj.id, left: clamp(x, w - 288), top: clamp(y, h - 150) });
+    }
+    function resize() {
+      factor = Math.min(frame.clientWidth / width, frame.clientHeight / height);
       if (!factor) return;
       canvas.setDimensions({ width: width * factor + 'px', height: height * factor + 'px' }, { cssOnly: true });
-      canvas.wrapperEl.style.transform = 'translate(' + offset[0] + 'px,' + offset[1] + 'px)';
       for (const obj of canvas.getObjects()) {
         obj.set({ cornerSize: 11 / factor, touchCornerSize: 22 / factor });
         obj.setCoords();
       }
+      const active = canvas.getActiveObject();
+      if (active && frame.querySelector('.sb-note')) showNote(active);
       canvas.requestRenderAll();
     }
     const observer = new ResizeObserver(() => resize());
@@ -99,11 +97,8 @@ export default function BoardCanvas({ url, focusRect, preview, marks, setMarks, 
       canvas.backgroundImage = new FabricImage(bg, { originX: 'left', originY: 'top', selectable: false, evented: false });
       canvas.renderAll();
       frame.dataset.ready = 'true';
-      exportBoard.current = async () => {
-        // Fabric 在导出时排除选中边框和控制点，保留背景及全部标注对象。
-        const file = await png(canvas.toCanvasElement(), '标注故事板');
-        download(file, preview.file.name);
-      };
+      // 下载和图生图共用同一张 PNG，不包含控制点或意见浮层。
+      exportBoard.current = () => png(canvas.toCanvasElement(), '标注故事板');
     };
     bg.onerror = () => onError('无法加载故事板底图');
     bg.src = url;
@@ -122,6 +117,7 @@ export default function BoardCanvas({ url, focusRect, preview, marks, setMarks, 
       add(kind === '矩形' ? new Rect({ ...style, ...rectangle(coords[0], coords[2]) }) : new Polygon(coords, style), id);
     }
     function remove(objects) {
+      setNote(null);
       canvas.discardActiveObject();
       canvas.remove(...objects);
       setMarks((all) => all.filter((m) => !objects.some((obj) => obj.id === m.id)));
@@ -129,23 +125,17 @@ export default function BoardCanvas({ url, focusRect, preview, marks, setMarks, 
     canvas.on('selection:created', () => select(true));
     canvas.on('selection:cleared', () => select(false));
     canvas.on('object:modified', ({ target }) => {
+      clicked = null;
       const points = vertices(target);
       setMarks((all) => all.map((m) => (m.id === target.id ? { ...m, points } : m)));
     });
     canvas.on('mouse:down', ({ e, target, scenePoint }) => {
       if (e.button > 0 || !canvas.backgroundImage) return;
-      if (state.tool === '平移') {
-        pan = [e.clientX - offset[0], e.clientY - offset[1]];
-      } else if (!target && state.tool !== '选择') {
-        start = scenePoint;
-      }
+      setNote(null);
+      clicked = target;
+      if (!target && state.tool !== '选择') start = scenePoint;
     });
-    canvas.on('mouse:move', ({ e, scenePoint }) => {
-      if (pan) {
-        offset = [e.clientX - pan[0], e.clientY - pan[1]];
-        canvas.wrapperEl.style.transform = 'translate(' + offset[0] + 'px,' + offset[1] + 'px)';
-        return;
-      }
+    canvas.on('mouse:move', ({ scenePoint }) => {
       if (!start) return;
       const p = new Point(clamp(scenePoint.x, width), clamp(scenePoint.y, height));
       if (!draft && start.distanceFrom(p) * factor < 4) return;
@@ -160,7 +150,9 @@ export default function BoardCanvas({ url, focusRect, preview, marks, setMarks, 
       canvas.requestRenderAll();
     });
     canvas.on('mouse:up', () => {
-      start = pan = null;
+      start = null;
+      if (clicked && clicked === canvas.getActiveObject()) showNote(clicked);
+      clicked = null;
       if (!draft) return;
       const obj = draft;
       draft = null;
@@ -173,6 +165,7 @@ export default function BoardCanvas({ url, focusRect, preview, marks, setMarks, 
       canvas.requestRenderAll();
       const mark = { id: obj.id, kind: state.tool, points: vertices(obj), instruction: '' };
       setMarks((all) => [...all, mark]);
+      showNote(obj);
     });
     return () => {
       delete frame.dataset.ready;
@@ -190,16 +183,9 @@ export default function BoardCanvas({ url, focusRect, preview, marks, setMarks, 
     state.tool = next;
     setTool(next);
     const { canvas } = state;
-    canvas.skipTargetFind = next === '平移';
-    if (canvas.skipTargetFind) canvas.discardActiveObject();
-    canvas.defaultCursor = next === '平移' ? 'grab' : next === '选择' ? 'default' : 'crosshair';
+    setNote(null);
+    canvas.defaultCursor = next === '选择' ? 'default' : 'crosshair';
     canvas.requestRenderAll();
-  }
-  function scale(value, reset = false) {
-    setZoom(value);
-    api.current.zoom = value;
-    api.current.resize(reset);
-    if (value > 1 && focusRect) api.current.center(focusRect);
   }
   function remove(which) {
     const { canvas, remove } = api.current;
@@ -209,13 +195,11 @@ export default function BoardCanvas({ url, focusRect, preview, marks, setMarks, 
   return (
     <>
       <div className="bar sb-canvas-tools">
-        {['选择', '矩形', '自由圈选', '平移'].map((v) => (
+        {['选择', '矩形', '自由圈选'].map((v) => (
           <button key={v} aria-pressed={tool === v} onClick={() => changeTool(v)}>
             {v}
           </button>
         ))}
-        <input type="range" aria-label="缩放" min=".5" max="6" step=".1" value={zoom} onChange={(e) => scale(+e.target.value)} />
-        <button onClick={() => scale(1, true)}>{Math.round(zoom * 100)}% · 复位</button>
         <button disabled={!selected} onClick={() => remove('active')}>
           删除选中
         </button>
@@ -226,7 +210,38 @@ export default function BoardCanvas({ url, focusRect, preview, marks, setMarks, 
           清空
         </button>
       </div>
-      <div className="sb-frame" ref={host} />
+      <div className="sb-frame" ref={host}>
+        {mark && (
+          <div
+            className="sb-note sb-stack"
+            key={mark.id}
+            style={{ left: note.left, top: note.top }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                e.stopPropagation();
+                setNote(null);
+              }
+            }}
+          >
+            <div className="bar">
+              <b>区域 {marks.indexOf(mark) + 1} · 修改意见</b>
+              <button onClick={() => setNote(null)}>完成</button>
+            </div>
+            <textarea
+              autoFocus
+              rows="3"
+              aria-label={'区域 ' + (marks.indexOf(mark) + 1) + ' 修改意见'}
+              placeholder="描述这里需要修改的内容"
+              value={mark.instruction}
+              onChange={(e) => {
+                const instruction = e.target.value;
+                setMarks((all) => all.map((m) => (m.id === mark.id ? { ...m, instruction } : m)));
+              }}
+            />
+          </div>
+        )}
+      </div>
     </>
   );
 }

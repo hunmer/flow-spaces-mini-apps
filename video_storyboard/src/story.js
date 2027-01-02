@@ -314,6 +314,8 @@ export function applyStoryJob(clips, assets, job, fresh) {
       s.gridId
     );
   }
+  const adopt = s.type === 'split' && s.regenerate;
+  if (adopt && (s.token !== board.token || s.revision !== board.revision)) return clips;
   const slots = boardSlots(clip, assets);
   const updated = board.cells.map((c) => {
     if (
@@ -328,7 +330,8 @@ export function applyStoryJob(clips, assets, job, fresh) {
     return {
       ...c,
       candidates: distinct([...c.candidates, ...ids]),
-      review: ids[0],
+      review: adopt ? '' : ids[0],
+      ...(adopt && { selected: ids[0] }),
       history: [
         ...(c.history || []),
         {
@@ -347,7 +350,11 @@ export function applyStoryJob(clips, assets, job, fresh) {
     };
   });
   if (updated.every((c, i) => c === board.cells[i])) return clips;
-  return clips.map((c) =>
-    c === clip ? withStory(c, { ...board, cells: updated, processed: [...board.processed, job.id] }, assets) : c
-  );
+  const next = { ...board, cells: updated, processed: [...board.processed, job.id] };
+  if (adopt) {
+    next.grid = undefined;
+    next.revision++;
+    next.token = uid();
+  }
+  return clips.map((c) => (c === clip ? withStory(c, next, assets) : c));
 }

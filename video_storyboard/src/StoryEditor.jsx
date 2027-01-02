@@ -4,7 +4,7 @@ import { generationDuration, number, round, uid } from './model.js';
 import Prompt from './Prompt.jsx';
 import ImageDialog from './ImageDialog.jsx';
 import { shotImageDraft } from './shotTimes.js';
-import { upload } from './media.js';
+import { download, upload } from './media.js';
 import BoardCanvas from './BoardCanvas.jsx';
 import { source } from './sample.js';
 import { queueLabels } from './queueView.js';
@@ -22,7 +22,7 @@ import {
   timed,
   withStory,
 } from './story.js';
-import { repairInput, storyFile } from './storyCanvas.js';
+import { markedBoardInput, repairInput, storyFile } from './storyCanvas.js';
 import { GridReview, RegionControls, useFile } from './StoryTools.jsx';
 
 const titles = {
@@ -75,6 +75,7 @@ export default function StoryEditor({
     [busy, wait] = useState(false),
     guard = useRef(false);
   const exportBoard = useRef(null);
+  const [reviewId, setReviewId] = useState();
   const [marks, setMarks] = useState([]),
     [split, setSplit] = useState();
   const [imageDraft, setImageDraft] = useState();
@@ -107,6 +108,20 @@ export default function StoryEditor({
   const duration = Number(generationDuration(clip));
   const rows = rowCounts(cells.length);
   const versionKey = JSON.stringify(cells.map((c) => [c.id, c.selected, byId.get(c.selected)?.imageVersion])) + story.ratio;
+  const review = jobs.find((j) => j.id === reviewId);
+  function outdated(j) {
+    return (
+      j.story.revision !== story.revision ||
+      (j.story.token && j.story.token !== story.token) ||
+      (j.story.versionKey && j.story.versionKey !== versionKey) ||
+      (j.story.script != null && j.story.script !== clip.videoPrompt.prompt)
+    );
+  }
+  useEffect(() => {
+    if (view !== 'jobs' || !review?.images?.length || review.status !== 'completed' || outdated(review)) return;
+    setSplit(review);
+    go('split');
+  }, [view, review, versionKey, story.token]);
   useEffect(() => {
     if (!boardMode || !cells.length) return;
     let live = true;
@@ -193,7 +208,8 @@ export default function StoryEditor({
       wait(false);
     }
   }
-  function go(next) {
+  function go(next, pendingReview) {
+    setReviewId(pendingReview);
     tell('');
     page(next);
     if (next !== 'grid' && next !== 'repair') {
@@ -256,34 +272,43 @@ export default function StoryEditor({
     go('edit');
   }
   const missing = planImages(story, jobs, null, assets).filter((p) => !p.skip);
+  function markedFile() {
+    if (!exportBoard.current || stale) throw Error('正在加载故事板，请稍后重试');
+    return exportBoard.current();
+  }
   function openImages(kind) {
     run(async () => {
-      const grid = kind === 'grid',
-        repair = kind === 'repair';
-      const ids = kind === 'selected' ? selected : [cell.id];
-      const work = grid || kind === 'missing' ? missing : planImages(story, jobs, ids, assets).filter((p) => !p.skip);
+      const regenerate = kind === 'regenerate';
+      const ids = regenerate ? cells.map((c) => c.id) : kind === 'selected' ? selected : [cell.id];
+      const work = kind === 'grid' || kind === 'missing' ? missing : planImages(story, jobs, ids, assets).filter((p) => !p.skip);
       if (!work.length) throw Error('没有可生成的镜头，请检查锁定和任务状态');
       const targets = work.map((p) => p.cell.id);
-      const input = grid
-        ? await storyFile(story, assets, targets)
-        : repair
-          ? await repairInput(current, regions, story.ratio)
-          : null;
+      let input;
+      let title;
+      if (regenerate) {
+        title = '重新生成整张分镜';
+        input = markedBoardInput(await markedFile(), preview.layout, marks);
+      } else if (kind === 'grid') {
+        title = '整板补图';
+        input = await storyFile(story, assets, targets);
+        input.prompt = [
+          '按第一张参考的行列、格线和构图补齐编号处，保留已有画面。所有格子必须独立、完整，不得残留数字、文字或水印。',
+          ...cells.map((c, k) => k + 1 + ' · ' + c.description),
+        ].join('\n');
+      } else if (kind === 'repair') {
+        title = '局部返修 · ' + number(i);
+        input = await repairInput(current, regions, story.ratio);
+      }
       const baseId = input && uid();
       const shots = input
         ? [
             {
-              name: grid ? '整板补图' : slots[i].label + ' · 局部返修',
+              name: kind === 'repair' ? slots[i].label + ' · 局部返修' : title,
               form: {
-                title: grid ? '整板补图' : '局部返修 · ' + number(i),
-                prompt: grid
-                  ? [
-                      '按第一张参考的行列、格线和构图补齐编号处，保留已有画面。所有格子必须独立、完整，不得残留数字、文字或水印。',
-                      ...cells.map((c, k) => k + 1 + ' · ' + c.description),
-                    ].join('\n')
-                  : input.prompt,
-                ratio: story.ratio,
-                assetIds: [baseId, ...distinct(work.flatMap((p) => p.refs)).slice(0, 3)],
+                title,
+                prompt: input.prompt,
+                ratio: input.ratio || story.ratio,
+                assetIds: regenerate ? [baseId] : [baseId, ...distinct(work.flatMap((p) => p.refs)).slice(0, 3)],
               },
             },
           ]
@@ -310,6 +335,8 @@ export default function StoryEditor({
   }
   async function submitImages(forms) {
     const { kind, work, targets, input, baseId } = imageDraft;
+    const regenerate = kind === 'regenerate';
+    const grid = kind === 'grid' || regenerate;
     if (
       versionKey !== imageDraft.versionKey ||
       story.token !== imageDraft.token ||
@@ -323,21 +350,23 @@ export default function StoryEditor({
         : { ...project, clips: project.clips.map((c) => (c === clip ? withStory(c, story, assets) : c)) };
     if (snapshot !== project) commit(snapshot, true);
     const failures = [];
+    let pendingReview;
     for (const [k, form] of forms.entries()) {
       const { cell, i } = work[k];
       const { prompt, model, ratio, resolution, negativePrompt } = form;
       const refs = form.assetIds.filter((id) => id !== baseId);
       const data = {
-        type: kind === 'grid' ? 'grid' : kind === 'repair' ? 'repair' : 'cell',
+        type: grid ? 'grid' : kind === 'repair' ? 'repair' : 'cell',
         clipId: clip.id,
         revision: story.revision,
         token: story.token,
-        targets: kind === 'grid' ? targets : [cell.id],
+        targets: grid ? targets : [cell.id],
         prompt,
         refs,
         options: { model, ratio, resolution, negativePrompt },
         ratio: story.ratio,
-        ...(kind === 'grid' ? { cells, layout: input.layout } : { source: cell.sources }),
+        ...(grid ? { cells, layout: input.layout } : { source: cell.sources }),
+        ...(regenerate && { regenerate, marks, versionKey }),
         ...(kind === 'repair' && {
           base: current.id,
           imageVersion: current.imageVersion,
@@ -347,17 +376,18 @@ export default function StoryEditor({
         }),
       };
       try {
-        await submitImage({ ...form, assetIds: base ? [base.id, ...refs] : refs }, clip, undefined, undefined, {
+        const jobId = await submitImage({ ...form, assetIds: base ? [base.id, ...refs] : refs }, clip, undefined, undefined, {
           story: data,
           input: base,
           snapshot,
         });
+        if (regenerate) pendingReview = jobId;
       } catch (e) {
-        failures.push((kind === 'grid' ? '整板' : slots[i].label) + ' · ' + e.message);
+        failures.push((grid ? '整板' : slots[i].label) + ' · ' + e.message);
       }
     }
     if (failures.length === forms.length) throw Error(failures.join(' / '));
-    go('jobs');
+    go('jobs', pendingReview);
     tell(failures.join(' / '));
   }
   function switchClip(step) {
@@ -559,16 +589,16 @@ export default function StoryEditor({
                       <small>
                         整板 {preview.layout.width} × {preview.layout.height} · 每行 {rows.join(' / ')} 格
                       </small>
-                      <button
-                        disabled={busy}
-                        onClick={() =>
-                          run(() => {
-                            if (!exportBoard.current) throw Error('正在加载故事板，请稍后导出');
-                            return exportBoard.current();
-                          })
-                        }
-                      >
+                      <button disabled={busy} onClick={() => run(async () => download(await markedFile(), preview.file.name))}>
                         导出整板 PNG
+                      </button>
+                      <button
+                        className="primary"
+                        disabled={busy || !marks.length || marks.some((m) => !m.instruction.trim())}
+                        title="请圈选并为每个区域填写修改意见"
+                        onClick={() => openImages('regenerate')}
+                      >
+                        重新生成整张分镜
                       </button>
                     </>
                   )}
@@ -576,12 +606,7 @@ export default function StoryEditor({
                 {stale || !url ? (
                   <small>合成故事板…</small>
                 ) : (
-                  <BoardCanvas
-                    key={url}
-                    focusRect={view === 'repair' ? imageRect : undefined}
-                    {...{ url, preview, marks, setMarks, exportBoard }}
-                    onError={tell}
-                  />
+                  <BoardCanvas key={url} {...{ url, preview, marks, setMarks, exportBoard }} onError={tell} />
                 )}
               </div>
             )}
@@ -604,11 +629,7 @@ export default function StoryEditor({
                     </div>
                     <small>{prompt.slice(slots[i].from, slots[i].to)}</small>
                     {view === 'repair' && (
-                      <RegionControls
-                        locked={cell.locked}
-                        {...{ regions, marks, setMarks }}
-                        proceed={() => openImages('repair')}
-                      />
+                      <RegionControls locked={cell.locked} regions={regions} proceed={() => openImages('repair')} />
                     )}
                     <Prompt
                       key={cell.id}
@@ -664,12 +685,23 @@ export default function StoryEditor({
       {view === 'split' && (
         <GridReview
           job={split}
+          revise={() => {
+            if (outdated(split)) return tell('版本已变化，请在最新故事板上重新标注');
+            setMarks(split.story.marks);
+            go('grid');
+          }}
           {...{ run, busy }}
           apply={(job) => {
-            if (story.revision !== job.story.revision || story.token !== job.story.token)
-              throw Error('版本已变化，请重新打开故事板');
+            if (outdated(job)) throw Error('版本已变化，请重新打开故事板');
             const next = [...job.images, ...assets];
-            commit({ ...project, assets: next, clips: applyStoryJob(project.clips, next, job, job.images) }, true);
+            const clips = applyStoryJob(project.clips, next, job, job.images);
+            if (clips === project.clips) throw Error('没有可应用的分镜，请检查版本及锁定状态');
+            if (job.story.regenerate) {
+              undo.current = [...undo.current.slice(-49), story];
+              redo.current = [];
+              typing.current = null;
+            }
+            commit({ ...project, assets: next, clips }, true);
             go('edit');
           }}
         />
@@ -687,10 +719,7 @@ export default function StoryEditor({
               .reverse()
               .map((j) => {
                 const done = story.processed.includes(j.id);
-                const stale =
-                  j.story.revision !== story.revision ||
-                  (j.story.token && j.story.token !== story.token) ||
-                  (j.story.script != null && j.story.script !== clip.videoPrompt.prompt);
+                const stale = outdated(j);
                 const video = j.story.type === 'video';
                 const query = video && !j.pendingSave && !['failed', 'not_submitted'].includes(j.videoTask?.status);
                 return (
@@ -740,7 +769,7 @@ export default function StoryEditor({
                           go('split');
                         }}
                       >
-                        预览并校正切分
+                        {j.story.regenerate ? '查看整张分镜并确认' : '预览并校正切分'}
                       </button>
                     )}
                     {repairErrors[j.id] && <button onClick={() => retryRepair(j)}>{repairErrors[j.id]} · 重试合成</button>}

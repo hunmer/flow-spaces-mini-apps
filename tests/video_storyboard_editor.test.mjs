@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { generation, normalize, mergeGenerated } from '../video_storyboard/src/model.js';
 import {
+  applyStoryJob,
   fixedStory,
   initialStory,
   layoutFor,
@@ -21,7 +22,7 @@ import {
   timed,
   withStory,
 } from '../video_storyboard/src/story.js';
-import { pointInImage, validRegion } from '../video_storyboard/src/storyCanvas.js';
+import { markedBoardInput, pointInImage, validRegion } from '../video_storyboard/src/storyCanvas.js';
 import { boardSlots, videoBoardDraft } from '../video_storyboard/src/shotBoard.js';
 import { projectStore } from '../video_storyboard/src/storage.js';
 import service from '../video_storyboard/src/services/queue.js';
@@ -531,4 +532,72 @@ test('A01 · 同一源镜头可同时接收 A/B 四选一，重复任务不上�
   const result = await importBatch();
   assert.equal(result.shots[0].outputIds.length, 8);
   assert.equal(uploads, 1);
+});
+
+test('整板图生图使用原始标注文件和整板坐标，拒绝无意见或越界的标注', () => {
+  const file = { name: '标注故事板.png' };
+  const layout = { width: 2560, height: 1920, rows: [2, 2] };
+  const mark = {
+    points: [
+      [640, 480],
+      [1920, 480],
+      [1920, 960],
+    ],
+    instruction: '  调暗窗户  ',
+  };
+  const input = markedBoardInput(file, layout, [mark, { ...mark, instruction: '蓝色帽子' }]);
+  assert.equal(input.file, file);
+  assert.equal(input.ratio, '4:3');
+  assert.match(input.prompt, /每行格数为 2、2/);
+  assert.match(input.prompt, /区域 1（左起 25%–75%，上起 25%–50%）调暗窗户/);
+  assert.match(input.prompt, /区域 2.*蓝色帽子/);
+  assert.throws(() => markedBoardInput(file, layout, []));
+  assert.throws(() => markedBoardInput(file, layout, [{ ...mark, instruction: '  ' }]));
+  assert.throws(() =>
+    markedBoardInput(file, layout, [
+      {
+        ...mark,
+        points: [
+          [-1, 1],
+          [70, 60],
+          [200, 40],
+        ],
+      },
+    ])
+  );
+});
+
+test('整板重生成确认后仅采用所选切片，保留旧版，拒绝过期或重复应用', () => {
+  const { project, board } = demo();
+  board.grid = { id: 'grid' };
+  board.cells[0].locked = true;
+  const images = board.cells.slice(0, 2).map(({ id }) => ({ ...image('new-' + id), cellId: id }));
+  const assets = [...project.assets, ...images];
+  const job = {
+    id: 'regen',
+    story: {
+      type: 'grid',
+      regenerate: true,
+      clipId: 'c',
+      targets: board.cells.map((c) => c.id),
+      revision: board.revision,
+      layout: layoutFor(board.cells, board.ratio),
+    },
+  };
+  const apply = (clips) => applyStoryJob(clips, assets, job, images);
+  assert.equal(apply(project.clips), project.clips);
+  job.story.type = 'split';
+  job.story.token = 'stale';
+  assert.equal(apply(project.clips), project.clips);
+  job.story.token = board.token;
+  const clips = apply(project.clips);
+  const result = clips[0].storyboard;
+  assert.equal(result.grid, undefined);
+  assert.equal(result.revision, board.revision + 1);
+  assert.equal(result.cells[0], board.cells[0]);
+  assert.deepEqual(result.cells[1].candidates, ['b', images[1].id]);
+  assert.equal(result.cells[1].selected, images[1].id);
+  assert.equal(result.cells[2], board.cells[2]);
+  assert.deepEqual(clips[0].shotImages[1].outputIds, [images[1].id, 'b']);
+  assert.equal(apply(clips), clips);
 });

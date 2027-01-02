@@ -169,6 +169,8 @@ const ctx = {
       prompt: job.story ? input.prompt : undefined,
       images: input.images?.length,
     });
+    if (job.story?.regenerate)
+      writeFileSync(join(output, 'sent.png'), readFileSync(fixtures.get(new URL(input.images[0]).pathname)));
     if (hold) await hold.promise;
     await sleep(80);
     const movie = job.story?.type === 'video',
@@ -215,7 +217,8 @@ await page.route('**/*', (route) => {
       contentType: 'text/html',
       body: '<!doctype html><html lang="zh"><meta charset="utf-8"><style>body{margin:0;background:#111;color:white;color-scheme:dark}#app{height:100vh}.fixed{position:fixed}.inset-0{inset:0}.z-100{z-index:100}.contents{display:contents}[data-slot=dialog-viewport]{inset:0;display:grid;place-items:center}[data-slot=dialog-popup]{box-sizing:border-box}.grouped-select svg{width:16px;height:16px}.fixed:has([data-slot=dialog-popup]){background:#0008}.relative{position:relative}.w-full{width:100%}</style><div id="app"></div><script src="/app.js"></script></html>',
     });
-  if (path === '/app.js') return route.fulfill({ contentType: 'application/javascript', body: compiled.outputFiles[0].text });
+  if (path === '/app.js')
+    return route.fulfill({ contentType: 'application/javascript', body: compiled.outputFiles[0].text });
   if (path === '/upload') {
     const file = join(dir, crypto.randomUUID() + '.png');
     writeFileSync(file, req.postDataBuffer());
@@ -454,7 +457,13 @@ try {
   };
   const whole = await sheet.boundingBox();
   await drag(whole, 0.34, 0.23, 0.24, 0.32);
+  const note = (n) => panel.getByLabel('区域 ' + n + ' 修改意见', { exact: true });
+  assert.equal(await panel.locator('.sb-board input[type=range]').count(), 0);
+  assert.equal(await btn(/平移|复位/).count(), 0);
+  assert.ok(await btn('重新生成整张分镜').isDisabled());
+  await note(1).fill('人物视线向右。');
   await capture('00-draw');
+  await click('完成');
   await drag(whole, 0.46, 0.39, 0.08, 0.1);
   await capture('00-move');
   await drag(whole, 0.66, 0.65, 0.08, 0.12);
@@ -487,13 +496,14 @@ try {
   console.log('移动和缩放后的框', redBox);
   for (const [k, v] of [0.42, 0.33, 0.74, 0.77].entries()) assert.ok(Math.abs(redBox[k] - v) < 0.015);
   await sheet.click({ position: { x: whole.width * 0.5, y: whole.height * 0.5 } });
-  await panel.getByRole('slider', { name: '缩放' }).fill('1.2');
+  assert.equal(await note(1).inputValue(), '人物视线向右。');
+  await note(1).fill('人物视线向左。');
+  await capture('00-reopen');
   const exportFile = join(output, 'marked.png');
   const downloading = page.waitForEvent('download');
   await click('导出整板 PNG');
   await (await downloading).saveAs(exportFile);
-  await click('平移');
-  await drag(whole, 0.32, 0.46, 0.07, 0.05);
+  await sheet.click({ position: { x: 30, y: 40 } });
   await sleep(150);
   const diff = await full.evaluate(async (c, data) => {
     const blob = await (await fetch('data:image/png;base64,' + data)).blob();
@@ -514,6 +524,11 @@ try {
   }, readFileSync(exportFile).toString('base64'));
   console.log('导出 PNG 宽、高、与整板标注不同的像素数', diff);
   assert.deepEqual(diff, [2560, 960, 0]);
+  await click('重新生成整张分镜');
+  await waitImage();
+  assert.match(await imagePrompt.inputValue(), /人物视线向左/);
+  await closePicture();
+  await sheet.waitFor({ timeout: 20000 });
   await click('清空');
   assert.ok(await btn('清空').isDisabled());
   await click('退出编辑');
@@ -811,10 +826,6 @@ try {
     await click('放大圈选');
     const image = sheet;
     await sheet.waitFor({ timeout: 20000 });
-    if (pass === 2) {
-      await panel.getByRole('slider', { name: '缩放' }).fill('2');
-      await btn('200% · 复位').waitFor();
-    }
     const frame = await image.boundingBox();
     const b = { x: frame.x + (frame.width * 2) / 3, y: frame.y, width: frame.width / 3, height: frame.height / 2 };
     assert.ok(b.width < frame.width * 0.34 && b.x >= frame.x + frame.width * 0.66);
@@ -826,6 +837,7 @@ try {
     };
     console.log('圈选', b);
     await draw(0.44, 0.37, 0.27, 0.28);
+    await note(1).fill('孙志强收住笑容，垂眼回避。保持脸型、发型与肤色。');
     await click('自由圈选');
     for (const [k, [x, y]] of [
       [0.78, 0.7],
@@ -839,9 +851,8 @@ try {
     }
     await page.mouse.up();
     assert.ok(await btn('生成修改版').isDisabled());
-    await panel.getByPlaceholder('区域 1 修改意见').fill('孙志强收住笑容，垂眼回避。保持脸型、发型与肤色。');
-    await panel.getByPlaceholder('区域 2 修改意见').fill('压低金项链的高光，保留原来形状。');
-    await capture(pass === 1 ? '07-regions' : '07-zoom');
+    await note(2).fill('压低金项链的高光，保留原来形状。');
+    await capture(pass === 1 ? '07-regions' : '07-repeat');
     await click('生成修改版');
     await waitImage();
     assert.ok(await pictureRefs.first().isDisabled());
@@ -860,7 +871,7 @@ try {
   assert.ok(Math.abs(u - 0.44) < 0.01 && Math.abs(v - 0.37) < 0.01);
   const [zoomU, zoomV] = revisions[1].regions[0].points[0];
   assert.ok(Math.abs(zoomU - u) < 0.002 && Math.abs(zoomV - v) < 0.002);
-  console.log('整板 100% 和 200% 圈选坐标', [u, v], [zoomU, zoomV]);
+  console.log('连续两轮局部返修的圈选坐标', [u, v], [zoomU, zoomV]);
   assert.notEqual(repaired[2], before[2]);
   assert.deepEqual(
     repaired.filter((_, k) => k !== 2),
@@ -1088,6 +1099,85 @@ try {
   assert.ok(!finalBoard.cells[2].candidates.includes(config['generation-queue.json'].jobs.at(-1).images[0].id));
   await capture('18-late-image');
   console.log('等待期间改图、锁定、切段及关窗重开通过');
+  await click('返回编辑');
+  await click('整板预览');
+  await sheet.waitFor({ timeout: 20000 });
+  const boardBox = await sheet.boundingBox();
+  await drag(boardBox, 0.43, 0.18, 0.13, 0.2);
+  await note(1).fill('降低脸部亮度。');
+  await click('完成');
+  await drag(boardBox, 0.08, 0.84, 0.12, 0.12);
+  await note(2).fill('减弱衣服反光。');
+  await capture('19-note');
+  const regenFile = join(output, 'regen.png');
+  // 六格整板原图为 3840 × 1920，PNG 编码与原图上传可能超过默认操作超时。
+  const saveBoard = page.waitForEvent('download', { timeout: 45000 });
+  await click('导出整板 PNG');
+  await (await saveBoard).saveAs(regenFile);
+  const apply = btn(/满意，拆分并应用/);
+  async function regenerate() {
+    await click('重新生成整张分镜');
+    await imageDialog.waitFor({ timeout: 45000 });
+    await waitImage();
+    assert.ok(await pictureRefs.first().isDisabled());
+    assert.equal(await pictureRefs.locator('b').count(), 1);
+    assert.match(await imagePrompt.inputValue(), /降低脸部亮度/);
+    assert.match(await imagePrompt.inputValue(), /减弱衣服反光/);
+    await capture('20-image-dialog');
+    await submitPicture.click();
+    await btn('查询原任务').waitFor({ timeout: 45000 });
+    await complete();
+    await apply.waitFor({ timeout: 20000 });
+    assert.ok(readFileSync(regenFile).equals(readFileSync(join(output, 'sent.png'))));
+    assert.deepEqual(
+      await ids(),
+      finalBoard.cells.map((c) => c.selected)
+    );
+  }
+  await regenerate();
+  await capture('21-confirm');
+  await click('不满意，返回标注');
+  await sheet.waitFor({ timeout: 20000 });
+  await sheet.click({ position: { x: boardBox.width * 0.5, y: boardBox.height * 0.25 } });
+  assert.equal(await note(1).inputValue(), '降低脸部亮度。');
+  await click('完成');
+  await regenerate();
+  const boxes = panel.locator('.sb-tiles input');
+  const unlocked = finalBoard.cells.filter((c) => !c.locked);
+  assert.equal(await boxes.count(), unlocked.length);
+  await boxes.last().uncheck();
+  await apply.click();
+  await card(2).waitFor({ timeout: 20000 });
+  await card(2).click();
+  const after = (await state()).clips[6].storyboard;
+  for (const [i, c] of after.cells.entries()) {
+    const old = finalBoard.cells[i];
+    if (old.locked || old.id === unlocked.at(-1).id) {
+      assert.equal(c.selected, old.selected);
+      assert.deepEqual(c.candidates, old.candidates);
+    } else {
+      assert.notEqual(c.selected, old.selected);
+      assert.deepEqual(c.candidates, [...old.candidates, c.selected]);
+    }
+  }
+  await capture('22-versions');
+  await click('撤销');
+  assert.deepEqual(
+    await ids(),
+    finalBoard.cells.map((c) => c.selected)
+  );
+  await click('重做');
+  assert.deepEqual(
+    await ids(),
+    after.cells.map((c) => c.selected)
+  );
+  await close();
+  await open();
+  assert.deepEqual(
+    await ids(),
+    after.cells.map((c) => c.selected)
+  );
+  console.log('意见回显、标注 PNG 原样传入图生图、不满意返回、确认切分新增版本、锁定与取消勾选、撤销重做和重开通过');
 } catch (e) {
   console.error(e);
   console.error((await page.locator('body').innerText()).slice(-1100));
