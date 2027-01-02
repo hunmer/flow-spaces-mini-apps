@@ -311,7 +311,7 @@ export default function StoryEditor({
                 prompt: input.prompt,
                 promptIds: input.promptIds,
                 ratio: input.ratio || story.ratio,
-                assetIds: [baseId, ...references.slice(0, 3 - input.promptIds.length)],
+                assetIds: [baseId, ...references],
               },
             },
           ]

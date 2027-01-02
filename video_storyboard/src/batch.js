@@ -3,7 +3,7 @@ import { prepareImage, prepareVideo, upload } from './media.js';
 import { imageInput, presetFields } from './images.js';
 import { boardSlots } from './shotBoard.js';
 import { distinct, fixedStory, planImages } from './story.js';
-import { boardImageReferences, fillBoardInput, storyFile } from './storyCanvas.js';
+import { boardImageReferences, fillBoardInput, prepareBoardImage, storyFile } from './storyCanvas.js';
 import { audioInput, voiceDescription } from './audio.js';
 
 export const presetKey = p => p.clip ? 'clip-' + p.clip.id : 'preset-' + p.id;
@@ -58,8 +58,7 @@ export function gridPlan(project, clip, jobs) {
   const targets = missing.map(p => p.cell.id);
   const refs = boardImageReferences(board.cells, targets, clip, slots, assets, assetPrompts);
   if (refs.promptIds.length) return { skip: '请先生成引用的设定图' };
-  // 整板底图占第一张，其余三张与整板提示词中的对象引用顺序一致。
-  const ids = (refs.objectImageIds.length ? refs.objectImageIds : distinct(missing.flatMap(p => p.refs))).slice(0, 3);
+  const ids = refs.objectImageIds.length ? refs.objectImageIds : distinct(missing.flatMap(p => p.refs));
   return { board, targets, cells: refs.cells, ids };
 }
 
@@ -76,7 +75,7 @@ export async function prepareGrids(project, selected, plans, model, progress) {
       const grid = await upload(base.file);
       const mode = 'image_to_image';
       const form = { mode, model, prompt, ratio, assetIds: [grid.id, ...ids] };
-      const input = await prepareImage(form, [grid, ...project.assets]);
+      const input = await prepareBoardImage(form, grid, project.assets);
       const story = { type: 'grid', autoSplit: true, clipId: clip.id, script: clip.videoPrompt.prompt,
         revision: board.revision, token: board.token, targets, cells: board.cells, layout: base.layout,
         ratio: board.ratio, prompt, refs: ids, options: { model, ratio, resolution: input.size } };

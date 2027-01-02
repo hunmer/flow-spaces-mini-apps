@@ -73,7 +73,7 @@ export default function ImageDialog({ jobs = [], submitReference, ancestors = []
   const replace = !!target && replaceOriginal;
   const draft = { id: String(index), videoPrompt: form, promptIds: reserved };
   function updatePrompt({ videoPrompt: next, promptIds }) {
-    if (next.assetIds.length + promptIds.length > 4) throw Error('最多选择 4 张参考图片');
+    if (!fixedImage && next.assetIds.length + promptIds.length > 4) throw Error('最多选择 4 张参考图片');
     if (!edit && (promptIds.length > reserved.length || next.prompt.match(/@\[[^\]]+\]/g)?.some(tag => !form.prompt.includes(tag)))) setMode('image_to_image');
     if (target && !next.assetIds.includes(target.id)) setReplaceOriginal(false);
     change(resolveImageMentions({ prompt: next.prompt, assetIds: next.assetIds, promptIds }, project.assets));
@@ -115,7 +115,7 @@ export default function ImageDialog({ jobs = [], submitReference, ancestors = []
         onChange={e => change({ title: e.target.value })}/></label>
       <div className={coverPreset ? 'cover-prompt' : 'image-prompt'}>
         <div className="field-title">图片提示词</div>
-        <Prompt key={index} image dialog disabled={pending} clip={draft} presets={presets}
+        <Prompt key={index} image imageLimit={fixedImage ? Infinity : 4} dialog disabled={pending} clip={draft} presets={presets}
           assets={options.filter(a => a.id !== fixedImage?.id)} change={updatePrompt} onError={setError}
           onMention={({ asset, preset }) => {
             if (asset) setPreview(asset);
@@ -129,7 +129,7 @@ export default function ImageDialog({ jobs = [], submitReference, ancestors = []
       </div>
       {form.promptId && !replace && !referenceTarget && <small>首次生成将为关联片段添加参考图，跳过首尾帧模式。再次生成只存入素材库。</small>}
       {edit && <div>
-        <div className="field-title">参考图片 · {assetIds.length} / 4</div>
+        <div className="field-title">参考图片 · {fixedImage ? '底图 + ' + (assetIds.length - 1) + ' 张' : assetIds.length + ' / 4'}</div>
         <div key={index} className="image-options">
           {!pictures.length && <small>请先在素材库上传图片</small>}
           {options.map(a => {
@@ -138,7 +138,7 @@ export default function ImageDialog({ jobs = [], submitReference, ancestors = []
             const object = objects.includes(a.id) && (preset?.name || a.name);
             return <AssetButton key={a.id} asset={a} aria-pressed={index >= 0}
               {...(object && { 'aria-label': '分镜对象 · ' + object, title: object, 'data-object': preset?.type || 'image' })}
-              disabled={a.id === fixedImage?.id || (index < 0 && assetIds.length + reserved.length >= 4)} onClick={() => toggle(a.id)}>
+              disabled={a.id === fixedImage?.id || (!fixedImage && index < 0 && assetIds.length + reserved.length >= 4)} onClick={() => toggle(a.id)}>
               {object && <span className="object-name">{object}</span>}
               {index >= 0 && <b>{index + 1}</b>}
             </AssetButton>;
@@ -164,7 +164,7 @@ export default function ImageDialog({ jobs = [], submitReference, ancestors = []
       {storyShots[invalid].name} · {!forms[invalid].prompt.trim() ? '请填写图片提示词' : forms[invalid].promptIds?.length ? '请先生成引用对象' : '请选择参考图'}
     </button>}
     <small>{multiple ? '逐镜编辑提示词和参考图，共用图片设置。结果分别保存到对应镜头。'
-      : fixedImage ? '第一张为固定底图，最多可另选三张参考图。'
+      : fixedImage ? '第一张为固定底图，另选超过三张参考图时自动拼成一张。'
       : shot ? '生成结果将保存到素材库和该镜头的分镜图列表，保留原有视频参考素材。'
       : coverPreset ? '请替换提示词中的占位内容。第一张结果将自动设为视频封面，原图保留在素材库。'
       : referenceTarget && preset ? '第一张结果将同步替换所有片段中这张设定图的画面和引用，旧版保留在生成历史。'

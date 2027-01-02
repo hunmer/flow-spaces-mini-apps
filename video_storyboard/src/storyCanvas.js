@@ -4,7 +4,28 @@ import { shotObjects } from './shotObjects.js';
 import { markFirstMentions } from './model.js';
 import { resolveImageMentions } from './mentions.js';
 import { imageRatios } from './images.js';
-import { openMedia, upload } from './media.js';
+import { openMedia, prepareImage, upload } from './media.js';
+
+// 只在提交时合并附图，原始素材 ID 和编辑器中的引用保持不变。
+export async function prepareBoardImage(form, base, assets) {
+  const ids = distinct(form.assetIds.filter(id => id !== base.id));
+  if (ids.length <= 3) return prepareImage(form, [base, ...assets]);
+  const columns = Math.ceil(Math.sqrt(ids.length));
+  const positions = new Map();
+  const cells = ids.map((id, i) => {
+    const asset = assets.find(a => a.id === id && a.type === 'image');
+    if (!asset) throw Error('参考图片已失效，请重新选择：' + id);
+    positions.set(id, '第' + (Math.floor(i / columns) + 1) + '行第' + (i % columns + 1) + '列');
+    return { asset };
+  });
+  const file = await composeBoard(cells, columns, 1, '参考图拼图', openMedia);
+  const sheet = await upload(file);
+  const legend = cells.map(({ asset }) => positions.get(asset.id) + '：' + asset.name).join('，');
+  const prompt = form.prompt.replace(/@\[([^\]]+)\]/g, (tag, id) =>
+    positions.has(id) ? '（参考图2的' + positions.get(id) + '）' : tag);
+  const guide = '参考图1为底图。参考图2仅为外观参考拼图，按从上到下、从左到右定位，不复制其排版或留白。' + legend + '。';
+  return prepareImage({ ...form, assetIds: [base.id, sheet.id], prompt: prompt + '\n' + guide }, [base, sheet, ...assets]);
+}
 
 export async function storyFile(story, assets, targets = []) {
   const layout = layoutFor(story.cells, story.ratio);
@@ -190,7 +211,7 @@ export function noteReferences(marks, assets) {
   return { prompts, promptIds, objectImageIds: [...pictures] };
 }
 
-export function editNote(marks, index, patch, script, assets, presets = [], limit = 3) {
+export function editNote(marks, index, patch, script, assets, presets = [], limit = Infinity) {
   const { videoPrompt: { prompt }, promptIds } = patch;
   const next = marks.slice();
   const before = marks[index].instruction;
@@ -201,7 +222,7 @@ export function editNote(marks, index, patch, script, assets, presets = [], limi
   next[index] = { ...marks[index], instruction: prompt, promptIds };
   const refs = noteReferences(next, assets);
   const available = limit - refs.promptIds.length - refs.objectImageIds.length;
-  if (available < 0) throw Error(limit === 3 ? '固定底图外，各区域合计最多引用 3 张参考图' : '最多引用 4 张参考图');
+  if (available < 0) throw Error('最多引用 ' + limit + ' 张参考图');
   // 只标注新输入的名称，已删除的标签和正在搜索的 @ 关键词保持原样。
   const query = prompt.match(/@([^@\s\[]*)$/)?.[1];
   const pictures = new Map(assets.filter(a => a.type === 'image').map(a => [a.id, a]));
@@ -227,7 +248,7 @@ export function editNote(marks, index, patch, script, assets, presets = [], limi
 export function boardImageReferences(cells, targets, clip, slots, assets, presets) {
   const parts = cells.flatMap((cell, i) => targets.includes(cell.id)
     ? [{ text: cell.description, descriptionPromptIds: cell.descriptionPromptIds, script: storyText(clip, slots[i], cell) }] : []);
-  const { prompts, ...refs } = storyImageReferences(parts, assets, presets);
+  const { prompts, ...refs } = storyImageReferences(parts, assets, presets, Infinity);
   let n = 0;
   return { ...refs, cells: cells.map(c => targets.includes(c.id) ? { ...c, description: prompts[n++] } : c) };
 }

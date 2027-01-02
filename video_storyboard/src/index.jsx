@@ -1,6 +1,6 @@
 import StoryEditor from './StoryEditor.jsx';
 import { generatedBoardClips, completedGrids, applyStoryJob, storyVideoDraft, storyVideoJob, withStory } from './story.js';
-import { finishRepair } from './storyCanvas.js';
+import { finishRepair, prepareBoardImage } from './storyCanvas.js';
 import ShotBoard from './ShotBoard.jsx';
 import { bindShots, videoBoardDraft } from './shotBoard.js';
 import { runTool } from './agent.js';
@@ -994,7 +994,7 @@ function Studio({ grid, user, queue, receive, exports, initial, layout, store, s
       const { title, prompt, negativePrompt, ratio } = form;
       job.coverForm = { title, prompt, negativePrompt, ratio };
     }
-    return enqueue(job, prepareImage(form, input ? [input, ...assets] : assets), snapshot);
+    return enqueue(job, input ? prepareBoardImage(form, input, assets) : prepareImage(form, assets), snapshot);
   }
   function editClip(clip, type) {
     select(clip, null, 'follow');

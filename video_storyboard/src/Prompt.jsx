@@ -137,7 +137,7 @@ function ShotIcons({ editor, previews, side, openShot }) {
   </div>;
 }
 
-export default function Prompt({ noteLabel, image = false, clip, clips = [], clipIndex, singleShot = false, select, assets, presets, change, saveDrafts, onError, onMention, dialog = false, disabled = false }) {
+export default function Prompt({ noteLabel, imageLimit = noteLabel ? Infinity : 4, image = false, clip, clips = [], clipIndex, singleShot = false, select, assets, presets, change, saveDrafts, onError, onMention, dialog = false, disabled = false }) {
   const [fullscreen, setFullscreen] = useState(false);
   const { layer: reference, playShot, promptEdits, savePrompts, followPrompt, setFollowPrompt, clock, playing } = useContext(PlaybackContext);
   const playingIndex = useSyncExternalStore(clock.subscribe,
@@ -158,7 +158,6 @@ export default function Prompt({ noteLabel, image = false, clip, clips = [], cli
   const [menu, setMenu] = useState(null);
   const [index, setIndex] = useState(0);
   const active = useRef(null);
-  const imageLimit = noteLabel ? 3 : 4;
   const options = useMemo(() => image ? imageMentionOptions(clip.videoPrompt, assets, presets, imageLimit)
     : mentionOptions(clip, assets, presets), [image, clip, assets, presets, imageLimit]);
   const content = useMemo(() => promptDocument(clip, options), [clip, options]);

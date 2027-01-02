@@ -205,7 +205,7 @@ test('重生整版按镜头引用对象图，保留底图、片段已选版本�
   assert.doesNotMatch(text, /Mixed|@\[/);
 });
 
-test('重生整版兼容纯文本对象名，超过三张对象图时仅标记实际入选的图片', async () => {
+test('重生整版兼容纯文本对象名，超过三张对象图时保留所有引用', async () => {
   const { regenerateBoardInput } = await import('../video_storyboard/src/storyCanvas.js');
   const { layoutFor } = await import('../video_storyboard/src/story.js');
   const presets = ['人物甲', '人物乙', '人物丙', '人物丁'].map(name => ({ id: name, name, type: 'character' }));
@@ -213,8 +213,8 @@ test('重生整版兼容纯文本对象名，超过三张对象图时仅标记�
   const clip = { videoPrompt: { assetIds: [] } };
   const cells = [{ id: '1', description: '画面：人物甲与人物乙、人物丙、人物丁交谈。' }];
   const draft = regenerateBoardInput({ layout: layoutFor(cells, '4:3') }, cells, ['1'], clip, [{ body: '画面：集体交谈' }], assets, presets);
-  assert.equal(draft.prompt.match(/@\[/g).length, 3);
-  assert.match(draft.prompt, /人物甲@\[人物甲\].*人物丁交谈/);
+  assert.equal(draft.prompt.match(/@\[/g).length, 4);
+  assert.match(draft.prompt, /人物甲@\[人物甲\].*人物丁@\[人物丁\]交谈/);
 });
 
 test('整板补图只标缺图格，单独生图可引用四张图，空描述不插入标签', async () => {
@@ -230,19 +230,20 @@ test('整板补图只标缺图格，单独生图可引用四张图，空描述�
   const cells = [{ id: 'a', description: '已有图' }, { id: 'b', description: text }];
   const refs = boardImageReferences(cells, ['b'], script, [{ body: '' }, { body: script.videoPrompt.prompt }], assets, presets);
   const fill = fillBoardInput({ layout: layoutFor(cells, '4:3') }, refs.cells, ['b']);
-  assert.equal(fill.prompt.match(/@\[/g).length, 3);
-  assert.doesNotMatch(fill.prompt, /已有图|@\[雨伞\]/);
+  assert.equal(fill.prompt.match(/@\[/g).length, 4);
+  assert.doesNotMatch(fill.prompt, /已有图/);
+  assert.match(fill.prompt, /@\[雨伞\]/);
   assert.equal(cells[1].description, text);
 });
 
-test('批量故事板给底图预留一个位置，四张对象图只提交与提示词一致的前三张', async () => {
+test('批量故事板保留全部四张对象图，并与提示词引用顺序一致', async () => {
   const { gridPlan } = await import('../video_storyboard/src/batch.js');
   const assetPrompts = ['小雨', '街道', '路灯', '雨伞'].map((name, i) => ({ id: 'p'+i, name, type: 'prop' }));
   const assets = assetPrompts.map(({ id, name }) => ({ id: name, name, type: 'image', promptId: id }));
   const clip = { id: 'c', promptIds: assetPrompts.map(p => p.id), videoPrompt: { assetIds: assets.map(a => a.id),
     prompt: '镜头 1｜段内 0–2 秒｜原片 0–2 秒\n对象：{{ Mixed1 }} {{ Mixed2 }} {{ Mixed3 }} {{ Mixed4 }}\n画面：小雨站在街道的路灯下，撑着雨伞。' } };
   const plan = gridPlan({ assets, assetPrompts }, clip, []);
-  assert.deepEqual(plan.ids, ['小雨', '街道', '路灯']);
+  assert.deepEqual(plan.ids, ['小雨', '街道', '路灯', '雨伞']);
   assert.deepEqual([...plan.cells[0].description.matchAll(/@\[([^\]]+)\]/g)].map(m => m[1]), plan.ids);
   assert.equal(clip.videoPrompt.assetIds.length, 4);
 });
@@ -287,7 +288,9 @@ test('修改意见保留手选图片和删除操作，跨区重新编号，生�
   assert.deepEqual(refs.promptIds, ['小雨', '石桥']);
   assert.deepEqual(refs.objectImageIds, ['b']);
   assert.equal(refs.prompts[1], '{{ Mixed2 }}上出现小雨{{ Mixed1 }}@[b]');
-  assert.throws(() => edit(1, marks[1].instruction + '@[a]', marks[1].promptIds), /最多引用/);
+  const more = editNote(marks, 1, { videoPrompt: { prompt: marks[1].instruction + '@[a]' },
+    promptIds: marks[1].promptIds }, script, assets, presets);
+  assert.deepEqual(noteReferences(more, assets).objectImageIds, ['b', 'a']);
   const ready = noteReferences(marks, [...assets, { id: 'c', type: 'image', promptId: '小雨' }]);
   assert.deepEqual(ready.promptIds, ['石桥']);
   assert.equal(ready.prompts[1], '{{ Mixed1 }}上出现小雨@[c]@[b]');
