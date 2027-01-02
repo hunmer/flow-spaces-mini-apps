@@ -314,6 +314,18 @@ const closePicture = () => imageDialog.getByTitle('关闭', { exact: true }).cli
 const imagePrompt = imageDialog.getByRole('textbox', { name: '图片提示词' });
 const readImagePrompt = () => imagePrompt.locator('p').allTextContents().then(lines => lines.join('\n'));
 const pictureRefs = imageDialog.locator('.image-options button');
+const pendingTags = imagePrompt.locator('[data-type=mention][data-pending=true]');
+// 模拟未配置人物图的项目：检查自动引用后，移除待生成标签，继续用固定样例生图。
+async function removePendingTags() {
+  await pendingTags.first().waitFor();
+  const text = await imagePrompt.evaluate(el => {
+    const copy = el.cloneNode(true);
+    copy.querySelectorAll('[data-pending=true]').forEach(node => node.remove());
+    return [...copy.querySelectorAll('p')].map(p => p.textContent).join('\n');
+  });
+  await imagePrompt.fill(text);
+  await pendingTags.first().waitFor({ state: 'hidden' });
+}
 const waitImage = async () => {
   await imageDialog.waitFor({ timeout: 15000 });
   assert.equal(await panel.count(), 0);
@@ -613,6 +625,7 @@ try {
   await click('单独生成分镜图');
   await waitImage();
   assert.match(await readImagePrompt(), /猛地拍案/);
+  await pendingTags.first().waitFor();
   assert.equal(await imageDialog.getByLabel('当前镜头', { exact: true }).count(), 0);
   await closePicture();
   await panel.getByLabel('多选 07').uncheck();
@@ -796,6 +809,7 @@ try {
   assert.match(await readImagePrompt(), /第 1、6 格为已有画面/);
   assert.match(await readImagePrompt(), /输出画幅 16:9.*\n.*每行格数为 3、3/);
   await capture('04-grid-dialog');
+  await removePendingTags();
   hold = Promise.withResolvers();
   await submitPicture.click();
   await imageSubmitted();
@@ -856,6 +870,7 @@ try {
   assert.match(await readImagePrompt(), /保留手势/);
   for (let i = 0; i < 4; i++) {
     await shotSelect.selectOption(String(i));
+    if (i) await removePendingTags();
     assert.equal(await pictureRefs.locator('b').count(), 0);
     await pictureRefs.nth(i).click();
   }
@@ -953,6 +968,7 @@ try {
     console.log('圈选', b);
     await draw(0.44, 0.37, 0.27, 0.28);
     await note(1).fill('孙志强收住笑容，垂眼回避。保持脸型、发型与肤色。');
+    await panel.locator('.sb-note-tags [data-type=mention]').filter({ hasText: '孙志强' }).waitFor();
     await click('自由圈选');
     for (const [k, [x, y]] of [
       [0.78, 0.7],
@@ -973,6 +989,8 @@ try {
     assert.ok(await pictureRefs.first().isDisabled());
     assert.match(await readImagePrompt(), /金项链/);
     if (pass === 1) await capture('07-repair-dialog');
+    await pendingTags.filter({ hasText: '孙志强' }).waitFor();
+    await removePendingTags();
     await submitPicture.click();
     await complete();
     await panel.locator('.sb-thumbs button').filter({ hasText: '待审' }).last().click({ timeout: 15000 });
@@ -1100,6 +1118,7 @@ try {
   assert.match(await readImagePrompt(), /第 1、6 格为已有画面/);
   assert.match(await readImagePrompt(), /输出画幅 16:9.*\n.*每行格数为 3、3/);
   await capture('04-grid-dialog');
+  await removePendingTags();
   await submitPicture.click();
   await complete();
   assert.equal(calls.at(-1).aspect, '16:9');
@@ -1123,8 +1142,8 @@ try {
   await click('单独生成分镜图');
   await waitImage();
   assert.match(await readImagePrompt(), /手势连贯|保持前镜/);
-  if (!(await pictureRefs.locator('b').count())) await pictureRefs.first().click();
   await imagePrompt.fill('只重做当前镜头，保留动作。');
+  if (!(await pictureRefs.locator('b').count())) await pictureRefs.first().click();
   hold = Promise.withResolvers();
   await submitPicture.click();
   await imageSubmitted();
@@ -1232,8 +1251,8 @@ try {
   await click('单独生成分镜图');
   await waitImage();
   assert.match(await readImagePrompt(), /手势连贯|保持前镜/);
-  if (!(await pictureRefs.locator('b').count())) await pictureRefs.first().click();
   await imagePrompt.fill('只重做当前镜头，保留动作。');
+  if (!(await pictureRefs.locator('b').count())) await pictureRefs.first().click();
   await submitPicture.click();
   await imageSubmitted();
   await card(3).click();

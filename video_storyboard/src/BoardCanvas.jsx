@@ -21,7 +21,7 @@ function vertices(object) {
   });
 }
 
-export default function BoardCanvas({ url, preview, marks, setMarks, exportBoard, onError, onExit, children }) {
+export default function BoardCanvas({ url, preview, marks, setMarks, exportBoard, noteTags, onError, onExit, children }) {
   const host = useRef(null),
     api = useRef(null);
   const [tool, setTool] = useState('矩形');
@@ -76,7 +76,7 @@ export default function BoardCanvas({ url, preview, marks, setMarks, exportBoard
       const top = (h - height * factor) / 2 + box.top * factor;
       const x = right + 300 <= w ? right + 12 : left >= 300 ? left - 300 : (left + right - 288) / 2;
       const y = right + 300 <= w || left >= 300 ? top : top + box.height * factor + 12;
-      setNote({ id: obj.id, left: clamp(x, w - 288), top: clamp(y, h - 150) });
+      setNote({ id: obj.id, left: clamp(x, w - 288), top: clamp(y, h - 206) });
     }
     function resize() {
       factor = Math.min(frame.clientWidth / width, frame.clientHeight / height);
@@ -236,6 +236,7 @@ export default function BoardCanvas({ url, preview, marks, setMarks, exportBoard
                 setMarks((all) => all.map((m) => (m.id === mark.id ? { ...m, instruction } : m)));
               }}
             />
+            {noteTags(marks.indexOf(mark))}
           </div>
         )}
       </div>

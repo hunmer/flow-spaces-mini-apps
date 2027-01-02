@@ -10,6 +10,7 @@ import { download, upload } from './media.js';
 import BoardCanvas from './BoardCanvas.jsx';
 import { source } from './sample.js';
 import { queueLabels } from './queueView.js';
+import { imageMentionOptions } from './mentions.js';
 import { boardSlots } from './shotBoard.js';
 import {
   applyStoryJob,
@@ -23,7 +24,7 @@ import {
   storyText,
   withStory,
 } from './story.js';
-import { fillBoardInput, markedBoardInput, regenerateBoardInput, repairInput, storyFile } from './storyCanvas.js';
+import { boardImageReferences, storyImageReferences, fillBoardInput, markedBoardInput, regenerateBoardInput, repairInput, storyFile } from './storyCanvas.js';
 import { GridReview, RegionControls, useFile } from './StoryTools.jsx';
 
 const titles = {
@@ -78,6 +79,21 @@ export default function StoryEditor({
   const [reviewId, setReviewId] = useState();
   const [marks, setMarks] = useState([]),
     [split, setSplit] = useState();
+  const [noteObject, setNoteObject] = useState();
+  const noteRefs = useMemo(() => storyImageReferences(
+    marks.map(m => ({ text: m.instruction, script: clip, note: true })), assets, project.assetPrompts
+  ), [marks, clip, assets, project.assetPrompts]);
+  function noteTags(index) {
+    const { prompts, objectImageIds, promptIds } = noteRefs;
+    const options = imageMentionOptions({ assetIds: objectImageIds, promptIds }, assets.filter(a => a.type === 'image'), project.assetPrompts);
+    const tags = [...prompts[index].matchAll(/@\[([^\]]+)\]|\{\{ Mixed(\d+) \}\}/g)]
+      .map(([, id, n]) => options.get(id ? 'asset:' + id : 'preset:' + promptIds[n - 1])).filter(Boolean);
+    return tags.length ? <div className="sb-note-tags">
+      {tags.map(item => <button key={item.attrs.id} data-type="mention" data-kind={item.attrs.kind} data-pending={item.attrs.pending}
+        disabled={item.preset && records.some(j => j.promptId === item.preset.id && pending(j))}
+        onClick={() => setNoteObject(item)}>@{item.attrs.label}{item.attrs.pending && ' · 待生成'}</button>)}
+    </div> : null;
+  }
   const [videoInfo, setVideoInfo] = useState();
   const [imageDraft, setImageDraft] = useState();
   const baseUrl = useFile(imageDraft?.input?.file);
@@ -232,24 +248,29 @@ export default function StoryEditor({
       const targets = work.map((p) => p.cell.id);
       let input;
       let title;
+      const annotated = list => list.map((m, index) => ({ ...m, instruction: noteRefs.prompts[index] }));
       if (kind === 'whole') {
         title = '重生整版';
         input = regenerateBoardInput(await storyFile(story, assets, ids), cells, targets, clip, slots, assets, project.assetPrompts);
       } else if (regenerate) {
         title = '重新生成整张分镜';
-        input = markedBoardInput(await markedFile(), preview.layout, marks);
+        input = markedBoardInput(await markedFile(), preview.layout, annotated(marks));
       } else if (kind === 'grid') {
         title = '整板补图';
-        input = fillBoardInput(await storyFile(story, assets, targets), cells, targets);
+        const refs = boardImageReferences(cells, targets, clip, slots, assets, project.assetPrompts);
+        input = { ...fillBoardInput(await storyFile(story, assets, targets), refs.cells, targets),
+          objectImageIds: refs.objectImageIds, promptIds: refs.promptIds };
       } else if (kind === 'repair') {
         title = '局部返修 · ' + number(i);
-        input = await repairInput(current, regions, story.ratio);
+        input = await repairInput(current, annotated(regions), story.ratio);
       }
       const baseId = input && uid();
       let objectImageIds = [],
         references = [];
-      if (kind === 'whole') {
-        references = objectImageIds = input.objectImageIds;
+      if (input?.objectImageIds) {
+        objectImageIds = input.objectImageIds;
+        references = kind === 'grid' && !objectImageIds.length && !input.promptIds.length
+          ? distinct(work.flatMap(p => p.refs)) : objectImageIds;
       } else if (input) {
         const affected = kind === 'regenerate' ? markedCells(input.layout, marks) : targets;
         const groups = [];
@@ -260,8 +281,9 @@ export default function StoryEditor({
           if (objects) groups.push(objects.objectImageIds);
         }
         // 跨镜头时，各镜主体先占一个位置，其余对象仍能在参考图列表中切换。
-        objectImageIds = distinct([...groups.map((ids) => ids[0]), ...groups.flat()]);
-        references = groups.length || regenerate ? objectImageIds : distinct(work.flatMap((p) => p.refs));
+        objectImageIds = distinct([...noteRefs.objectImageIds, ...groups.map((ids) => ids[0]), ...groups.flat()]);
+        input.promptIds = noteRefs.promptIds;
+        references = distinct([...objectImageIds, ...(groups.length || regenerate ? [] : work.flatMap(p => p.refs))]);
       }
       const shots = input
         ? [
@@ -273,25 +295,28 @@ export default function StoryEditor({
                 prompt: input.prompt,
                 promptIds: input.promptIds,
                 ratio: input.ratio || story.ratio,
-                assetIds: [baseId, ...references.slice(0, 3)],
+                assetIds: [baseId, ...references.slice(0, 3 - input.promptIds.length)],
               },
             },
           ]
         : work.map(({ cell, i, prompt, refs }) => {
             const script = storyText(clip, slots[i], cell);
             const draft = shotImageDraft(script, { ...slots[i], body: script.videoPrompt.prompt }, assets, project.assetPrompts);
+            const tagged = storyImageReferences([{ text: prompt, script }], assets, project.assetPrompts, 4);
             let assetIds = draft.form.assetIds;
             if (cell.script && draft.objectImageIds) assetIds = draft.objectImageIds;
             if (!assetIds.length && !draft.objectImageIds) assetIds = refs;
             if (!assetIds.length && cell.selected) assetIds = [cell.selected];
             return {
               ...draft,
+              objectImageIds: tagged.objectImageIds,
               name: slots[i].label,
               form: {
                 ...draft.form,
-                prompt,
+                prompt: tagged.prompts[0],
+                promptIds: tagged.promptIds,
                 ratio: draft.form.ratio || story.ratio,
-                assetIds: assetIds.slice(0, 4),
+                assetIds: distinct([...tagged.objectImageIds, ...assetIds]).slice(0, 4 - tagged.promptIds.length),
               },
             };
           });
@@ -376,6 +401,9 @@ export default function StoryEditor({
   }
   const visible = cells.filter((c) => byId.has(c.selected)).length;
   const stale = preview?.versionKey !== versionKey;
+  if (noteObject?.preset) return <ImageDialog project={project} preset={noteObject.preset}
+    initialPrompt={noteObject.preset.prompt} defaultModel={defaultModel} jobs={records.filter(pending)}
+    submit={submitImage} close={() => setNoteObject(null)} />;
   if (imageDraft && (!imageDraft.input || baseUrl)) {
     const fixedImage = imageDraft.input && {
       id: imageDraft.baseId,
@@ -438,6 +466,9 @@ export default function StoryEditor({
             })
       }
     >
+      {noteObject?.asset && <Modal title={noteObject.asset.name} close={() => setNoteObject(null)}>
+        <img src={source(noteObject.asset.url)} alt={noteObject.asset.name} style={{ maxHeight: '70vh', objectFit: 'contain' }} />
+      </Modal>}
       {videoInfo && <VideoInfo {...videoInfo} close={() => setVideoInfo(null)} />}
       {generationToast}
       {feedback}
@@ -550,7 +581,7 @@ export default function StoryEditor({
                     <small>合成故事板…</small>
                   </div>
                 ) : (
-                  <BoardCanvas key={url} {...{ url, preview, marks, setMarks, exportBoard }} onError={tell} onExit={() => go('edit')}>
+                  <BoardCanvas key={url} {...{ url, preview, marks, setMarks, exportBoard, noteTags }} onError={tell} onExit={() => go('edit')}>
                     <small>整板 {preview.layout.width} × {preview.layout.height} · 每行 {rows.join(' / ')} 格</small>
                     <Button icon="download" title="导出整板 PNG" disabled={busy}
                       onClick={() => run(async () => download(await markedFile(), preview.file.name))} />

@@ -216,3 +216,40 @@ test('重生整版兼容纯文本对象名，超过三张对象图时仅标记�
   assert.equal(draft.prompt.match(/@\[/g).length, 3);
   assert.match(draft.prompt, /人物甲@\[人物甲\].*人物丁交谈/);
 });
+
+test('整板补图只标缺图格，单独生图可引用四张图，空描述不插入标签', async () => {
+  const { storyImageReferences, boardImageReferences, fillBoardInput } = await import('../video_storyboard/src/storyCanvas.js');
+  const { layoutFor } = await import('../video_storyboard/src/story.js');
+  const presets = ['小雨', '街道', '路灯', '雨伞'].map((name, i) => ({ id: 'p'+i, name, type: 'prop' }));
+  const assets = presets.map(({ id, name }) => ({ id: name, name, type: 'image', promptId: id }));
+  const script = { promptIds: presets.map(p => p.id), videoPrompt: { assetIds: [], prompt: '对象：{{ Mixed1 }} {{ Mixed2 }} {{ Mixed3 }} {{ Mixed4 }}' } };
+  const text = '小雨站在街道的路灯下，撑着雨伞。';
+  const single = storyImageReferences([{ text, script }], assets, presets, 4);
+  assert.equal(single.prompts[0].match(/@\[/g).length, 4);
+  assert.equal(storyImageReferences([{ text: '', script }], assets, presets, 4).prompts[0], '');
+  const cells = [{ id: 'a', description: '已有图' }, { id: 'b', description: text }];
+  const refs = boardImageReferences(cells, ['b'], script, [{ body: '' }, { body: script.videoPrompt.prompt }], assets, presets);
+  const fill = fillBoardInput({ layout: layoutFor(cells, '4:3') }, refs.cells, ['b']);
+  assert.equal(fill.prompt.match(/@\[/g).length, 3);
+  assert.doesNotMatch(fill.prompt, /已有图|@\[雨伞\]/);
+  assert.equal(cells[1].description, text);
+});
+
+test('多区域修改意见识别新对象，优先片段选图，跨区去重，排除音色与同名短词', async () => {
+  const { storyImageReferences, markedBoardInput } = await import('../video_storyboard/src/storyCanvas.js');
+  const { layoutFor } = await import('../video_storyboard/src/story.js');
+  const presets = [
+    { name: '蓝伞', id: 'blue', type: 'prop' }, { name: '伞', id: 'short', type: 'prop' },
+    { name: '石桥', id: 'bridge', type: 'scene' }, { name: '旁白', id: 'voice', type: 'voice' },
+  ];
+  const assets = ['latest', 'chosen'].map(id => ({ id, type: 'image', name: id, promptId: 'blue', currentVersion: id === 'latest' }));
+  const script = { videoPrompt: { assetIds: ['chosen'] } };
+  const parts = ['改成蓝伞，旁白不变', '蓝伞移到石桥上'].map(text => ({ text, note: true, script }));
+  const refs = storyImageReferences(parts, assets, presets);
+  assert.deepEqual(refs.objectImageIds, ['chosen']);
+  assert.deepEqual(refs.promptIds, ['bridge']);
+  const layout = layoutFor([{id:'shot'}], '4:3');
+  const input = markedBoardInput({}, layout, refs.prompts.map(instruction => ({ instruction, points: [[0,0],[50,0],[0,50]] })));
+  assert.match(input.prompt, /改成蓝伞@\[chosen\]/);
+  assert.match(input.prompt, /蓝伞@\[chosen\]移到石桥\{\{ Mixed1 \}\}上/);
+});

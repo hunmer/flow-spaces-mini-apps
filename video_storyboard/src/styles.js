@@ -810,6 +810,9 @@ export default `
 .sb-editor .sb-note {position:absolute;z-index:1;width:min(288px,100%);max-height:100%;overflow:auto;padding:10px 12px;border-radius:10px;border:1px solid var(--line);box-shadow:0 4px 24px #0004;background:var(--panel);user-select:text}
 .sb-editor .sb-note button {color:var(--accent);padding:3px 6px}
 .sb-editor .sb-note textarea {resize:none}
+.sb-note-tags {display:flex;flex-wrap:wrap;gap:4px;max-height:58px;overflow:auto}
+.sb-editor .sb-note-tags button {display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:11px;background:var(--soft);border:1px solid var(--line)}
+.sb-editor .sb-note-tags button[data-pending=true] {border-style:dashed}
 .sb-editor .sb-frame {position:relative;overflow:hidden;background:#0d0d10;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;min-height:0;flex:1}
 .sb-editor>.sb-cut-actions>strong {flex:none}
 .sb-cut-area {flex:1;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center}
