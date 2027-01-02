@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.101.16",
+  "version": "1.101.17",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,8 +16,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "e4992a0b324886ac2f67455465f22213",
-  "updatedAt": "2027-01-02T07:09:07.636Z",
+  "md5": "973c10b16eb8846244f7866a959cb004",
+  "updatedAt": "2027-01-02T07:18:38.993Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -25,7 +25,7 @@
     },
     {
       "path": "README.md",
-      "md5": "d27606e8723c393a457c5b132f7b4959"
+      "md5": "e6ba50faedc2fc9b5f73a464674c28e8"
     },
     {
       "path": "agents.json",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "ccef8466decf6cb18609410f1c62ed13"
+      "md5": "85cdfae1baddb0c04a449466d6b3bbca"
     },
     {
       "path": "icon.png",
@@ -45,7 +45,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "4d4b2076bad3ebeff8d57c190451d596"
+      "md5": "1db8b85382a5c50b64f792ff54a089ff"
     },
     {
       "path": "skills/storyboard-import/SKILL.md",
@@ -105,7 +105,7 @@
     },
     {
       "path": "src/Panels.jsx",
-      "md5": "3cf2a850993da114221ca1994e538faf"
+      "md5": "1efa5e84f71cc25239836548579bf8be"
     },
     {
       "path": "src/ProjectHistory.jsx",
@@ -129,7 +129,7 @@
     },
     {
       "path": "src/ShotBoard.jsx",
-      "md5": "28eebfdd1979ea9d5846db255fbcfe5d"
+      "md5": "969d0f9dedb5931f037ab18c7ef1b480"
     },
     {
       "path": "src/Stats.jsx",
@@ -141,7 +141,7 @@
     },
     {
       "path": "src/StoryTools.jsx",
-      "md5": "f1d931fee47ec80ecbe2e37d7fbbabff"
+      "md5": "4ef9597c7b9662f1f2cfc074989ae4b9"
     },
     {
       "path": "src/Timeline.jsx",
@@ -229,7 +229,7 @@
     },
     {
       "path": "src/model.js",
-      "md5": "80e30dc883ef37a13b314d89cc78ad9b"
+      "md5": "75e54237d5b2a1c4ebaea24c7a5008f6"
     },
     {
       "path": "src/notifications.js",

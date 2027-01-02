@@ -4326,3 +4326,28 @@ test('工具从空白页和已打开项目导入完整分镜 JSON，独立保存
   const draft = await create({ clips: [] });
   assert.ok(store.drafts.has(draft.boardId));
 });
+
+test('素材类型多选按并集去重，分镜图片与故事板分类随生成、重开和历史版本保留', () => {
+  const image = id => ({ id, name: id, type: 'image', url: 'https://example.org/' + id + '.png' });
+  const project = { ...normalize({
+    assets: [image('ref'), image('old'), { ...image('export'), shotGrid: { clipId: 'c', columns: 1, times: [0] } }],
+    clips: [{ id: 'c', duration: 2, videoPrompt: { assetIds: ['ref'] }, shotImages: [{ time: 0, outputIds: ['old'] }] }],
+    assetPrompts: [{ id: 'p', name: '怀表', type: 'prop', prompt: '黄铜怀表' }],
+  }), boardId: 'b' };
+  const jobs = ['grid', 'cell', 'repair', 'single'].map(id => ({
+    id, boardId: 'b', status: 'completed', images: [{ ...image(id), generated: true }],
+    ...(id === 'single' ? { shot: { clipId: 'c', time: 1, form: { assetIds: ['ref'] } } }
+      : { story: { clipId: 'c', type: id }, composited: true }),
+  }));
+  const merged = mergeGenerated(project, jobs);
+  const saved = normalize(JSON.parse(JSON.stringify(merged)));
+  const ids = (types, filters) => libraryByType(saved, types, filters).media.map(a => a.id).sort();
+  assert.deepEqual(ids(['shot']), ['cell', 'old', 'repair', 'single']);
+  assert.deepEqual(ids(['storyboard']), ['export', 'grid']);
+  assert.deepEqual(ids(['shot', 'storyboard']), ['cell', 'export', 'grid', 'old', 'repair', 'single']);
+  assert.deepEqual(ids(['shot', 'storyboard', 'image']), ids([]));
+  assert.deepEqual(ids(['shot', 'storyboard'], { history: true }), ['cell', 'grid', 'repair', 'single']);
+  assert.deepEqual(libraryByType(saved, ['shot', 'storyboard']).pending, []);
+  assert.deepEqual(libraryByType(saved, ['shot', 'prop']).pending.map(p => p.id), ['p']);
+  assert.equal(mergeGenerated(merged, jobs), merged);
+});

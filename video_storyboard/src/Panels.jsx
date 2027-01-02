@@ -90,12 +90,18 @@ function useFileDrop(upload, dropAsset) {
   };
 }
 
-function RadioList({ label, options, value, change }) {
+function FilterList({ label, options, value, change }) {
   const name = useId();
-  return <div className="asset-options" role="radiogroup" aria-label={label}>
+  const multiple = Array.isArray(value);
+  function toggle(key) {
+    if (!multiple) return change(key);
+    change(!key ? [] : value.includes(key) ? value.filter(v => v !== key) : [...value, key]);
+  }
+  return <div className="asset-options" role={multiple ? 'group' : 'radiogroup'} aria-label={label}>
     <small>{label}</small>
     {options.map(([key, text]) => <label key={key}>
-      <input type="radio" name={name} value={key} checked={value === key} onChange={() => change(key)}/>
+      <input type={multiple ? 'checkbox' : 'radio'} name={name} value={key}
+        checked={multiple ? (key ? value.includes(key) : !value.length) : value === key} onChange={() => toggle(key)}/>
       {text}
     </label>)}
   </div>;
@@ -161,13 +167,13 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
   const failed = useMemo(() => presetFailures(records), [records]);
   const [filter, setFilter] = useState('全部');
   const { clips } = project;
-  const [type, setType] = useState('');
+  const [types, setTypes] = useState([]);
   const [usage, setUsage] = useState('');
   const [status, setStatus] = useState('');
   const [origin, setOrigin] = useState('');
   const [sort, setSort] = useState('time');
   const [direction, setDirection] = useState('desc');
-  const filtered = type || usage || status || origin;
+  const filtered = types.length || usage || status || origin;
   const history = filter === '生成历史';
   const groups = useMemo(() => versionGroups(project.assets), [project.assets]);
   const otherVersions = new Set();
@@ -188,9 +194,9 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
   const editing = new Set(jobs.filter(j => j.editId && j.status !== 'paused').map(j => j.editId));
   const regenerating = regeneratingAssetIds(jobs);
   const queuedIds = new Set(jobs.filter(j => j.kind === 'image').flatMap(j => j.refs));
-  const { media: shown, pending: presets, usedBy, rows } = useMemo(() => libraryByType(project, type, {
+  const { media: shown, pending: presets, usedBy, rows } = useMemo(() => libraryByType(project, types, {
     status, usage, history, origin, groups, sort, direction,
-  }), [project, type, status, usage, history, origin, groups, sort, direction]);
+  }), [project, types, status, usage, history, origin, groups, sort, direction]);
   const cards = useMemo(() => rows ?? shown.map(asset => ({ asset })).concat(presets.map(preset => ({ preset }))),
     [rows, shown, presets]);
   if (history) {
@@ -201,7 +207,7 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
     }
   }
   function clearFilters() {
-    setType(''); setUsage(''); setStatus(''); setOrigin('');
+    setTypes([]); setUsage(''); setStatus(''); setOrigin('');
   }
   function resetFilters() {
     clearFilters(); setFilter('全部'); setSelection(null);
@@ -289,19 +295,20 @@ export function Library({ locateRef, replaceImage, project, selected, canApply, 
             else if (picked) setPicked(new Set());
           }}>清空筛选</Button>
         </div>
-        <RadioList label="素材类型" value={type} change={v => changeFilter(setType, v)}
-          options={[['', '全部类型'], ['image', '图片'], ['video', '视频'], ['audio', '音频'], ...Object.entries(imagePresetLabels)]}/>
-        <RadioList label="引用状态" value={usage} change={v => changeFilter(setUsage, v)}
+        <FilterList label="素材类型" value={types} change={v => changeFilter(setTypes, v)}
+          options={[['', '全部类型'], ['image', '图片'], ['video', '视频'], ['audio', '音频'],
+            ['shot', '分镜图片'], ['storyboard', '故事板'], ...Object.entries(imagePresetLabels)]}/>
+        <FilterList label="引用状态" value={usage} change={v => changeFilter(setUsage, v)}
           options={[['', '全部引用'], ['used', '已引用'], ['unused', '未引用']]}/>
-        {history ? <RadioList label="来源素材" value={origin} change={v => changeFilter(setOrigin, v)}
+        {history ? <FilterList label="来源素材" value={origin} change={v => changeFilter(setOrigin, v)}
           options={[['', '全部来源'], ...sources.map(g => [g.id, g.name + (names.get(g.name) > 1 ? ' · ' + g.id.slice(-8) : '') + '（' + g.count + '）'])]}/>
-          : <RadioList label="生成状态" value={status} change={v => changeFilter(setStatus, v)}
+          : <FilterList label="生成状态" value={status} change={v => changeFilter(setStatus, v)}
             options={[['', '全部状态'], ['pending', '未生成'], ['ready', '已有素材']]}/>}
       </ActionMenu>
       <ActionMenu icon="sort" title="素材排序" className={sort !== 'time' || direction !== 'desc' ? 'filtered' : ''} width={160} closeOnClick={false}>
-        <RadioList label="排序依据" value={sort} change={setSort}
+        <FilterList label="排序依据" value={sort} change={setSort}
           options={[['time', '生成时间'], ['name', '名称'], ['clip', '片段顺序']]}/>
-        <RadioList label="排序方向" value={direction} change={setDirection} options={[['asc', '递增'], ['desc', '递减']]}/>
+        <FilterList label="排序方向" value={direction} change={setDirection} options={[['asc', '递增'], ['desc', '递减']]}/>
       </ActionMenu>
     </div>
     <div className="library-body" data-cursor-scroll="assets" onScroll={e => e.currentTarget.querySelector('.shot-menu:popover-open')?.hidePopover()}>

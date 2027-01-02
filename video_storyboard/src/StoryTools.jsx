@@ -133,7 +133,7 @@ export function GridReview({ job, saved, apply, run, busy, revise }) {
     );
     const images = [];
     for (const [i, file] of files.entries())
-      if (file) images.push({ ...(await upload(file)), cellId: cells[i].id, generatedAt: Date.now() });
+      if (file) images.push({ ...(await upload(file)), imageCategory: 'shot', cellId: cells[i].id, generatedAt: Date.now() });
     latestApply.current?.({
       ...job,
       story: { ...job.story, type: 'split', layout, cuts, gridImageId: job.images[0].id },

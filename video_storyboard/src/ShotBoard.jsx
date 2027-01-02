@@ -78,10 +78,11 @@ export default function ShotBoard({ mode, clip, index, project, finish, close })
         const files = await splitBoard(image, grid.map(t => slots.find(s => s.start === t)), columns, rows, name);
         const items = [];
         const entries = [];
-        if (file) items.push(await upload(file));
+        if (file) items.push({ ...await upload(file), imageCategory: 'storyboard' });
         for (const [i, f] of files.entries()) {
           if (!f) continue;
           const item = await upload(f);
+          item.imageCategory = 'shot';
           items.push(item);
           entries.push({ clipId: clip.id, time: grid[i], outputIds: [item.id] });
         }

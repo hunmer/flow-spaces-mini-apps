@@ -256,10 +256,17 @@ export function storyReferences(clip) {
   return [story.grid?.id, ...(story.video?.refs || []), ...[...story.cells, ...(story.archived || [])].flatMap(c => [c.selected, ...c.refs, ...c.candidates])].filter(Boolean);
 }
 
+function imageCategory(asset) {
+  if (asset?.shotGrid || asset?.storyGrid) return 'storyboard';
+  return asset?.imageCategory || (asset?.shotKey ? 'shot' : undefined);
+}
+
 export function libraryByType({ assets, assetPrompts = [], clips = [], music }, type, {
   status, usage, history, origin, sort = 'time', direction = sort === 'time' || sort === 'newest' ? 'desc' : 'asc',
   groups = versionGroups(assets),
 } = {}) {
+  const selected = new Set(Array.isArray(type) ? type : type ? [type] : []);
+  const matches = key => !selected.size || selected.has(key);
   const types = new Map(assetPrompts.map(p => [p.id, p.type]));
   const images = new Set();
   const ready = new Set();
@@ -271,8 +278,17 @@ export function libraryByType({ assets, assetPrompts = [], clips = [], music }, 
   const linked = new Map();
   const stills = [];
   const matchesUsage = used => !usage || used === (usage === 'used');
-  const showPending = !history && status !== 'ready' && type !== 'video';
+  const showPending = !history && status !== 'ready';
+  const shots = new Set(), boards = new Set();
   clips.forEach((clip, i) => {
+    // 旧项目从产出和整板记录识别，普通参考图不参与分类。
+    if (selected.has('shot')) {
+      for (const row of clip.shotImages || []) for (const id of row.outputIds) shots.add(id);
+    }
+    if (selected.has('storyboard') && clip.storyboard) {
+      boards.add(clip.storyboard.grid?.id);
+      for (const id of Object.keys(clip.storyboard.gridSplits || {})) boards.add(id);
+    }
     const refs = clip.videoPrompt.assetIds;
     for (const id of new Set([clip.sourceId, ...refs, ...storyReferences(clip)])) {
       if (!id) continue;
@@ -282,7 +298,7 @@ export function libraryByType({ assets, assetPrompts = [], clips = [], music }, 
     if (!showPending || clip.videoPrompt.mode === 'frames2video') return;
     const keys = clip.promptIds || [];
     for (const id of keys) if (!linked.has(id)) linked.set(id, i);
-    if ((!type || type === 'image') && usage !== 'unused' &&
+    if (matches('image') && usage !== 'unused' &&
       needsClipImage(clip, keys.some(id => types.get(id) !== 'voice'), refs.some(id => images.has(id)))) {
       linked.set(clip, i);
       stills.push({ clip, name: '片段 ' + number(i), prompt: clip.imagePrompt });
@@ -291,11 +307,12 @@ export function libraryByType({ assets, assetPrompts = [], clips = [], music }, 
   const media = status === 'pending' ? [] : assets.filter(a => {
     const group = groups.get(versionRoot(a));
     if (history ? !group.hasHistory || (origin && group.id !== origin) : group.current !== a.id) return false;
-    return (!type || type === a.type || (a.type === 'image' && types.get(a.promptId) === type)) &&
-      matchesUsage(usedBy.has(a.id) || music?.id === a.id);
+    if (!matchesUsage(usedBy.has(a.id) || music?.id === a.id)) return false;
+    return matches(a.type) || (a.type === 'image' && (matches(types.get(a.promptId)) ||
+      matches(imageCategory(a)) || shots.has(a.id) || boards.has(a.id)));
   });
   const pending = (showPending ? assetPrompts.filter(p =>
-    (!type || type === p.type || type === (p.type === 'voice' ? 'audio' : 'image')) &&
+    (matches(p.type) || matches(p.type === 'voice' ? 'audio' : 'image')) &&
     !ready.has(p.id) && matchesUsage(linked.has(p.id))) : []).concat(stills);
   // 只排序筛选出的副本，避免改变版本判定和原始引用。
   const order = direction === 'desc' ? -1 : 1;
@@ -396,6 +413,7 @@ export function normalize(raw, defaultModel) {
       ...(typeof a.imageVersion === 'string' ? { imageVersion: a.imageVersion } : {}),
       ...(Number.isFinite(a.generatedAt) && { generatedAt: a.generatedAt }),
       ...(video && typeof a.editSourceId === 'string' && { editSourceId: a.editSourceId }),
+      ...(!audio && !video && ['shot', 'storyboard'].includes(a.imageCategory) && { imageCategory: a.imageCategory }),
       ...(!audio && !video && a.storyGrid?.rects && { storyGrid:a.storyGrid }),
       ...(!audio && !video && typeof a.shotKey === 'string' && { shotKey:a.shotKey }),
       ...(video && typeof a.uploadedClipId === 'string' && { uploadedClipId: a.uploadedClipId }),
@@ -927,6 +945,8 @@ export function mergeGenerated(project, jobs) {
     const parentId = target?.assetId || job.regenerateId;
     const parent = byId.get(parentId);
     const generatedClipId = videoOrigin(job, parent);
+    const category = job.story?.type === 'grid' ? 'storyboard'
+      : job.shot || job.story ? 'shot' : imageCategory(parent);
     const versionRootId = target?.versionRootId || (parent ? versionRoot(parent) : parentId);
     const versionRootName = target?.versionRootName || parent?.versionRootName || parent?.name || versionRootId;
     const fresh = [];
@@ -937,6 +957,7 @@ export function mergeGenerated(project, jobs) {
       if (existing?.generated && !existing.imageVersion && !isProjectAsset(existing.url) && isProjectAsset(result.url)) {
         asset = { ...existing, url: result.url };
       }
+      if (asset.type === 'image' && category && !asset.imageCategory) asset = { ...asset, imageCategory: category };
       if (versionRootId && !asset.versionRootId) asset = { ...asset, versionRootId, versionRootName };
       if (generatedClipId && !asset.generatedClipId) asset = { ...asset, generatedClipId };
       if (job.video && asset.generated && !asset.uploadedClipId) {

@@ -1097,6 +1097,26 @@ try {
     (await state()).shotSlots.find((s) => s.clipId === 'clip_7' && s.time === 2.3).outputIds.length,
     slots[1].outputIds.length + 1
   );
+  const libraryCount = async () => Number(await page.locator('.library > .bar small').first().innerText());
+  const totalAssets = await libraryCount();
+  await page.getByTitle('筛选素材', { exact: true }).click();
+  const types = page.getByRole('group', { name: '素材类型' });
+  const checkType = (name) => types.getByRole('checkbox', { name, exact: true });
+  await checkType('分镜图片').check();
+  const shotCount = await libraryCount();
+  assert.ok(shotCount > 0);
+  await checkType('故事板').check();
+  const both = await libraryCount();
+  assert.ok(both > shotCount);
+  await checkType('分镜图片').uncheck();
+  assert.equal(await libraryCount(), both - shotCount);
+  await checkType('全部类型').check();
+  assert.equal(await libraryCount(), totalAssets);
+  await checkType('视频').check();
+  await page.getByRole('button', { name: '清空筛选' }).click();
+  assert.ok(await checkType('全部类型').isChecked());
+  await page.keyboard.press('Escape');
+  console.log('分镜图片与故事板类型多选、取消和清空通过');
   console.log('旧入口导入、导出、单镜生图及回读通过');
   await open();
   await card(2).click();
