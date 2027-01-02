@@ -800,7 +800,6 @@ export default `
 .sb-editor .sb-note textarea {resize:none}
 .sb-editor .sb-frame {position:relative;overflow:hidden;background:#0d0d10;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;min-height:0;flex:1}
 .sb-editor>.sb-cut-actions>strong {flex:none}
-.vs-app .sb-editor .sb-cut-actions select {width:auto}
 .sb-cut-area {flex:1;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center}
 .sb-cut-image {position:relative;user-select:none;overflow:hidden;border-radius:6px}
 .sb-cut-image img {display:block;width:100%;height:100%;pointer-events:none}

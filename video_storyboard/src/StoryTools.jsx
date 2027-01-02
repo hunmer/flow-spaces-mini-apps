@@ -91,9 +91,10 @@ export function GridReview({ job, saved, apply, run, busy, revise }) {
     };
   }, [apply]);
   const [image, setImage] = useState(),
-    [rows, setRows] = useState(saved?.rows || job.story.layout.rows),
     [cuts, setCuts] = useState(saved?.cuts || {}),
     [checked, check] = useState(regenerate ? targets : []);
+  const rows = saved?.rows || job.story.layout.rows;
+  const allChecked = targets.length > 0 && checked.length === targets.length;
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -153,25 +154,6 @@ export function GridReview({ job, saved, apply, run, busy, revise }) {
         <small>
           {w} × {h}
         </small>
-        {cells.length === 5 && (
-          <select
-            aria-label="每行格数"
-            title="每行格数"
-            disabled={busy}
-            value={rows.join('+')}
-            onChange={(e) => {
-              setRows(e.target.value.split('+').map(Number));
-              setCuts({});
-              if (!regenerate) check([]);
-            }}
-          >
-            {['2+3', '3+2', '2+2+1'].map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        )}
         <button disabled={busy} onClick={() => setCuts({})}>
           重置分割线
         </button>
@@ -184,6 +166,9 @@ export function GridReview({ job, saved, apply, run, busy, revise }) {
         </small>
         <span className="spacer" />
         {reject}
+        <button disabled={busy || !targets.length || !layout} onClick={() => check(allChecked ? [] : targets)}>
+          {allChecked ? '取消全选' : '全选'}
+        </button>
         <button className="primary" disabled={busy || !checked.length || !layout} onClick={() => run(finish)}>
           {regenerate ? '满意，拆分并应用 ' + checked.length + ' 格' : '拆分并采用 ' + checked.length + ' 格'}
         </button>

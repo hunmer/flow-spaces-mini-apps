@@ -1059,7 +1059,11 @@ try {
   assert.match(calls.at(-1).prompt, /只填充第 2、3、4、5 格/);
   await click('预览并校正切分');
   await panel.locator('.sb-pick input').first().waitFor();
-  for (const el of await panel.locator('.sb-pick input').all()) await el.check();
+  await click('全选');
+  assert.equal(await panel.locator('.sb-pick input:checked').count(), 4);
+  await click('取消全选');
+  assert.ok(await btn(/拆分并采用/).isDisabled());
+  await click('全选');
   await capture('14-split-good');
   await click('拆分并采用 4 格');
   await card(2).waitFor({ timeout: 30000 });
