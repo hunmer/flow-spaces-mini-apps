@@ -65,11 +65,13 @@ function boardConstraints({ width, height, rows, rects }) {
       .map(({ rect: [x, , w] }, i) => '第 ' + (index + i + 1) + ' 格 ' + percent(x, width) + '–' + percent(x + w, width));
     index += count;
     const range = percent(top, height) + '–' + percent(top + h, height);
-    return `第 ${row + 1} 行（从上 ${range}），从左依次为${columns.join('、')}。`;
+    const [x, , w] = rects[index - 1].rect;
+    const unused = x + w < width ? `右侧 ${percent(x + w, width)}–100% 保持原底色，不生成画面。` : '';
+    return `第 ${row + 1} 行（从上 ${range}），从左依次为${columns.join('、')}。${unused}`;
   });
   const aspect = `${width / unit}:${height / unit}`;
   const constraints = [
-    `第一张参考图是唯一布局模板，原图 ${width}×${height}（${aspect}）。输出画幅 ${ratio}，按以下相对边界铺满画布。`,
+    `第一张参考图是唯一布局模板，原图 ${width}×${height}（${aspect}）。输出画幅 ${ratio}，严格遵循以下相对边界。`,
     `固定 ${rows.length} 行，共 ${rects.length} 格，从上到下每行格数为 ${rows.join('、')}。`,
     ...grid,
     '禁止增删、合并、拆分或重排格子，禁止移动分界、跨格拼接或添加边框、间隙和留白。其余参考图仅用于保持人物、道具和场景一致。',

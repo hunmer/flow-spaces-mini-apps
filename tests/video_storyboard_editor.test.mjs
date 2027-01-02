@@ -269,12 +269,15 @@ test('五格整板重拆按实际行列定位并记住校正结果', () => {
   assert.equal(next.cells[4].history.at(-1).jobId, 'first');
 });
 
-test('七格整板按 3+3+1 等高合并，末格横跨整行，按返回图片尺寸等分拆回', () => {
+test('七格整板按 3+3+1 等高合并，末格左对齐，按返回图片尺寸拆回且不含空白', () => {
   const cells = Array.from({ length: 7 }, (_, id) => ({ id }));
   const layout = layoutFor(cells, '4:3');
   assert.deepEqual(layout.rects.map(({ rect }) => rect[3]), Array(7).fill(960));
-  assert.deepEqual(layout.rects[6].rect, [0, 1920, 3840, 960]);
+  assert.deepEqual(layout.rects[6].rect, [0, 1920, 1280, 960]);
+  const eight = layoutFor([...cells, { id: 7 }], '4:3');
+  assert.deepEqual(eight.rects[7].rect, [1280, 1920, 1280, 960]);
   const split = layoutFor(cells, '4:3', 1200, 901);
+  assert.deepEqual(split.rects[6].rect, [0, 601, 400, 300]);
   assert.deepEqual(split.rects.filter(c => !c.col).map(c => c.rect[3]), [300, 301, 300]);
 });
 

@@ -113,11 +113,13 @@ export function GridReview({ job, saved, apply, run, busy, revise }) {
       </p>
     );
   const { naturalWidth: w, naturalHeight: h } = image;
-  // 历史底图可能不等高，按原排布重拆时沿用当时的行界。
+  // 历史底图可能不等高或末行铺满，重拆时沿用原边界。
   const original = job.story.layout;
   const defaults = {};
   if (original.height && original.rows.join('+') === rows.join('+')) {
     for (const { row, col, rect } of original.rects || []) {
+      if (original.width && row === rows.length - 1 && rows[row] < Math.max(...rows))
+        defaults[row + 'x' + col] = (rect[0] + rect[2]) / original.width;
       if (col === 0 && row > 0) defaults['y' + (row - 1)] = rect[1] / original.height;
     }
   }

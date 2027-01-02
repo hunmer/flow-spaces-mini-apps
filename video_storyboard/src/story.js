@@ -157,7 +157,7 @@ export function rowCounts(n) {
 
 export function layoutFor(cells, ratio, width, height, cuts = {}, rows = rowCounts(cells.length)) {
   const [w, h] = ratio.split(':').map(Number);
-  // 以格数最多的一行确定统一行高，末行不足时只加宽格子。
+  // 以格数最多的一行确定统一行高，末行不足时从左依次排入标准列。
   const columns = Math.max(...rows);
   const total = (rows.length * h) / (columns * w);
   width ||= Math.floor(Math.min(4096, 4096 / total, columns * 1280));
@@ -165,10 +165,11 @@ export function layoutFor(cells, ratio, width, height, cuts = {}, rows = rowCoun
   const rects = [];
   let y = 0;
   for (const [r, n] of rows.entries()) {
+    const rowColumns = r === rows.length - 1 && columns === 3 ? columns : n;
     const bottom = Math.round(height * (cuts['y' + r] ?? (r + 1) / rows.length));
     let x = 0;
     for (let col = 0; col < n; col++) {
-      const right = Math.round(width * (cuts[r + 'x' + col] ?? (col + 1) / n));
+      const right = Math.round(width * (cuts[r + 'x' + col] ?? (col + 1) / rowColumns));
       if (right <= x || bottom <= y || bottom > height || right > width) throw Error('分割线交叉或越界');
       const cell = cells[rects.length];
       rects.push({ id: cell.id, assetId: cell.selected, rect: [x, y, right - x, bottom - y], row: r, col });

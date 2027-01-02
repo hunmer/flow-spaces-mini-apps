@@ -105,7 +105,7 @@ export async function composeBoard(cells, columns, aspect, name, load, layout) {
       const img = await load(cell.asset);
       const scale = Math.min(width / img.naturalWidth, height / img.naturalHeight);
       const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
-      const rect = [x + (width - w) / 2, y + (height - h) / 2, w, h];
+      const rect = [layout ? x : x + (width - w) / 2, y + (height - h) / 2, w, h];
       ctx.drawImage(img, ...rect);
       cell.onDraw?.(rect);
     } else {
