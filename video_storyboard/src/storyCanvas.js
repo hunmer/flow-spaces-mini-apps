@@ -8,9 +8,10 @@ export async function storyFile(story, assets, targets = []) {
   const imageRects = [];
   const cells = story.cells.map((cell, i) => {
     const protectedCell = !targets.includes(cell.id);
-    const id = cell.selected || (protectedCell && (cell.review || cell.candidates[0]));
+    const declined = !cell.selected && cell.review === '' && cell.candidates.length > 0;
+    const id = cell.selected || (protectedCell && (cell.review ?? cell.candidates[0]));
     const asset = assets.find((a) => a.type === 'image' && a.id === id);
-    if (!asset && protectedCell) throw Error('第 ' + (i + 1) + ' 格请先采用有效图片');
+    if (!asset && protectedCell && !declined) throw Error('第 ' + (i + 1) + ' 格请先采用有效图片');
     // 记录等比缩放后的实际绘制范围。局部返修的归一化坐标不含格内留白。
     return { asset, label: String(i + 1), onDraw: (rect) => (imageRects[i] = rect) };
   });

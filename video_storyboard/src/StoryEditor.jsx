@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Modal } from './ui.jsx';
+import { Button, Icon, Modal } from './ui.jsx';
 import { generationDuration, number, uid } from './model.js';
 import Prompt from './Prompt.jsx';
 import ImageDialog from './ImageDialog.jsx';
@@ -231,15 +231,9 @@ export default function StoryEditor({
   function edit(change, key) {
     patch({ cells: cells.map((c) => (c === cell ? { ...c, ...change } : c)) }, key && cell.id + key);
   }
-  function adopt(id, target = cell) {
-    if (!target || target.locked || !byId.has(id)) return;
-    if (target.selected !== id || target.review) {
-      patch({
-        cells: cells.map((c) =>
-          c === target ? { ...c, selected: id, review: '', candidates: distinct([...c.candidates, id]) } : c
-        ),
-      });
-    }
+  function adopt(id) {
+    if (cell.locked || (id && !byId.has(id))) return;
+    if (cell.selected !== id || cell.review) edit({ selected: id, review: '' });
   }
   const missing = planImages(story, jobs, null, assets).filter((p) => !p.skip);
   function markedFile() {
@@ -512,7 +506,7 @@ export default function StoryEditor({
               <div className="sb-cards" style={{ '--columns': cells.length === 4 ? 2 : 3 }}>
                 {cells.map((c, k) => {
                   const slot = slots[k],
-                    img = byId.get(c.selected || c.review || c.candidates[0]),
+                    img = byId.get(c.selected || (c.review ?? c.candidates[0])),
                     job = jobFor(c);
                   return (
                     <div
@@ -556,7 +550,7 @@ export default function StoryEditor({
                                 : c.selected
                                   ? '已采用'
                                   : c.candidates.length
-                                    ? '待选'
+                                    ? (c.review === '' ? '不采用' : '待选')
                                     : '缺图'}
                         </b>
                       </div>
@@ -628,6 +622,10 @@ export default function StoryEditor({
                       <button onClick={refreshQueue}>刷新候选</button>
                     </div>
                     <div className="sb-thumbs">
+                      <button aria-pressed={!cell.selected && !cell.review} disabled={cell.locked} onClick={() => adopt('')}>
+                        <span className="sb-no-image"><Icon name="minus" size={22} /></span>
+                        不采用
+                      </button>
                       {cell.candidates.map(
                         (id, k) =>
                           byId.has(id) && (

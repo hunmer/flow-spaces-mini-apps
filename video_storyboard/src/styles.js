@@ -786,6 +786,7 @@ export default `
 .sb-editor label :is(select,input[type=number]) {flex:1}
 .vs-app .sb-thumbs {display:flex;flex-wrap:wrap;gap:6px}
 .vs-app .sb-thumbs button {flex-direction:column;padding:4px;font-size:12px}
+.sb-thumbs .sb-no-image {display:grid;place-items:center;width:68px;height:52px;border:1px dashed currentColor;border-radius:5px;opacity:.65}
 .sb-thumbs img {width:68px;height:52px;object-fit:cover;border-radius:5px}
 .sb-editor .sb-history {flex-wrap:nowrap;overflow-x:auto}
 .sb-history img,.sb-history .sb-waiting {width:96px;height:64px;object-fit:contain}
