@@ -787,10 +787,10 @@ export default `
 .vs-app .sb-thumbs {display:flex;flex-wrap:wrap;gap:6px}
 .vs-app .sb-thumbs button {flex-direction:column;padding:4px;font-size:12px}
 .sb-thumbs .sb-no-image {display:grid;place-items:center;width:68px;height:52px;border:1px dashed currentColor;border-radius:5px;opacity:.65}
-.sb-thumbs img {width:68px;height:52px;object-fit:cover;border-radius:5px}
+.sb-thumbs img,.sb-candidate-waiting .sb-waiting {width:68px;height:52px;object-fit:cover;border-radius:5px}
 .sb-editor .sb-history {flex-wrap:nowrap;overflow-x:auto}
 .sb-history img,.sb-history .sb-waiting {width:96px;height:64px;object-fit:contain}
-.sb-editor .sb-history button:has(.sb-waiting) {opacity:1;color:var(--muted)}
+.sb-editor .sb-thumbs button:has(.sb-waiting) {opacity:1;color:var(--muted)}
 .sb-waiting {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px dashed var(--line);border-radius:5px;background:var(--bg)}
 .vs-app .sb-waiting progress {width:72%;height:5px}
 .sb-editor aside:has(.sb-single) {padding-bottom:0}

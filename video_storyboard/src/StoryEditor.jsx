@@ -98,6 +98,13 @@ export default function StoryEditor({
   const jobFor = (c) => jobs.findLast((j) => j.story.targets?.includes(c.id) && j.kind === 'image');
   const byId = new Map(assets.map((a) => [a.id, a]));
   const history = gridHistory(jobs, byId);
+  // 整板任务在整板生成历史中展示，拆分前没有单镜候选。
+  const waiting = records.filter((job) => {
+    if (!cell || job.kind !== 'image' || !['preparing', 'queued', 'running', 'pausing', 'paused'].includes(job.status)) return false;
+    if (job.shot) return job.shot.clipId === clip.id && job.shot.time >= slots[i].start &&
+      job.shot.time < slots[i].end && !clip.detachedShotJobs?.includes(job.id);
+    return job.story?.clipId === clip.id && ['cell', 'repair'].includes(job.story.type) && job.story.targets.includes(cell.id);
+  });
   const current = byId.get(cell?.selected);
   const reviewCount = cells.filter((c) => c.review).length;
   const duration = Number(generationDuration(clip));
@@ -614,6 +621,17 @@ export default function StoryEditor({
                             </button>
                           )
                       )}
+                      {waiting.map((job) => (
+                        <button key={job.id} className="sb-candidate-waiting" disabled>
+                          <span className="sb-waiting">
+                            <Icon name="image" size={20} />
+                            {job.status === 'running' && (
+                              <progress value={job.progress?.total ? job.progress.done : undefined} max={job.progress?.total || 1} />
+                            )}
+                          </span>
+                          <span role="status">{job.pendingSave ? '保存中' : queueLabels[job.status]}</span>
+                        </button>
+                      ))}
                     </div>
                     {history.length > 0 && (
                       <>
