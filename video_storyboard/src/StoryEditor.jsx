@@ -79,7 +79,6 @@ export default function StoryEditor({
     [busy, wait] = useState(false),
     guard = useRef(false);
   const exportBoard = useRef(null);
-  const [reviewId, setReviewId] = useState();
   const [marks, setMarks] = useState([]),
     [split, setSplit] = useState();
   const [noteObject, setNoteObject] = useState();
@@ -129,7 +128,6 @@ export default function StoryEditor({
   const duration = Number(generationDuration(clip));
   const rows = rowCounts(cells.length);
   const versionKey = JSON.stringify(cells.map((c) => [c.id, c.selected, byId.get(c.selected)?.imageVersion])) + story.ratio;
-  const review = jobs.find((j) => j.id === reviewId);
   function outdated(j) {
     return (
       j.story.revision !== story.revision ||
@@ -138,12 +136,6 @@ export default function StoryEditor({
       (j.story.script != null && j.story.script !== clip.videoPrompt.prompt)
     );
   }
-  useEffect(() => {
-    if (view !== 'edit' || imageDraft || busy || !review?.images?.length || review.status !== 'completed' || outdated(review)) return;
-    dismissGrid(review.images[0].id);
-    setSplit(review);
-    go('split');
-  }, [view, imageDraft, busy, review, versionKey, story.token]);
   useEffect(() => {
     if (!boardMode || !cells.length) return;
     let live = true;
@@ -182,8 +174,7 @@ export default function StoryEditor({
       wait(false);
     }
   }
-  function go(next, pendingReview) {
-    setReviewId(pendingReview);
+  function go(next) {
     tell('');
     page(next);
     if (next !== 'grid' && next !== 'repair') {
@@ -368,7 +359,6 @@ export default function StoryEditor({
         : { ...project, clips: project.clips.map((c) => (c === clip ? withStory(c, story, assets) : c)) };
     if (snapshot !== project) commit(snapshot, true);
     const failures = [];
-    let pendingReview;
     for (const [k, form] of forms.entries()) {
       const { cell, i } = work[k];
       const { prompt, model, ratio, resolution, negativePrompt } = form;
@@ -394,18 +384,17 @@ export default function StoryEditor({
         }),
       };
       try {
-        const jobId = await submitImage({ ...form, assetIds: base ? [base.id, ...refs] : refs }, clip, undefined, undefined, {
+        await submitImage({ ...form, assetIds: base ? [base.id, ...refs] : refs }, clip, undefined, undefined, {
           story: data,
           input: base,
           snapshot,
         });
-        if (regenerate) pendingReview = jobId;
       } catch (e) {
         failures.push((grid ? '整板' : slots[i].label) + ' · ' + e.message);
       }
     }
     if (failures.length === forms.length) throw Error(failures.join(' / '));
-    go('edit', pendingReview);
+    go('edit');
     notifyImage();
     tell(failures.join(' / '));
   }

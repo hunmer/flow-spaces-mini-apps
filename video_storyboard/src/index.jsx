@@ -1232,7 +1232,7 @@ function Studio({ grid, user, queue, receive, exports, initial, layout, store, s
     {modal === 'unbindCanvas' && <UnbindCanvasDialog close={() => setModal(null)}/>}
     {modal === 'stats' && <Stats user={user} lastGeneratedAt={queue.lastGeneratedAt} close={() => setModal(null)}/>}
     {modal === 'settings' && <QueueSettings notifications={queue.notifications} concurrency={queue.concurrency} defaultModels={globalModels} save={saveSettings} close={() => setModal(null)} />}
-    {modal === 'queue' && renderQueue({ close: () => setModal(null) })}
+    {modal === 'queue' && renderQueue({ children: gridNotice, close: () => setModal(null) })}
     {modal === 'batch' && <BatchDialog {...{ project, selection, jobs }} ready={queue.revision >= 0}
       submit={submitBatch} close={() => setModal(null)} />}
     {modal?.type === 'preset-batch' && <PresetBatchDialog presets={modal.presets} defaultModel={defaultModels.image}

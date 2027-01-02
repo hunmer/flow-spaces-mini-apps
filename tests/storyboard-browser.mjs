@@ -868,7 +868,7 @@ try {
   await complete(false);
   assert.equal(calls.at(-1).aspect, '16:9');
   assert.match(calls.at(-1).prompt, /只填充第 2、3、4、5 格/);
-  await newest.click();
+  await click(/故事板生成完成，点击拆分/);
   const splitImage = panel.locator('.sb-cut-image');
   await splitImage.waitFor();
   assert.equal(await panel.locator('aside, .sb-tiles, input[type=range]').count(), 0);
@@ -1333,6 +1333,7 @@ try {
     await capture('20-image-dialog');
     await submitPicture.click();
     await complete();
+    await click(/故事板生成完成，点击拆分/);
     await apply.waitFor({ timeout: 20000 });
     assert.equal(calls.at(-1).aspect, '16:9');
     assert.match(calls.at(-1).prompt, /第 2 行（从上 50%–100%）/);
