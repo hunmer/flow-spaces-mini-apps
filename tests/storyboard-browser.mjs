@@ -482,6 +482,17 @@ try {
   assert.equal(await panel.locator('.sb-board input[type=range]').count(), 0);
   assert.equal(await btn(/平移|复位/).count(), 0);
   assert.ok(await btn('重新生成整张分镜').isDisabled());
+  await note(1).fill('改成孙志强');
+  const inlineTag = note(1).locator('[data-type=mention]');
+  await inlineTag.waitFor();
+  await page.keyboard.insertText('回头');
+  assert.match(await note(1).innerText(), /改成孙志强@孙志强.*回头$/);
+  await note(1).press('End');
+  for (let i = 0; i < 3; i++) await note(1).press('Backspace');
+  await inlineTag.waitFor({ state: 'detached' });
+  await note(1).fill('@孙志强');
+  await panel.locator('.sb-note .picker button').filter({ hasText: '孙志强' }).first().click();
+  await note(1).locator('[data-type=mention]').waitFor();
   await note(1).fill('人物视线向右。');
   await capture('00-draw');
   await click('完成');
@@ -517,7 +528,7 @@ try {
   console.log('移动和缩放后的框', redBox);
   for (const [k, v] of [0.42, 0.33, 0.74, 0.77].entries()) assert.ok(Math.abs(redBox[k] - v) < 0.015);
   await sheet.click({ position: { x: whole.width * 0.5, y: whole.height * 0.5 } });
-  assert.equal(await note(1).inputValue(), '人物视线向右。');
+  assert.equal(await note(1).innerText(), '人物视线向右。');
   await note(1).fill('人物视线向左。');
   await capture('00-reopen');
   const exportFile = join(output, 'marked.png');
@@ -968,7 +979,7 @@ try {
     console.log('圈选', b);
     await draw(0.44, 0.37, 0.27, 0.28);
     await note(1).fill('孙志强收住笑容，垂眼回避。保持脸型、发型与肤色。');
-    await panel.locator('.sb-note-tags [data-type=mention]').filter({ hasText: '孙志强' }).waitFor();
+    await note(1).locator('[data-type=mention]').filter({ hasText: '孙志强' }).waitFor();
     await click('自由圈选');
     for (const [k, [x, y]] of [
       [0.78, 0.7],
@@ -1310,7 +1321,7 @@ try {
   await click('不满意，返回标注');
   await sheet.waitFor({ timeout: 20000 });
   await sheet.click({ position: { x: boardBox.width * 0.5, y: boardBox.height * 0.25 } });
-  assert.equal(await note(1).inputValue(), '降低脸部亮度。');
+  assert.equal(await note(1).innerText(), '降低脸部亮度。');
   await click('完成');
   await regenerate();
   const boxes = panel.locator('.sb-pick input');

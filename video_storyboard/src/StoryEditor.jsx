@@ -10,7 +10,6 @@ import { download, upload } from './media.js';
 import BoardCanvas from './BoardCanvas.jsx';
 import { source } from './sample.js';
 import { queueLabels } from './queueView.js';
-import { imageMentionOptions } from './mentions.js';
 import { boardSlots } from './shotBoard.js';
 import {
   applyStoryJob,
@@ -24,7 +23,7 @@ import {
   storyText,
   withStory,
 } from './story.js';
-import { boardImageReferences, storyImageReferences, fillBoardInput, markedBoardInput, regenerateBoardInput, repairInput, storyFile } from './storyCanvas.js';
+import { editNote, noteReferences, boardImageReferences, storyImageReferences, fillBoardInput, markedBoardInput, regenerateBoardInput, repairInput, storyFile } from './storyCanvas.js';
 import { GridReview, RegionControls, useFile } from './StoryTools.jsx';
 
 const titles = {
@@ -80,19 +79,18 @@ export default function StoryEditor({
   const [marks, setMarks] = useState([]),
     [split, setSplit] = useState();
   const [noteObject, setNoteObject] = useState();
-  const noteRefs = useMemo(() => storyImageReferences(
-    marks.map(m => ({ text: m.instruction, script: clip, note: true })), assets, project.assetPrompts
-  ), [marks, clip, assets, project.assetPrompts]);
-  function noteTags(index) {
-    const { prompts, objectImageIds, promptIds } = noteRefs;
-    const options = imageMentionOptions({ assetIds: objectImageIds, promptIds }, assets.filter(a => a.type === 'image'), project.assetPrompts);
-    const tags = [...prompts[index].matchAll(/@\[([^\]]+)\]|\{\{ Mixed(\d+) \}\}/g)]
-      .map(([, id, n]) => options.get(id ? 'asset:' + id : 'preset:' + promptIds[n - 1])).filter(Boolean);
-    return tags.length ? <div className="sb-note-tags">
-      {tags.map(item => <button key={item.attrs.id} data-type="mention" data-kind={item.attrs.kind} data-pending={item.attrs.pending}
-        disabled={item.preset && records.some(j => j.promptId === item.preset.id && pending(j))}
-        onClick={() => setNoteObject(item)}>@{item.attrs.label}{item.attrs.pending && ' · 待生成'}</button>)}
-    </div> : null;
+  const noteRefs = useMemo(() => noteReferences(marks, assets), [marks, assets]);
+  function renderNote(index) {
+    const { prompts, promptIds } = noteReferences([marks[index]], assets);
+    const videoPrompt = { prompt: prompts[0], assetIds: noteRefs.objectImageIds, promptIds: noteRefs.promptIds };
+    return <Prompt image dialog noteLabel={'区域 ' + (index + 1) + ' 修改意见'}
+      clip={{ id: marks[index].id, videoPrompt, promptIds }}
+      assets={assets.filter(a => a.type === 'image')} presets={project.assetPrompts}
+      change={patch => setMarks(editNote(marks, index, patch, clip, assets, project.assetPrompts))}
+      onError={tell} onMention={item => {
+        if (item.preset && records.some(j => j.promptId === item.preset.id && pending(j))) return tell('该参考图正在生成中');
+        setNoteObject(item);
+      }} />;
   }
   const [videoInfo, setVideoInfo] = useState();
   const [imageDraft, setImageDraft] = useState();
@@ -581,7 +579,7 @@ export default function StoryEditor({
                     <small>合成故事板…</small>
                   </div>
                 ) : (
-                  <BoardCanvas key={url} {...{ url, preview, marks, setMarks, exportBoard, noteTags }} onError={tell} onExit={() => go('edit')}>
+                  <BoardCanvas key={url} {...{ url, preview, marks, setMarks, exportBoard, renderNote }} onError={tell} onExit={() => go('edit')}>
                     <small>整板 {preview.layout.width} × {preview.layout.height} · 每行 {rows.join(' / ')} 格</small>
                     <Button icon="download" title="导出整板 PNG" disabled={busy}
                       onClick={() => run(async () => download(await markedFile(), preview.file.name))} />

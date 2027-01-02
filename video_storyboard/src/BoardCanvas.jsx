@@ -21,7 +21,7 @@ function vertices(object) {
   });
 }
 
-export default function BoardCanvas({ url, preview, marks, setMarks, exportBoard, noteTags, onError, onExit, children }) {
+export default function BoardCanvas({ url, preview, marks, setMarks, exportBoard, renderNote, onError, onExit, children }) {
   const host = useRef(null),
     api = useRef(null);
   const [tool, setTool] = useState('矩形');
@@ -225,18 +225,7 @@ export default function BoardCanvas({ url, preview, marks, setMarks, exportBoard
               <b>区域 {marks.indexOf(mark) + 1} · 修改意见</b>
               <button onClick={() => setNote(null)}>完成</button>
             </div>
-            <textarea
-              autoFocus
-              rows="3"
-              aria-label={'区域 ' + (marks.indexOf(mark) + 1) + ' 修改意见'}
-              placeholder="描述这里需要修改的内容"
-              value={mark.instruction}
-              onChange={(e) => {
-                const instruction = e.target.value;
-                setMarks((all) => all.map((m) => (m.id === mark.id ? { ...m, instruction } : m)));
-              }}
-            />
-            {noteTags(marks.indexOf(mark))}
+            {renderNote(marks.indexOf(mark))}
           </div>
         )}
       </div>

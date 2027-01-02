@@ -30,6 +30,7 @@ const extensions = placeholder => [
 ];
 
 const videoExtensions = extensions('描述画面、动作和运镜，输入 @ 引用素材');
+const noteExtensions = extensions('描述修改意见，输入 @ 引用图片');
 const imageExtensions = extensions('描述主体、构图、风格和光线，输入 @ 引用图片');
 
 // @ 标签由 Tiptap 创建，直接以原节点定位浮层，不在可编辑文档中插入触发按钮。
@@ -136,7 +137,7 @@ function ShotIcons({ editor, previews, side, openShot }) {
   </div>;
 }
 
-export default function Prompt({ image = false, clip, clips = [], clipIndex, singleShot = false, select, assets, presets, change, saveDrafts, onError, onMention, dialog = false, disabled = false }) {
+export default function Prompt({ noteLabel, image = false, clip, clips = [], clipIndex, singleShot = false, select, assets, presets, change, saveDrafts, onError, onMention, dialog = false, disabled = false }) {
   const [fullscreen, setFullscreen] = useState(false);
   const { layer: reference, playShot, promptEdits, savePrompts, followPrompt, setFollowPrompt, clock, playing } = useContext(PlaybackContext);
   const playingIndex = useSyncExternalStore(clock.subscribe,
@@ -157,8 +158,9 @@ export default function Prompt({ image = false, clip, clips = [], clipIndex, sin
   const [menu, setMenu] = useState(null);
   const [index, setIndex] = useState(0);
   const active = useRef(null);
-  const options = useMemo(() => image ? imageMentionOptions(clip.videoPrompt, assets, presets)
-    : mentionOptions(clip, assets, presets), [image, clip, assets, presets]);
+  const imageLimit = noteLabel ? 3 : 4;
+  const options = useMemo(() => image ? imageMentionOptions(clip.videoPrompt, assets, presets, imageLimit)
+    : mentionOptions(clip, assets, presets), [image, clip, assets, presets, imageLimit]);
   const content = useMemo(() => promptDocument(clip, options), [clip, options]);
   const previews = useMemo(() => image ? [] : shotPreviews(clip.videoPrompt.prompt, clip.shotImages, assets),
     [image, clip.videoPrompt.prompt, clip.shotImages, assets]);
@@ -196,12 +198,17 @@ export default function Prompt({ image = false, clip, clips = [], clipIndex, sin
     onMention(mentionAction(item, clip));
     return true;
   }
+  const [composition, finishComposition] = useState(0);
   const editorOptions = {
-    extensions: image ? imageExtensions : videoExtensions, content, autofocus: dialog && !singleShot && !fullscreen ? 'end' : false, editable: !disabled, injectCSS: false,
+    extensions: noteLabel ? noteExtensions : image ? imageExtensions : videoExtensions, content, autofocus: dialog && !singleShot && !fullscreen ? 'end' : false, editable: !disabled, injectCSS: false,
     editorProps: {
-      attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': image ? '图片提示词' : singleShot ? '分镜文本' : '视频提示词', spellcheck: 'false' },
+      attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': noteLabel || (image ? '图片提示词' : singleShot ? '分镜文本' : '视频提示词'), spellcheck: 'false' },
       handleDOMEvents: {
         click: (_, event) => activate(event),
+        compositionend() {
+          if (noteLabel) requestAnimationFrame(() => finishComposition(n => n + 1));
+          return false;
+        },
         mousemove(view, event) {
           const shot = !disabled && shots.current?.at(event);
           view.dom.style.cursor = shot ? 'pointer' : '';
@@ -251,10 +258,20 @@ export default function Prompt({ image = false, clip, clips = [], clipIndex, sin
     if (!editor || editor.isDestroyed || editor.view.composing) return;
     const doc = editor.schema.nodeFromJSON(content);
     if (doc.eq(editor.state.doc)) return;
-    const { from, to } = editor.state.selection;
+    let { from, to } = editor.state.selection;
+    // 自动在名称后插入标签时，让光标跟随原文，继续输入在标签之后。
+    if (noteLabel) {
+      const start = editor.state.doc.content.findDiffStart(doc.content);
+      const end = editor.state.doc.content.findDiffEnd(doc.content);
+      if (start != null && end && from >= start) {
+        const delta = end.b - end.a;
+        from += delta;
+        to += delta;
+      }
+    }
     editor.chain().setContent(content, { emitUpdate: false }).setTextSelection({ from, to })
       .setMeta('addToHistory', false).run();
-  }, [editor, content]);
+  }, [editor, content, composition]);
   useEffect(() => { active.current?.scrollIntoView({ block: 'nearest' }); }, [index, menu]);
   useEffect(() => {
     if (editor && !editor.isDestroyed && !autoPage.current && (fullscreen || restoreFocus.current)) {
@@ -318,7 +335,7 @@ export default function Prompt({ image = false, clip, clips = [], clipIndex, sin
         onMention({ type: 'createImage', clip, shot: shotImageDraft(clip, shot, assets, presets) });
       }}/>
     {saveError && <div className="prompt-error danger" role="alert">{saveError}</div>}
-    <div className="prompt-tools">
+    {!noteLabel && <div className="prompt-tools">
       <button type="button" className="mention-add" disabled={disabled} onMouseDown={e => e.preventDefault()}
         onClick={() => editor?.chain().focus().insertContent('@').run()}>@ 引用素材</button>
       <span className="spacer"/>
@@ -328,9 +345,9 @@ export default function Prompt({ image = false, clip, clips = [], clipIndex, sin
       {fullscreen && dialog && <Button className="primary" onClick={closeEditor}>完成</Button>}
       {!fullscreen && <Button icon="expand" title="全屏编辑" aria-haspopup="dialog" disabled={disabled}
         onClick={() => { setMenu(null); setFullscreen(true); }}/>}
-    </div>
+    </div>}
     {menu && <div className="picker">
-      {!items.length && <small>{image && clip.videoPrompt.assetIds.length + (clip.promptIds?.length || 0) >= 4 ? '已选满 4 张参考图，请先移除一张' : '暂无匹配的素材'}</small>}
+      {!items.length && <small>{image && clip.videoPrompt.assetIds.length + (clip.videoPrompt.promptIds?.length || 0) >= imageLimit ? '已选满 ' + imageLimit + ' 张参考图，请先移除一张' : '暂无匹配的素材'}</small>}
       {items.map((item, i) => <AssetButton key={item.attrs.id} asset={item.asset} side="left"
         className={i === index ? 'active' : ''} onMouseDown={e => e.preventDefault()} onClick={() => pick(item)}>
         {!item.asset && <Icon name={item.attrs.kind}/>}

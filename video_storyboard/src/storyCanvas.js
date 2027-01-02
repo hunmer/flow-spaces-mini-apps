@@ -2,6 +2,7 @@ import { composeBoard, png } from './shotBoard.js';
 import { distinct, layoutFor, storyText } from './story.js';
 import { shotObjects } from './shotObjects.js';
 import { markFirstMentions } from './model.js';
+import { resolveImageMentions } from './mentions.js';
 import { imageRatios } from './images.js';
 import { openMedia, upload } from './media.js';
 
@@ -105,6 +106,21 @@ export function fillBoardInput(board, cells, targets) {
   return { ...board, ratio, prompt };
 }
 
+function namedObjects(text, script, objects, pictures, note, objectPromptIds = []) {
+  const linked = new Set(script.videoPrompt.assetIds);
+  const named = new Map();
+  for (const p of objects.values()) {
+    if (!text.includes(p.name) || objectPromptIds.includes(p.id)) continue;
+    const options = [...pictures.values()].filter(a => a.promptId === p.id);
+    const image = options.find(a => linked.has(a.id)) || options.find(a => a.currentVersion) || options[0];
+    if (image || note) named.set(p.name, { image, id: p.id });
+  }
+  // 同名片段只匹配最长的设定名称，跳过台词和已有引用。
+  const { missing } = markFirstMentions(text, new Map([...named.keys()].map(name => [name, ''])));
+  for (const name of missing) named.delete(name);
+  return named;
+}
+
 // 每个镜头、每条修改意见独立匹配，合并成同一张图时共享附件和待生成编号。
 export function storyImageReferences(parts, assets, presets = [], limit = 3) {
   const pictures = new Map(assets.filter(a => a.type === 'image').map(a => [a.id, a]));
@@ -113,18 +129,8 @@ export function storyImageReferences(parts, assets, presets = [], limit = 3) {
     if (!text.trim()) return { text, ids: [], pending: [] };
     const { objectImageIds: ids, objectPromptIds } = note ? { objectImageIds: [], objectPromptIds: [] }
       : shotObjects(script, script.videoPrompt.prompt, assets, true);
-    const linked = new Set(script.videoPrompt.assetIds);
-    const named = new Map();
-    for (const p of objects.values()) {
-      if (!text.includes(p.name) || objectPromptIds.includes(p.id)) continue;
-      const options = [...pictures.values()].filter(a => a.promptId === p.id);
-      const image = options.find(a => linked.has(a.id)) || options.find(a => a.currentVersion) || options[0];
-      if (image || note) named.set(p.name, { image, id: p.id });
-    }
-    // 同名片段只匹配最长的设定名称，跳过台词和已有引用。
-    const { missing } = markFirstMentions(text, new Map([...named.keys()].map(name => [name, ''])));
-    for (const [name, { image, id }] of named) {
-      if (missing.has(name)) continue;
+    const named = namedObjects(text, script, objects, pictures, note, objectPromptIds);
+    for (const { image, id } of named.values()) {
       if (image) ids.push(image.id);
       else objectPromptIds.push(id);
     }
@@ -153,6 +159,55 @@ export function storyImageReferences(parts, assets, presets = [], limit = 3) {
     return (extra ? '对象：' + extra + '\n' : '') + prompt;
   });
   return { prompts, objectImageIds, promptIds };
+}
+
+// 每个区域独立编辑，提交时再按整板的引用顺序合并编号。
+export function noteReferences(marks, assets) {
+  const promptIds = [], pictures = new Set();
+  const prompts = marks.map(({ instruction, promptIds: local = [] }) => {
+    const form = resolveImageMentions({ prompt: instruction, promptIds: local, assetIds: [] }, assets);
+    return form.prompt.replace(/@\[([^\]]+)\]|\{\{ Mixed(\d+) \}\}/g, (tag, id, n) => {
+      if (id) {
+        pictures.add(id);
+        return tag;
+      }
+      const key = form.promptIds[n - 1];
+      if (!key) return tag;
+      if (!promptIds.includes(key)) promptIds.push(key);
+      return '{{ Mixed' + (promptIds.indexOf(key) + 1) + ' }}';
+    });
+  });
+  return { prompts, promptIds, objectImageIds: [...pictures] };
+}
+
+export function editNote(marks, index, patch, script, assets, presets = []) {
+  const { videoPrompt: { prompt }, promptIds } = patch;
+  const next = marks.slice();
+  const previous = marks[index].instruction;
+  next[index] = { ...marks[index], instruction: prompt, promptIds };
+  const refs = noteReferences(next, assets);
+  const available = 3 - refs.promptIds.length - refs.objectImageIds.length;
+  if (available < 0) throw Error('固定底图外，各区域合计最多引用 3 张参考图');
+  // 只标注新输入的名称，已删除的标签和正在搜索的 @ 关键词保持原样。
+  const query = prompt.match(/@([^@\s\[]*)$/)?.[1];
+  const pictures = new Map(assets.filter(a => a.type === 'image').map(a => [a.id, a]));
+  const objects = presets.filter(p => p.type !== 'voice' && p.name);
+  const named = namedObjects(prompt, script, objects, pictures, true);
+  const tags = new Map();
+  const ids = [...promptIds];
+  let remaining = available;
+  for (const [name, { image, id }] of named) {
+    if (previous.includes(name) || query?.includes(name) || promptIds.includes(id)) continue;
+    if (assets.some(a => a.promptId === id && prompt.includes('@[' + a.id + ']'))) continue;
+    const shared = image ? refs.objectImageIds.includes(image.id) : refs.promptIds.includes(id);
+    if (!shared && !remaining) continue;
+    if (!shared) remaining--;
+    if (!image) ids.push(id);
+    tags.set(name, image ? '@[' + image.id + ']' : '{{ Mixed' + ids.length + ' }}');
+  }
+  next[index].instruction = markFirstMentions(prompt, tags).prompt;
+  next[index].promptIds = ids;
+  return next;
 }
 
 export function boardImageReferences(cells, targets, clip, slots, assets, presets) {

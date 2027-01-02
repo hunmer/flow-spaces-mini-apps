@@ -253,3 +253,30 @@ test('多区域修改意见识别新对象，优先片段选图，跨区去重�
   assert.match(input.prompt, /改成蓝伞@\[chosen\]/);
   assert.match(input.prompt, /蓝伞@\[chosen\]移到石桥\{\{ Mixed1 \}\}上/);
 });
+
+test('修改意见保留手选图片和删除操作，跨区重新编号，生成后替换待生成标签', async () => {
+  const { editNote, noteReferences } = await import('../video_storyboard/src/storyCanvas.js');
+  const presets = ['小雨', '石桥', '蓝伞'].map(name => ({ name, type: 'prop', id: name }));
+  const assets = [{ id: 'a', type: 'image', promptId: '蓝伞' }, { id: 'b', type: 'image' }];
+  const script = { videoPrompt: { assetIds: [] } };
+  let marks = [{ instruction: '' }, { instruction: '' }];
+  const edit = (index, prompt, promptIds = []) => {
+    marks = editNote(marks, index, { videoPrompt: { prompt }, promptIds }, script, assets, presets);
+  };
+  edit(0, '改成小雨撑蓝伞');
+  assert.equal(marks[0].instruction, '改成小雨{{ Mixed1 }}撑蓝伞@[a]');
+  edit(0, '改成小雨{{ Mixed1 }}撑蓝伞', ['小雨']);
+  edit(0, '改成小雨{{ Mixed1 }}撑蓝伞。', ['小雨']);
+  assert.equal(marks[0].instruction, '改成小雨{{ Mixed1 }}撑蓝伞。');
+  edit(1, '@石桥');
+  assert.equal(marks[1].instruction, '@石桥');
+  edit(1, '{{ Mixed1 }}上出现小雨@[b]', ['石桥']);
+  const refs = noteReferences(marks, assets);
+  assert.deepEqual(refs.promptIds, ['小雨', '石桥']);
+  assert.deepEqual(refs.objectImageIds, ['b']);
+  assert.equal(refs.prompts[1], '{{ Mixed2 }}上出现小雨{{ Mixed1 }}@[b]');
+  assert.throws(() => edit(1, marks[1].instruction + '@[a]', marks[1].promptIds), /最多引用/);
+  const ready = noteReferences(marks, [...assets, { id: 'c', type: 'image', promptId: '小雨' }]);
+  assert.deepEqual(ready.promptIds, ['石桥']);
+  assert.equal(ready.prompts[1], '{{ Mixed1 }}上出现小雨@[c]@[b]');
+});

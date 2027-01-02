@@ -32,10 +32,10 @@ export function mentionOptions(clip, assets, presets = []) {
   return items;
 }
 
-export function imageMentionOptions(form, pictures, presets = []) {
+export function imageMentionOptions(form, pictures, presets = [], limit = 4) {
   const items = mentionOptions({ videoPrompt: form }, pictures, presets.filter(p => p.type !== 'voice'));
   const reserved = form.promptIds || [];
-  const available = form.assetIds.length + reserved.length < 4;
+  const available = form.assetIds.length + reserved.length < limit;
   const byId = new Map(presets.map(p => [p.id, p]));
   for (const item of items.values()) {
     if (item.preset) {
