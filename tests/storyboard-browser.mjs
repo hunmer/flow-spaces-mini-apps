@@ -490,7 +490,16 @@ try {
   await note(1).press('End');
   for (let i = 0; i < 3; i++) await note(1).press('Backspace');
   await inlineTag.waitFor({ state: 'detached' });
+  await note(1).fill('@');
+  const notePicker = panel.locator('.sb-note .picker');
+  await notePicker.locator('.picker-filters [aria-pressed=true]').filter({ hasText: '人物' }).waitFor();
+  await notePicker.getByRole('button', { name: '场景', exact: true }).click();
+  await page.keyboard.insertText('酒店');
+  await notePicker.locator('.picker-items button').filter({ hasText: '酒店' }).first().waitFor();
+  await page.keyboard.press('Enter');
+  await note(1).locator('[data-kind=scene]').waitFor();
   await note(1).fill('@孙志强');
+  await notePicker.locator('.picker-filters [aria-pressed=true]').filter({ hasText: '人物' }).waitFor();
   await panel.locator('.sb-note .picker button').filter({ hasText: '孙志强' }).first().click();
   await note(1).locator('[data-type=mention]').waitFor();
   await note(1).fill('人物视线向右。');
@@ -770,6 +779,7 @@ try {
   await imagePrompt.fill('镜头 34，老班长伸手');
   assert.ok(await submitPicture.isDisabled());
   await page.keyboard.insertText('@');
+  await imageDialog.locator('.picker-filters').getByText('图片', { exact: true }).click();
   await imageDialog.locator('.picker button:has(img)').first().click();
   assert.equal(await imagePrompt.locator('[data-type=mention]').count(), 1);
   assert.equal(await pictureRefs.first().getAttribute('aria-pressed'), 'true');
@@ -1401,6 +1411,7 @@ try {
   }
   await imagePrompt.fill('镜头内出现');
   await page.keyboard.insertText('@测试怀表');
+  await imageDialog.locator('.picker-filters').getByText('道具', { exact: true }).click();
   await imageDialog.locator('.picker button').filter({ hasText: '待生成' }).click();
   const tag = imagePrompt.locator('[data-type=mention][data-kind=prop]');
   assert.equal(await tag.getAttribute('data-pending'), 'true');

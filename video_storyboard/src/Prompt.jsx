@@ -1,7 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { EditorContent, HoverCard, HoverCardContent, HoverCardTrigger, Mention, Placeholder, StarterKit, useEditor } from '@flow-spaces/ui';
 import { generationForm, aspects, attachPreset, clipIndexAt, editVideoForm, generationDuration, number, qualities, references, regenerationNote, round, videoDurations, videoModelGroups, withClipDuration } from './model.js';
-import { editPrompt, imageMentionOptions, mentionAction, mentionOptions, promptDocument } from './mentions.js';
+import { editPrompt, filterMentions, imageMentionOptions, mentionAction, mentionCategories, mentionOptions, promptDocument } from './mentions.js';
 import { Button, Choices, GroupedSelect, Icon, Modal, SelectDialog, Thumb, usePortalTheme } from './ui.jsx';
 import AssetCard, { AssetButton, AssetPreview } from './AssetCard.jsx';
 import { PlaybackContext } from './ReferenceVideo.jsx';
@@ -164,13 +164,15 @@ export default function Prompt({ noteLabel, image = false, clip, clips = [], cli
   const content = useMemo(() => promptDocument(clip, options), [clip, options]);
   const previews = useMemo(() => image ? [] : shotPreviews(clip.videoPrompt.prompt, clip.shotImages, assets),
     [image, clip.videoPrompt.prompt, clip.shotImages, assets]);
-  const items = menu ? [...options.values()].filter(item => item.visible &&
-    item.attrs.label.toLowerCase().includes(menu.query.toLowerCase())) : [];
+  const imageOnly = image || clip.videoPrompt.mode === 'frames2video';
+  const items = menu ? filterMentions(options, menu.category, menu.query) : [];
   function suggest({ editor }) {
     const { empty, $from, from } = editor.state.selection;
     const before = $from.parent.textBetween(0, $from.parentOffset, '', '\uFFFC');
     const match = empty && before.match(/@([^@\s\[\uFFFC]*)$/);
-    setMenu(match ? { from: from - match[0].length, to: from, query: match[1] } : null);
+    const start = match && from - match[0].length;
+    setMenu(previous => match ? { from: start, to: from, query: match[1],
+      category: previous?.from === start ? previous.category : 'character' } : null);
     setIndex(0);
   }
   function pick(item) {
@@ -347,12 +349,23 @@ export default function Prompt({ noteLabel, image = false, clip, clips = [], cli
         onClick={() => { setMenu(null); setFullscreen(true); }}/>}
     </div>}
     {menu && <div className="picker">
+      <div className="picker-filters" role="group" aria-label="引用分类">
+        {Object.entries(mentionCategories).map(([key, label]) =>
+          imageOnly && ['audio', 'voice', 'video'].includes(key) ? null :
+          <button type="button" key={key} aria-pressed={menu.category === key}
+            onMouseDown={e => e.preventDefault()} onClick={() => {
+              setIndex(0);
+              setMenu({ ...menu, category: key });
+            }}>{label}</button>)}
+      </div>
+      <div className="picker-items" key={menu.category}>
       {!items.length && <small>{image && clip.videoPrompt.assetIds.length + (clip.videoPrompt.promptIds?.length || 0) >= imageLimit ? '已选满 ' + imageLimit + ' 张参考图，请先移除一张' : '暂无匹配的素材'}</small>}
       {items.map((item, i) => <AssetButton key={item.attrs.id} asset={item.asset} side="left"
         className={i === index ? 'active' : ''} onMouseDown={e => e.preventDefault()} onClick={() => pick(item)}>
         {!item.asset && <Icon name={item.attrs.kind}/>}
         <span ref={i === index ? active : null}>{item.attrs.label}</span>{item.attrs.pending && <small>待生成</small>}
       </AssetButton>)}
+      </div>
     </div>}
   </div>;
   const navigation = fullscreen && clipIndex >= 0 && <div className="prompt-nav" role="group" aria-label="切换片段">

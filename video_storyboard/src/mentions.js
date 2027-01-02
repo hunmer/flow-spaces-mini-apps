@@ -1,7 +1,22 @@
-import { editVideoForm, imagePresetLabels, markFirstMentions } from './model.js';
+import { editVideoForm, imageCategory, imagePresetLabels, markFirstMentions } from './model.js';
 
 const labels = { ...imagePresetLabels, voice: '音色', audio: '音频', video: '视频', image: '图片' };
 const token = /\{\{\s*Mixed(\d+)\s*\}\}|@\[([^\]]+)\]/g;
+
+export const mentionCategories = { ...imagePresetLabels, shot: '分镜图片', storyboard: '故事板', image: '图片',
+  video: '视频', audio: '音频', voice: '音色', all: '全部' };
+
+export function filterMentions(options, category, query) {
+  const search = query.toLowerCase();
+  return [...options.values()].filter(item => {
+    if (!item.visible) return false;
+    const preset = item.preset || options.get('preset:' + item.asset.promptId)?.preset;
+    const media = item.asset?.type || (preset.type === 'voice' ? 'audio' : 'image');
+    if (category !== 'all' && category !== media && category !== preset?.type &&
+      category !== imageCategory(item.asset)) return false;
+    return item.attrs.label.toLowerCase().includes(search) || preset?.name.toLowerCase().includes(search);
+  });
+}
 
 // 编辑器用稳定 ID 区分设定和媒体。项目仍保存纯文本及片段自己的 promptIds。
 export function mentionOptions(clip, assets, presets = []) {

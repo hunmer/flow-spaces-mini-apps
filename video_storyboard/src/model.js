@@ -256,7 +256,7 @@ export function storyReferences(clip) {
   return [story.grid?.id, ...(story.video?.refs || []), ...[...story.cells, ...(story.archived || [])].flatMap(c => [c.selected, ...c.refs, ...c.candidates])].filter(Boolean);
 }
 
-function imageCategory(asset) {
+export function imageCategory(asset) {
   if (asset?.shotGrid || asset?.storyGrid) return 'storyboard';
   return asset?.imageCategory || (asset?.shotKey ? 'shot' : undefined);
 }

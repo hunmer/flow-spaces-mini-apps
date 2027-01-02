@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { generation, mergeGenerated, normalize } from '../video_storyboard/src/model.js';
 import { imagePromptText } from '../video_storyboard/src/images.js';
-import { editPrompt, imageMentionOptions, mentionAction, mentionOptions, promptDocument, removeMention, resolveImageMentions } from '../video_storyboard/src/mentions.js';
+import { editPrompt, filterMentions, imageMentionOptions, mentionAction, mentionOptions, promptDocument, removeMention, resolveImageMentions } from '../video_storyboard/src/mentions.js';
 
 const raw = JSON.parse(readFileSync(new URL('../video_storyboard/skills/video-to-storyboard/example.json', import.meta.url)));
 const mentions = doc => doc.content.flatMap(line => line.content.filter(n => n.type === 'mention').map(n => n.attrs));
@@ -314,4 +314,25 @@ test('静帧手选版本与待生成引用跨格重排，整板只标记能附�
   const ready = storyImageReferences(parts, [...assets, { id: 'b', type: 'image', promptId: 'bridge' }]);
   assert.deepEqual(ready.prompts, ['左侧@[old]@[b]', '右侧{{ Mixed1 }}@[b]']);
   assert.deepEqual(ready.objectImageIds, ['old','b']);
+});
+
+test('@ 分类兼容已生成图片、待生成对象、音色及图片数量限制', () => {
+  const { clips: [clip], assetPrompts } = normalize(raw);
+  const pictures = [
+    { id: 'face', type: 'image', name: 'C1-1.png', promptId: 'C1' },
+    { id: 'frame', type: 'image', name: '分镜1', imageCategory: 'shot' },
+    { id: 'board', type: 'image', name: '整板', storyGrid: true },
+  ];
+  const options = mentionOptions(clip, [...pictures, { id: 'voice', name: 'S1.wav', type: 'audio', promptId: 'S1' }], assetPrompts);
+  const keys = (category, query = '') => filterMentions(options, category, query).map(i => i.attrs.id);
+  assert.deepEqual(keys('character', '阿岚'), ['asset:face']);
+  assert.deepEqual(keys('character', 'c1'), ['asset:face']);
+  assert.deepEqual(keys('scene', '灯塔'), ['preset:L1']);
+  assert.deepEqual(keys('prop'), ['preset:D1']);
+  assert.deepEqual(keys('voice'), ['asset:voice']);
+  assert.deepEqual(keys('all', '阿岚'), ['asset:face', 'asset:voice']);
+  assert.deepEqual(keys('shot'), ['asset:frame']);
+  assert.deepEqual(keys('storyboard'), ['asset:board']);
+  const full = imageMentionOptions({assetIds: ['face']}, pictures, assetPrompts, 1);
+  assert.deepEqual(filterMentions(full, 'all', '').map(i => i.attrs.id), ['asset:face']);
 });

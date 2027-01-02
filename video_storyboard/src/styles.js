@@ -525,7 +525,12 @@ export default `
 .vs-app.prompt-dialog .prompt .tiptap {height:100%!important;min-height:0;resize:none;padding:16px 20px;font-size:15px}
 .vs-app.prompt-dialog .prompt-tools {padding:8px 12px}
 .vs-app.prompt-dialog .picker {top:auto;bottom:54px;left:8px;width:min(360px,95%);max-height:min(36vh,280px)}
-.vs-app .picker {left:0;right:0;top:calc(100% + 4px);max-height:164px;overflow:auto}
+.vs-app .picker {left:0;right:0;top:calc(100% + 4px);max-height:232px;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);gap:4px}
+.vs-app .picker-filters {display:flex;flex-wrap:wrap;gap:3px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.vs-app .picker .picker-filters button {font-size:12px;padding:3px 6px;min-height:24px;color:var(--muted);background:transparent}
+.vs-app .picker .picker-filters button:is(:hover,[aria-pressed=true]) {color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.vs-app .picker-items {display:grid;grid-template-columns:minmax(0,1fr);overflow:auto;overscroll-behavior:contain}
+.vs-app .picker-items>small {padding:6px;margin:0}
 .vs-app .picker button {justify-content:start;overflow:hidden}
 .vs-app .picker button span {overflow:hidden;text-overflow:ellipsis}
 .vs-app .picker small {flex-shrink:0;margin-left:auto}
@@ -811,7 +816,7 @@ export default `
 .sb-editor .sb-note button {color:var(--accent);padding:3px 6px}
 .sb-editor .sb-frame-prompt .prompt.expanded .tiptap {height:clamp(112px,18vh,210px)}
 .sb-editor .sb-note .prompt.expanded .tiptap {min-height:82px;height:96px;resize:none;padding:6px 8px}
-.sb-editor .sb-note .picker {position:static;max-height:120px}
+.sb-editor .sb-note .picker {position:static;max-height:186px}
 .sb-editor .sb-frame {position:relative;overflow:hidden;background:#0d0d10;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;min-height:0;flex:1}
 .sb-editor>.sb-cut-actions>strong {flex:none}
 .sb-cut-area {flex:1;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center}
