@@ -546,7 +546,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     if (action.type === 'preview') return previewMedia([action.asset], action.asset);
     open(action);
   }
-  function closeDetail() { setModal(modal?.parentVideo || null); }
+  function closeDetail() { setModal(modal?.parentVideo || modal?.parentStory || null); }
   async function importProject(raw) {
     await persist(latest.current);
     const created = await store.create(raw, defaultModels.video);
@@ -1180,6 +1180,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     {modal?.type === 'shotBoard' && modal.mode==='edit' && (clips.some(c=>c.id===modal.clip.id)
       ? <StoryEditor clip={clips.find(c=>c.id===modal.clip.id)} index={clipIndices.get(modal.clip.id)}
         defaultModel={defaultModels.image} {...{project,records,saveStatus,submitImage,control,refreshQueue,repairErrors,retryRepair}}
+        onMention={(mention, initialCell) => open({ parentStory: { ...modal, initialCell }, mention })}
         openVideo={createVideo} initialView={modal.initialView} initialCell={modal.initialCell}
         verify={store.verify} commit={commitStory} flush={flushStory} close={()=>setModal(null)}/>
       : <Modal title="片段已被移除" close={()=>setModal(null)}>任务保留在原项目历史中。</Modal>)}

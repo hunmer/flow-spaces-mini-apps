@@ -1,12 +1,40 @@
-import { round, uid, normalizeShotImages } from './model.js';
+import { editVideoForm, round, uid, normalizeShotImages } from './model.js';
 import { boardSlots, cellRect } from './shotBoard.js';
-import { shotImageDraft, shotScript, dialogueSpans } from './shotTimes.js';
+import { shotImageDraft, shotScript, dialogueSpans, shotTimes } from './shotTimes.js';
 
 export const distinct = (ids) => [...new Set(ids.filter(Boolean))];
 export const sourceOf = (s) => ({ label: s.label, time: s.start, end: s.end });
 export const sameSource = (s, link) => s.start === link.time && s.label === link.label && s.end === link.end;
 export const pending = (j) =>
   ['preparing', 'queued', 'running', 'pausing', 'paused'].includes(j.status) || j.uncertain || !!j.pendingSave;
+
+function shotDialogue(text) {
+  return dialogueSpans(text)
+    .map(({ from, to }) => {
+      const cue = text
+        .slice(0, from)
+        .split(/[，。！？\n]/)
+        .at(-1)
+        .replace(/^(画面|对白|台词)[：:]/, '')
+        .trim();
+      return (cue || '对白：') + text.slice(from + 1, to - 1);
+    })
+    .join('\n');
+}
+
+// 只编辑当前镜头正文。素材编号在单镜草稿内独立，合回视频时再映射到片段。
+export function storyText(clip, slot, cell) {
+  const prompt = cell.script?.prompt ?? slot.body;
+  const promptIds = cell.script?.promptIds ?? (prompt.includes('{{') ? clip.promptIds : []);
+  return { ...clip, promptIds, videoPrompt: { ...clip.videoPrompt, prompt } };
+}
+
+export function editStoryText({ videoPrompt, promptIds = [] }, project) {
+  const { prompt } = videoPrompt;
+  if (shotTimes(prompt).length) throw Error('请在片段视频提示词中调整镜头标题和时间');
+  const text = shotScript({ videoPrompt, promptIds }, { body: prompt }, project.assets, project.assetPrompts);
+  return { script: { prompt, promptIds }, dialogue: shotDialogue(text) };
+}
 
 export function initialStory(clip, project, slots = boardSlots(clip, project.assets)) {
   const { assets, assetPrompts } = project;
@@ -15,17 +43,6 @@ export function initialStory(clip, project, slots = boardSlots(clip, project.ass
   const cells = slots.map((s) => {
     const text = shotScript(clip, s, assets, assetPrompts);
     const candidates = distinct(s.items.map((i) => i.asset.id));
-    const dialogue = dialogueSpans(text)
-      .map(({ from, to }) => {
-        const cue = text
-          .slice(0, from)
-          .split(/[，。！？\n]/)
-          .at(-1)
-          .replace(/^(画面|对白|台词)[：:]/, '')
-          .trim();
-        return (cue || '对白：') + text.slice(from + 1, to - 1);
-      })
-      .join('\n');
     const visual = text
       .split('\n')
       .filter((line) => /^(场景|画面|景别|运镜)[：:]/.test(line.trim()))
@@ -37,8 +54,8 @@ export function initialStory(clip, project, slots = boardSlots(clip, project.ass
     return {
       id: uid(),
       sources: [sourceOf(s)],
-      description,
-      dialogue,
+      description: s.row?.form.prompt && s.row.form.prompt !== text ? s.row.form.prompt : description,
+      dialogue: shotDialogue(text),
       seconds: round(s.end - s.start),
       refs: s.row?.form.assetIds.length
         ? s.row.form.assetIds
@@ -188,24 +205,29 @@ export function planImages(story, jobs, selected, assets) {
 // 只给现有视频对话框准备临时剧本。保留标题供 useVideoBoard 解析，未编辑的镜头沿用原文。
 export function storyVideoDraft(clip, story, project) {
   const slots = boardSlots(clip, project.assets);
-  const original = initialStory(clip, project, slots);
+  const promptIds = [...(clip.promptIds || [])];
   const form = clip.videoPrompt;
   let prompt = form.prompt;
   const edits = [];
   slots.forEach((slot, i) => {
-    const cell = story.cells[i],
-      before = original.cells[i];
-    if (cell.description === before.description && cell.dialogue === before.dialogue) return;
+    const script = story.cells[i].script;
+    if (!script) return;
     const start = prompt.indexOf(slot.body, slot.to);
     if (start < 0) throw Error(slot.label + ' 的内容已变，请重新打开故事板');
-    const text = [cell.description, cell.dialogue.trim() || '人物沉默'].filter(Boolean).join('\n');
+    const text = script.prompt.replace(/\{\{\s*Mixed(\d+)\s*\}\}/g, (token, n) => {
+      const id = script.promptIds[n - 1];
+      if (!id) return token;
+      if (!promptIds.includes(id)) promptIds.push(id);
+      return '{{ Mixed' + (promptIds.indexOf(id) + 1) + ' }}';
+    });
     edits.push({ start, end: start + slot.body.length, text: slot.body ? text : '\n' + text + '\n' });
   });
   for (const e of edits.sort((a, b) => b.start - a.start)) prompt = prompt.slice(0, e.start) + e.text + prompt.slice(e.end);
-  const assetIds = form.assetIds.filter(
+  const videoPrompt = edits.length ? editVideoForm(form, { prompt }, project.assets) : form;
+  const assetIds = videoPrompt.assetIds.filter(
     (id) => !project.assets.some((a) => a.id === id && a.storyGrid?.clipId === clip.id && !prompt.includes('@[' + id + ']'))
   );
-  return { ...clip, videoPrompt: { ...form, prompt, assetIds } };
+  return { ...clip, promptIds, videoPrompt: { ...videoPrompt, assetIds } };
 }
 
 // 与普通生成共用视频参数和入队流程，仅为故事板成片保留回填及版本校验数据。

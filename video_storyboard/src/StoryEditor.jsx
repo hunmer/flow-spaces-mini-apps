@@ -1,13 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from './ui.jsx';
 import { generationDuration, number, round, uid } from './model.js';
+import Prompt from './Prompt.jsx';
 import ImageDialog from './ImageDialog.jsx';
 import { shotImageDraft } from './shotTimes.js';
 import { download, upload } from './media.js';
 import { source } from './sample.js';
 import { queueLabels } from './queueView.js';
 import { boardSlots } from './shotBoard.js';
-import { applyStoryJob, distinct, fixedStory, pending, planImages, rowCounts, switchMovie, timed, withStory } from './story.js';
+import {
+  applyStoryJob,
+  distinct,
+  editStoryText,
+  fixedStory,
+  pending,
+  planImages,
+  rowCounts,
+  storyText,
+  switchMovie,
+  timed,
+  withStory,
+} from './story.js';
 import { repairInput, storyFile } from './storyCanvas.js';
 import { GridReview, RegionEditor, useFile } from './StoryTools.jsx';
 
@@ -30,6 +43,7 @@ export default function StoryEditor({
   flush,
   verify,
   openVideo,
+  onMention,
   initialView = 'edit',
   initialCell,
   submitImage,
@@ -514,38 +528,23 @@ export default function StoryEditor({
                       </button>
                     </div>
                     <small>{prompt.slice(slots[i].from, slots[i].to)}</small>
-                    <label>
-                      时长权重
-                      <input
-                        type="number"
-                        value={cell.seconds}
-                        min="0"
-                        step=".1"
-                        onChange={(e) => edit({ seconds: +e.target.value }, 'seconds')}
-                      />
-                      秒
-                      <button
-                        onClick={() =>
-                          patch({ cells: ordered.map(({ start, end, ...c }) => ({ ...c, seconds: round(end - start) })) })
-                        }
-                      >
-                        按总时长重排
-                      </button>
-                    </label>
-                    <b>画面描述</b>
+                    <Prompt
+                      key={cell.id}
+                      dialog
+                      singleShot
+                      clip={storyText(clip, slots[i], cell)}
+                      assets={assets}
+                      presets={project.assetPrompts}
+                      change={(patch) => edit(editStoryText(patch, project), 'script')}
+                      onError={tell}
+                      onMention={(action) => onMention(action, cell.id)}
+                    />
+                    <b>画面分镜提示词</b>
                     <textarea
                       rows="4"
-                      aria-label="画面描述"
+                      aria-label="画面分镜提示词"
                       value={cell.description}
                       onChange={(e) => edit({ description: e.target.value }, 'description')}
-                    />
-                    <b>说话人、完整台词与画外音</b>
-                    <textarea
-                      rows="2"
-                      aria-label="台词"
-                      value={cell.dialogue}
-                      placeholder="留空表示沉默"
-                      onChange={(e) => edit({ dialogue: e.target.value }, 'dialogue')}
                     />
                     <div className="bar">
                       <b>候选版本 · {cell.candidates.length}</b>

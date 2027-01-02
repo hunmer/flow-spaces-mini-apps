@@ -13,6 +13,8 @@ import {
   layoutFor,
   planImages,
   storyVideoDraft,
+  storyText,
+  editStoryText,
   storyVideoJob,
   rowCounts,
   switchMovie,
@@ -289,21 +291,50 @@ test('A09 A10 A12 · 修改仅追加原格，校验父图，提示词移除镜�
   assert.equal(stale.assets[0].id, 'v2');
 });
 
+test('分镜文本保留视频原文及引用，画面分镜提示词独立用于生图', () => {
+  const { clip, project } = demo();
+  const body = '场景：{{ Mixed2 }}\n画面：动作1\n音效：<脚步声>\n转场：硬切。';
+  clip.promptIds = ['voice', 'scene'];
+  clip.videoPrompt.prompt = clip.videoPrompt.prompt.replace('画面：动作1', body);
+  clip.shotImages[0].form.prompt = '单独的画面提示词';
+  const board = initialStory(clip, project);
+  const slot = boardSlots(clip, project.assets)[0];
+  const cell = board.cells[0];
+  const shot = storyText(clip, slot, cell);
+  assert.equal(shot.videoPrompt.prompt, body);
+  assert.equal(cell.description, '单独的画面提示词');
+  const original = clip.videoPrompt.prompt;
+  const updated = body.replace('动作1', '@[b]转身').replace('Mixed2', 'Mixed1');
+  Object.assign(cell, editStoryText({ videoPrompt: { ...shot.videoPrompt, prompt: updated }, promptIds: ['scene'] }, project));
+  const draft = storyVideoDraft(clip, board, project);
+  assert.equal(draft.videoPrompt.prompt, original.replace('动作1', '@[b]转身'));
+  assert.ok(draft.videoPrompt.assetIds.includes('b'));
+  assert.equal(clip.videoPrompt.prompt, original);
+  assert.equal(storyText(clip, slot, cell).videoPrompt.prompt, updated);
+  assert.doesNotMatch(planImages(board, [], [cell.id], project.assets)[0].prompt, /转身/);
+  assert.throws(() => editStoryText(clip, project), /镜头标题/);
+});
+
 test('A12 A13 · 使用原视频草稿和生成参数，编辑只应用到对应镜头，引用正确重排', () => {
   const { board, project, clip, job } = demo();
   job.story.script = clip.videoPrompt.prompt;
   omitSecond(clip);
   const next = fixedStory(clip, project);
   const original = clip.videoPrompt.prompt;
-  next.cells[0].description = '画面：举起茶杯';
-  next.cells[0].dialogue = '老班长说：你好';
+  next.cells[0].description = '单图提示词';
+  assert.equal(storyVideoDraft(clip, next, project).videoPrompt.prompt, original);
+  const shot = storyText(clip, boardSlots(clip, project.assets)[0], next.cells[0]);
+  shot.videoPrompt.prompt = '画面：举起茶杯\n老班长说：{你好}';
+  Object.assign(next.cells[0], editStoryText(shot, project));
+  assert.equal(next.cells[0].dialogue, '老班长说：你好');
+  assert.equal(next.cells[0].description, '单图提示词');
   const draft = storyVideoDraft(clip, next, project);
   assert.equal(clip.videoPrompt.prompt, original);
   assert.equal(draft.videoPrompt.model, clip.videoPrompt.model);
   assert.equal(draft.videoPrompt.duration, clip.videoPrompt.duration);
   const slots = boardSlots(draft, project.assets);
   assert.equal(slots.length, 5);
-  assert.match(slots[0].body, /举起茶杯\n老班长说：你好/);
+  assert.equal(slots[0].body, shot.videoPrompt.prompt);
   assert.equal(slots[1].body, boardSlots(clip, project.assets)[1].body);
   const video = videoBoardDraft(
     draft,

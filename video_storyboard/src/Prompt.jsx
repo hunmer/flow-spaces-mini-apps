@@ -2,7 +2,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useS
 import { EditorContent, HoverCard, HoverCardContent, HoverCardTrigger, Mention, Placeholder, StarterKit, useEditor } from '@flow-spaces/ui';
 import { generationForm, aspects, attachPreset, clipIndexAt, editVideoForm, generationDuration, number, qualities, references, regenerationNote, round, videoDurations, videoModelGroups, withClipDuration } from './model.js';
 import { editPrompt, mentionAction, mentionOptions, promptDocument } from './mentions.js';
-import { Button, Choices, GroupedSelect, Icon, SelectDialog, Thumb, usePortalTheme } from './ui.jsx';
+import { Button, Choices, GroupedSelect, Icon, Modal, SelectDialog, Thumb, usePortalTheme } from './ui.jsx';
 import AssetCard, { AssetButton, AssetPreview } from './AssetCard.jsx';
 import { PlaybackContext } from './ReferenceVideo.jsx';
 import { centerPlaybackBlock, highlightShots, playbackBlocks, shotImageDraft, shotPreviews } from './shotTimes.js';
@@ -133,7 +133,7 @@ function ShotIcons({ editor, previews, side, openShot }) {
   </div>;
 }
 
-export default function Prompt({ clip, clips, clipIndex, select, assets, presets, change, saveDrafts, onError, onMention, dialog = false, disabled = false }) {
+export default function Prompt({ clip, clips = [], clipIndex, singleShot = false, select, assets, presets, change, saveDrafts, onError, onMention, dialog = false, disabled = false }) {
   const [fullscreen, setFullscreen] = useState(false);
   const { layer: reference, playShot, promptEdits, savePrompts, followPrompt, setFollowPrompt, clock, playing } = useContext(PlaybackContext);
   const playingIndex = useSyncExternalStore(clock.subscribe,
@@ -193,9 +193,9 @@ export default function Prompt({ clip, clips, clipIndex, select, assets, presets
     return true;
   }
   const editorOptions = {
-    extensions, content, autofocus: dialog && !fullscreen ? 'end' : false, editable: !disabled, injectCSS: false,
+    extensions, content, autofocus: dialog && !singleShot && !fullscreen ? 'end' : false, editable: !disabled, injectCSS: false,
     editorProps: {
-      attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': '视频提示词', spellcheck: 'false' },
+      attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': singleShot ? '分镜文本' : '视频提示词', spellcheck: 'false' },
       handleDOMEvents: {
         click: (_, event) => activate(event),
         mousemove(view, event) {
@@ -340,6 +340,8 @@ export default function Prompt({ clip, clips, clipIndex, select, assets, presets
     <small aria-live="polite">片段 {number(clipIndex)} / {clips.length}</small>
     <Button icon="next" title="下一片段" disabled={clipIndex === clips.length - 1} onClick={() => select(clips[clipIndex + 1])}/>
   </div>;
+  // 故事板是原生模态框，挂在页面根部的全屏编辑器会被它挡住。
+  if (fullscreen && singleShot) return <Modal className="vs-app prompt-dialog" title="编辑分镜文本" close={closeEditor}>{field}</Modal>;
   return fullscreen ? <SelectDialog className="prompt-dialog" title="编辑视频提示词" actions={navigation} close={closeEditor}>
     {field}
   </SelectDialog> : field;

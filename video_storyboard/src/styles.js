@@ -512,7 +512,7 @@ export default `
 .vs-app .prompt-tools {display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:4px 6px;color:var(--muted);font-size:12px}
 .vs-app .prompt-error {font-size:12px;padding:6px 10px}
 .vs-app .prompt-tools button:enabled:hover:not(.primary) {color:light-dark(#161b22,#fff)}
-.vs-app.vs-select-dialog.prompt-dialog {width:94vw;height:88vh}
+.vs-app dialog.prompt-dialog,.vs-app.vs-select-dialog.prompt-dialog {width:94vw;height:88vh}
 .vs-app .prompt-nav {margin-left:auto;display:flex;align-items:center;gap:4px;border-right:1px solid var(--line);padding-right:9px}
 .vs-app .prompt-nav button[aria-pressed] {font-size:12px;padding:6px 9px;margin-right:5px;color:var(--muted);background:var(--soft)}
 .vs-app .prompt-nav button[aria-pressed=true] {color:var(--accent);background:light-dark(#3972091a,#c0f4771a);box-shadow:inset 0 0 0 1px light-dark(#39720940,#c0f47740)}
@@ -744,6 +744,7 @@ export default `
 
 .vs-app dialog.sb-editor {width:min(1540px,96vw);height:94dvh;max-height:96dvh;max-width:98vw;overflow:hidden;gap:12px;container-type:inline-size}
 .sb-editor .sb-columns {display:grid;grid-template-columns:minmax(0,1fr) clamp(325px,29%,450px);gap:18px;min-height:0;flex:1}
+.sb-editor .prompt.expanded .tiptap {height:clamp(180px,32vh,380px)}
 .sb-editor .sb-full {grid-template-columns:1fr}
 .sb-editor :is(.sb-scroll,aside) {overflow:auto;min-width:0;min-height:0;overscroll-behavior:contain;padding:0 6px 10px 0}
 .sb-editor aside {border-left:1px solid var(--line);padding-left:16px}

@@ -14,7 +14,7 @@ import { normalize } from '../video_storyboard/src/model.js';
 const repo = resolve(import.meta.dirname, '..'),
   host = resolve(repo, '../flow_spaces'),
   root = resolve(repo, '../duanju/projects');
-const output = process.env.STORYBOARD_EVIDENCE || join(import.meta.dirname, 'storyboard-fixed', 'image-dialog');
+const output = process.env.STORYBOARD_EVIDENCE || join(import.meta.dirname, 'storyboard-fixed', 'tiptap');
 mkdirSync(output, { recursive: true });
 const require = createRequire(import.meta.url);
 const { chromium } = require(join(execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim(), 'playwright'));
@@ -484,14 +484,22 @@ try {
   );
   assert.equal(new Set(saved.cells.map((c) => c.id)).size, 6);
   assert.ok(saved.cells[0].locked && saved.cells[5].locked);
-  const timing = [3.5, 7.3, 2, 1.4, 3.8, 5];
-  for (const [i, t] of timing.entries()) {
-    await card(i + 1).click();
-    await panel.getByLabel('时长权重').fill(String(t));
-  }
   await card(2).click();
-  const description = panel.getByLabel('画面描述'),
-    text = await description.inputValue();
+  const description = panel.getByLabel('画面分镜提示词'),
+    text = await description.inputValue(),
+    script = panel.getByRole('textbox', { name: '分镜文本' }),
+    original = await script.innerText();
+  assert.equal(await panel.getByLabel('时长权重').count(), 0);
+  assert.equal(await panel.getByText('按总时长重排').count(), 0);
+  assert.equal(await panel.getByLabel('台词').count(), 0);
+  assert.match(original, /三十年前冬天拉练/);
+  assert.match(original, /音效：.*甩动声/);
+  assert.match(original, /转场：硬切/);
+  assert.doesNotMatch(original, /还有没有良心|是建国！/);
+  await panel.getByTitle('全屏编辑').click();
+  const expanded = page.locator('dialog.prompt-dialog');
+  assert.equal(await expanded.locator('.tiptap').innerText(), original);
+  await expanded.getByRole('button', { name: '完成' }).click();
   assert.equal(await panel.getByLabel('素材库选图').count(), 0);
   assert.equal(await panel.getByLabel('添加参考').count(), 0);
   assert.equal(await panel.getByPlaceholder('全局生图风格').count(), 0);
@@ -510,14 +518,31 @@ try {
   await panel.waitFor();
   assert.equal(calls.length, 0);
   console.log('编辑器无重复表单，原图生图弹窗校验提示词和参考图，关闭未提交');
-  await description.fill(text + '\n保持手势连贯。');
+  await description.fill(text + '\n单图只保留手部特写。');
+  assert.equal(await script.innerText(), original);
+  await script.focus();
+  await script
+    .locator('p')
+    .last()
+    .evaluate((p) => window.getSelection().collapse(p, p.childNodes.length));
+  await sleep(100);
+  await page.keyboard.insertText('保持手势连贯。');
+  await card(1).click();
+  assert.doesNotMatch(await script.innerText(), /保持手势连贯/);
+  await card(2).click();
+  assert.match(await script.innerText(), /保持手势连贯/);
   await sleep(720);
-  assert.match((await read()).clips[6].storyboard.cells[1].description, /手势连贯/);
+  const edited = (await read()).clips[6];
+  assert.equal(edited.videoPrompt.prompt, sixPrompt);
+  assert.match(edited.storyboard.cells[1].script.prompt, /手势连贯/);
+  assert.match(edited.storyboard.cells[1].description, /单图只保留手部特写/);
   await close();
   await reload();
   await open();
   await card(2).click();
-  assert.match(await description.inputValue(), /手势连贯/);
+  assert.match(await description.inputValue(), /单图只保留手部特写/);
+  assert.equal(await script.innerText(), original + '保持手势连贯。');
+  console.log('TipTap 原文、全屏、切镜、重开和独立画面分镜提示词通过');
   await capture('03-locked');
   async function complete() {
     for (let i = 0; i < 200; i++) {
@@ -547,6 +572,8 @@ try {
   const shotSelect = imageDialog.getByLabel('当前镜头', { exact: true });
   assert.equal(await shotSelect.locator('option').count(), 4);
   const firstPrompt = await imagePrompt.inputValue();
+  assert.match(firstPrompt, /单图只保留手部特写/);
+  assert.doesNotMatch(firstPrompt, /保持手势连贯/);
   await imagePrompt.fill(firstPrompt + ' 保留手势。');
   await shotSelect.selectOption('1');
   assert.notEqual(await imagePrompt.inputValue(), firstPrompt);
@@ -634,6 +661,7 @@ try {
   assert.ok(await toggleBoard.isChecked());
   assert.equal(await panel.count(), 0);
   assert.match(await video.locator('.tiptap').innerText(), /保持手势连贯/);
+  assert.doesNotMatch(await video.locator('.tiptap').innerText(), /单图只保留手部特写/);
   await video.locator('.video-settings summary').click();
   await video.getByLabel('生成时长（秒）').fill('23');
   await video.locator('.video-settings summary').click();
