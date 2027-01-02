@@ -13,3 +13,4 @@ game-asset-canvas/src/vendor/.tmp-lpc-cdp/
 runtime-index.json
 .procm-mcp/
 /exports/
+/tests/storyboard-fixed/
