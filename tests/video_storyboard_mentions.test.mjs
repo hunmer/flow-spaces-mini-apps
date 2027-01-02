@@ -235,6 +235,18 @@ test('整板补图只标缺图格，单独生图可引用四张图，空描述�
   assert.equal(cells[1].description, text);
 });
 
+test('批量故事板给底图预留一个位置，四张对象图只提交与提示词一致的前三张', async () => {
+  const { gridPlan } = await import('../video_storyboard/src/batch.js');
+  const assetPrompts = ['小雨', '街道', '路灯', '雨伞'].map((name, i) => ({ id: 'p'+i, name, type: 'prop' }));
+  const assets = assetPrompts.map(({ id, name }) => ({ id: name, name, type: 'image', promptId: id }));
+  const clip = { id: 'c', promptIds: assetPrompts.map(p => p.id), videoPrompt: { assetIds: assets.map(a => a.id),
+    prompt: '镜头 1｜段内 0–2 秒｜原片 0–2 秒\n对象：{{ Mixed1 }} {{ Mixed2 }} {{ Mixed3 }} {{ Mixed4 }}\n画面：小雨站在街道的路灯下，撑着雨伞。' } };
+  const plan = gridPlan({ assets, assetPrompts }, clip, []);
+  assert.deepEqual(plan.ids, ['小雨', '街道', '路灯']);
+  assert.deepEqual([...plan.cells[0].description.matchAll(/@\[([^\]]+)\]/g)].map(m => m[1]), plan.ids);
+  assert.equal(clip.videoPrompt.assetIds.length, 4);
+});
+
 test('多区域修改意见识别新对象，优先片段选图，跨区去重，排除音色与同名短词', async () => {
   const { storyImageReferences, markedBoardInput } = await import('../video_storyboard/src/storyCanvas.js');
   const { layoutFor } = await import('../video_storyboard/src/story.js');

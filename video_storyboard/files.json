@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.101.41",
+  "version": "1.101.42",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,12 +16,12 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "fcefb4955f7004a19657f9c1bc3f6e68",
-  "updatedAt": "2027-01-02T13:06:27.593Z",
+  "md5": "4becffc000dcc1f8675fd732ffa0ea33",
+  "updatedAt": "2027-01-02T13:10:48.909Z",
   "files": [
     {
       "path": "HANDOFF.md",
-      "md5": "1d0c8e814c81e4acad630cb2c6319f39"
+      "md5": "2496149342b5ec80729a1acc0a8707ea"
     },
     {
       "path": "README.md",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "e17bb698c46a08b9ceee2f90537d9edd"
+      "md5": "293ac94ca3e1299535cf3a688ddd1978"
     },
     {
       "path": "icon.png",
@@ -45,7 +45,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "992b21a75626626cd4f421592a449af7"
+      "md5": "3710b9e7d182503104a420170cad4d21"
     },
     {
       "path": "skills/storyboard-import/SKILL.md",
@@ -177,7 +177,7 @@
     },
     {
       "path": "src/batch.js",
-      "md5": "f13a84150e5f165a84ee2478ec67c121"
+      "md5": "6cfb2ff4522efbd15b63ec9260139384"
     },
     {
       "path": "src/boardClient.js",

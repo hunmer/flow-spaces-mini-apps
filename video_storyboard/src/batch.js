@@ -58,7 +58,8 @@ export function gridPlan(project, clip, jobs) {
   const targets = missing.map(p => p.cell.id);
   const refs = boardImageReferences(board.cells, targets, clip, slots, assets, assetPrompts);
   if (refs.promptIds.length) return { skip: '请先生成引用的设定图' };
-  const ids = refs.objectImageIds.length ? refs.objectImageIds : distinct(missing.flatMap(p => p.refs)).slice(0, 3);
+  // 整板底图占第一张，其余三张与整板提示词中的对象引用顺序一致。
+  const ids = (refs.objectImageIds.length ? refs.objectImageIds : distinct(missing.flatMap(p => p.refs))).slice(0, 3);
   return { board, targets, cells: refs.cells, ids };
 }
 
