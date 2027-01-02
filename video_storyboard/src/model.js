@@ -386,7 +386,7 @@ export function normalizeShotImages(rows, byId) {
   });
 }
 
-export function normalize(raw, defaultModel) {
+export function normalize(raw, defaultModel = raw.defaultVideoModel) {
   const size = resolution(raw.resolution ?? raw.分辨率 ?? '1920x1080');
   // 设定与已生成的媒体分开保存，导入时无需占位 URL。
   const assetPrompts = normalizePresets(raw.assetPrompts ?? []);
@@ -510,6 +510,7 @@ export function normalize(raw, defaultModel) {
     if (c.start < end(clips[i - 1])) throw Error('片段 ' + number(i) + ' 与前一片段重叠');
   });
   return { title: String(raw.title ?? raw.项目标题 ?? '未命名项目'), notes: String(raw.notes ?? raw.comment ?? raw.注释 ?? ''),
+    ...(allVideoModels.includes(raw.defaultVideoModel) && { defaultVideoModel: raw.defaultVideoModel }),
     tracks: { subtitles: raw.tracks?.subtitles !== false, video: raw.tracks?.video !== false, music: raw.tracks?.music !== false },
     resolution: size, ...(raw.frameFit === 'cover' && { frameFit: 'cover' }),
     ...(canvasAspects.includes(raw.exportAspect) && { exportAspect: raw.exportAspect }),

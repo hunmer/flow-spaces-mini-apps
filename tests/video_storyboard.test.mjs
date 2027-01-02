@@ -4092,6 +4092,22 @@ test('分享页复用分镜库和队列，账号独立保存视图，不能转�
   }
 });
 
+test('新建和导入按项目保存默认视频模型，保留指定的片段模型', async t => {
+  const store = await storageFixture(t);
+  await store.start(false);
+  const info = { title: '夜航', defaultVideoModel: 'wanx3.0' };
+  const draft = await store.createBlank(info);
+  assert.equal(draft.defaultVideoModel, info.defaultVideoModel);
+  const imported = await store.createBlank(info, [], null, {
+    title: '原名', defaultVideoModel: 'happywan',
+    clips: [{ duration: 3 }, { duration: 2, videoPrompt: { model: 'happywan' } }],
+  });
+  const project = await store.read(imported.boardId);
+  assert.equal(project.title, info.title);
+  assert.equal(project.defaultVideoModel, info.defaultVideoModel);
+  assert.deepEqual(project.clips.map(c => c.videoPrompt.model), ['wanx3.0', 'happywan']);
+});
+
 test('新建协同分镜先入库再邀请，重试沿用同一项目，只有创建者可开通频道', async t => {
   const { DatabaseSync } = await import('node:sqlite');
   const { default: boards } = await import('../video_storyboard/src/services/boards.js');

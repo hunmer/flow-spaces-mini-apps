@@ -8,7 +8,7 @@ import { openMediaGallery } from '@flow-spaces/ui';
 import { edit, historyFor } from './history.js';
 import { projectJobs, protectedClipIds, queueSummary, videoDialogJob } from './queueView.js';
 import { useState, useEffect, useLayoutEffect, useEffectEvent, useMemo, useRef, useReducer, useSyncExternalStore } from 'react';
-import { configureGeneration, generationDuration, generationOptions, appendReferences, applyShotImage, canvasAspects, exportSize, assetGeneration, assignVoice, clipIndexAt, editVideoForm, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
+import { normalize, configureGeneration, generationDuration, generationOptions, appendReferences, applyShotImage, canvasAspects, exportSize, assetGeneration, assignVoice, clipIndexAt, editVideoForm, end, libraryByType, regenerateVideo, regenerationTarget, round, number, removeAssets, setCurrentVersion, timecode, uid, videoModels } from './model.js';
 import { presetJob, presetKey } from './batch.js';
 import { archiveAssets, download, downloadAsset, downloadAssets, exportMovie, mergeClipVideo, prepareEditVideo, importLocalAssets, prepareImage, prepareVideo, preview, previewSize, upload } from './media.js';
 import { completedSince, notifyCompletion } from './notifications.js';
@@ -171,11 +171,12 @@ function Editor({ user }) {
     key={initial.project.boardId} initial={initial.project} layout={initial.layout} store={initial.store} />;
 }
 
-function NewProject({ store, apply, close }) {
+function NewProject({ store, apply, close, imported, beforeCreate }) {
   const pending = useRef(null);
   async function save(info, members) {
     try {
-      const project = await store.createBlank(info, members, pending.current);
+      await beforeCreate?.();
+      const project = await store.createBlank(info, members, pending.current, imported?.raw);
       pending.current = project;
       await apply(project);
     } catch (e) {
@@ -183,7 +184,7 @@ function NewProject({ store, apply, close }) {
       throw e;
     }
   }
-  return <ProjectEditor save={save} close={close}/>;
+  return <ProjectEditor creating project={imported?.preview} save={save} close={close}/>;
 }
 
 function useAgentRequests(editor, agentContext) {
@@ -235,7 +236,7 @@ function EmptyProjects({ exports, covers, user, store, switchTo, defaultModel, l
     {modal === 'new' && <NewProject store={store} apply={switchTo} close={close}/>}
     {modal === 'history' && <ProjectHistory historyRef={historyRef} covers={covers} list={store.list} remove={store.deleteProject} restore={store.restoreProject} purge={store.purgeProject} emptyTrash={store.emptyTrash} choose={choose} close={close}/>}
     {modal === 'assets' && <AssetLibrary user={user} lastGeneratedAt={lastGeneratedAt} store={store} exports={exports} covers={covers} close={close}/>}
-    {modal === 'import' && <ImportDialog close={close} apply={importProject}/>}
+    {modal === 'import' && <ImportDialog store={store} close={close} apply={switchTo}/>}
   </div>;
 }
 
@@ -295,8 +296,10 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   const [reference, setReference] = useState(null);
   const referenceFile = reference?.enabled ? reference.file : null;
   const referenceInput = useRef(null);
-  const defaultModels = { image: generationOptions.imageModels.includes(queue.defaultModels?.image) ? queue.defaultModels.image : '',
+  const globalModels = { image: generationOptions.imageModels.includes(queue.defaultModels?.image) ? queue.defaultModels.image : '',
     video: videoModels.includes(queue.defaultModels?.video) ? queue.defaultModels.video : videoModels[0] };
+  const defaultModels = videoModels.includes(project.defaultVideoModel)
+    ? { ...globalModels, video: project.defaultVideoModel } : globalModels;
   const [preparing, setPreparing] = useState([]);
   const clipIndices = useMemo(() => new Map(project.clips.map((clip, i) => [clip.id, i])), [project.clips]);
   const records = useMemo(() => projectJobs(queue.jobs, project).map(job => {
@@ -557,7 +560,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
   function closeDetail() { setModal(modal?.parentVideo || modal?.parentStory || null); }
   async function importProject(raw) {
     await persist(latest.current);
-    const created = await store.create(raw, defaultModels.video);
+    const created = await store.create(raw, globalModels.video);
     await switchTo(created, history);
     return created.boardId;
   }
@@ -1188,7 +1191,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       busy={coverBusy || !!uploading} close={() => setModal(null)}/>}
     {modal === 'unbindCanvas' && <UnbindCanvasDialog close={() => setModal(null)}/>}
     {modal === 'stats' && <Stats user={user} lastGeneratedAt={queue.lastGeneratedAt} close={() => setModal(null)}/>}
-    {modal === 'settings' && <QueueSettings notifications={queue.notifications} concurrency={queue.concurrency} defaultModels={defaultModels} save={saveSettings} close={() => setModal(null)} />}
+    {modal === 'settings' && <QueueSettings notifications={queue.notifications} concurrency={queue.concurrency} defaultModels={globalModels} save={saveSettings} close={() => setModal(null)} />}
     {modal === 'queue' && renderQueue({ close: () => setModal(null) })}
     {modal === 'batch' && <BatchDialog {...{ project, selection, jobs }} ready={queue.revision >= 0}
       submit={submitBatch} close={() => setModal(null)} />}
@@ -1206,7 +1209,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     {modal === 'history' && <ProjectHistory historyRef={historyRef} covers={queue.covers} current={project.boardId} list={listProjects} remove={deleteProject} restore={store.restoreProject} purge={store.purgeProject} emptyTrash={store.emptyTrash} choose={chooseProject} close={() => setModal(null)} />}
     {modal?.type === 'assets' && <AssetLibrary user={user} lastGeneratedAt={queue.lastGeneratedAt}
       project={modal.project} store={store} exports={exports} covers={queue.covers} close={() => setModal(null)}/>}
-    {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
+    {modal === 'import' && <ImportDialog store={store} close={() => setModal(null)} beforeCreate={() => persist(latest.current)} apply={created => switchTo(created, history)} />}
     {detail?.type === 'createAudio' && <AudioDialog initialPrompt={detail.initialPrompt} initialVoicePrompt={detail.initialVoicePrompt} voice={detail.voice}
       referenceTarget={detail.referenceTarget} submit={submitAudio} close={closeDetail}/>}
     {detail?.type === 'createImage' && <ImageDialog jobs={jobs} shot={detail.shot} coverPreset={detail.coverPreset} imageId={detail.imageId} preset={detail.preset} initialPrompt={detail.initialPrompt}
@@ -1309,11 +1312,13 @@ function UnbindCanvasDialog({ close }) {
   </Modal>;
 }
 
-function ImportDialog({ close, apply }) {
+function ImportDialog({ close, ...props }) {
+  const [imported, setImported] = useState(null);
   const [text, setText] = useState('');
   const [file, setFile] = useState(null);
   const [failure, setFailure] = useState('');
   const [pending, setPending] = useState(false);
+  if (imported) return <NewProject {...props} imported={imported} close={close}/>;
   return <Modal title="导入分镜 JSON" close={() => { if (!pending) close(); }}>
     <div className="bar">
       <label className="file">选择文件<input hidden type="file" accept=".json,application/json" onChange={e => {
@@ -1329,9 +1334,12 @@ function ImportDialog({ close, apply }) {
     <div className="bar"><div className="spacer"/><button disabled={pending} onClick={close}>取消</button>
       <button className="primary" disabled={pending || (!file && !text.trim())} onClick={async () => {
         setPending(true);
-        try { await apply(JSON.parse((file ? await file.text() : text).trim())); }
+        try {
+          const raw = JSON.parse((file ? await file.text() : text).trim());
+          setImported({ raw, preview: normalize(raw) });
+        }
         catch (e) { setFailure(e.message); setPending(false); }
-      }}>{pending ? '保存中…' : '导入项目'}</button></div>
+      }}>{pending ? '读取中…' : '下一步'}</button></div>
   </Modal>;
 }
 

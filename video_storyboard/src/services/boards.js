@@ -205,7 +205,7 @@ async function collaborationProject({ projectId, title }, ctx) {
 
 const schema = {
   collections: { clips: 'id', assets: 'id', assetPrompts: 'id' },
-  fields: ['title', 'notes', 'resolution', 'frameFit', 'exportAspect', 'tracks', 'music', 'deletedAssetIds'],
+  fields: ['title', 'notes', 'resolution', 'defaultVideoModel', 'frameFit', 'exportAspect', 'tracks', 'music', 'deletedAssetIds'],
 };
 
 // 宿主在同一 SQLite 事务中读取最新正文、合并增量、更新摘要和版本。

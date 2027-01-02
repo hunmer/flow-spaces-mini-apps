@@ -156,8 +156,8 @@ export function projectStore(api, creatorId) {
   }
 
   // 协同项目先入库再发通知，确保收件人可立即按链接打开空项目。
-  async function createBlank(info, members = [], pending) {
-    const project = pending ? { ...pending, ...info } : await create({ ...blank, ...info });
+  async function createBlank(info, members = [], pending, raw = blank) {
+    const project = pending ? { ...pending, ...info } : await create({ ...raw, ...info });
     if (pending || members.length) await save(project, false, true);
     if (members.length) await invite(project, members);
     return project;

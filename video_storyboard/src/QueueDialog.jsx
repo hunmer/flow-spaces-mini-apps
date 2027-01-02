@@ -48,7 +48,7 @@ export function QueueSettings({ concurrency, defaultModels, notifications, save,
       <GroupedSelect label="默认视频模型" groups={videoModelGroups} value={models.video} disabled={pending}
         onChange={video => setModels({ ...models, video })}/>
     </div>
-    <small>图片模型不可用时自动选择可用模型。视频模型用于新片段及导入时未指定模型的片段。</small>
+    <small>图片模型不可用时自动选择可用模型。项目未设置默认视频模型或该模型不可用时，使用此处的视频模型。</small>
     <div className="bar"><strong>完成通知</strong>
       {[['export', '导出完成通知'], ['video', '视频生成完毕通知']].map(([key, label]) =>
         <label key={key}><input type="checkbox" checked={alerts?.[key] !== false} disabled={pending}
