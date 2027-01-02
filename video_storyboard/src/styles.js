@@ -677,6 +677,7 @@ export default `
 .vs-app .queue-row[data-checked=true] {border-color:light-dark(#39720954,#c0f47754);background:light-dark(#39720908,#c0f47708)}
 .vs-app .queue-row label {cursor:pointer}
 .vs-app .queue-row input {width:16px;height:16px;flex:none}
+.vs-app .queue-result {display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .vs-app .queue-lookup {display:grid;gap:6px;margin-top:6px}
 .vs-app .queue-lookup input {width:100%;height:34px;min-width:0}
 .vs-app .queue-steps {color:var(--muted);font-size:12px;line-height:1.8}
@@ -756,7 +757,7 @@ export default `
 .sb-editor .sb-stack {display:flex;flex-direction:column;gap:10px;min-width:0}
 .sb-stack>* {flex-shrink:0}
 .vs-app .sb-editor .bar {gap:6px;flex-wrap:wrap}
-.sb-editor .sb-card,.sb-editor .sb-task {border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);overflow-wrap:anywhere}
+.sb-editor .sb-card {border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);overflow-wrap:anywhere}
 .sb-editor .sb-cards {display:grid;gap:12px;margin:10px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(200px,(100% + 12px)/var(--columns) - 12px)),1fr))}
 .sb-card {min-width:0;cursor:pointer}
 .sb-editor .sb-current {border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
@@ -772,8 +773,8 @@ export default `
 .sb-editor textarea {resize:vertical}
 .sb-editor label {white-space:normal;overflow-wrap:anywhere}
 .sb-editor label :is(select,input[type=number]) {flex:1}
-.sb-editor .sb-thumbs {display:flex;flex-wrap:wrap;gap:6px}
-.sb-editor .sb-thumbs button {flex-direction:column;padding:4px;font-size:12px}
+.vs-app .sb-thumbs {display:flex;flex-wrap:wrap;gap:6px}
+.vs-app .sb-thumbs button {flex-direction:column;padding:4px;font-size:12px}
 .sb-thumbs img {width:68px;height:52px;object-fit:cover;border-radius:5px}
 .sb-editor .sb-history {flex-wrap:nowrap;overflow-x:auto}
 .sb-history img,.sb-history .sb-waiting {width:96px;height:64px;object-fit:contain}
@@ -786,7 +787,7 @@ export default `
 .sb-editor .sb-frame .canvas-container {flex:none}
 .sb-editor .sb-frame canvas {max-width:none;max-height:none}
 .sb-editor pre {font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}
-.sb-editor .sb-alert {color:light-dark(#964710,#ffbc85);background:#d0842218;white-space:normal;padding:8px;border-radius:7px}
+.vs-app .sb-alert {color:light-dark(#964710,#ffbc85);background:#d0842218;white-space:normal;padding:8px;border-radius:7px}
 .sb-editor .sb-note {position:absolute;z-index:1;width:min(288px,100%);max-height:100%;overflow:auto;padding:10px 12px;border-radius:10px;border:1px solid var(--line);box-shadow:0 4px 24px #0004;background:var(--panel);user-select:text}
 .sb-editor .sb-note button {color:var(--accent);padding:3px 6px}
 .sb-editor .sb-note textarea {resize:none}

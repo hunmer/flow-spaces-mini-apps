@@ -1063,6 +1063,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       modal, get runInHistory() { return historyRef.current; }, blocked: switching || uploading || preparing.length > 0 || queue.revision < 0 };
   });
   const historyRef = useAgentRequests(editor, agentContext);
+  const renderQueue = props => <QueueDialog {...{ summary, control, retry, retryAll, reorder, dismiss, refreshQueue }} {...props}/>;
   return <ThumbnailBoard.Provider value={project.boardId}>
     <PlaybackContext.Provider value={{ layer: referenceLayer, togglePlay, playShot, promptEdits, savePrompts,
     followPrompt, setFollowPrompt, clock, playing }}><div ref={root} className="vs-app">
@@ -1155,7 +1156,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     {modal === 'unbindCanvas' && <UnbindCanvasDialog close={() => setModal(null)}/>}
     {modal === 'stats' && <Stats user={user} lastGeneratedAt={queue.lastGeneratedAt} close={() => setModal(null)}/>}
     {modal === 'settings' && <QueueSettings notifications={queue.notifications} concurrency={queue.concurrency} defaultModels={defaultModels} save={saveSettings} close={() => setModal(null)} />}
-    {modal === 'queue' && <QueueDialog {...{ summary, control, retry, retryAll, reorder, dismiss }} close={() => setModal(null)} />}
+    {modal === 'queue' && renderQueue({ close: () => setModal(null) })}
     {modal === 'batch' && <BatchDialog {...{ project, selection, jobs }} ready={queue.revision >= 0}
       submit={submitBatch} close={() => setModal(null)} />}
     {modal?.type === 'preset-batch' && <PresetBatchDialog presets={modal.presets} defaultModel={defaultModels.image}
@@ -1176,10 +1177,11 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     {detail?.type === 'createAudio' && <AudioDialog initialPrompt={detail.initialPrompt} initialVoicePrompt={detail.initialVoicePrompt} voice={detail.voice}
       referenceTarget={detail.referenceTarget} submit={submitAudio} close={closeDetail}/>}
     {detail?.type === 'createImage' && <ImageDialog jobs={jobs} shot={detail.shot} coverPreset={detail.coverPreset} imageId={detail.imageId} preset={detail.preset} initialPrompt={detail.initialPrompt}
-      defaultModel={defaultModels.image} project={project} clip={detail.clip} referenceTarget={detail.referenceTarget} submit={submitImage} close={closeDetail}/>}
+      defaultModel={defaultModels.image} project={project} clip={detail.clip} referenceTarget={detail.referenceTarget} submit={submitImage} close={submitted => submitted === true && detail.shot && !modal.parentVideo && !modal.parentStory
+        ? open('queue') : closeDetail()}/>}
     {modal?.type === 'shotBoard' && modal.mode==='edit' && (clips.some(c=>c.id===modal.clip.id)
       ? <StoryEditor clip={clips.find(c=>c.id===modal.clip.id)} index={clipIndices.get(modal.clip.id)}
-        defaultModel={defaultModels.image} {...{project,records,saveStatus,submitImage,control,refreshQueue,repairErrors,retryRepair}}
+        defaultModel={defaultModels.image} {...{project,records,saveStatus,submitImage,renderQueue,refreshQueue,repairErrors,retryRepair}}
         onSwitch={id => {
           const clip = latest.current.clips.find(c => c.id === id);
           if (!clip) throw Error('目标片段已被移除');
@@ -1207,7 +1209,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       hidden={!!modal.parentVideo} onMention={openMention}
       referenceTarget={videoDialog.referenceTarget} submit={submitVideo}
       close={submitted => setModal(videoDialog.returnTo?.clip.id === videoDialog.clip.id
-        ? { ...videoDialog.returnTo, initialView: submitted ? 'jobs' : 'edit' } : null)}/>}
+        ? { ...videoDialog.returnTo, initialView: submitted ? 'queue' : 'edit' } : submitted ? 'queue' : null)}/>}
     {detail?.type === 'preview' && <Modal title={detail.asset.name} close={closeDetail} className="mention-preview">
       {detail.asset.type === 'video' ? <video src={source(detail.asset.url)} controls/> : <img src={source(detail.asset.url)} alt={detail.asset.name}/>}
     </Modal>}

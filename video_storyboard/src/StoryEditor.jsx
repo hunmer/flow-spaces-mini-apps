@@ -32,7 +32,7 @@ const titles = {
   repair: '放大圈选',
   grid: '整板预览',
   split: '检查切分',
-  jobs: '任务与成片',
+  movie: '片段成片',
 };
 const toggle = (ids, id) => (ids.includes(id) ? ids.filter((v) => v !== id) : [...ids, id]);
 
@@ -52,7 +52,7 @@ export default function StoryEditor({
   initialCell,
   submitImage,
   defaultModel,
-  control,
+  renderQueue,
   refreshQueue,
   close,
   repairErrors,
@@ -77,6 +77,7 @@ export default function StoryEditor({
     [busy, wait] = useState(false),
     guard = useRef(false);
   const exportBoard = useRef(null);
+  const queueReturn = useRef('edit');
   const [reviewId, setReviewId] = useState();
   const [marks, setMarks] = useState([]),
     [split, setSplit] = useState();
@@ -106,7 +107,6 @@ export default function StoryEditor({
   const byId = new Map(assets.map((a) => [a.id, a]));
   const history = gridHistory(jobs, byId);
   const current = byId.get(cell?.selected);
-  const activeJobs = jobs.filter(pending);
   const reviewCount = cells.filter((c) => c.review).length;
   const duration = Number(generationDuration(clip));
   const rows = rowCounts(cells.length);
@@ -121,7 +121,7 @@ export default function StoryEditor({
     );
   }
   useEffect(() => {
-    if (view !== 'jobs' || !review?.images?.length || review.status !== 'completed' || outdated(review)) return;
+    if (view !== 'queue' || !review?.images?.length || review.status !== 'completed' || outdated(review)) return;
     setSplit(review);
     go('split');
   }, [view, review, versionKey, story.token]);
@@ -150,7 +150,7 @@ export default function StoryEditor({
     setMarks([]);
   }, [versionKey]);
   useEffect(() => {
-    if (view !== 'jobs' || saveStatus === 'saving') return;
+    if (view !== 'movie' || saveStatus === 'saving') return;
     let live = true;
     setReceipt('');
     verify(boardId)
@@ -291,7 +291,7 @@ export default function StoryEditor({
         ),
       });
     }
-    if (view === 'jobs') focus(target.id);
+    if (view === 'queue') focus(target.id);
   }
   function focus(id) {
     choose(id);
@@ -426,7 +426,8 @@ export default function StoryEditor({
       }
     }
     if (failures.length === forms.length) throw Error(failures.join(' / '));
-    go('jobs', pendingReview);
+    queueReturn.current = 'edit';
+    go('queue', pendingReview);
     tell(failures.join(' / '));
   }
   function switchClip(step) {
@@ -468,6 +469,74 @@ export default function StoryEditor({
       />
     );
   }
+  function renderResult(j) {
+    if (j.story?.clipId !== clip.id || j.status !== 'completed') return null;
+    const done = story.processed.includes(j.id);
+    const stale = outdated(j);
+    return (
+      <div className="queue-result">
+        {!done && stale && <small>版本已变化，结果仅保留在历史或候选中</small>}
+        {j.media && (
+          <span>
+            {j.media.width} × {j.media.height} · {j.media.duration} 秒 · {j.media.audio ? '有音轨' : '无音轨'}{' '}
+            {j.media.error}
+          </span>
+        )}
+        {j.media?.valid && j.media.confirm && !done && !stale && clip.sourceId === j.sourceId && (
+          <button
+            onClick={() => {
+              const confirmed = {
+                ...j,
+                media: { ...j.media, confirm: false },
+                story: { ...j.story, duration: round(j.media.duration) },
+              };
+              commit({ ...project, clips: applyStoryJob(project.clips, assets, confirmed, [j.video]) }, true);
+            }}
+          >
+            按实际时长应用 · 后续移动 {round(j.media.duration - clip.duration)} 秒
+          </button>
+        )}
+        {j.images && j.story.type === 'grid' && !done && (
+          <button disabled={stale} onClick={() => openHistory({ job: j, image: j.images[0] })}>
+            {j.story.regenerate ? '查看整张分镜并确认' : '预览并校正切分'}
+          </button>
+        )}
+        {repairErrors[j.id] && <button onClick={() => retryRepair(j)}>{repairErrors[j.id]} · 重试合成</button>}
+        {j.images && j.story.type !== 'grid' && (
+          <div className="sb-thumbs">
+            {j.images.map((a) => {
+              const id = j.story.type === 'repair' ? 'repair-' + a.id : a.id;
+              const c = cells.find((c) => j.story.targets.includes(c.id) && c.candidates.includes(id));
+              return (
+                <button key={id} disabled={!c || c.locked} onClick={() => adopt(id, c)}>
+                  <img src={source(byId.get(id)?.url || a.url)} />
+                  {!c ? '历史' : c.locked ? '已锁定' : c.selected === id ? '已采用' : '采用此图'}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+  const feedback = (notice || busy || saveStatus === 'failed') && (
+    <div className="sb-alert" role="alert">
+      {notice || (busy ? '处理中，请稍候…' : '写入失败，请检查网络或外部改稿冲突。')}
+      {saveStatus === 'failed' && <button onClick={() => run(flush)}>仅重试保存与绑定</button>}
+    </div>
+  );
+  if (view === 'queue') {
+    const back = () => { setReviewId(null); page(queueReturn.current); };
+    return renderQueue({
+      close: back,
+      actions: <>
+        <button onClick={() => go('movie')}>查看成片</button>
+        <button onClick={back}>返回编辑</button>
+      </>,
+      renderResult,
+      children: feedback,
+    });
+  }
   return (
     <Modal
       className="sb-editor"
@@ -493,9 +562,8 @@ export default function StoryEditor({
             {titles[view]}　{saveStatus === 'saving' ? '保存中…' : saveStatus === 'failed' ? '保存失败' : '已保存'} · v
             {story.revision}
           </small>
-          <button onClick={() => go('jobs')}>
-            任务 {activeJobs.length} / {jobs.length}
-          </button>
+          <button onClick={() => { queueReturn.current = view; page('queue'); }}>队列管理</button>
+          {view === 'edit' && <button onClick={() => go('movie')}>查看成片</button>}
           {view !== 'edit' && !boardMode && <button onClick={() => go('edit')}>返回编辑</button>}
         </>
       }
@@ -508,12 +576,7 @@ export default function StoryEditor({
             })
       }
     >
-      {(notice || busy || saveStatus === 'failed') && (
-        <div className="sb-alert" role="alert">
-          {notice || (busy ? '处理中，请稍候…' : '写入失败，请检查网络或外部改稿冲突。')}
-          {saveStatus === 'failed' && <button onClick={() => run(flush)}>仅重试保存与绑定</button>}
-        </div>
-      )}
+      {feedback}
       {(view === 'edit' || boardMode) && (
         <>
           <div className="bar sb-actions">
@@ -782,113 +845,35 @@ export default function StoryEditor({
           }}
         />
       )}
-      {view === 'jobs' && (
-        <div className="sb-columns">
-          <div className="sb-scroll sb-stack">
-            <div className="bar">
-              <strong>任务记录 · {jobs.length}</strong>
-              <button onClick={refreshQueue}>查询原任务</button>
-            </div>
-            {receipt && <b>{receipt}</b>}
-            {jobs
-              .slice()
-              .reverse()
-              .map((j) => {
-                const done = story.processed.includes(j.id);
-                const stale = outdated(j);
-                const video = j.story.type === 'video';
-                const query = video && !j.pendingSave && !['failed', 'not_submitted'].includes(j.videoTask?.status);
-                return (
-                  <div key={j.id} className="sb-task sb-stack">
-                    <div className="bar">
-                      <b>{j.name}</b>
-                      <span>
-                        {queueLabels[j.status]} {j.pendingSave ? ' · 仅需重试下载' : ''}
-                      </span>
-                    </div>
-                    <small>任务 {j.videoTask?.taskId || j.executionId || j.id}</small>
-                    {j.progress?.total > 0 && <progress value={j.progress.done} max={j.progress.total} />}
-                    {j.error && <span className="sb-alert">{j.error}</span>}
-                    {j.status === 'failed' && (
-                      <button
-                        onClick={() => run(() => (j.uncertain ? refreshQueue() : control(query ? 'query' : 'retry', [j.id])))}
-                      >
-                        {j.pendingSave ? '重试下载' : j.uncertain || query ? '回查原任务' : video ? '重新生成视频' : '重试此格'}
-                      </button>
-                    )}
-                    {j.status === 'completed' && !done && stale && <small>版本已变化，结果仅保留在历史或候选中</small>}
-                    {j.media && (
-                      <span>
-                        {j.media.width} × {j.media.height} · {j.media.duration} 秒 · {j.media.audio ? '有音轨' : '无音轨'}{' '}
-                        {j.media.error}
-                      </span>
-                    )}
-                    {j.media?.valid && j.media.confirm && !done && !stale && clip.sourceId === j.sourceId && (
-                      <button
-                        onClick={() => {
-                          const confirmed = {
-                            ...j,
-                            media: { ...j.media, confirm: false },
-                            story: { ...j.story, duration: round(j.media.duration) },
-                          };
-                          commit({ ...project, clips: applyStoryJob(project.clips, assets, confirmed, [j.video]) }, true);
-                        }}
-                      >
-                        按实际时长应用 · 后续移动 {round(j.media.duration - clip.duration)} 秒
-                      </button>
-                    )}
-                    {j.images && j.story.type === 'grid' && !done && (
-                      <button disabled={stale} onClick={() => openHistory({ job: j, image: j.images[0] })}>
-                        {j.story.regenerate ? '查看整张分镜并确认' : '预览并校正切分'}
-                      </button>
-                    )}
-                    {repairErrors[j.id] && <button onClick={() => retryRepair(j)}>{repairErrors[j.id]} · 重试合成</button>}
-                    {j.images && j.story.type !== 'grid' && (
-                      <div className="sb-thumbs">
-                        {j.images.map((a) => {
-                          const id = j.story.type === 'repair' ? 'repair-' + a.id : a.id;
-                          const c = cells.find((c) => j.story.targets.includes(c.id) && c.candidates.includes(id));
-                          return (
-                            <button key={id} disabled={!c || c.locked} onClick={() => adopt(id, c)}>
-                              <img src={source(byId.get(id)?.url || a.url)} />
-                              {!c ? '历史' : c.locked ? '已锁定' : c.selected === id ? '已采用' : '采用此图'}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-          </div>
-          <aside className="sb-stack">
-            <strong>片段成片 · {clip.duration} 秒</strong>
-            {byId.get(clip.sourceId)?.type === 'video' && (
-              <Movie
-                asset={byId.get(clip.sourceId)}
-                lines={jobs.find((j) => j.video?.id === clip.sourceId)?.story.cells || lines}
-                key={clip.sourceId}
-              />
-            )}
-            {story.versions.map(
-              (v, k) =>
-                byId.has(v.id) && (
-                  <button
-                    key={v.id}
-                    disabled={clip.sourceId === v.id}
-                    onClick={() =>
-                      commit({ ...project, clips: switchMovie(project.clips, clip.id, v.id, v.duration, v.gridId) }, true)
-                    }
-                  >
-                    切换成片 v{k + 1} · {v.duration} 秒
-                  </button>
-                )
-            )}
-            <button disabled={!cell || busy} onClick={generateVideo}>
-              调整秒数并重新生成
-            </button>
-          </aside>
-        </div>
+      {view === 'movie' && (
+        <aside className="sb-stack">
+          {receipt && <b>{receipt}</b>}
+          <strong>片段成片 · {clip.duration} 秒</strong>
+          {byId.get(clip.sourceId)?.type === 'video' && (
+            <Movie
+              asset={byId.get(clip.sourceId)}
+              lines={jobs.find((j) => j.video?.id === clip.sourceId)?.story.cells || lines}
+              key={clip.sourceId}
+            />
+          )}
+          {story.versions.map(
+            (v, k) =>
+              byId.has(v.id) && (
+                <button
+                  key={v.id}
+                  disabled={clip.sourceId === v.id}
+                  onClick={() =>
+                    commit({ ...project, clips: switchMovie(project.clips, clip.id, v.id, v.duration, v.gridId) }, true)
+                  }
+                >
+                  切换成片 v{k + 1} · {v.duration} 秒
+                </button>
+              )
+          )}
+          <button disabled={!cell || busy} onClick={generateVideo}>
+            调整秒数并重新生成
+          </button>
+        </aside>
       )}
     </Modal>
   );

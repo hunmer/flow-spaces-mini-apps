@@ -306,7 +306,7 @@ const select = async (clipId) => {
   await tool('timeline_control', { action: 'select', clipId });
   await sleep(120);
 };
-const panel = page.locator('dialog.sb-editor');
+const panel = page.locator('dialog.sb-editor, dialog.queue-manager');
 const imageDialog = page.locator('.vs-select-dialog:has(.image-settings)');
 const submitPicture = imageDialog.getByRole('button', { name: '生成分镜图', exact: true });
 const closePicture = () => imageDialog.getByTitle('关闭', { exact: true }).click();
@@ -752,7 +752,10 @@ try {
       if (config['generation-queue.json']?.jobs.every((j) => !['running', 'queued'].includes(j.status))) break;
       await sleep(100);
     }
-    await click('查询原任务');
+    await page.locator('dialog.queue-manager .queue-filters').waitFor();
+    assert.equal(await page.locator('dialog[open]').count(), 1);
+    assert.equal(await page.locator('dialog.sb-editor').count(), 0);
+    await click('刷新队列');
     await sleep(420);
     for (const j of config['generation-queue.json'].jobs) assert.equal(j.status, 'completed', j.error);
   }
@@ -768,7 +771,7 @@ try {
   await capture('04-grid-dialog');
   hold = Promise.withResolvers();
   await submitPicture.click();
-  await btn('查询原任务').waitFor({ timeout: 45000 });
+  await btn('刷新队列').waitFor({ timeout: 45000 });
   await click('返回编辑');
   const waiting = panel.locator('.sb-history .sb-waiting');
   await waiting.waitFor();
@@ -785,7 +788,7 @@ try {
   await newest.locator('img').waitFor({ timeout: 20000 });
   assert.equal(await waiting.count(), 0);
   assert.ok(await newest.isEnabled());
-  await click(/^任务 /);
+  await click('队列管理');
   await complete();
   assert.equal(calls.at(-1).aspect, '16:9');
   assert.match(calls.at(-1).prompt, /只填充第 2、3、4、5 格/);
@@ -912,7 +915,7 @@ try {
     if (pass === 1) await capture('07-repair-dialog');
     await submitPicture.click();
     await complete();
-    await btn('采用此图').first().click({ timeout: 15000 });
+    await panel.locator('.queue-row').filter({ hasText: '分镜返修' }).getByRole('button', { name: '采用此图' }).last().click({ timeout: 15000 });
     if (pass === 1) await capture('08-adopt');
   }
   const repaired = await ids();
@@ -951,7 +954,7 @@ try {
     b.click();
     b.click();
   });
-  await btn('查询原任务').waitFor({ timeout: 20000 });
+  await btn('刷新队列').waitFor({ timeout: 20000 });
   failSave = true;
   await complete();
   await btn('仅重试保存与绑定').waitFor();
@@ -959,6 +962,7 @@ try {
   assert.equal((await read()).clips[6].sourceId, 'old');
   failSave = false;
   await click('仅重试保存与绑定');
+  await click('查看成片');
   const movie = panel.locator('video');
   await movie.waitFor();
   await movie.evaluate(async (v) => {
@@ -1071,7 +1075,10 @@ try {
   assert.equal(config['generation-queue.json'].jobs.at(-1).mode, 'image_to_image');
   assert.equal(calls.at(-1).prompt, '只重做当前镜头，保留动作。');
   assert.equal((await state()).clips[6].storyboard.cells[1].candidates.length, 2);
-  console.log('整板与逐格重做通过');
+  await click('关闭');
+  await card(2).waitFor();
+  assert.equal(await page.locator('dialog.queue-manager').count(), 0);
+  console.log('整板与逐格重做、关闭队列返回故事板通过');
   await close();
   const legacy = page.locator('dialog.shot-board');
   await page.getByText('导出故事板', { exact: true }).first().click();
@@ -1123,7 +1130,7 @@ try {
   hold = Promise.withResolvers();
   await click('用故事板生成视频');
   await video.getByRole('button', { name: /生成视频 · / }).click({ timeout: 16000 });
-  await btn('查询原任务').waitFor({ timeout: 20000 });
+  await btn('刷新队列').waitFor({ timeout: 20000 });
   await click('返回编辑');
   await card(2).click();
   await click('候选 2');
@@ -1144,7 +1151,7 @@ try {
   assert.ok(staleResult.assets.some((a) => a.id === config['generation-queue.json'].jobs.at(-1).video.id));
   await select('clip_7');
   await open();
-  await click(/^任务 /);
+  await click('队列管理');
   await panel
     .getByText(/版本已变化/)
     .first()
@@ -1159,7 +1166,7 @@ try {
   if (!(await pictureRefs.locator('b').count())) await pictureRefs.first().click();
   await imagePrompt.fill('只重做当前镜头，保留动作。');
   await submitPicture.click();
-  await btn('查询原任务').waitFor();
+  await btn('刷新队列').waitFor();
   await click('返回编辑');
   await card(3).click();
   await click('锁定');
@@ -1168,7 +1175,7 @@ try {
   hold.resolve();
   hold = null;
   await sleep(1000);
-  await click(/^任务 /);
+  await click('队列管理');
   await complete();
   const finalBoard = (await state()).clips[6].storyboard;
   assert.equal(finalBoard.cells.length, 6);
@@ -1203,7 +1210,7 @@ try {
     assert.match(await readImagePrompt(), /输出画幅 16:9.*\n.*每行格数为 3、3/);
     await capture('20-image-dialog');
     await submitPicture.click();
-    await btn('查询原任务').waitFor({ timeout: 45000 });
+    await btn('刷新队列').waitFor({ timeout: 45000 });
     await complete();
     await apply.waitFor({ timeout: 20000 });
     assert.equal(calls.at(-1).aspect, '16:9');
@@ -1276,7 +1283,7 @@ try {
   await boxes.first().check();
   await capture('24-history-split');
   await click('回填 1 格为候选');
-  await card(2).waitFor();
+  await card(2).waitFor({ timeout: 30000 });
   const replayed = (await state()).clips[6].storyboard.cells;
   for (const [i, c] of replayed.entries()) {
     assert.equal(c.selected, after.cells[i].selected);

@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.101.17",
+  "version": "1.101.18",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,8 +16,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "973c10b16eb8846244f7866a959cb004",
-  "updatedAt": "2027-01-02T07:18:38.993Z",
+  "md5": "62b3142b93830611222611e3c9142524",
+  "updatedAt": "2027-01-02T07:23:29.407Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -25,7 +25,7 @@
     },
     {
       "path": "README.md",
-      "md5": "e6ba50faedc2fc9b5f73a464674c28e8"
+      "md5": "1cb8ee7b4ea67913cad1fb49a9ac7ee9"
     },
     {
       "path": "agents.json",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "85cdfae1baddb0c04a449466d6b3bbca"
+      "md5": "62655da94be15b3acb6297909e9fd640"
     },
     {
       "path": "icon.png",
@@ -45,7 +45,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "1db8b85382a5c50b64f792ff54a089ff"
+      "md5": "772bd9abec93eff0e0fe9c2765434387"
     },
     {
       "path": "skills/storyboard-import/SKILL.md",
@@ -101,7 +101,7 @@
     },
     {
       "path": "src/ImageDialog.jsx",
-      "md5": "fb051092b885d73d971bb36e45aa202e"
+      "md5": "3a7393dcb0ca0060822b97bac2e73aee"
     },
     {
       "path": "src/Panels.jsx",
@@ -117,11 +117,11 @@
     },
     {
       "path": "src/Prompt.jsx",
-      "md5": "b32266110d95858469bbd220b1ee85dd"
+      "md5": "ccc02b1828a3ee74b5ad56214befd41b"
     },
     {
       "path": "src/QueueDialog.jsx",
-      "md5": "317b6ffe0b042cad7eac1cbd2d611975"
+      "md5": "b9541439498f0f007e2a85d594bb23ac"
     },
     {
       "path": "src/ReferenceVideo.jsx",
@@ -137,7 +137,7 @@
     },
     {
       "path": "src/StoryEditor.jsx",
-      "md5": "5d9de4d781ff486f362489492da3fcbf"
+      "md5": "4ced7a244146ae103cf885a0fc0196ce"
     },
     {
       "path": "src/StoryTools.jsx",
@@ -213,7 +213,7 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "3a5c4267745a877c704e072f6ce005b7"
+      "md5": "1f27e72351fddca89a36a7832be3f393"
     },
     {
       "path": "src/libtv.js",
@@ -285,7 +285,7 @@
     },
     {
       "path": "src/styles.js",
-      "md5": "0f877b21fabc9bdc45a27802c40b7140"
+      "md5": "1f25b5e6ac95f53e5d8edbeda46f9c8e"
     },
     {
       "path": "src/timelineScroll.js",

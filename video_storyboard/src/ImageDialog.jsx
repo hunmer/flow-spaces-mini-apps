@@ -95,7 +95,7 @@ export default function ImageDialog({ jobs = [], submitReference, ancestors = []
         editId: shot ? undefined : target?.id, replace, assetIds: edit ? d.assetIds : [] });
       if (storyShots) await submit(forms.map(request));
       else await submit(request(form), clip, referenceTarget, shot);
-      close();
+      close(true);
     } catch (e) { submitting.current = false; setError(e.message); setPending(false); }
   }
   if (creating) return <ImageDialog project={project} preset={creating} initialPrompt={creating.prompt}

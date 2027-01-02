@@ -5,6 +5,14 @@ import { Button, GroupedSelect, Icon, ImageModelSelect, Modal, SelectDialog } fr
 import { queueLabels } from './queueView.js';
 
 const filters = { all: '全部', running: '生成中', queued: '排队中', paused: '已暂停', failed: '失败', completed: '已完成', cancelled: '已取消' };
+const storyLabels = { grid: '故事板', cell: '分镜图片', repair: '分镜返修', video: '故事板视频' };
+function stepLabel(step) {
+  if (step.shot) return '分镜图片';
+  if (step.story) return storyLabels[step.story.type];
+  if (step.kind === 'audio') return '音频';
+  if (step.kind === 'image') return step.clip ? '参考图' : '图片';
+  return '视频';
+}
 const queueType = 'application/x-storyboard-task';
 
 export function QueueSettings({ concurrency, defaultModels, notifications, save, close }) {
@@ -67,7 +75,7 @@ export function QueueSettings({ concurrency, defaultModels, notifications, save,
   </SelectDialog>;
 }
 
-export function QueueDialog({ summary, control, retry, retryAll, reorder, dismiss, close }) {
+export function QueueDialog({ summary, control, retry, retryAll, reorder, dismiss, refreshQueue, close, actions, renderResult, children }) {
   const [lookup, setLookup] = useState(null);
   const [picked, setPicked] = useState([]);
   const [confirming, setConfirming] = useState(false);
@@ -103,7 +111,9 @@ export function QueueDialog({ summary, control, retry, retryAll, reorder, dismis
     } catch (e) { setError(e.message); }
     finally { setPending(false); setConfirming(false); }
   }
-  return <Modal title="后台队列" className="queue-manager" close={close}>
+  return <Modal title="后台队列" className="queue-manager" close={close}
+    actions={<><Button disabled={pending} onClick={refreshQueue}>刷新队列</Button>{actions}</>}>
+    {children}
     <div className="queue-filters">
       {Object.entries(filters).map(([key, label]) => <Button key={key} aria-pressed={filter === key}
         disabled={pending} onClick={() => { setFilter(key); select([]); setError(''); }}>
@@ -166,12 +176,14 @@ export function QueueDialog({ summary, control, retry, retryAll, reorder, dismis
           </label>
           <div className="queue-steps">
             {steps.map((step, i) => <span key={step.id} data-status={step.status}>
-              {i > 0 && ' → '}{step.kind === 'audio' ? '音频' : step.kind !== 'image' ? '视频' : step.clip ? '参考图' : '图片'} · {step.pendingSave && step.status === 'running' ? '正在保存到本地' : step.queryOnly && step.status === 'running' ? '正在回查' : queueLabels[step.status]}
+              {i > 0 && ' → '}{stepLabel(step)} · {step.pendingSave && step.status === 'running' ? '正在保存到本地' : step.queryOnly && step.status === 'running' ? '正在回查' : queueLabels[step.status]}
             </span>)}
             <div className="queue-progress">
               <progress aria-label={name + '生成进度'} max="100" value={progress}/><small>{progress}%</small>
             </div>
             {job.progress && selectable(row) && <small>节点 {job.progress.done} / {job.progress.total}　{job.progress.label}</small>}
+            {job.story && <small>任务 {job.videoTask?.taskId || job.executionId || job.id}</small>}
+            {renderResult?.(job)}
             {failed && <div className="danger">{job.error}</div>}
             {failed && canQuery && (lookup?.id === job.id ? <div className="queue-lookup">
               <small>核对片段后取回原视频，不重新生成。旧版节点可粘贴完整的「工作流生成视频-…」名称。</small>
@@ -191,7 +203,7 @@ export function QueueDialog({ summary, control, retry, retryAll, reorder, dismis
           </div>
           {status === 'queued' && <Button className="secondary" disabled={!movable || row === first} onClick={() => apply('move', { id })}>置顶</Button>}
           {failed && <div>
-            {job.input || job.kind !== 'image'
+            {job.uncertain ? <Button disabled={pending} onClick={refreshQueue}>回查原任务</Button> : job.input || job.kind !== 'image'
               ? <Button className="batch-open" disabled={pending} onClick={() => apply('retry', job)}>{job.pendingSave ? '重试保存' : canQuery ? '重新生成' : '重试'}</Button>
               : <small>旧任务请重新提交</small>}
             <Button disabled={pending} title="关闭失败记录" onClick={() => apply('dismiss', job)}>移除</Button>

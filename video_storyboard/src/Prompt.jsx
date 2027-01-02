@@ -435,7 +435,7 @@ export function VideoDialog({ clip, initialStory, clips, index, select, busy, jo
     if (disabled || submitting.current) return;
     submitting.current = true;
     setPending(true);
-    try { await submit(draft, index, referenceTarget, story.board); close(!!story.board?.story); }
+    try { await submit(draft, index, referenceTarget, story.board); close(!!story.board); }
     catch (e) { submitting.current = false; setError(e.message); setPending(false); }
   }
   if (hidden) return null;
