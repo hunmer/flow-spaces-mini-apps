@@ -311,6 +311,13 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     ...preparing.filter(job => !records.some(j => j.id === job.id))];
   const coverBusy = jobs.some(job => job.cover);
   const [message, error] = useState('');
+  const [videoSubmitted, setVideoSubmitted] = useState(false);
+  useEffect(() => {
+    if (!videoSubmitted) return;
+    const timer = setTimeout(() => setVideoSubmitted(false), 3000);
+    return () => clearTimeout(timer);
+  }, [videoSubmitted]);
+  const videoToast = videoSubmitted && <div className="video-toast" role="status">视频任务正在生成中，可在队列管理查看进度</div>;
   const [modal, setModal] = useState(null);
   const [syncBase, setSyncBase] = useState(initial);
   const connection = useRef(null);
@@ -1137,6 +1144,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
         upload={(files, slot) => files ? uploadFiles(files, selected.id, false, '', slot) : addFiles(false, selected.id, '', slot)}
         {...{ project, exports, sync, previewMedia, selected, tab, setTab, update, error, createVideo, select, createImage, createAudio, regenerateAsset, jobs }} busy={videoBusy} />
     </Workspace>
+    {!modal && videoToast}
     {message && <div role="alert" className="notice">{message}<Button title="关闭" icon="close" onClick={() => error('')} /></div>}
     {modal?.type === 'mark' && <MarkDialog clip={modal.clip} close={() => setModal(null)} save={mark => {
       update({ clips: clips.map(c => c.id === modal.clip.id ? { ...c, mark: mark || undefined } : c) });
@@ -1189,7 +1197,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
           setModal({ type: 'shotBoard', mode: 'edit', clip });
         }}
         onMention={(mention, initialCell) => open({ parentStory: { ...modal, initialCell }, mention })}
-        openVideo={createVideo} initialView={modal.initialView} initialCell={modal.initialCell}
+        openVideo={createVideo} videoToast={videoToast} initialView={modal.initialView} initialCell={modal.initialCell}
         verify={store.verify} commit={commitStory} flush={flushStory} close={()=>setModal(null)}/>
       : <Modal title="片段已被移除" close={()=>setModal(null)}>任务保留在原项目历史中。</Modal>)}
     {modal?.type === 'shotBoard' && modal.mode!=='edit' && <ShotBoard mode={modal.mode} clip={modal.clip} index={clipIndices.get(modal.clip.id)} project={project}
@@ -1208,8 +1216,10 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
       }}
       hidden={!!modal.parentVideo} onMention={openMention}
       referenceTarget={videoDialog.referenceTarget} submit={submitVideo}
-      close={submitted => setModal(videoDialog.returnTo?.clip.id === videoDialog.clip.id
-        ? { ...videoDialog.returnTo, initialView: submitted ? 'queue' : 'edit' } : submitted ? 'queue' : null)}/>}
+      close={submitted => {
+        setModal(videoDialog.returnTo?.clip.id === videoDialog.clip.id ? videoDialog.returnTo : null);
+        setVideoSubmitted(submitted);
+      }}/>}
     {detail?.type === 'preview' && <Modal title={detail.asset.name} close={closeDetail} className="mention-preview">
       {detail.asset.type === 'video' ? <video src={source(detail.asset.url)} controls/> : <img src={source(detail.asset.url)} alt={detail.asset.name}/>}
     </Modal>}

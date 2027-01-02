@@ -584,6 +584,16 @@ export default `
 .vs-app dialog,.vs-app.vs-select-dialog {margin:auto;width:460px;max-width:95vw;max-height:90vh;overflow:auto;padding:20px;background:var(--panel);border:1px solid light-dark(#cdd3dc,#41434a);border-radius:16px;color:inherit;box-shadow:0 18px 80px #0008}
 .vs-app dialog[open],.vs-app.vs-select-dialog {display:flex;flex-direction:column;gap:16px}
 .vs-app.vs-select-dialog {height:auto;color:var(--text)}
+.vs-app .video-toast {position:fixed;bottom:32px;left:50%;transform:translateX(-50%);z-index:20;pointer-events:none;padding:10px 18px;border-radius:10px;background:var(--text);color:var(--panel);box-shadow:0 4px 20px #0003}
+.video-dialog .video-column {display:contents}
+.video-dialog .video-refs {order:1}
+.video-dialog .video-submit {order:2;display:grid;gap:14px;min-width:0}
+@media (min-width:900px) {
+  .vs-app.vs-select-dialog.video-dialog {width:min(1080px,94vw)}
+  .vs-app.video-dialog .image-form {grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:22px}
+  .video-dialog .video-column {display:grid;align-content:start;gap:14px;min-width:0}
+  .vs-app.video-dialog .prompt.expanded .tiptap {height:clamp(260px,42vh,480px)}
+}
 .vs-app.vs-select-dialog [data-slot=dialog-title] {color:inherit;font-size:14px;font-weight:600}
 .vs-app dialog::backdrop {background:#050608aa}
 .vs-app dialog.mention-preview {width:min(95vw,1100px)}

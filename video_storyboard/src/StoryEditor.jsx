@@ -46,6 +46,7 @@ export default function StoryEditor({
   flush,
   verify,
   openVideo,
+  videoToast,
   onSwitch,
   onMention,
   initialView = 'edit',
@@ -576,6 +577,7 @@ export default function StoryEditor({
             })
       }
     >
+      {videoToast}
       {feedback}
       {(view === 'edit' || boardMode) && (
         <>

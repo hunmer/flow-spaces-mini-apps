@@ -435,32 +435,38 @@ export function VideoDialog({ clip, initialStory, clips, index, select, busy, jo
     if (disabled || submitting.current) return;
     submitting.current = true;
     setPending(true);
-    try { await submit(draft, index, referenceTarget, story.board); close(!!story.board); }
+    try { await submit(draft, index, referenceTarget, story.board); close(true); }
     catch (e) { submitting.current = false; setError(e.message); setPending(false); }
   }
   if (hidden) return null;
-  return <SelectDialog title={clip.regenerateId ? '重新生成视频' : 'AI 生成视频 · 片段 ' + number(index)} close={() => close(false)} busy={pending}>
+  return <SelectDialog className="video-dialog" title={clip.regenerateId ? '重新生成视频' : 'AI 生成视频 · 片段 ' + number(index)} close={() => close(false)} busy={pending}>
     <fieldset className="image-form" disabled={pending}>
-      <div><div className="field-title">视频提示词</div><Prompt dialog disabled={pending} clip={draft} assets={assets}
-        clips={clips} clipIndex={index} select={switchClip} saveDrafts={saveDrafts}
-        presets={presets} onMention={onMention} onError={setError} change={patch => setDraft({ ...draft, ...patch })}/></div>
-      {story.field}
-      {!!refs.length && <div>
-        <div className="field-title">参考素材 <small>{refs.length}</small></div>
-        <div className="ref-list">{refs.map((asset, i) =>
-          <AssetCard key={asset.id} asset={asset} compact button={{
-            'aria-label': '预览 ' + asset.name, onClick: () => onMention(mentionAction({ asset }, draft)),
-          }}>
-            <span>{!story.enabled && form.mode === 'frames2video' ? (i || form.tailOnly ? '尾帧' : '首帧') : 'Mixed ' + (i + (story.enabled ? 2 : 1))}</span>
-          </AssetCard>)}</div>
-      </div>}
-      <VideoSettings clip={draft} usingBoard={story.enabled} change={change} hasAudio={refs.some(a => a.type === 'audio')}/>
+      <div className="video-column">
+        <div><div className="field-title">视频提示词</div><Prompt dialog disabled={pending} clip={draft} assets={assets}
+          clips={clips} clipIndex={index} select={switchClip} saveDrafts={saveDrafts}
+          presets={presets} onMention={onMention} onError={setError} change={patch => setDraft({ ...draft, ...patch })}/></div>
+        {!!refs.length && <div className="video-refs">
+          <div className="field-title">参考素材 <small>{refs.length}</small></div>
+          <div className="ref-list">{refs.map((asset, i) =>
+            <AssetCard key={asset.id} asset={asset} compact button={{
+              'aria-label': '预览 ' + asset.name, onClick: () => onMention(mentionAction({ asset }, draft)),
+            }}>
+              <span>{!story.enabled && form.mode === 'frames2video' ? (i || form.tailOnly ? '尾帧' : '首帧') : 'Mixed ' + (i + (story.enabled ? 2 : 1))}</span>
+            </AssetCard>)}</div>
+        </div>}
+      </div>
+      <div className="video-column">
+        {story.field}
+        <div className="video-submit">
+          <VideoSettings clip={draft} usingBoard={story.enabled} change={change} hasAudio={refs.some(a => a.type === 'audio')}/>
+          {error && <div role="alert" className="danger">{error}</div>}
+          <small>{referenceTarget ? regenerationNote(referenceTarget) : clip.regenerateId ? '本次修改仅用于这次生成。' : '默认只用于本次生成。「保存到片段」会写回提示词和引用，并按修改后的时长调整时间线。'}提交可能产生费用。</small>
+          {detail && <small role="status">{detail}</small>}
+          <Button className="primary" icon="spark" disabled={disabled} onClick={generate} aria-live="polite">
+            {pending ? '提交中，请勿关闭…' : label || (busy ? '生成队列中' : '生成视频 · ' + generationDuration(draft) + ' 秒')}
+          </Button>
+        </div>
+      </div>
     </fieldset>
-    {error && <div role="alert" className="danger">{error}</div>}
-    <small>{referenceTarget ? regenerationNote(referenceTarget) : clip.regenerateId ? '本次修改仅用于这次生成。' : '默认只用于本次生成。「保存到片段」会写回提示词和引用，并按修改后的时长调整时间线。'}提交可能产生费用。</small>
-    {detail && <small role="status">{detail}</small>}
-    <Button className="primary" icon="spark" disabled={disabled} onClick={generate} aria-live="polite">
-      {pending ? '提交中，请勿关闭…' : label || (busy ? '生成队列中' : '生成视频 · ' + generationDuration(draft) + ' 秒')}
-    </Button>
   </SelectDialog>;
 }

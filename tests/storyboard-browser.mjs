@@ -583,6 +583,12 @@ try {
   await click('用故事板生成视频');
   await video.locator('.board-zoom img').waitFor({ timeout: 15000 });
   assert.ok(await toggleBoard.isChecked());
+  const promptBox = () => video.locator('.tiptap').boundingBox();
+  const videoBoardBox = () => video.locator('.video-board').boundingBox();
+  assert.ok((await videoBoardBox()).x > (await promptBox()).x + (await promptBox()).width);
+  await page.setViewportSize({ width: 720, height: 900 });
+  assert.ok((await videoBoardBox()).y > (await promptBox()).y + (await promptBox()).height);
+  await page.setViewportSize({ width: 1536, height: 1000 });
   await toggleBoard.uncheck();
   assert.equal(await video.locator('.board-content').count(), 0);
   await closeVideo();
@@ -959,6 +965,9 @@ try {
     b.click();
     b.click();
   });
+  await panel.getByText(/视频任务正在生成中/).waitFor({ timeout: 20000 });
+  assert.equal(await page.locator('dialog.queue-manager').count(), 0);
+  await click('队列管理');
   await btn('刷新队列').waitFor({ timeout: 20000 });
   failSave = true;
   await complete();
@@ -1143,6 +1152,9 @@ try {
   hold = Promise.withResolvers();
   await click('用故事板生成视频');
   await video.getByRole('button', { name: /生成视频 · / }).click({ timeout: 16000 });
+  await panel.getByText(/视频任务正在生成中/).waitFor({ timeout: 20000 });
+  assert.equal(await page.locator('dialog.queue-manager').count(), 0);
+  await click('队列管理');
   await btn('刷新队列').waitFor({ timeout: 20000 });
   await click('返回编辑');
   await card(2).click();
