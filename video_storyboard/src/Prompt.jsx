@@ -330,7 +330,7 @@ export default function Prompt({ image = false, clip, clips = [], clipIndex, sin
         onClick={() => { setMenu(null); setFullscreen(true); }}/>}
     </div>
     {menu && <div className="picker">
-      {!items.length && <small>{image && clip.videoPrompt.assetIds.length >= 4 ? '已选满 4 张参考图，请先移除一张' : '暂无匹配的素材'}</small>}
+      {!items.length && <small>{image && clip.videoPrompt.assetIds.length + (clip.promptIds?.length || 0) >= 4 ? '已选满 4 张参考图，请先移除一张' : '暂无匹配的素材'}</small>}
       {items.map((item, i) => <AssetButton key={item.attrs.id} asset={item.asset} side="left"
         className={i === index ? 'active' : ''} onMouseDown={e => e.preventDefault()} onClick={() => pick(item)}>
         {!item.asset && <Icon name={item.attrs.kind}/>}

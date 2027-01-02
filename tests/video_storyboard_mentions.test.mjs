@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { generation, mergeGenerated, normalize } from '../video_storyboard/src/model.js';
 import { imagePromptText } from '../video_storyboard/src/images.js';
-import { editPrompt, imageMentionOptions, mentionAction, mentionOptions, promptDocument, removeMention } from '../video_storyboard/src/mentions.js';
+import { editPrompt, imageMentionOptions, mentionAction, mentionOptions, promptDocument, removeMention, resolveImageMentions } from '../video_storyboard/src/mentions.js';
 
 const raw = JSON.parse(readFileSync(new URL('../video_storyboard/skills/video-to-storyboard/example.json', import.meta.url)));
 const mentions = doc => doc.content.flatMap(line => line.content.filter(n => n.type === 'mention').map(n => n.attrs));
@@ -137,4 +137,34 @@ test('图片提示词按对象名称搜索，重复引用只附一张图，提�
   const full = imageMentionOptions({ ...form, assetIds: ['0', '1', '2', '3'] }, assets, presets);
   assert.equal(full.get('asset:1').visible, true);
   assert.equal(full.get('asset:4').visible, false);
+});
+
+test('图片待生成引用排除音色，去重预留名额，异步生成按实际素材回填并保留其余标签', () => {
+  const presets = [
+    { id: 'P', name: '怀表', type: 'prop', prompt: '黄铜怀表' },
+    { id: 'S', name: '街角', type: 'scene', prompt: '街道' },
+    { id: 'V', name: '旁白', type: 'voice' },
+  ];
+  const form = { prompt: '', assetIds: ['base', 'other'] };
+  const items = imageMentionOptions(form, [], presets);
+  assert.ok(!items.has('preset:V'));
+  const prop = items.get('preset:P');
+  assert.ok(prop.visible && prop.attrs.pending);
+  assert.equal(mentionAction(prop, {}).initialPrompt, '黄铜怀表');
+  const doc = { content: [{ content: ['P', 'S', 'P'].map(id => ({ type: 'mention', attrs: items.get('preset:' + id).attrs })) }] };
+  const { videoPrompt, promptIds } = editPrompt({ videoPrompt: form }, doc, items, []);
+  const draft = { ...videoPrompt, promptIds };
+  assert.deepEqual(promptIds, ['P', 'S']);
+  const photo = { id: 'photo', type: 'image', promptId: 'P' };
+  const full = imageMentionOptions(draft, [{ id: 'extra', type: 'image' }], presets);
+  assert.equal(full.get('asset:extra').visible, false);
+  assert.equal(full.get('preset:P').visible, true);
+  const partial = resolveImageMentions(draft, [photo]);
+  assert.deepEqual(partial.promptIds, ['S']);
+  assert.equal(partial.prompt, '@[photo]{{ Mixed1 }}@[photo]');
+  assert.deepEqual(partial.assetIds, ['base', 'other', 'photo']);
+  const done = resolveImageMentions(partial, [photo, { id: 'road', type: 'image', promptId: 'S' }]);
+  assert.deepEqual(done.promptIds, []);
+  assert.equal(done.prompt, '@[photo]@[road]@[photo]');
+  assert.deepEqual(done.assetIds, ['base', 'other', 'photo', 'road']);
 });

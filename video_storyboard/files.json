@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.101.15",
+  "version": "1.101.16",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,8 +16,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "36db18fecb7fcd74b725d1835c0ddbbb",
-  "updatedAt": "2027-01-02T07:01:35.767Z",
+  "md5": "e4992a0b324886ac2f67455465f22213",
+  "updatedAt": "2027-01-02T07:09:07.636Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -25,7 +25,7 @@
     },
     {
       "path": "README.md",
-      "md5": "00767fe51bb958a1878ef780507d03c9"
+      "md5": "d27606e8723c393a457c5b132f7b4959"
     },
     {
       "path": "agents.json",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "059109612eebab5723c35ed92b642486"
+      "md5": "ccef8466decf6cb18609410f1c62ed13"
     },
     {
       "path": "icon.png",
@@ -45,7 +45,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "754f0b005c81039191a92e34fa117010"
+      "md5": "4d4b2076bad3ebeff8d57c190451d596"
     },
     {
       "path": "skills/storyboard-import/SKILL.md",
@@ -101,7 +101,7 @@
     },
     {
       "path": "src/ImageDialog.jsx",
-      "md5": "11725fc9f1021d2a36f5e05084ecc12c"
+      "md5": "fb051092b885d73d971bb36e45aa202e"
     },
     {
       "path": "src/Panels.jsx",
@@ -117,7 +117,7 @@
     },
     {
       "path": "src/Prompt.jsx",
-      "md5": "fe37bc693f37b1d62923a5216ad309ae"
+      "md5": "b32266110d95858469bbd220b1ee85dd"
     },
     {
       "path": "src/QueueDialog.jsx",
@@ -137,7 +137,7 @@
     },
     {
       "path": "src/StoryEditor.jsx",
-      "md5": "4b5bbdb8f7cc0b990285fa7f636921be"
+      "md5": "5d9de4d781ff486f362489492da3fcbf"
     },
     {
       "path": "src/StoryTools.jsx",
@@ -213,11 +213,11 @@
     },
     {
       "path": "src/index.jsx",
-      "md5": "08d28aba072005e9c80632001495d66f"
+      "md5": "3a5c4267745a877c704e072f6ce005b7"
     },
     {
       "path": "src/libtv.js",
-      "md5": "753b116b3831d7c0535c444b42e879e7"
+      "md5": "e178a2abe73db86dbad1d566c9b0d128"
     },
     {
       "path": "src/media.js",
@@ -225,7 +225,7 @@
     },
     {
       "path": "src/mentions.js",
-      "md5": "085091da882af44d07ada77feeeac2cc"
+      "md5": "23a669bb092c25cc99bb2964af90827b"
     },
     {
       "path": "src/model.js",

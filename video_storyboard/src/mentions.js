@@ -33,17 +33,45 @@ export function mentionOptions(clip, assets, presets = []) {
 }
 
 export function imageMentionOptions(form, pictures, presets = []) {
-  const items = mentionOptions({ videoPrompt: form }, pictures);
+  const items = mentionOptions({ videoPrompt: form }, pictures, presets.filter(p => p.type !== 'voice'));
+  const reserved = form.promptIds || [];
+  const available = form.assetIds.length + reserved.length < 4;
   const byId = new Map(presets.map(p => [p.id, p]));
   for (const item of items.values()) {
+    if (item.preset) {
+      item.visible = !item.asset && (available || reserved.includes(item.preset.id));
+      continue;
+    }
     const preset = byId.get(item.asset.promptId);
     if (preset) {
       item.attrs.kind = preset.type;
       item.attrs.label = preset.name + ' · ' + labels[preset.type] + (preset.name === item.name ? '' : ' · ' + item.name);
     }
-    item.visible = form.assetIds.length < 4 || form.assetIds.includes(item.asset.id);
+    item.visible = available || form.assetIds.includes(item.asset.id);
   }
   return items;
+}
+
+// 待生成设定只在图片草稿内使用 Mixed 编号，生成后固定为实际素材版本。
+export function resolveImageMentions(form, assets) {
+  if (!form.promptIds?.length) return form;
+  const ready = new Map();
+  for (const a of assets) {
+    if (a.type === 'image' && form.promptIds.includes(a.promptId) && (!ready.has(a.promptId) || a.currentVersion)) {
+      ready.set(a.promptId, a.id);
+    }
+  }
+  if (!ready.size) return form;
+  const promptIds = form.promptIds.filter(id => !ready.has(id));
+  const assetIds = new Set(form.assetIds);
+  const prompt = form.prompt.replace(token, (text, n) => {
+    const id = form.promptIds[Number(n) - 1];
+    if (!id) return text;
+    if (!ready.has(id)) return '{{ Mixed' + (promptIds.indexOf(id) + 1) + ' }}';
+    assetIds.add(ready.get(id));
+    return '@[' + ready.get(id) + ']';
+  });
+  return { ...form, prompt, promptIds, assetIds: [...assetIds] };
 }
 
 export function mentionAction({ asset, preset }, clip) {

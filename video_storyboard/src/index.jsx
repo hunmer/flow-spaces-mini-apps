@@ -1175,7 +1175,7 @@ function Studio({ user, queue, receive, exports, initial, layout, store, switchT
     {modal === 'import' && <ImportDialog close={() => setModal(null)} apply={importProject} />}
     {detail?.type === 'createAudio' && <AudioDialog initialPrompt={detail.initialPrompt} initialVoicePrompt={detail.initialVoicePrompt} voice={detail.voice}
       referenceTarget={detail.referenceTarget} submit={submitAudio} close={closeDetail}/>}
-    {detail?.type === 'createImage' && <ImageDialog shot={detail.shot} coverPreset={detail.coverPreset} imageId={detail.imageId} preset={detail.preset} initialPrompt={detail.initialPrompt}
+    {detail?.type === 'createImage' && <ImageDialog jobs={jobs} shot={detail.shot} coverPreset={detail.coverPreset} imageId={detail.imageId} preset={detail.preset} initialPrompt={detail.initialPrompt}
       defaultModel={defaultModels.image} project={project} clip={detail.clip} referenceTarget={detail.referenceTarget} submit={submitImage} close={closeDetail}/>}
     {modal?.type === 'shotBoard' && modal.mode==='edit' && (clips.some(c=>c.id===modal.clip.id)
       ? <StoryEditor clip={clips.find(c=>c.id===modal.clip.id)} index={clipIndices.get(modal.clip.id)}

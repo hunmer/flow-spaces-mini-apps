@@ -1,10 +1,14 @@
 export async function unbindLibTVCanvas(api = window.AgentSpaces) {
-  const result = await api.executePluginTool('workflow.libtv', 'libtv_project_unuse', {});
+  let result;
+  try { result = await api.executePluginTool('workflow.libtv', 'libtv_project_unuse', {}); }
+  catch (e) { result = { error: e.message || String(e) }; }
   if (result?.success) return;
   const message = result?.error || result?.message;
-  if (!message || /unknown tool|plugin not found|not enabled|no registered tools/i.test(message)) {
-    throw Error('请启用 LibTV 插件并更新至 1.3.0 或更高版本，然后重新打开视频分镜。');
+  if (/plugin not found|not enabled/i.test(message)) throw Error('请启用 LibTV 插件，然后重新打开视频分镜。');
+  if (/unknown tool|no registered tools/i.test(message)) {
+    throw Error('当前 LibTV 插件未注册画布解绑动作，请更新至 1.7.3 或更高版本并重新加载插件。');
   }
+  if (!message) throw Error('解绑失败，LibTV 插件未返回执行结果。');
   throw Error('解绑失败 · ' + message);
 }
 

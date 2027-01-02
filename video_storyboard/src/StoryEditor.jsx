@@ -461,6 +461,8 @@ export default function StoryEditor({
       <ImageDialog
         {...{ project, clip, defaultModel, fixedImage }}
         storyShots={imageDraft.shots}
+        jobs={records.filter(pending)}
+        submitReference={submitImage}
         submit={submitImages}
         close={() => setImageDraft(null)}
       />

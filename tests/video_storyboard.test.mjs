@@ -1305,7 +1305,7 @@ test('LibTV 解绑只调用已授权的插件动作，提示旧版插件和命�
   assert.deepEqual(calls, [['workflow.libtv', 'libtv_project_unuse', {}]]);
   assert.ok(manifest.enabledPlugins.includes(calls[0][0]));
   for (const [result, error] of [
-    [{ success: false, message: 'Unknown tool: libtv_project_unuse' }, /1\.3\.0/],
+    [{ success: false, message: 'Unknown tool: libtv_project_unuse' }, /1\.7\.3/],
     [{ error: 'Plugin "workflow.libtv" is not enabled in this mini-app' }, /启用 LibTV/],
     [{ success: false, message: '工作目录只读' }, /工作目录只读/],
   ]) await assert.rejects(unbindLibTVCanvas({ executePluginTool: async () => result }), error);

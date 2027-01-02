@@ -109,6 +109,7 @@ const videoDir = join(root, 'storyboard/07/video-16x9');
 const six = join(root, 'storyboard/07/six');
 const raw = JSON.parse(readFileSync(join(root, 'story.json')));
 raw.title = '战友聚会 · 验收副本';
+raw.assetPrompts = [...(raw.assetPrompts || []), { id: 'test-prop', type: 'prop', name: '测试怀表', prompt: '黄铜怀表白底图' }];
 raw.clips = raw.clips.slice(0, 8);
 const clip = raw.clips[6];
 clip.sourceId = 'old';
@@ -175,7 +176,7 @@ const ctx = {
     await sleep(80);
     const movie = job.story?.type === 'video',
       grid = job.story?.type === 'grid';
-    const file = job.shot
+    const file = job.shot || job.promptId
       ? join(six, 'shot-2.png')
       : job.story?.type === 'repair'
         ? fixtures.get(new URL(input.images[0]).pathname)
@@ -708,7 +709,7 @@ try {
   await imagePrompt.fill('镜头 34，老班长伸手');
   assert.ok(await submitPicture.isDisabled());
   await page.keyboard.insertText('@');
-  await imageDialog.locator('.picker button').first().click();
+  await imageDialog.locator('.picker button:has(img)').first().click();
   assert.equal(await imagePrompt.locator('[data-type=mention]').count(), 1);
   assert.equal(await pictureRefs.first().getAttribute('aria-pressed'), 'true');
   await pictureRefs.first().click();
@@ -1263,6 +1264,33 @@ try {
   }
   assert.equal(calls.length, requests);
   console.log('历史原图逐张打开、保留已采用版本、仅为勾选格追加候选、不重复生图通过');
+  await card(2).click();
+  await click('单独生成分镜图');
+  await waitImage();
+  for (const ref of await pictureRefs.all()) {
+    if (await ref.getAttribute('aria-pressed') === 'true') await ref.click();
+  }
+  await imagePrompt.fill('镜头内出现');
+  await page.keyboard.insertText('@测试怀表');
+  await imageDialog.locator('.picker button').filter({ hasText: '待生成' }).click();
+  const tag = imagePrompt.locator('[data-type=mention][data-kind=prop]');
+  assert.equal(await tag.getAttribute('data-pending'), 'true');
+  assert.ok(await submitPicture.isDisabled());
+  await tag.click();
+  const generateRef = imageDialog.getByRole('button', { name: '生成图片', exact: true });
+  await generateRef.waitFor();
+  assert.equal(await readImagePrompt(), '黄铜怀表白底图');
+  await closePicture();
+  await tag.click();
+  await generateRef.click();
+  await submitPicture.waitFor();
+  await imagePrompt.locator('[data-kind=prop][data-pending=false]').waitFor({ timeout: 20000 });
+  assert.match(await readImagePrompt(), /镜头内出现.*测试怀表/);
+  assert.ok(await submitPicture.isEnabled());
+  assert.equal(await pictureRefs.locator('b').count(), 1);
+  assert.equal(config['generation-queue.json'].jobs.at(-1).promptId, 'test-prop');
+  await closePicture();
+  console.log('图片待生成对象点击、取消返回、生成后自动回填通过');
 } catch (e) {
   console.error(e);
   console.error((await page.locator('body').innerText()).slice(-1100));
