@@ -228,7 +228,7 @@ export default function StoryEditor({
           .filter((p) => !p.skip && original.targets.includes(p.cell.id))
           .map((p) => p.cell.id)
       : [];
-    // 历史重拆是一次新的手动操作。保留原任务的防重和过期保护，只追加候选。
+    // 历史重拆是一次新的手动操作。保留原任务的防重和过期保护，仅采用本次勾选的切片。
     const replay = !matches || story.processed.includes(job.id) || outdated(job);
     setSplit({
       ...job,
@@ -272,7 +272,7 @@ export default function StoryEditor({
     const restored = { ...previous };
     restored.cells = restored.cells.map((c) => {
       const live = cells.find((v) => v.id === c.id);
-      return live ? { ...c, candidates: distinct([...c.candidates, ...live.candidates]), history: live.history || c.history } : c;
+      return live ? { ...c, review: c.review ?? '', candidates: distinct([...c.candidates, ...live.candidates]), history: live.history || c.history } : c;
     });
     save({ ...restored, versions: story.versions, processed: story.processed }, null, false);
   }
@@ -824,11 +824,9 @@ export default function StoryEditor({
             const next = [...job.images, ...assets];
             const clips = applyStoryJob(project.clips, next, job, job.images);
             if (clips === project.clips) throw Error('没有可应用的分镜，请检查版本及锁定状态');
-            if (job.story.regenerate) {
-              undo.current = [...undo.current.slice(-49), story];
-              redo.current = [];
-              typing.current = null;
-            }
+            undo.current = [...undo.current.slice(-49), story];
+            redo.current = [];
+            typing.current = null;
             commit({ ...project, assets: next, clips }, true);
             go('edit');
           }}

@@ -819,7 +819,7 @@ try {
   assert.equal(await pixelAt(column), initialColumn);
   await rowCut.press('ArrowUp');
   assert.equal(await pixelAt(rowCut), initialRow - 1);
-  assert.ok(await btn(/回填/).isDisabled());
+  assert.ok(await btn(/拆分并采用/).isDisabled());
   await capture('04-split');
   await click('返回编辑');
   await click(/生成缺图/);
@@ -1061,9 +1061,9 @@ try {
   await panel.locator('.sb-pick input').first().waitFor();
   for (const el of await panel.locator('.sb-pick input').all()) await el.check();
   await capture('14-split-good');
-  await click('回填 4 格为候选');
-  await btn('采用缺图结果').waitFor({ timeout: 18000 });
-  await click('采用缺图结果');
+  await click('拆分并采用 4 格');
+  await card(2).waitFor({ timeout: 30000 });
+  assert.equal(await btn('采用缺图结果').count(), 0);
   const splitIds = await ids();
   assert.equal(splitIds[0], before[0]);
   assert.equal(splitIds[5], before[5]);
@@ -1098,6 +1098,8 @@ try {
   const slots = (await state()).shotSlots.filter((s) => s.clipId === 'clip_7');
   assert.equal(slots.length, 6);
   assert.ok(slots[1].outputIds.includes(splitIds[1]));
+  assert.equal((await ids())[1], slots[1].outputIds[0]);
+  assert.notEqual((await ids())[1], splitIds[1]);
   await tool('generate_shot_image', {
     clipId: 'clip_7',
     time: 2.3,
@@ -1289,15 +1291,16 @@ try {
   }
   await boxes.first().check();
   await capture('24-history-split');
-  await click('回填 1 格为候选');
+  await click('拆分并采用 1 格');
   await card(2).waitFor({ timeout: 30000 });
   const replayed = (await state()).clips[6].storyboard.cells;
   for (const [i, c] of replayed.entries()) {
-    assert.equal(c.selected, after.cells[i].selected);
-    assert.equal(c.candidates.length, after.cells[i].candidates.length + Number(c.id === unlocked[0].id));
+    const changed = c.id === unlocked[0].id;
+    assert.equal(c.selected, changed ? c.candidates.at(-1) : after.cells[i].selected);
+    assert.equal(c.candidates.length, after.cells[i].candidates.length + Number(changed));
   }
   assert.equal(calls.length, requests);
-  console.log('历史原图逐张打开、保留已采用版本、仅为勾选格追加候选、不重复生图通过');
+  console.log('历史原图逐张打开、保留原图、仅自动采用勾选格、不重复生图通过');
   await card(2).click();
   await click('单独生成分镜图');
   await waitImage();

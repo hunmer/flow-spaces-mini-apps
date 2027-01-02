@@ -340,7 +340,7 @@ export function applyStoryJob(clips, assets, job, fresh) {
       s.gridId
     );
   }
-  const adopt = s.type === 'split' && s.regenerate;
+  const adopt = s.type === 'split';
   // 任务发出后可能已导入图片或收到其他候选，补图不得写入这些格子。
   const fillOnly = s.type === 'split' && (s.fillOnly ?? (!s.regenerate && !s.originalJobId));
   if (adopt && (s.token !== board.token || s.revision !== board.revision)) return clips;

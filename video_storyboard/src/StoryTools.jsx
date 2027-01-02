@@ -179,7 +179,7 @@ export function GridReview({ job, saved, apply, run, busy, revise }) {
         <span className="spacer" />
         {reject}
         <button className="primary" disabled={busy || !checked.length || !layout} onClick={() => run(finish)}>
-          {regenerate ? '满意，拆分并应用 ' + checked.length + ' 格' : '回填 ' + checked.length + ' 格为候选'}
+          {regenerate ? '满意，拆分并应用 ' + checked.length + ' 格' : '拆分并采用 ' + checked.length + ' 格'}
         </button>
       </div>
       <div className="sb-cut-area">

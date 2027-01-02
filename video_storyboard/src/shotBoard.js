@@ -1,4 +1,4 @@
-import { normalizeShotImages } from './model.js';
+import { normalizeShotImages, uid } from './model.js';
 import { shotImageDraft, shotPreviews } from './shotTimes.js';
 
 export function boardSlots(clip, assets) {
@@ -10,7 +10,8 @@ export function bindShots(project, entries, jobs = []) {
   if (!Array.isArray(entries) || !entries.length) throw Error('请选择要回填的镜头');
   const byId = new Map(project.assets.map(a => [a.id, a]));
   const edits = new Map();
-  for (const { clipId, time, outputIds } of entries) {
+  const slices = new Map();
+  for (const { clipId, time, outputIds, adoptCell } of entries) {
     const clip = project.clips.find(c => c.id === clipId);
     if (!clip) throw Error('找不到片段');
     const slots = boardSlots(clip, project.assets);
@@ -25,6 +26,10 @@ export function bindShots(project, entries, jobs = []) {
     const draft = shotImageDraft(clip, slot, project.assets, project.assetPrompts);
     const [row] = normalizeShotImages([{ ...draft, ...slot.row,
       outputIds: [...outputIds, ...(slot.row?.outputIds || [])] }], byId);
+    if (adoptCell) {
+      if (!slices.has(clipId)) slices.set(clipId, new Map());
+      slices.get(clipId).set(adoptCell, outputIds[0]);
+    }
     rows.set(time, row);
     edits.set(clipId, rows);
   }
@@ -32,6 +37,16 @@ export function bindShots(project, entries, jobs = []) {
     const rows = edits.get(clip.id);
     if (!rows) return clip;
     const changed = new Set([...rows.values()].map(r => r.time));
+    const selected = slices.get(clip.id);
+    if (selected && clip.storyboard) {
+      const board = clip.storyboard;
+      const cells = board.cells.map(cell => {
+        const id = selected.get(cell.id);
+        if (!id || cell.locked) return cell;
+        return { ...cell, selected: id, review: '', candidates: [...new Set([...cell.candidates, id])] };
+      });
+      clip = { ...clip, storyboard: { ...board, cells, grid: undefined, token: uid(), revision: board.revision + 1 } };
+    }
     return { ...clip, shotImages: [...(clip.shotImages || []).filter(r => !changed.has(r.time)), ...rows.values()]
       .sort((a, b) => a.time - b.time) };
   });

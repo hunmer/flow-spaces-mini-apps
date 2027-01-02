@@ -258,13 +258,14 @@ test('五格整板重拆按实际行列定位并记住校正结果', () => {
   const cuts = { y0: 0.32, y1: 0.66 };
   const layout = layoutFor(cells, board.ratio, 600, 300, cuts, [2, 2, 1]);
   assert.deepEqual(layout.rects[4].rect, [0, 198, 600, 102]);
-  const story = { type: 'split', gridImageId: 'grid', clipId: clip.id, targets: [cells[4].id], layout, cuts, originalJobId: 'first' };
+  const story = { type: 'split', token: board.token, revision: board.revision, gridImageId: 'grid', clipId: clip.id, targets: [cells[4].id], layout, cuts, originalJobId: 'first' };
   const tile = { ...image('new'), cellId: cells[4].id };
   const clips = applyStoryJob(project.clips, [tile, ...project.assets], { id: 'again', story }, [tile]);
   const next = clips[0].storyboard;
   assert.deepEqual(next.gridSplits.grid, { rows: [2, 2, 1], cuts });
-  assert.equal(next.cells[4].selected, cells[4].selected);
-  assert.equal(next.cells[4].review, tile.id);
+  assert.equal(next.cells[4].selected, tile.id);
+  assert.equal(next.cells[4].review, '');
+  assert.deepEqual(next.cells[4].candidates, [...cells[4].candidates, tile.id]);
   assert.equal(next.cells[4].history.at(-1).jobId, 'first');
 });
 
@@ -622,12 +623,16 @@ test('整板补图在写入时跳过已有图、待审候选、后来导入的�
   Object.assign(cells[2], { candidates: ['c'], review: 'c' });
   cells[4].locked = true;
   const fresh = cells.map((c) => ({ ...image('fill-' + c.id), cellId: c.id }));
-  const job = { id: 'fill', story: { clipId: clip.id, type: 'split', targets: cells.map((c) => c.id) } };
+  const job = { id: 'fill', story: { clipId: clip.id, type: 'split', revision: board.revision, token: board.token, targets: cells.map((c) => c.id) } };
   const assets = [...project.assets, ...fresh];
   const [result] = applyStoryJob(project.clips, assets, job, fresh);
   for (const i of [0, 2, 3, 4]) assert.equal(result.storyboard.cells[i], cells[i]);
-  for (const i of [1, 5]) assert.deepEqual(result.storyboard.cells[i].candidates, [fresh[i].id]);
-  const replay = { id: 'replay', story: { ...job.story, originalJobId: job.id, fillOnly: true } };
+  for (const i of [1, 5]) {
+    assert.deepEqual(result.storyboard.cells[i].candidates, [fresh[i].id]);
+    assert.equal(result.storyboard.cells[i].selected, fresh[i].id);
+    assert.equal(result.storyboard.cells[i].review, '');
+  }
+  const replay = { id: 'replay', story: { ...job.story, revision: result.storyboard.revision, token: result.storyboard.token, originalJobId: job.id, fillOnly: true } };
   const clips = [result];
   assert.equal(applyStoryJob(clips, assets, replay, fresh), clips);
 });

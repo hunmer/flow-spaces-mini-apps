@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.101.20",
+  "version": "1.101.21",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,8 +16,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "1ccfda27eac0543366cd228b4c667499",
-  "updatedAt": "2027-01-02T07:41:08.558Z",
+  "md5": "7f4ef87d019f5aa9f823517bf3293403",
+  "updatedAt": "2027-01-02T08:20:53.288Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -25,7 +25,7 @@
     },
     {
       "path": "README.md",
-      "md5": "03c4ba5ef957a8e02dab23607f9b51bc"
+      "md5": "41011b5d87a916b496b05a7f693ce02a"
     },
     {
       "path": "agents.json",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "6b64d8ebc348df08bfa49b67088a7c17"
+      "md5": "e5f6002b416a9f81f57caca84e828411"
     },
     {
       "path": "icon.png",
@@ -45,7 +45,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "909f4bf2ad1f928e711920b8175604b2"
+      "md5": "e55c4ef4dfd1f6984e5b2cd093b475d8"
     },
     {
       "path": "skills/storyboard-import/SKILL.md",
@@ -129,7 +129,7 @@
     },
     {
       "path": "src/ShotBoard.jsx",
-      "md5": "969d0f9dedb5931f037ab18c7ef1b480"
+      "md5": "0f17aadc5b27e0b650149c2f4609c7bd"
     },
     {
       "path": "src/Stats.jsx",
@@ -137,11 +137,11 @@
     },
     {
       "path": "src/StoryEditor.jsx",
-      "md5": "a7e1876eb420b20d925e61ca0d552b82"
+      "md5": "fead89cfbe972e88748993aface1d8c2"
     },
     {
       "path": "src/StoryTools.jsx",
-      "md5": "4ef9597c7b9662f1f2cfc074989ae4b9"
+      "md5": "837e1fd7855c034441672b0e0033020d"
     },
     {
       "path": "src/Timeline.jsx",
@@ -261,7 +261,7 @@
     },
     {
       "path": "src/shotBoard.js",
-      "md5": "2f4553da2c50d8f9c46f6727e87db4aa"
+      "md5": "21ef48f4936ca8501c42d2880e53d152"
     },
     {
       "path": "src/shotObjects.js",
@@ -277,7 +277,7 @@
     },
     {
       "path": "src/story.js",
-      "md5": "8b1e1029560f6d8fb9636a154692fbf2"
+      "md5": "6bbca6afefa031a0dc105d7acfa0a18a"
     },
     {
       "path": "src/storyCanvas.js",

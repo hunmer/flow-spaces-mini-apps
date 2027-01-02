@@ -62,7 +62,10 @@ export default function ShotBoard({ mode, clip, index, project, finish, close })
   const saved = split && sourceImage?.shotGrid?.clipId === clip.id ? sourceImage.shotGrid : null;
   const columns = cols || saved?.columns || columnsFor(cells.length);
   const rows = split && lines || Math.max(1, Math.ceil((saved?.times.length || cells.length) / columns));
-  const defaults = saved ? saved.times.map(t => slots.some(s => s.start === t) ? t : '') : slots.map(s => s.start);
+  const cellsByTime = new Map(slots.map(s => [s.start, clip.storyboard?.cells.find(c =>
+    c.sources.length === 1 && sameSource(s, c.sources[0]))]));
+  const available = slots.filter(s => !cellsByTime.get(s.start)?.locked);
+  const defaults = (saved?.times || slots.map(s => s.start)).map(t => available.some(s => s.start === t) ? t : '');
   const grid = split ? Array.from({ length: columns * rows }, (_, i) => (targets || defaults)[i] ?? '') : [];
   function resetGrid() { setCols(0); setLines(0); setTargets(null); setError(''); }
   const assigned = grid.filter(t => t !== '');
@@ -84,7 +87,7 @@ export default function ShotBoard({ mode, clip, index, project, finish, close })
           const item = await upload(f);
           item.imageCategory = 'shot';
           items.push(item);
-          entries.push({ clipId: clip.id, time: grid[i], outputIds: [item.id] });
+          entries.push({ clipId: clip.id, time: grid[i], outputIds: [item.id], adoptCell: cellsByTime.get(grid[i])?.id });
         }
         finish(items, entries);
       } else {
@@ -123,11 +126,11 @@ export default function ShotBoard({ mode, clip, index, project, finish, close })
         </div>}
         <div className="board-mapping">{grid.map((t, i) => <label key={i}>{i + 1} →
           <select value={t} onChange={e => { const next = [...grid]; next[i] = e.target.value === '' ? '' : +e.target.value; setTargets(next); }}>
-            <option value="">跳过</option>{slots.map(s => <option key={s.from} value={s.start}>{s.label}</option>)}
+            <option value="">跳过</option>{available.map(s => <option key={s.from} value={s.start}>{s.label}</option>)}
           </select></label>)}</div>
       </> : <BoardCards {...{ slots, picked, images, columns }} pick={(i, id) => pick(picked.map((v, j) => i === j ? id : v))}/>}
       {error && <div role="alert">{error}</div>}
-      <div className="bar"><small>{split ? '新图优先显示，保留原图。' : '下载 PNG 并保存到当前项目素材库。'}</small>
+      <div className="bar"><small>{split ? '自动采用切片，保留原图，跳过锁定镜头。' : '下载 PNG 并保存到当前项目素材库。'}</small>
         <Button className="primary" disabled={split && (!sourceImage?.url || !assigned.length)} onClick={run}>
           {pending ? '处理中…' : split ? '回填 ' + assigned.length + ' 张' : '导出故事板'}</Button></div>
     </fieldset>
