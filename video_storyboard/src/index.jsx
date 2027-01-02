@@ -1,5 +1,5 @@
 import StoryEditor from './StoryEditor.jsx';
-import { completedGrids, applyStoryJob, storyVideoDraft, storyVideoJob, withStory } from './story.js';
+import { generatedBoardClips, completedGrids, applyStoryJob, storyVideoDraft, storyVideoJob, withStory } from './story.js';
 import { finishRepair } from './storyCanvas.js';
 import ShotBoard from './ShotBoard.jsx';
 import { bindShots, videoBoardDraft } from './shotBoard.js';
@@ -107,7 +107,7 @@ function Editor({ user }) {
       for (const entry of ready) {
         const { job, image } = entry;
         const title = job.title || tabs.find(tab => tab.id === job.boardId)?.title;
-        const description = [title, job.name, '点击确认拆分'].filter(Boolean).join(' · ');
+        const description = [title || job.boardTitle, job.name, job.story.autoSplit ? '点击查看拆分' : '点击确认拆分'].filter(Boolean).join(' · ');
         void notifyCompletion('grid', description, window.AgentSpaces, {
           tag: ['storyboard', job.boardId, job.id, image.id].join(':'),
           onClick: () => setReview(entry),
@@ -119,7 +119,11 @@ function Editor({ user }) {
       if (queue.notifications?.[kind] !== false) {
         for (const job of completedSince(previous.current[kind], jobs)) {
           const title = tabs.find(tab => tab.id === job.boardId)?.title;
-          void notifyCompletion(kind, job.title || [title, job.name].filter(Boolean).join(' · '));
+          const options = kind === 'video' && job.video ? {
+            tag: ['video', job.boardId, job.id].join(':'),
+            onClick: () => setReview({ job, video: job.video }),
+          } : undefined;
+          void notifyCompletion(kind, job.title || [title || job.boardTitle, job.name].filter(Boolean).join(' · '), window.AgentSpaces, options);
         }
       }
       previous.current[kind] = jobs;
@@ -235,7 +239,7 @@ function useGridNotice(grid, activeId, choose, blocked, openReview) {
     try {
       if (activeId !== entry.job.boardId) return await choose(entry.job.boardId);
       grid.setReview(null);
-      grid.dismiss(entry.image.id);
+      if (entry.image) grid.dismiss(entry.image.id);
       openReview(entry);
     } catch (e) {
       grid.setReview(null);
@@ -251,7 +255,7 @@ function useGridNotice(grid, activeId, choose, blocked, openReview) {
   const open = () => grid.setReview(grid.entry);
   return <div className="generation-toast grid-notice" role="status">
     <button disabled={blocked || busy} onClick={open}>
-      {failure || [job.title, job.name, '故事板生成完成，点击拆分'].filter(Boolean).join(' · ')}
+      {failure || [job.title, job.name, job.story.autoSplit ? '故事板生成完成，查看拆分' : '故事板生成完成，点击拆分'].filter(Boolean).join(' · ')}
     </button>
     <Button icon="close" title="关闭故事板通知" disabled={busy} onClick={() => grid.dismiss(image.id)}/>
   </div>;
@@ -359,6 +363,8 @@ function Studio({ grid, user, queue, receive, exports, initial, layout, store, s
     const index = clipIndices.get(job.clip);
     return index == null ? job : { ...job, name: job.name.replace(/^片段 \d+/, '片段 ' + number(index)) };
   }), [queue.jobs, project.boardId, clipIndices, project.assets]);
+  const boardClips = useMemo(() => queue.requireStoryboard === false ? null : generatedBoardClips(project, records),
+    [queue.requireStoryboard, records, project.clips]);
   const summary = useMemo(() => queueSummary(records), [records]);
   const failures = records.filter(job => job.status === 'failed');
   const jobs = [...records.filter(job => ['running', 'queued', 'paused', 'pausing'].includes(job.status)),
@@ -596,9 +602,27 @@ function Studio({ grid, user, queue, receive, exports, initial, layout, store, s
       media.findIndex(a => a.id === asset.id));
   }
   function open(value) { pause(); setModal(value); }
-  const gridBlocked = switching || uploading || !!preparing.length ||
+  // 跨项目首次渲染时队列结果还未合并，等成片绑定到片段后再启动播放器。
+  const targetVideo = grid.review?.video;
+  const awaitingVideo = targetVideo && grid.review.job.boardId === project.boardId && !byId.has(targetVideo.id) &&
+    !project.deletedAssetIds?.includes(targetVideo.id) && !grid.review.job.edit &&
+    records.some(j => j.status === 'completed' && j.video?.id === targetVideo.id);
+  const gridBlocked = !!awaitingVideo || switching || uploading || !!preparing.length ||
     (!!modal && modal !== 'queue' && !(modal.type === 'shotBoard' && modal.mode === 'edit'));
   const gridNotice = useGridNotice(grid, project.boardId, chooseProject, gridBlocked, entry => {
+    if (entry.video) {
+      const { job, video } = entry;
+      const id = job.clip || job.referenceTarget?.clipId || byId.get(job.regenerateId)?.generatedClipId;
+      const clip = clips.find(c => c.id === id || (!id && c.sourceId === video.id));
+      if (project.deletedAssetIds?.includes(video.id)) return error('该视频已移除');
+      if (clip) select(clip);
+      // 通知可能晚于版本切换，播放原任务的产出，不改写时间线。
+      if (clip?.sourceId === video.id && tracks.video) {
+        setModal(null);
+        jump(clip.start, true);
+      } else open({ type: 'preview', asset: video, autoplay: true });
+      return;
+    }
     const clip = clips.find(c => c.id === entry.job.story.clipId);
     if (!clip || project.deletedAssetIds?.includes(entry.image.id)) return error('对应片段或故事板图片已移除');
     select(clip);
@@ -1006,6 +1030,8 @@ function Studio({ grid, user, queue, receive, exports, initial, layout, store, s
     return mergeEdit(job, selected).catch(e => { if (e.name !== 'AbortError') error('应用失败 · ' + e.message); });
   }
   async function submitVideo(clip, i, referenceTarget, board) {
+    const clipId = clip.id || referenceTarget?.clipId || byId.get(clip.regenerateId)?.generatedClipId;
+    if (clipId && boardClips && !boardClips.has(clipId)) throw Error('该片段尚未生成故事板，已跳过视频生成');
     let snapshot = project, story;
     if (board) {
       const item = await upload(board.file);
@@ -1052,8 +1078,21 @@ function Studio({ grid, user, queue, receive, exports, initial, layout, store, s
       setPreparing(prev => prev.filter(j => j.id !== job.id));
     }
   }
-  async function submitBatch(batchId, items, selectClips = true) {
-    await persist(project, items.some(item => item.promptId));
+  async function submitBatch(batchId, items, selectClips = true, plans) {
+    let snapshot = latest.current;
+    if (plans) {
+      const ids = new Set(items.map(item => item.clip));
+      const next = snapshot.clips.map(c => {
+        if (!ids.has(c.id)) return c;
+        if (!clips.includes(c)) throw Error('片段已变化，请重新检查故事板');
+        return withStory(c, plans.get(c.id).board, snapshot.assets);
+      });
+      if (next.filter(c => ids.has(c.id)).length !== ids.size) throw Error('片段已移除');
+      snapshot = { ...snapshot, clips: next };
+      update({ clips: next });
+      connection.current?.doc?.update(snapshot);
+    }
+    await persist(snapshot, items.some(item => item.promptId));
     try {
       receive(await window.AgentSpaces.invokeService('enqueueBatch', { batchId, boardId: project.boardId, boardTitle: project.title, items }));
       if (selectClips) setPicked(items.map(item => item.clip));
@@ -1075,7 +1114,13 @@ function Studio({ grid, user, queue, receive, exports, initial, layout, store, s
   function needsCrop(job) {
     return job.edit && !job.pendingSave && (job.status !== 'failed' || !job.edit.cropped || !job.input);
   }
+  function missingRetryBoard(job) {
+    const id = job.clip || job.referenceTarget?.clipId || byId.get(job.regenerateId)?.generatedClipId;
+    return boardClips && id && !boardClips.has(id) && !job.edit && !job.pendingSave &&
+      job.kind !== 'image' && job.kind !== 'audio';
+  }
   async function retry(job) {
+    if (missingRetryBoard(job)) throw Error('该片段尚未生成故事板，已跳过视频生成');
     if (needsCrop(job)) {
       const clip = clips.find(c => c.id === job.clip);
       if (!clip) throw Error('找不到原片段');
@@ -1091,12 +1136,13 @@ function Studio({ grid, user, queue, receive, exports, initial, layout, store, s
     return control('retry', [job.id], { input, refs, videoPrompt: clip.videoPrompt, sourceId: clip.sourceId });
   }
   async function retryAll() {
-    const failed = failures.filter(j => j.clip);
+    const candidates = failures.filter(j => j.clip);
+    const failed = candidates.filter(j => !missingRetryBoard(j));
     const ids = failed.filter(j => j.input && !needsCrop(j)).map(j => j.id);
-    let skipped = 0;
+    let skipped = candidates.length - failed.length;
     if (ids.length) {
       const state = await control('retry', ids);
-      skipped = state.jobs.filter(j => ids.includes(j.id) && j.status === 'failed').length;
+      skipped += state.jobs.filter(j => ids.includes(j.id) && j.status === 'failed').length;
     }
     for (const job of failed.filter(j => !j.input || needsCrop(j))) {
       try { await retry(job); }
@@ -1122,7 +1168,7 @@ function Studio({ grid, user, queue, receive, exports, initial, layout, store, s
       if (!root.current || latest.current !== project) throw Error('项目已变化，请重新读取分镜');
       return submit(...args);
     };
-    agentContext.current = { editor, exports, project, store, records, jobs, defaultModels, selection, get time() { return getTime(); }, range,
+    agentContext.current = { editor, exports, project, store, records, jobs, boardClips, defaultModels, selection, get time() { return getTime(); }, range,
       listProjects, importProject, importAssets, chooseProject, update, pause, select, seek, setMarks, move, control,
       playing, play: () => { if (!playing) togglePlay(); },
       selectMany: ids => { setPicked(ids); setTab(1); seek(clips[clipIndices.get(ids.at(-1))].start); },
@@ -1218,7 +1264,7 @@ function Studio({ grid, user, queue, receive, exports, initial, layout, store, s
         chooseReference={() => referenceInput.current.click()} reference={reference}
         toggleReference={() => setReference({ ...reference, enabled: !reference.enabled })} clearReference={() => changeReference(null)}
         status={preparing.length ? 'submitting' : uploading ? 'uploading' : !clips.length && store.drafts.has(project.boardId) ? 'draft' : saveStatus}
-        move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, byId, update, clock, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={() => open('batch')} selected={selectedId} music={() => addFiles(true)} />
+        move={move} canUndo={!!past.length} canRedo={!!future.length} defaultModel={defaultModels.video} {...{ project, byId, update, clock, seek, select, pause, dropReference, selection, records, preparing, onDownload }} batch={open} selected={selectedId} music={() => addFiles(true)} />
       <Inspector openBoard={(clip, mode) => open({ type: 'shotBoard', clip, mode })} editQueue={selected && <EditQueue key={'queue-'+selected.id} records={records.filter(j => j.edit && j.clip === selected.id).reverse()}
         busy={videoBusy || !!uploading} control={control} apply={applyEdit} preview={previewMedia} error={error}
         retry={retry}/>}
@@ -1250,9 +1296,10 @@ function Studio({ grid, user, queue, receive, exports, initial, layout, store, s
       busy={coverBusy || !!uploading} close={() => setModal(null)}/>}
     {modal === 'unbindCanvas' && <UnbindCanvasDialog close={() => setModal(null)}/>}
     {modal === 'stats' && <Stats user={user} lastGeneratedAt={queue.lastGeneratedAt} close={() => setModal(null)}/>}
-    {modal === 'settings' && <QueueSettings notifications={queue.notifications} concurrency={queue.concurrency} defaultModels={globalModels} save={saveSettings} close={() => setModal(null)} />}
+    {modal === 'settings' && <QueueSettings requireStoryboard={queue.requireStoryboard} notifications={queue.notifications} concurrency={queue.concurrency} defaultModels={globalModels} save={saveSettings} close={() => setModal(null)} />}
     {modal === 'queue' && renderQueue({ children: gridNotice, close: () => setModal(null) })}
-    {modal === 'batch' && <BatchDialog {...{ project, selection, jobs }} ready={queue.revision >= 0}
+    {(modal === 'batch' || modal === 'batch-grid') && <BatchDialog {...{ project, selection, jobs, records, boardClips }}
+      grid={modal === 'batch-grid'} defaultModel={defaultModels.image} ready={queue.revision >= 0}
       submit={submitBatch} close={() => setModal(null)} />}
     {modal?.type === 'preset-batch' && <PresetBatchDialog presets={modal.presets} defaultModel={defaultModels.image}
       ready={queue.revision >= 0} close={() => setModal(null)} submit={async (id, items) => {
@@ -1295,7 +1342,7 @@ function Studio({ grid, user, queue, receive, exports, initial, layout, store, s
         saveBoardItems(items, entries);
         setModal(null);
       }}/>}
-    {videoDialog && <VideoDialog clip={videoDialog.clip} initialStory={videoDialog.story} index={videoDialog.index} assets={assets} presets={project.assetPrompts}
+    {videoDialog && <VideoDialog boardClips={boardClips} clip={videoDialog.clip} initialStory={videoDialog.story} index={videoDialog.index} assets={assets} presets={project.assetPrompts}
       clips={clips} job={videoDialogJob(records, videoDialog.clip)} control={control}
       busy={queue.revision < 0 || jobs.some(j => j.kind !== 'image' && (videoDialog.clip.regenerateId
         ? j.regenerateId === videoDialog.clip.regenerateId : j.clip === videoDialog.clip.id))}
@@ -1310,7 +1357,7 @@ function Studio({ grid, user, queue, receive, exports, initial, layout, store, s
         if (submitted) setSubmitted({ type: '视频' });
       }}/>}
     {detail?.type === 'preview' && <Modal title={detail.asset.name} close={closeDetail} className="mention-preview">
-      {detail.asset.type === 'video' ? <video src={source(detail.asset.url)} controls/> : <img src={source(detail.asset.url)} alt={detail.asset.name}/>}
+      {detail.asset.type === 'video' ? <video key={detail.asset.id} src={source(detail.asset.url)} autoPlay={detail.autoplay} controls playsInline/> : <img src={source(detail.asset.url)} alt={detail.asset.name}/>}
     </Modal>}
     {modal === 'export' && <ExportDialog notify={queue.notifications?.export !== false} range={range} project={project} exports={exports} close={() => setModal(null)}
       queued={jobs => {

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { generationDuration, generationForm, generationOptions, imagePresetLabels, number, uid } from './model.js';
+import { generatedBoardClips } from './story.js';
 import { imageModels } from './images.js';
-import { batchOptions, batchPlan, prepareBatch, presetBatch, presetKey } from './batch.js';
+import { batchOptions, batchPlan, gridPlan, prepareGrids, prepareBatch, presetBatch, presetKey } from './batch.js';
 import { libtvVoiceGroups, sampleModel, supportsVoicePrompt, voiceDescription } from './audio.js';
 import { Button, GroupedSelect, ImageModelSelect, SelectDialog } from './ui.jsx';
 import { AssetButton } from './AssetCard.jsx';
@@ -68,17 +69,34 @@ export function PresetBatchDialog({ presets, defaultModel, submit, close, ready 
   </SelectDialog>;
 }
 
-export default function BatchDialog({ project, selection, jobs, ready, submit, close }) {
+export default function BatchDialog({ project, selection, jobs, ready, submit, close, grid, boardClips, records, defaultModel }) {
   const { clips, assets } = project;
   const [batchId] = useState(uid);
-  const { busy, available, missing } = useMemo(() => batchOptions(project, jobs), [project, jobs]);
+  const [models, setModels] = useState([]);
+  const [choice, setChoice] = useState(defaultModel);
+  const model = models.includes(choice) ? choice : models[0];
+  const plans = useMemo(() => grid && new Map(clips.map(c => [c.id, gridPlan(project, c, jobs)])), [grid, project, jobs]);
+  const options = batchOptions(project, jobs);
+  const reason = id => grid ? plans.get(id).skip : options.busy.has(id) ? '已在生成队列中'
+    : boardClips && !boardClips.has(id) ? '缺少故事板整图，已跳过' : '';
+  const available = clips.map(c => c.id).filter(id => !reason(id));
+  const generated = grid && (boardClips || generatedBoardClips(project, records));
+  const missing = grid ? available.filter(id => !generated.has(id)) : options.missing;
   const byId = useMemo(() => new Map(assets.map(a => [a.id, a])), [assets]);
   const [error, setError] = useState('');
   const [pending, setPending] = useState('');
   const [picked, setPicked] = useState(null);
-  const [seconds, setSeconds] = useState(5);
+  const [seconds, setSeconds] = useState(grid ? 0 : 5);
+  useEffect(() => {
+    if (!grid) return;
+    let live = true;
+    imageModels('image_to_image').then(list => { if (live) setModels(list); })
+      .catch(e => { if (live) setError(e.message); });
+    return () => { live = false; };
+  }, [grid, generationOptions]);
   const submitting = useRef(false);
   useEffect(() => {
+    if (grid) return;
     const deadline = performance.now() + 5000;
     let timer;
     function tick() {
@@ -92,7 +110,7 @@ export default function BatchDialog({ project, selection, jobs, ready, submit, c
   }, []);
   const checkedIds = new Set(picked ?? missing);
   const selected = available.filter(id => checkedIds.has(id));
-  const canSubmit = seconds === 0 && ready && !pending && selected.length > 0;
+  const canSubmit = (!grid || !!model) && seconds === 0 && ready && !pending && selected.length > 0;
   function toggle(id) {
     setError('');
     setPicked(checkedIds.has(id) ? selected.filter(v => v !== id) : [...selected, id]);
@@ -102,10 +120,11 @@ export default function BatchDialog({ project, selection, jobs, ready, submit, c
     submitting.current = true;
     setError('');
     try {
-      const rows = batchPlan(project, selected, { action: 'video' });
-      const items = await prepareBatch(rows, assets, name => setPending('准备' + name + '…'));
+      const progress = name => setPending('准备' + name + '…');
+      const items = grid ? await prepareGrids(project, selected, plans, model, progress)
+        : await prepareBatch(batchPlan(project, selected, { action: 'video' }), assets, progress);
       setPending('正在提交…');
-      await submit(batchId, items);
+      await submit(batchId, items, true, plans);
       close();
     } catch (e) {
       submitting.current = false;
@@ -113,8 +132,10 @@ export default function BatchDialog({ project, selection, jobs, ready, submit, c
       setPending('');
     }
   }
-  return <SelectDialog className="batch" title="批量生成视频" close={close} busy={!!pending}>
+  return <SelectDialog className="batch" title={grid ? "批量生成故事板" : "批量生成视频"} close={close} busy={!!pending}>
     <fieldset disabled={!!pending}>
+      {grid && <ImageModelSelect label="图生图模型" models={models} value={model} onChange={setChoice}
+        disabled={!!pending} placeholder="读取模型中…"/>}
       <div className="bar">
         <strong>已选 {selected.length} / {clips.length} 段</strong>
         <div className="spacer"/>
@@ -125,7 +146,7 @@ export default function BatchDialog({ project, selection, jobs, ready, submit, c
       </div>
       <div className="batch-rows">
         {clips.map((clip, i) => {
-          const id = clip.id, locked = busy.has(id), checked = !locked && checkedIds.has(id);
+          const id = clip.id, locked = !!reason(id), checked = !locked && checkedIds.has(id);
           const asset = byId.get(clip.sourceId);
           const form = generationForm(clip.videoPrompt);
           return <div key={id} className="batch-row" data-checked={checked}>
@@ -137,17 +158,17 @@ export default function BatchDialog({ project, selection, jobs, ready, submit, c
             </div>
             <div>
               <p>{form.prompt || clip.subtitle || '未填写提示词'}</p>
-              <small>{locked ? '已在生成队列中' : form.model + ' · ' + generationDuration(clip) + ' 秒 · ' + form.assetIds.length + ' 份参考素材'}</small>
+              <small>{reason(id) || (grid ? '自动补齐 ' + plans.get(id).targets.length + ' 格' : form.model + ' · ' + generationDuration(clip) + ' 秒 · ' + form.assetIds.length + ' 份参考素材')}</small>
             </div>
           </div>;
         })}
       </div>
     </fieldset>
     <strong>已确认所选片段的所有参考素材都可用吗？</strong>
-    <small>每段沿用各自的视频提示词、生成参数和参考素材。提交可能产生费用。</small>
+    <small>{grid ? '每段生成一张整板，按原网格自动拆分并应用到缺图镜头。保留已有图和锁定镜头。' : '每段沿用各自的视频提示词、生成参数和参考素材。'}提交可能产生费用。</small>
     {error && <div role="alert" className="danger">{error}</div>}
     <div className="bar">
-      <span>{selected.length} 个视频任务</span>
+      <span>{selected.length} 个{grid ? '故事板' : '视频'}任务</span>
       <div className="spacer"/>
       <Button disabled={!!pending} onClick={close}>取消</Button>
       <Button icon="spark" className="primary" disabled={!canSubmit} onClick={start}>

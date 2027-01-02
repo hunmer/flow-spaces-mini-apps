@@ -108,9 +108,10 @@ export function timelineJobs(records, preparing = []) {
   const byClip = new Map();
   const priority = { running: 4, pausing: 4, preparing: 3, queued: 2, paused: 1 };
   function consider(job) {
-    if (!job.clip || job.status === 'skipped') return;
-    const prev = byClip.get(job.clip);
-    if ((priority[prev?.status] || 0) <= (priority[job.status] || 0)) byClip.set(job.clip, job);
+    const clip = job.story?.type === 'grid' && priority[job.status] ? job.story.clipId : job.clip;
+    if (!clip || job.status === 'skipped') return;
+    const prev = byClip.get(clip);
+    if ((priority[prev?.status] || 0) <= (priority[job.status] || 0)) byClip.set(clip, job);
   }
   records.forEach(consider);
   for (const job of preparing) {

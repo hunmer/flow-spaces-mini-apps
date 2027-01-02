@@ -200,6 +200,16 @@ export function gridHistory(jobs, byId) {
   return [...waiting.reverse(), ...ready];
 }
 
+// 整板生成完成即满足条件，不要求拆分，也不把单镜图片当成整板。
+export function generatedBoardClips(project, records) {
+  const ids = new Set(records.filter(j => j.boardId === project.boardId && j.story?.type === 'grid' &&
+    j.status === 'completed' && j.images?.length).map(j => j.story.clipId));
+  for (const clip of project.clips) {
+    if (Object.keys(clip.storyboard?.gridSplits || {}).length) ids.add(clip.id);
+  }
+  return ids;
+}
+
 // 首次加载忽略历史结果，同一任务返回多张图片时逐张通知。
 export function completedGrids(previous, jobs) {
   if (!previous) return [];
@@ -356,7 +366,8 @@ export function applyStoryJob(clips, assets, job, fresh) {
   const adopt = s.type === 'split';
   // 任务发出后可能已导入图片或收到其他候选，补图不得写入这些格子。
   const fillOnly = s.type === 'split' && (s.fillOnly ?? (!s.regenerate && !s.originalJobId));
-  if (adopt && (s.token !== board.token || s.revision !== board.revision)) return clips;
+  if (adopt && (s.token !== board.token || s.revision !== board.revision ||
+      (s.autoSplit && s.script !== clip.videoPrompt.prompt))) return clips;
   const slots = boardSlots(clip, assets);
   const updated = board.cells.map((c) => {
     if (c.locked || !s.targets.includes(c.id)) return c;

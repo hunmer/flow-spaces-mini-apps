@@ -366,6 +366,17 @@ test('重试走 UI 恢复入口，区分重裁的新 ID 与原地重试，批量
   await assert.rejects(call('control_generation', { action: 'deleteEdit', jobId: 'crop' }), /未知/);
 });
 
+test('要求故事板时批量视频只提交已生成整板的片段，关闭后允许全部片段', async () => {
+  const { ui, call } = assistant();
+  const plan = () => call('generate_video', { clipIds: ['a', 'b'], dryRun: true });
+  ui.boardClips = new Set(['b']);
+  assert.deepEqual((await plan()).ids, ['b']);
+  ui.boardClips.clear();
+  assert.deepEqual((await plan()).ids, []);
+  ui.boardClips = null;
+  assert.deepEqual((await plan()).ids, ['a', 'b']);
+});
+
 test('预检不上传或入队，批量按缺视频筛选并支持图生图，设定可混合生成', async t => {
   imageHost(t);
   const { ui, call } = assistant();

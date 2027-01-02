@@ -272,6 +272,7 @@ await page.addInitScript(
     window.gridNotifications = [];
     window.AgentSpaces = {
       sendNotifiction: async (title, body, options) => {
+        if (title === '视频生成完毕') window.videoNotice = options;
         if (title === '故事板图片生成完毕') window.gridNotifications.push({ body, ...options });
         return { ok: true };
       },
@@ -1102,6 +1103,11 @@ try {
   console.log('故事板与片段信息共用成片列表，上传、查看信息和切换版本通过');
   assert.equal(await btn(/队列管理|查看成片/).count(), 0);
   await close();
+  await select('clip_8');
+  await page.evaluate(() => window.videoNotice.onClick());
+  await page.locator('.stage[aria-label="暂停预览"]').waitFor();
+  assert.match(await page.locator('.shot-body[aria-pressed=true]').getAttribute('aria-label'), /片段 07/);
+  await tool('timeline_control', { action: 'pause' });
   await reload();
   const result = await state(),
     c = result.clips[6];

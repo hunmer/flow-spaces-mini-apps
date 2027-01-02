@@ -23,10 +23,11 @@ function shotStatus(job, asset) {
   const status = job?.status || (asset?.type === 'video' ? 'ready' : 'idle');
   const image = job?.kind === 'image';
   const [icon, text] = badges[status];
-  const label = job?.edit && ['preparing', 'queued', 'running'].includes(status) ? '片段修改中'
+  const grid = job?.story?.type === 'grid';
+  const label = grid && status === 'running' ? '故事板生成中' : job?.edit && ['preparing', 'queued', 'running'].includes(status) ? '片段修改中'
     : job?.edit && status === 'completed' ? '修改完成' : image && status === 'running' ? '出图中' : image && status === 'completed' ? '已出图' : text;
   const percent = status === 'running' && job.progress?.total ? progressOf([job]) + '%' : '';
-  const title = [job && (image ? '参考图' : '视频'), label, percent, job?.error].filter(Boolean).join(' · ');
+  const title = [job && (grid ? '故事板' : image ? '参考图' : '视频'), label, percent, job?.error].filter(Boolean).join(' · ');
   return { status, icon, label, percent, title };
 }
 
@@ -272,7 +273,10 @@ export default function Timeline({ loadStrip, editClip, mark, range, total, clea
       <Button title="重做时间线操作 (⌘/Ctrl+Shift+Z)" icon="redo" disabled={!canRedo} onClick={() => move('redo')} />
       <RangeButtons {...{ clock, mark, total }} disabled={!clips.length}/>
       <Button title="取消选区 (Esc)" icon="clearRange" disabled={!range} onClick={clearRange} />
-      <Button icon="spark" className="batch-open" disabled={!clips.length} onClick={batch}>批量生成</Button>
+      <ActionMenu icon="spark" className="batch-open" title="批量生成" label="批量生成" width={250} disabled={!clips.length}>
+        <Button icon="video" onClick={() => batch('batch')}>批量生成视频</Button>
+        <Button icon="image" aria-label="批量生成故事板" onClick={() => batch('batch-grid')}>批量生成故事板（自动拆分并应用）</Button>
+      </ActionMenu>
       <Button icon="video" className="reference-open" title={reference ? '替换参考视频 · ' + reference.file.name : '参考视频'}
         aria-label="参考视频" data-enabled={reference?.enabled} onClick={chooseReference}><span>参考视频</span></Button>
       {reference && <>

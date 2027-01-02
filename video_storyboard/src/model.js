@@ -941,7 +941,7 @@ export function mergeGenerated(project, jobs) {
   completed.sort((a, b) => generatedAt(a) - generatedAt(b));
   for (const job of completed) {
     if (job.story?.type === 'repair' && !job.composited) continue;
-    const results = job.images || [job.audio || job.video];
+    const results = job.tiles ? [...job.images, ...job.tiles] : job.images || [job.audio || job.video];
     const target = job.referenceTarget;
     const parentId = target?.assetId || job.regenerateId;
     const parent = byId.get(parentId);
@@ -978,7 +978,10 @@ export function mergeGenerated(project, jobs) {
     if (versionRootId) regenerated.add(versionRootId);
     additions.unshift(...fresh);
     if (job.story) {
-      clips = applyStoryJob(clips,[...additions,...project.assets],job,fresh);
+      if (job.tiles) {
+        const split = { ...job, story: { ...job.story, type: 'split', fillOnly: true, gridImageId: job.images[0].id, cuts: {} } };
+        clips = applyStoryJob(clips, [...additions, ...project.assets], split, fresh.filter(a => a.cellId));
+      } else clips = applyStoryJob(clips,[...additions,...project.assets],job,fresh);
     } else if (job.shot && job.images) {
       clips = applyShotImage(clips, job.shot, [...project.assets, ...additions], fresh, job.id);
     } else if (target) {

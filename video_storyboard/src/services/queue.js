@@ -342,6 +342,32 @@ async function inspectMovie(asset, input) {
   }
 }
 
+// 按提交时的整板边界等比切分。只处理第一张，其他产出保留在整板历史。
+async function splitGeneratedGrid(ctx, job, original) {
+  const { default: sharp } = await import('sharp');
+  const { readFile } = await import('node:fs/promises');
+  const { layout, targets } = job.story;
+  const image = sharp(await readFile(original.url), { limitInputPixels: 64 * 1024 * 1024 }).rotate();
+  const meta = await image.metadata();
+  const { width, height } = meta.autoOrient || meta;
+  const tiles = [];
+  for (const [i, cell] of layout.rects.entries()) {
+    if (!targets.includes(cell.id)) continue;
+    const [x, y, w, h] = cell.rect;
+    const left = Math.round(x * width / layout.width), top = Math.round(y * height / layout.height);
+    const box = { left, top, width: Math.round((x + w) * width / layout.width) - left,
+      height: Math.round((y + h) * height / layout.height) - top };
+    const bytes = await image.clone().extract(box).png().toBuffer();
+    const tile = { id: original.id + '-shot-' + i, type: 'image', name: job.name + ' · 镜头 ' + (i + 1),
+      imageCategory: 'shot', cellId: cell.id, resolution: box.width + 'x' + box.height,
+      url: 'data:image/png;base64,' + bytes.toString('base64') };
+    await saveAsset(ctx.projectDir, job.boardId, tile);
+    await saveThumbnail(ctx.projectDir, job.boardId, tile).catch(e => console.warn('分镜缩略图保存失败', tile.id, e.message));
+    tiles.push(tile);
+  }
+  return tiles;
+}
+
 async function videoThumbnail(asset, temp) {
   const { execFile } = await import('node:child_process');
   const { promisify } = await import('node:util');
@@ -459,6 +485,7 @@ function read(ctx) {
   const state = ctx.readConfig(file) || { revision: 0, jobs: [] };
   // 老队列可能没有并发配置，显式的 null 表示用户选择了串行执行。
   if (state.concurrency === undefined) state.concurrency = { image: 5, video: 3 };
+  state.requireStoryboard ??= true;
   state.notifications = { export: state.notifications?.export !== false, video: state.notifications?.video !== false, grid: state.notifications?.grid !== false };
   return state;
 }
@@ -547,12 +574,13 @@ function advance(ctx, state, recover = true) {
   }
 }
 
-function saveSettings({ concurrency, defaultModels, notifications }, ctx) {
+function saveSettings({ requireStoryboard, concurrency, defaultModels, notifications }, ctx) {
   const valid = value => Number.isSafeInteger(value) && value >= 1;
   if (concurrency !== null && (!valid(concurrency?.image) || !valid(concurrency?.video))) {
     throw Error('图片和视频并发数必须是正整数');
   }
   const state = read(ctx);
+  if (typeof requireStoryboard === 'boolean') state.requireStoryboard = requireStoryboard;
   if (notifications) {
     for (const key of ['export', 'video', 'grid']) {
       if (typeof notifications[key] === 'boolean') state.notifications[key] = notifications[key];
@@ -699,6 +727,9 @@ async function run(ctx, job) {
           });
         }
       }
+      if (job.story?.type === 'grid' && job.story.autoSplit) {
+        outcome.tiles = await splitGeneratedGrid(ctx, job, outcome.images[0]);
+      }
       if (job.story?.type === 'video') outcome.media = await inspectMovie(outcome.video,job.input);
       if (job.cover) await saveCover(ctx, job.boardId, outcome.images[0].url);
     }
@@ -722,6 +753,7 @@ async function run(ctx, job) {
     const generatedAt = Math.max(Date.now(), (state.lastGeneratedAt || 0) + 1);
     state.lastGeneratedAt = generatedAt;
     for (const asset of outcome.images || [outcome.audio || outcome.video]) asset.generatedAt = generatedAt;
+    for (const tile of outcome.tiles || []) tile.generatedAt = generatedAt;
     current.usage ??= usageFor(job, generatedAt);
     delete current.pendingSave;
     // 仅保留重新生成需要的选项，上传地址和完整输入仍随任务完成清除。
@@ -900,6 +932,18 @@ function enqueueBatch({ batchId, boardId, boardTitle, items }, ctx) {
     if (busy.has(clip)) throw Error(name + ' 已在队列中，请取消勾选');
     busy.add(clip);
     const base = { batchId, boardId, clip, status: 'queued' };
+    if (image?.story) {
+      const { story, mode, input, refs } = image;
+      if (video || mode !== 'image_to_image' || !input?.prompt?.trim() || !input.images?.length ||
+          story.type !== 'grid' || story.clipId !== clip || !story.autoSplit || !story.targets?.length ||
+          !story.cells?.length || story.layout?.rects?.length !== story.cells.length ||
+          !(story.layout.width > 0 && story.layout.height > 0)) throw Error(name + ' 故事板参数不完整');
+      if (state.jobs.some(j => j.boardId === boardId && (pending(j) || j.uncertain || j.pendingSave) &&
+          (j.story?.clipId === clip || j.shot?.clipId === clip))) throw Error(name + ' 分镜已有任务');
+      jobs.push({ batchId, boardId, id: key + '-image', name: name + ' · 故事板', kind: 'image',
+        status: 'queued', mode, input, refs, story });
+      continue;
+    }
     if (image) {
       if (!Object.hasOwn(imageWorkflows, image.mode) || !image.input?.prompt?.trim()) throw Error(name + ' 缺少生图参数');
       jobs.push({ ...base, id: key + '-image', name: name + ' · 参考图', kind: 'image',

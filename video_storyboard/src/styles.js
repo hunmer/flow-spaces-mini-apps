@@ -613,6 +613,7 @@ export default `
 .vs-app dialog progress {width:100%}
 .vs-app .batch-open {color:var(--accent);background:light-dark(#39720914,#c0f47714);font-size:12px;padding:6px 9px}
 .vs-app .timeline .batch-open {margin-left:5px}
+.vs-app .timeline .batch-open + .shot-menu button {justify-content:flex-start;padding:9px 10px;gap:8px}
 .vs-app .usage-user {max-width:100px;text-overflow:ellipsis;overflow:hidden;color:var(--accent)}
 .vs-app .usage {width:720px;max-width:95vw}
 .vs-app section.usage {display:flex;flex-direction:column;gap:16px;margin:auto;padding:24px 12px}

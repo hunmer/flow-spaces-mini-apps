@@ -15,7 +15,8 @@ function stepLabel(step) {
 }
 const queueType = 'application/x-storyboard-task';
 
-export function QueueSettings({ concurrency, defaultModels, notifications, save, close }) {
+export function QueueSettings({ requireStoryboard, concurrency, defaultModels, notifications, save, close }) {
+  const [required, setRequired] = useState(requireStoryboard !== false);
   const [alerts, setAlerts] = useState(notifications);
   const [models, setModels] = useState(defaultModels);
   const [images, setImages] = useState(null);
@@ -36,7 +37,7 @@ export function QueueSettings({ concurrency, defaultModels, notifications, save,
   const valid = Object.values(limits).every(n => Number.isSafeInteger(n) && n > 0);
   async function apply(value) {
     setPending(true);
-    try { await save({ concurrency: value, defaultModels: models, notifications: alerts }); }
+    try { await save({ requireStoryboard: required, concurrency: value, defaultModels: models, notifications: alerts }); }
     catch (e) { setError(e.message); setPending(false); }
   }
   return <SelectDialog title="设置" className="queue-settings" close={close} busy={pending}>
@@ -49,6 +50,9 @@ export function QueueSettings({ concurrency, defaultModels, notifications, save,
         onChange={video => setModels({ ...models, video })}/>
     </div>
     <small>图片模型不可用时自动选择可用模型。项目未设置默认视频模型或该模型不可用时，使用此处的视频模型。</small>
+    <label className="bar"><input className="reference-switch" type="checkbox" role="switch" checked={required}
+      disabled={pending} onChange={e => setRequired(e.target.checked)}/>生成视频前需要故事板</label>
+    <small>开启后跳过未生成过整板图片的片段，无需拆分或采用。</small>
     <div className="bar"><strong>完成通知</strong>
       {[['export', '导出完成通知'], ['video', '视频生成完毕通知'], ['grid', '故事板图片生成完毕通知']].map(([key, label]) =>
         <label key={key}><input type="checkbox" checked={alerts?.[key] !== false} disabled={pending}

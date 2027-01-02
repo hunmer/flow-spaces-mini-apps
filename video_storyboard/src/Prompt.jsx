@@ -403,7 +403,7 @@ export function VideoSettings({ clip, change, hasAudio, usingBoard }) {
   </details>;
 }
 
-export function VideoDialog({ generationToast, clip, initialStory, clips, index, select, busy, job, control, assets, presets, referenceTarget, submit, close, onMention, hidden }) {
+export function VideoDialog({ boardClips, generationToast, clip, initialStory, clips, index, select, busy, job, control, assets, presets, referenceTarget, submit, close, onMention, hidden }) {
   const { savePrompts } = useContext(PlaybackContext);
   const [drafts, setDrafts] = useState([clip]);
   function saveDrafts() {
@@ -454,7 +454,9 @@ export function VideoDialog({ generationToast, clip, initialStory, clips, index,
   }, [job?.queryOnly, job?.id, query, busy, hidden, control]);
   const form = draft.videoPrompt;
   const story = useVideoBoard(draft, index, assets, initialStory);
-  const disabled = pending || busy || !!label || !form.prompt.trim() || story.blocked;
+  const clipId = draft.id || referenceTarget?.clipId || assets.find(a => a.id === draft.regenerateId)?.generatedClipId;
+  const missingBoard = clipId && boardClips && !boardClips.has(clipId);
+  const disabled = missingBoard || pending || busy || !!label || !form.prompt.trim() || story.blocked;
   const refs = references(draft, assets);
   function change(patch) {
     try { setDraft({ ...draft, videoPrompt: editVideoForm(form, patch, assets) }); setError(''); }
@@ -492,6 +494,7 @@ export function VideoDialog({ generationToast, clip, initialStory, clips, index,
           <VideoSettings clip={draft} usingBoard={story.enabled} change={change} hasAudio={refs.some(a => a.type === 'audio')}/>
           {error && <div role="alert" className="danger">{error}</div>}
           <small>{referenceTarget ? regenerationNote(referenceTarget) : clip.regenerateId ? '本次修改仅用于这次生成。' : '默认只用于本次生成。「保存到片段」会写回提示词和引用，并按修改后的时长调整时间线。'}提交可能产生费用。</small>
+          {missingBoard && <small role="status">请先生成故事板整图，或在设置中关闭「生成视频前需要故事板」。</small>}
           {detail && <small role="status">{detail}</small>}
           <Button className="primary" icon="spark" disabled={disabled} onClick={generate} aria-live="polite">
             {pending ? '提交中，请勿关闭…' : label || (busy ? '生成队列中' : '生成视频 · ' + generationDuration(draft) + ' 秒')}

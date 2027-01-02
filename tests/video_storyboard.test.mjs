@@ -3433,6 +3433,54 @@ test('缩略图从原文件推导，兼容跨项目、换图、上传和旧版�
   assert.equal(thumbnailSource({ ...video, url: '/other/video-1.mp4' }), undefined);
 });
 
+test('整板按片段显示进度，完成即可生成视频，无需拆分，设置可关闭', async () => {
+  const { generatedBoardClips } = await import('../video_storyboard/src/story.js');
+  const { ctx } = harness();
+  assert.equal(service.videoQueue(null, ctx).requireStoryboard, true);
+  service.saveSettings({ concurrency: null, requireStoryboard: false }, ctx);
+  assert.equal(service.videoQueue(null, ctx).requireStoryboard, false);
+  const project = { boardId: 'p', clips: [{ id: 'c' }] };
+  const job = { id: 'grid', boardId: 'p', kind: 'image', story: { clipId: 'c', type: 'grid' }, status: 'running' };
+  assert.equal(timelineJobs([job]).get('c'), job);
+  assert.equal(generatedBoardClips(project, [job]).size, 0);
+  const done = { ...job, status: 'completed', images: [{ id: 'board' }] };
+  assert.deepEqual([...generatedBoardClips(project, [done])], ['c']);
+  assert.equal(generatedBoardClips(project, [{ ...done, boardId: 'other' }, { ...done, story: { type: 'cell', clipId: 'c' } }]).size, 0);
+  assert.equal(timelineJobs([done]).size, 0);
+});
+
+test('批量故事板后台拆分并采用缺图格，保留整板、已锁定格及提交后修改的剧本', async t => {
+  const sharp = await import('sharp').then(m => m.default).catch(e => { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; });
+  if (!sharp) return t.skip('需要宿主 sharp');
+  const { gridPlan } = await import('../video_storyboard/src/batch.js');
+  const { fixedStory, layoutFor } = await import('../video_storyboard/src/story.js');
+  const q = diskQueue(t);
+  const prompt = [0, 1, 2].map(i => '镜头 ' + (i + 1) + '｜段内 ' + i + '–' + (i + 1) + ' 秒｜原片 ' + i + '–' + (i + 1) + ' 秒\n画面：山').join('\n');
+  const project = { ...normalize({ clips: [{ id: 'c', duration: 3, prompt }] }), boardId: 'board' };
+  const clip = project.clips[0];
+  const board = clip.storyboard = fixedStory(clip, project);
+  const { targets } = gridPlan(project, clip, []);
+  assert.equal(targets.length, 3);
+  const story = { clipId: 'c', type: 'grid', autoSplit: true, targets, script: prompt, cells: board.cells,
+    layout: layoutFor(board.cells, board.ratio), revision: board.revision };
+  const input = { prompt: '山', images: ['https://example.org/base.png'] };
+  service.enqueueBatch({ batchId: 'grid', boardId: 'board', items: [
+    { clip: 'c', name: '片段 01', image: { mode: 'image_to_image', story, input } },
+  ] }, q.ctx);
+  const png = await sharp({ create: { width: 301, height: 100, channels: 3, background: '#ffeeaa' } }).png().toBuffer();
+  await q.finish('grid-0-image', endStep(['data:image/png;base64,' + png.toString('base64')]));
+  const job = await q.wait('grid-0-image');
+  assert.deepEqual(job.tiles.map(t => t.resolution), ['100x100','101x100','100x100']);
+  assert.equal(job.images.length, 1);
+  board.cells[1].locked = true;
+  const next = mergeGenerated(project, [job]);
+  assert.deepEqual(next.clips[0].storyboard.cells.map(c => c.selected), [job.tiles[0].id, '', job.tiles[2].id]);
+  assert.equal(next.clips[0].shotImages.length, 2);
+  assert.equal(mergeGenerated(next, [job]), next);
+  clip.videoPrompt.prompt += '已修改';
+  assert.equal(mergeGenerated(project, [job]).clips, project.clips);
+});
+
 test('后台为多张生成图片保存等比 WebP，保留原始尺寸和透明通道', async t => {
   const sharp = await import('sharp').then(m => m.default).catch(error => {
     if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;

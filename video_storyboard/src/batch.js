@@ -1,6 +1,9 @@
 import { aspects, generation, number } from './model.js';
-import { prepareImage, prepareVideo } from './media.js';
+import { prepareImage, prepareVideo, upload } from './media.js';
 import { imageInput, presetFields } from './images.js';
+import { boardSlots } from './shotBoard.js';
+import { distinct, fixedStory, planImages } from './story.js';
+import { boardImageReferences, fillBoardInput, storyFile } from './storyCanvas.js';
 import { audioInput, voiceDescription } from './audio.js';
 
 export const presetKey = p => p.clip ? 'clip-' + p.clip.id : 'preset-' + p.id;
@@ -40,6 +43,46 @@ export function batchOptions({ clips, assets }, jobs) {
   const available = clips.filter(c => !busy.has(c.id));
   return { busy, available: available.map(c => c.id),
     missing: available.filter(c => !videos.has(c.sourceId)).map(c => c.id) };
+}
+
+export function gridPlan(project, clip, jobs) {
+  const { assets, assetPrompts } = project;
+  if (jobs.some(j => j.clip === clip.id || j.story?.clipId === clip.id || j.shot?.clipId === clip.id))
+    return { skip: '已有任务进行中' };
+  const slots = boardSlots(clip, assets);
+  if (!slots.length) return { skip: '未识别到镜头' };
+  const board = fixedStory(clip, project, slots);
+  const missing = planImages(board, [], null, assets).filter(p => !p.skip);
+  if (!missing.length) return { skip: '所有镜头已有图或已锁定' };
+  if (board.cells.some(c => c.locked && !c.selected && !c.candidates.length)) return { skip: '锁定镜头缺少图片' };
+  const targets = missing.map(p => p.cell.id);
+  const refs = boardImageReferences(board.cells, targets, clip, slots, assets, assetPrompts);
+  if (refs.promptIds.length) return { skip: '请先生成引用的设定图' };
+  const ids = refs.objectImageIds.length ? refs.objectImageIds : distinct(missing.flatMap(p => p.refs)).slice(0, 3);
+  return { board, targets, cells: refs.cells, ids };
+}
+
+export async function prepareGrids(project, selected, plans, model, progress) {
+  const items = [];
+  for (const [i, clip] of project.clips.entries()) {
+    if (!selected.includes(clip.id)) continue;
+    const name = '片段 ' + number(i);
+    progress(name);
+    const { board, targets, cells, ids } = plans.get(clip.id);
+    try {
+      const base = await storyFile(board, project.assets, targets);
+      const { prompt, ratio } = fillBoardInput(base, cells, targets);
+      const grid = await upload(base.file);
+      const mode = 'image_to_image';
+      const form = { mode, model, prompt, ratio, assetIds: [grid.id, ...ids] };
+      const input = await prepareImage(form, [grid, ...project.assets]);
+      const story = { type: 'grid', autoSplit: true, clipId: clip.id, script: clip.videoPrompt.prompt,
+        revision: board.revision, token: board.token, targets, cells: board.cells, layout: base.layout,
+        ratio: board.ratio, prompt, refs: ids, options: { model, ratio, resolution: input.size } };
+      items.push({ clip: clip.id, name, image: { mode, refs: ids, input, story } });
+    } catch (e) { throw Error(name + ' · ' + e.message); }
+  }
+  return items;
 }
 
 export function imageDescription(clip, assets) {

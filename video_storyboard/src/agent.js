@@ -458,7 +458,8 @@ async function generateBatch(action, input, ui) {
   check(['image', 'video', 'both'].includes(action), '请选择生成类型');
   check(!input.missingOnly || action !== 'image', '仅补缺视频不适用于单独生图');
   const { busy, missing } = batchOptions(project, jobs);
-  const selected = requireIds(input.clipIds).map(id => clipAt(clips, id)).filter(c => !input.missingOnly || missing.includes(c.id));
+  const selected = requireIds(input.clipIds).map(id => clipAt(clips, id)).filter(c =>
+    (!input.missingOnly || missing.includes(c.id)) && (action === 'image' || !ui.boardClips || ui.boardClips.has(c.id)));
   if (!selected.length) return submitPlan(ui, input.dryRun, [], true);
   const prompts = Object.create(null);
   for (const clip of selected) {
