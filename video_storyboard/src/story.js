@@ -189,6 +189,10 @@ export function gridHistory(jobs, byId) {
     .sort((a, b) => b.image.generatedAt - a.image.generatedAt);
 }
 
+function hasImage(cell, assets) {
+  return cell.selected || cell.candidates.some((id) => assets.some((a) => a.type === 'image' && a.id === id));
+}
+
 export function planImages(story, jobs, selected, assets) {
   return story.cells.map((cell, i) => {
     const busy = jobs.some((j) => pending(j) && j.story?.targets.includes(cell.id));
@@ -198,7 +202,7 @@ export function planImages(story, jobs, selected, assets) {
         ? '任务未结束'
         : selected
           ? !selected.includes(cell.id) && '未选中'
-          : cell.selected || cell.candidates.some((id) => assets.some((a) => a.id === id))
+          : hasImage(cell, assets)
             ? '已有图片'
             : '';
     const refs = cell.refs.filter((id) => assets.some((a) => a.type === 'image' && a.id === id));
@@ -326,13 +330,16 @@ export function applyStoryJob(clips, assets, job, fresh) {
     );
   }
   const adopt = s.type === 'split' && s.regenerate;
+  // 任务发出后可能已导入图片或收到其他候选，补图不得写入这些格子。
+  const fillOnly = s.type === 'split' && (s.fillOnly ?? (!s.regenerate && !s.originalJobId));
   if (adopt && (s.token !== board.token || s.revision !== board.revision)) return clips;
   const slots = boardSlots(clip, assets);
   const updated = board.cells.map((c) => {
+    if (c.locked || !s.targets.includes(c.id)) return c;
+    const sources = slots.filter((slot) => c.sources.some((link) => sameSource(slot, link)));
     if (
-      !s.targets.includes(c.id) ||
-      !c.sources.some((link) => slots.some((slot) => sameSource(slot, link))) ||
-      c.locked ||
+      !sources.length ||
+      (fillOnly && (hasImage(c, assets) || sources.some((slot) => slot.items.length))) ||
       (s.base && (c.selected !== s.base || !assets.some((a) => a.id === s.base && a.imageVersion === s.imageVersion)))
     )
       return c;

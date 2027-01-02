@@ -205,7 +205,12 @@ export function GridReview({ job, saved, apply, run, busy, revise }) {
         >
           重置分割线
         </button>
-        {!regenerate && <small>请逐格勾选无残留编号、无混格且完整的切片。未勾选格保留待处理，可逐格补图。锁定帧不切分。</small>}
+        {!regenerate && (
+          <small>
+            请勾选无残留编号、无混格的完整切片。锁定格不切分。
+            {job.story.fillOnly && '整板补图仅回填当前仍缺图的格子，已有分镜和候选保持不变。'}
+          </small>
+        )}
         {!layout && <b>分割线交叉，请调整</b>}
         {!regenerate && (
           <button className="primary" disabled={busy || !checked.length || !layout} onClick={() => run(finish)}>

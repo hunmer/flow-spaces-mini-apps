@@ -24,7 +24,7 @@ import {
   timed,
   withStory,
 } from './story.js';
-import { markedBoardInput, repairInput, storyFile } from './storyCanvas.js';
+import { fillBoardInput, markedBoardInput, repairInput, storyFile } from './storyCanvas.js';
 import { GridReview, RegionControls, useFile } from './StoryTools.jsx';
 
 const titles = {
@@ -224,8 +224,8 @@ export default function StoryEditor({
     const original = job.story;
     const matches = original.cells.length === cells.length && original.cells.every((c, i) => c.id === cells[i].id);
     const targets = matches
-      ? planImages(story, jobs, original.targets, assets)
-          .filter((p) => !p.skip)
+      ? planImages(story, jobs, original.regenerate ? original.targets : null, assets)
+          .filter((p) => !p.skip && original.targets.includes(p.cell.id))
           .map((p) => p.cell.id)
       : [];
     // 历史重拆是一次新的手动操作。保留原任务的防重和过期保护，只追加候选。
@@ -237,6 +237,7 @@ export default function StoryEditor({
       story: {
         ...original,
         targets,
+        fillOnly: !original.regenerate,
         ...(replay && { originalJobId: job.id, regenerate: false, revision: story.revision, token: story.token, versionKey }),
       },
     });
@@ -315,11 +316,7 @@ export default function StoryEditor({
         input = markedBoardInput(await markedFile(), preview.layout, marks);
       } else if (kind === 'grid') {
         title = '整板补图';
-        input = await storyFile(story, assets, targets);
-        input.prompt = [
-          '按第一张参考的行列、格线和构图补齐编号处，保留已有画面。所有格子必须独立、完整，不得残留数字、文字或水印。',
-          ...cells.map((c, k) => k + 1 + ' · ' + c.description),
-        ].join('\n');
+        input = fillBoardInput(await storyFile(story, assets, targets), cells, targets);
       } else if (kind === 'repair') {
         title = '局部返修 · ' + number(i);
         input = await repairInput(current, regions, story.ratio);
@@ -381,6 +378,7 @@ export default function StoryEditor({
     if (
       versionKey !== imageDraft.versionKey ||
       story.token !== imageDraft.token ||
+      (kind === 'grid' && targets.some((id) => !missing.some((p) => p.cell.id === id))) ||
       jobs.some((j) => pending(j) && j.story.targets.some((id) => targets.includes(id)))
     )
       throw Error('分镜或任务已变化，请关闭后重新打开');
@@ -406,8 +404,8 @@ export default function StoryEditor({
         refs,
         options: { model, ratio, resolution, negativePrompt },
         ratio: story.ratio,
-        ...(grid ? { cells, layout: input.layout } : { source: cell.sources }),
-        ...(regenerate && { regenerate, marks, versionKey }),
+        ...(grid ? { cells, layout: input.layout, versionKey } : { source: cell.sources }),
+        ...(regenerate && { regenerate, marks }),
         ...(kind === 'repair' && {
           base: current.id,
           imageVersion: current.imageVersion,
@@ -826,13 +824,7 @@ export default function StoryEditor({
                       </button>
                     )}
                     {j.images && j.story.type === 'grid' && !done && (
-                      <button
-                        disabled={stale}
-                        onClick={() => {
-                          setSplit(j);
-                          go('split');
-                        }}
-                      >
+                      <button disabled={stale} onClick={() => openHistory({ job: j, image: j.images[0] })}>
                         {j.story.regenerate ? '查看整张分镜并确认' : '预览并校正切分'}
                       </button>
                     )}

@@ -6,7 +6,7 @@
   "iconUrl": "mini-app/video_storyboard/icon.png",
   "coverUrl": "mini-app/video_storyboard/cover.jpg",
   "description": "导入 JSON 分镜，在应用数据中自动保存和切换历史项目。支持批量生成、队列管理、三轨剪辑和成片导出。",
-  "version": "1.101.11",
+  "version": "1.101.12",
   "tags": [
     "图像生成",
     "视频生成",
@@ -16,8 +16,8 @@
   ],
   "hasIntro": true,
   "hasDevelopment": false,
-  "md5": "c6e4f0b653331656a972dfca9eb69ac2",
-  "updatedAt": "2027-01-02T05:42:50.177Z",
+  "md5": "e1f173a49779aadfdba81c5951ab05eb",
+  "updatedAt": "2027-01-02T05:52:04.421Z",
   "files": [
     {
       "path": "HANDOFF.md",
@@ -25,7 +25,7 @@
     },
     {
       "path": "README.md",
-      "md5": "5d4a3da839b38deb982f6a05c9693fb8"
+      "md5": "ad0e67136b285fb474e35109f01dc0f9"
     },
     {
       "path": "agents.json",
@@ -37,7 +37,7 @@
     },
     {
       "path": "dist/index.cjs",
-      "md5": "639146b9443796961dab85a412aa1435"
+      "md5": "3987fb3ece0e30b79ffba7c05545467f"
     },
     {
       "path": "icon.png",
@@ -45,7 +45,7 @@
     },
     {
       "path": "manifest.json",
-      "md5": "e424b146429c381c55bfa7235cc9e71c"
+      "md5": "b77ec2963edd2da33a7c96111bd9962a"
     },
     {
       "path": "skills/storyboard-import/SKILL.md",
@@ -101,7 +101,7 @@
     },
     {
       "path": "src/ImageDialog.jsx",
-      "md5": "7ca2b543ffa1200153a2ac882a5c9ab0"
+      "md5": "f14e683ee5a954cddfd11a1911357ed0"
     },
     {
       "path": "src/Panels.jsx",
@@ -137,11 +137,11 @@
     },
     {
       "path": "src/StoryEditor.jsx",
-      "md5": "2153b65c07eae412bc34de91718fee7e"
+      "md5": "fba04efa2a8372f29cd759f98aafdc60"
     },
     {
       "path": "src/StoryTools.jsx",
-      "md5": "0d5cb2f678e7edd167944d56221a45a4"
+      "md5": "5bfa104820fa3b121ede86d2eb8f3eff"
     },
     {
       "path": "src/Timeline.jsx",
@@ -277,11 +277,11 @@
     },
     {
       "path": "src/story.js",
-      "md5": "40e269eff84f4d9d3891ada33759cb7d"
+      "md5": "0e773db729d491c42e83ce5293520469"
     },
     {
       "path": "src/storyCanvas.js",
-      "md5": "d522370d8e83febe03bc933a3d0e3a06"
+      "md5": "f60e63d5acff90c671d48565dc298a85"
     },
     {
       "path": "src/styles.js",

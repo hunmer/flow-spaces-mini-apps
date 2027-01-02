@@ -23,7 +23,7 @@ import {
   timed,
   withStory,
 } from '../video_storyboard/src/story.js';
-import { markedBoardInput, pointInImage, validRegion } from '../video_storyboard/src/storyCanvas.js';
+import { fillBoardInput, markedBoardInput, pointInImage, validRegion } from '../video_storyboard/src/storyCanvas.js';
 import { boardSlots, videoBoardDraft } from '../video_storyboard/src/shotBoard.js';
 import { projectStore } from '../video_storyboard/src/storage.js';
 import service from '../video_storyboard/src/services/queue.js';
@@ -567,9 +567,54 @@ test('A01 · 同一源镜头可同时接收 A/B 四选一，重复任务不上�
   assert.equal(uploads, 1);
 });
 
+test('整板补图和圈选重生成共享实际画幅、行高与列界，只有空格携带描述', () => {
+  const { board } = demo();
+  const cells = board.cells.slice(0, 5);
+  const targets = cells.slice(1, 4).map((c) => c.id);
+  const layout = layoutFor(cells, '4:3');
+  const fill = fillBoardInput({ layout }, cells, targets);
+  const regen = markedBoardInput({}, layout, [{ points: [[0, 0], [100, 0], [100, 100]], instruction: '左上角补光' }]);
+  for (const input of [fill, regen]) {
+    assert.equal(input.ratio, '16:9');
+    assert.match(input.prompt, /3840×2400（8:5）。输出画幅 16:9/);
+    assert.match(input.prompt, /固定 2 行，共 5 格，从上到下每行格数为 2、3/);
+    assert.match(input.prompt, /第 1 行（从上 0%–60%）.*第 2 格 50%–100%/);
+    assert.match(input.prompt, /第 2 行（从上 60%–100%）.*第 4 格 33.33%–66.67%/);
+  }
+  assert.match(fill.prompt, /只填充第 2、3、4 格/);
+  assert.match(fill.prompt, /第 1、5 格为已有画面/);
+  assert.doesNotMatch(fill.prompt, /动作[15]/);
+  for (const n of [2, 3, 4]) assert.ok(fill.prompt.includes('动作' + n));
+  assert.match(regen.prompt, /左上角补光/);
+  assert.doesNotMatch(regen.prompt, /灰色编号/);
+  const portrait = layoutFor(cells, '3:4', 900, 1000, { y0: 0.51, '0x0': 0.45 });
+  const all = fillBoardInput({ layout: portrait }, cells, cells.map((c) => c.id));
+  assert.equal(all.ratio, '1:1');
+  assert.match(all.prompt, /0%–51%.*第 1 格 0%–45%/);
+  assert.doesNotMatch(all.prompt, /已有画面|^0$/m);
+});
+
+test('整板补图在写入时跳过已有图、待审候选、后来导入的图和锁定格', () => {
+  const { project, clip, board } = demo();
+  const cells = board.cells;
+  for (const c of cells.slice(1)) Object.assign(c, { selected: '', candidates: [] });
+  clip.shotImages = clip.shotImages.filter((row) => [0, 3].includes(row.time));
+  Object.assign(cells[2], { candidates: ['c'], review: 'c' });
+  cells[4].locked = true;
+  const fresh = cells.map((c) => ({ ...image('fill-' + c.id), cellId: c.id }));
+  const job = { id: 'fill', story: { clipId: clip.id, type: 'split', targets: cells.map((c) => c.id) } };
+  const assets = [...project.assets, ...fresh];
+  const [result] = applyStoryJob(project.clips, assets, job, fresh);
+  for (const i of [0, 2, 3, 4]) assert.equal(result.storyboard.cells[i], cells[i]);
+  for (const i of [1, 5]) assert.deepEqual(result.storyboard.cells[i].candidates, [fresh[i].id]);
+  const replay = { id: 'replay', story: { ...job.story, originalJobId: job.id, fillOnly: true } };
+  const clips = [result];
+  assert.equal(applyStoryJob(clips, assets, replay, fresh), clips);
+});
+
 test('整板图生图使用原始标注文件和整板坐标，拒绝无意见或越界的标注', () => {
   const file = { name: '标注故事板.png' };
-  const layout = { width: 2560, height: 1920, rows: [2, 2] };
+  const layout = layoutFor(demo().board.cells.slice(0, 4), '4:3', 2560, 1920);
   const mark = {
     points: [
       [640, 480],

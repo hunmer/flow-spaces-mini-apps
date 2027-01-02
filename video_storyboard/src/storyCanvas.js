@@ -7,8 +7,10 @@ export async function storyFile(story, assets, targets = []) {
   const layout = layoutFor(story.cells, story.ratio);
   const imageRects = [];
   const cells = story.cells.map((cell, i) => {
-    const asset = assets.find((a) => a.type === 'image' && a.id === cell.selected);
-    if (!asset && !targets.includes(cell.id)) throw Error('第 ' + (i + 1) + ' 格请先采用有效图片');
+    const protectedCell = !targets.includes(cell.id);
+    const id = cell.selected || (protectedCell && (cell.review || cell.candidates[0]));
+    const asset = assets.find((a) => a.type === 'image' && a.id === id);
+    if (!asset && protectedCell) throw Error('第 ' + (i + 1) + ' 格请先采用有效图片');
     // 记录等比缩放后的实际绘制范围。局部返修的归一化坐标不含格内留白。
     return { asset, label: String(i + 1), onDraw: (rect) => (imageRects[i] = rect) };
   });
@@ -45,20 +47,70 @@ function regionPrompt(regions, w, h, x, y, width, height) {
     .join('\n');
 }
 
-export function markedBoardInput(file, layout, marks) {
-  const { width, height, rows } = layout;
-  const regions = marks.map(({ instruction, points }) => ({
-    instruction: instruction.trim(),
-    points: points.map(([x, y]) => [x / width, y / height]),
-  }));
-  if (!regions.length || !regions.every(validRegion)) throw Error('请在整板内圈选并为每个区域填写修改意见');
+// 网格位置取自实际绘图矩形。工作流没有精确画幅时，仍按相同百分比切分。
+function boardConstraints({ width, height, rows, rects }) {
   const distance = (ratio) => {
     const [a, b] = ratio.split(':').map(Number);
     return Math.abs(Math.log((a * height) / (b * width)));
   };
   const ratio = imageRatios('image_to_image').sort((a, b) => distance(a) - distance(b))[0];
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  const unit = gcd(width, height);
+  const percent = (value, size) => +((100 * value) / size).toFixed(2) + '%';
+  let index = 0;
+  const grid = rows.map((count, row) => {
+    const [, top, , h] = rects[index].rect;
+    const columns = rects
+      .slice(index, index + count)
+      .map(({ rect: [x, , w] }, i) => '第 ' + (index + i + 1) + ' 格 ' + percent(x, width) + '–' + percent(x + w, width));
+    index += count;
+    const range = percent(top, height) + '–' + percent(top + h, height);
+    return `第 ${row + 1} 行（从上 ${range}），从左依次为${columns.join('、')}。`;
+  });
+  const aspect = `${width / unit}:${height / unit}`;
+  const constraints = [
+    `第一张参考图是唯一布局模板，原图 ${width}×${height}（${aspect}）。输出画幅 ${ratio}，按以下相对边界铺满画布。`,
+    `固定 ${rows.length} 行，共 ${rects.length} 格，从上到下每行格数为 ${rows.join('、')}。`,
+    ...grid,
+    '禁止增删、合并、拆分或重排格子，禁止移动分界、跨格拼接或添加边框、间隙和留白。其余参考图仅用于保持人物、道具和场景一致。',
+  ].join('\n');
+  return { ratio, constraints };
+}
+
+export function fillBoardInput(board, cells, targets) {
+  const { ratio, constraints } = boardConstraints(board.layout);
+  const missing = [];
+  const keep = [];
+  const descriptions = [];
+  cells.forEach((cell, i) => {
+    if (targets.includes(cell.id)) {
+      missing.push(i + 1);
+      descriptions.push('第 ' + (i + 1) + ' 格 · ' + cell.description);
+    } else keep.push(i + 1);
+  });
   const prompt = [
-    '按第一张参考图重新生成完整故事板。保持原有网格、构图和镜头顺序，从上到下每行格数为 ' + rows.join('、') + '。',
+    '只填充第 ' + missing.join('、') + ' 格的灰色编号占位区域。',
+    keep.length && '第 ' + keep.join('、') + ' 格为已有画面，原样保留，禁止重绘、裁剪、调色或更换人物。',
+    constraints,
+    '每格独立呈现一个完整镜头。移除占位数字，不添加文字或水印。',
+    ...descriptions,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  return { ...board, ratio, prompt };
+}
+
+export function markedBoardInput(file, layout, marks) {
+  const { width, height } = layout;
+  const regions = marks.map(({ instruction, points }) => ({
+    instruction: instruction.trim(),
+    points: points.map(([x, y]) => [x / width, y / height]),
+  }));
+  if (!regions.length || !regions.every(validRegion)) throw Error('请在整板内圈选并为每个区域填写修改意见');
+  const { ratio, constraints } = boardConstraints(layout);
+  const prompt = [
+    '按第一张参考图重新生成完整故事板，保留每格原有构图和镜头顺序。',
+    constraints,
     '仅按以下意见修改红色标注区域，保持其他画面不变。输出时去除所有红框、圈选线、标注底色和编号，不添加文字或水印。',
     regionPrompt(regions, width, height, 0, 0, width, height),
   ].join('\n');

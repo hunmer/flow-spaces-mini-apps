@@ -754,9 +754,14 @@ try {
   await waitImage();
   assert.ok(await pictureRefs.first().isDisabled());
   assert.equal(await pictureRefs.first().getAttribute('aria-pressed'), 'true');
+  assert.match(await imagePrompt.inputValue(), /只填充第 2、3、4、5 格/);
+  assert.match(await imagePrompt.inputValue(), /第 1、6 格为已有画面/);
+  assert.match(await imagePrompt.inputValue(), /输出画幅 16:9.*\n.*每行格数为 3、3/);
   await capture('04-grid-dialog');
   await submitPicture.click();
   await complete();
+  assert.equal(calls.at(-1).aspect, '16:9');
+  assert.match(calls.at(-1).prompt, /只填充第 2、3、4、5 格/);
   await click('预览并校正切分');
   await panel.getByRole('slider').first().fill('0.46');
   assert.ok(await btn(/回填/).isDisabled());
@@ -988,9 +993,14 @@ try {
   await waitImage();
   assert.ok(await pictureRefs.first().isDisabled());
   assert.equal(await pictureRefs.first().getAttribute('aria-pressed'), 'true');
+  assert.match(await imagePrompt.inputValue(), /只填充第 2、3、4、5 格/);
+  assert.match(await imagePrompt.inputValue(), /第 1、6 格为已有画面/);
+  assert.match(await imagePrompt.inputValue(), /输出画幅 16:9.*\n.*每行格数为 3、3/);
   await capture('04-grid-dialog');
   await submitPicture.click();
   await complete();
+  assert.equal(calls.at(-1).aspect, '16:9');
+  assert.match(calls.at(-1).prompt, /只填充第 2、3、4、5 格/);
   await click('预览并校正切分');
   await panel.locator('.sb-tiles input').first().waitFor();
   for (const el of await panel.locator('.sb-tiles input').all()) await el.check();
@@ -1123,11 +1133,14 @@ try {
     assert.equal(await pictureRefs.locator('b').count(), 1);
     assert.match(await imagePrompt.inputValue(), /降低脸部亮度/);
     assert.match(await imagePrompt.inputValue(), /减弱衣服反光/);
+    assert.match(await imagePrompt.inputValue(), /输出画幅 16:9.*\n.*每行格数为 3、3/);
     await capture('20-image-dialog');
     await submitPicture.click();
     await btn('查询原任务').waitFor({ timeout: 45000 });
     await complete();
     await apply.waitFor({ timeout: 20000 });
+    assert.equal(calls.at(-1).aspect, '16:9');
+    assert.match(calls.at(-1).prompt, /第 2 行（从上 50%–100%）/);
     assert.ok(readFileSync(regenFile).equals(readFileSync(join(output, 'sent.png'))));
     assert.deepEqual(
       await ids(),

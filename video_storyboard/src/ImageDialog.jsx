@@ -119,7 +119,7 @@ export default function ImageDialog({ coverPreset, project, clip, shot: single, 
       <details className="image-settings">
         <summary>图片设置 · {model || (error ? '加载失败' : '读取模型中…')} · {ratio} · {resolution}</summary>
         <Choices label="图片模型" values={models} value={model} change={model => change({ model })}/>
-        <Choices label="比例" disabled={!!fixedImage?.crop} values={ratios} value={ratio} change={ratio => change({ ratio })}/>
+        <Choices label="比例" disabled={!!fixedImage} values={ratios} value={ratio} change={ratio => change({ ratio })}/>
         <Choices label="分辨率" values={sizes} value={resolution} change={resolution => change({ resolution })}/>
         <label>反向提示词<input placeholder="选填，描述需要避免的内容" value={form.negativePrompt}
           onChange={e => change({ negativePrompt: e.target.value })}/></label>
