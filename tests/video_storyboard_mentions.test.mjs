@@ -168,3 +168,51 @@ test('图片待生成引用排除音色，去重预留名额，异步生成按�
   assert.equal(done.prompt, '@[photo]@[road]@[photo]');
   assert.deepEqual(done.assetIds, ['base', 'other', 'photo', 'road']);
 });
+
+test('重生整版按镜头引用对象图，保留底图、片段已选版本和局部编号，待生成对象回填后按附件顺序提交', async () => {
+  const { regenerateBoardInput } = await import('../video_storyboard/src/storyCanvas.js');
+  const { layoutFor } = await import('../video_storyboard/src/story.js');
+  const presets = [
+    { id: 'C', type: 'character', name: '小雨' }, { id: 'P', type: 'prop', name: '雨伞' },
+    { id: 'L', type: 'scene', name: '山路' }, { id: 'V', type: 'voice', name: '旁白' },
+  ];
+  const assets = [
+    { id: 'new', type: 'image', promptId: 'C', name: '新版', currentVersion: true },
+    { id: 'actor', type: 'image', promptId: 'C', name: '定妆照' },
+    { id: 'road', type: 'image', promptId: 'L', name: '山路图' },
+  ];
+  const clip = { promptIds: ['C', 'L', 'V'], videoPrompt: { assetIds: ['actor'] } };
+  const slots = [{ body: '对象：{{ Mixed1 }} {{ Mixed2 }} {{ Mixed3 }}' }, {}, {}];
+  const cells = [
+    { id: '1', description: '小雨走上山路，小雨回头。' },
+    { id: '2', description: '撑开雨伞。', script: { prompt: '对象：{{ Mixed1 }} @[actor]', promptIds: ['P'] } },
+    { id: '3', description: '锁定' },
+  ];
+  const board = { layout: layoutFor(cells, '4:3') };
+  const draft = regenerateBoardInput(board, cells, ['1', '2'], clip, slots, assets, presets);
+  assert.deepEqual(draft.objectImageIds, ['actor', 'road']);
+  assert.deepEqual(draft.promptIds, ['P']);
+  assert.match(draft.prompt, /小雨@\[actor\]走上山路@\[road\]，小雨回头/);
+  assert.doesNotMatch(draft.prompt, /锁定|旁白|新版/);
+  const form = { mode: 'image_to_image', assetIds: ['base', ...draft.objectImageIds], prompt: draft.prompt, promptIds: draft.promptIds };
+  const doc = promptDocument({ videoPrompt: form, promptIds: form.promptIds }, imageMentionOptions(form, assets, presets));
+  assert.deepEqual(mentions(doc).map(t => t.id), ['asset:actor', 'asset:road', 'asset:actor', 'preset:P']);
+  assets.push({ id: 'umbrella', name: '道具图', promptId: 'P', type: 'image' });
+  const ready = resolveImageMentions(form, assets);
+  const text = imagePromptText(ready, assets);
+  assert.match(text, /定妆照（参考图2）走上山路山路图（参考图3）/);
+  assert.match(text, /雨伞道具图（参考图4）/);
+  assert.doesNotMatch(text, /Mixed|@\[/);
+});
+
+test('重生整版兼容纯文本对象名，超过三张对象图时仅标记实际入选的图片', async () => {
+  const { regenerateBoardInput } = await import('../video_storyboard/src/storyCanvas.js');
+  const { layoutFor } = await import('../video_storyboard/src/story.js');
+  const presets = ['人物甲', '人物乙', '人物丙', '人物丁'].map(name => ({ id: name, name, type: 'character' }));
+  const assets = presets.map(({ id }) => ({ id, name: id, promptId: id, type: 'image' }));
+  const clip = { videoPrompt: { assetIds: [] } };
+  const cells = [{ id: '1', description: '画面：人物甲与人物乙、人物丙、人物丁交谈。' }];
+  const draft = regenerateBoardInput({ layout: layoutFor(cells, '4:3') }, cells, ['1'], clip, [{ body: '画面：集体交谈' }], assets, presets);
+  assert.equal(draft.prompt.match(/@\[/g).length, 3);
+  assert.match(draft.prompt, /人物甲@\[人物甲\].*人物丁交谈/);
+});

@@ -1,5 +1,7 @@
 import { composeBoard, png } from './shotBoard.js';
-import { layoutFor } from './story.js';
+import { distinct, layoutFor, storyText } from './story.js';
+import { shotObjects } from './shotObjects.js';
+import { markFirstMentions } from './model.js';
 import { imageRatios } from './images.js';
 import { openMedia, upload } from './media.js';
 
@@ -103,15 +105,58 @@ export function fillBoardInput(board, cells, targets) {
   return { ...board, ratio, prompt };
 }
 
-export function regenerateBoardInput(board, cells, targets) {
+export function regenerateBoardInput(board, cells, targets, clip, slots, assets, presets = []) {
+  const pictures = new Map(assets.filter(a => a.type === 'image').map(a => [a.id, a]));
+  const objects = new Map(presets.filter(p => p.type !== 'voice').map(p => [p.id, p]));
+  const groups = cells.flatMap((cell, i) => {
+    if (!targets.includes(cell.id)) return [];
+    const script = storyText(clip, slots[i], cell);
+    const { objectImageIds, objectPromptIds } = shotObjects(script, script.videoPrompt.prompt, assets, true);
+    // 兼容只写了对象名称的旧稿，只关联已有同名设定图。
+    if (!objectImageIds.length && !objectPromptIds.length) {
+      const names = new Map();
+      for (const image of pictures.values()) {
+        const name = objects.get(image.promptId)?.name;
+        if (!name || !cell.description.includes(name)) continue;
+        const selected = names.get(name);
+        if (!selected || script.videoPrompt.assetIds.includes(image.id) ||
+          (image.currentVersion && !script.videoPrompt.assetIds.includes(selected))) names.set(name, image.id);
+      }
+      objectImageIds.push(...names.values());
+    }
+    const pending = objectPromptIds.filter(id => objects.has(id) && !objectImageIds.some(key => pictures.get(key)?.promptId === id));
+    return [{ cell, i, ids: objectImageIds, pending }];
+  });
+  // 第一张是底图。优先分配各镜主体，再用剩余位置引用待生成设定。
+  const objectImageIds = distinct([...groups.map(g => g.ids[0]), ...groups.flatMap(g => g.ids)]);
+  const refs = objectImageIds.slice(0, 3);
+  const promptIds = distinct(groups.flatMap(g => g.pending)).slice(0, 3 - refs.length);
+  const descriptions = groups.map(({ cell, i, ids, pending }) => {
+    const tags = new Map();
+    for (const id of ids) {
+      if (!refs.includes(id)) continue;
+      const image = pictures.get(id);
+      const name = objects.get(image.promptId)?.name || image.name;
+      tags.set(name, (tags.get(name) || '') + '@[' + id + ']');
+    }
+    for (const id of pending) {
+      const index = promptIds.indexOf(id);
+      if (index < 0) continue;
+      const name = objects.get(id).name;
+      tags.set(name, (tags.get(name) || '') + '{{ Mixed' + (index + 1) + ' }}');
+    }
+    const { prompt, missing } = markFirstMentions(cell.description, tags);
+    const extra = [...missing].map(name => name + tags.get(name)).join(' ');
+    return '第 ' + (i + 1) + ' 格 · ' + (extra ? '对象：' + extra + '\n' : '') + prompt;
+  });
   const { ratio, constraints } = boardConstraints(board.layout);
   const prompt = [
     '按第一张参考图重新生成完整故事板，保持人物、场景、镜头顺序和整体风格一致。仅重绘下列格子，其他格子原样保留。',
     constraints,
-    ...cells.flatMap((cell, i) => targets.includes(cell.id) ? ['第 ' + (i + 1) + ' 格 · ' + cell.description] : []),
+    ...descriptions,
     '每格独立呈现一个完整镜头，不添加编号、文字或水印。',
   ].join('\n');
-  return { ...board, ratio, prompt };
+  return { ...board, ratio, prompt, objectImageIds, promptIds };
 }
 
 export function markedBoardInput(file, layout, marks) {

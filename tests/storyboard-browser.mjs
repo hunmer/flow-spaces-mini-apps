@@ -896,6 +896,14 @@ try {
   await waitImage();
   assert.ok(await pictureRefs.first().isDisabled());
   assert.match(await readImagePrompt(), /重新生成完整故事板/);
+  const wholeTag = imagePrompt.locator('[data-type=mention][data-pending=true]').first();
+  await wholeTag.waitFor();
+  assert.equal(await imagePrompt.locator('[data-kind=voice]').count(), 0);
+  assert.doesNotMatch(await readImagePrompt(), /\{\{\s*Mixed/);
+  await wholeTag.click();
+  await imageDialog.getByRole('button', { name: '生成图片', exact: true }).waitFor();
+  await closePicture();
+  await submitPicture.waitFor();
   assert.match(await readImagePrompt(), /第 3 格 ·/);
   assert.doesNotMatch(await readImagePrompt(), /第 [16] 格 ·|红色标注/);
   await closePicture();

@@ -234,7 +234,7 @@ export default function StoryEditor({
       let title;
       if (kind === 'whole') {
         title = '重生整版';
-        input = regenerateBoardInput(await storyFile(story, assets, ids), cells, targets);
+        input = regenerateBoardInput(await storyFile(story, assets, ids), cells, targets, clip, slots, assets, project.assetPrompts);
       } else if (regenerate) {
         title = '重新生成整张分镜';
         input = markedBoardInput(await markedFile(), preview.layout, marks);
@@ -248,7 +248,9 @@ export default function StoryEditor({
       const baseId = input && uid();
       let objectImageIds = [],
         references = [];
-      if (input) {
+      if (kind === 'whole') {
+        references = objectImageIds = input.objectImageIds;
+      } else if (input) {
         const affected = kind === 'regenerate' ? markedCells(input.layout, marks) : targets;
         const groups = [];
         for (const [k, target] of cells.entries()) {
@@ -269,6 +271,7 @@ export default function StoryEditor({
               form: {
                 title,
                 prompt: input.prompt,
+                promptIds: input.promptIds,
                 ratio: input.ratio || story.ratio,
                 assetIds: [baseId, ...references.slice(0, 3)],
               },

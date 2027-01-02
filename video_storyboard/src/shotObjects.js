@@ -2,11 +2,11 @@
 const objectLine = /^[ \t]*对象[ \t]*[：:]([^\r\n]*)(?:\r?\n|$)/m;
 export const withoutShotObjects = text => text.replace(new RegExp(objectLine, 'gm'), '');
 
-export function shotObjects(clip, body, assets) {
+export function shotObjects(clip, body, assets, inlineFallback = false) {
   const line = objectLine.exec(body);
-  if (!line) return;
+  if (!line && !inlineFallback) return;
   const objectPromptIds = new Set(), objectImageIds = new Set();
-  for (const [, n, id] of line[1].matchAll(/\{\{\s*Mixed(\d+)\s*\}\}|@\[([^\]]+)\]/g)) {
+  for (const [, n, id] of (line?.[1] ?? body).matchAll(/\{\{\s*Mixed(\d+)\s*\}\}|@\[([^\]]+)\]/g)) {
     const promptId = n && clip.promptIds?.[n - 1];
     let image;
     if (promptId) {
