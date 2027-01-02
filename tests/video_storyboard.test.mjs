@@ -3566,6 +3566,53 @@ test('后台先保存生成图片，再以本地路径启动视频，音视频�
   assert.doesNotMatch(JSON.stringify(saved), /expired|runtime-token/);
 });
 
+test('服务热重载不打断下载，限流和断流自动退避重试，不重复调用工作流', async t => {
+  const { createServer } = await import('node:http');
+  const { readdirSync } = await import('node:fs');
+  const { default: reloaded } = await import('../video_storyboard/src/services/queue.js?reload');
+  const q = diskQueue(t);
+  let requests = 0;
+  const server = createServer((_, res) => {
+    const revision = q.read().revision;
+    reloaded.videoQueue({}, q.ctx);
+    assert.equal(q.read().revision, revision);
+    if (++requests === 1) return res.writeHead(429, { 'Retry-After': '0' }).end();
+    res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': 5 });
+    if (requests === 2) return res.write('vi', () => res.destroy());
+    res.end('video');
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  q.enqueue('reload');
+  await q.finish('reload', endStep('http://127.0.0.1:' + server.address().port + '/video'));
+  const job = await q.wait('reload');
+  assert.equal(requests, 3);
+  assert.equal(q.calls.length, 1);
+  assert.deepEqual(readdirSync(q.folder), ['video-reload.mp4']);
+  assert.equal(readFileSync(job.video.url, 'utf8'), 'video');
+});
+
+test('重启后自动恢复在途和旧版误报中断的保存任务，复用已改名的本地原件', async t => {
+  const { mkdirSync } = await import('node:fs');
+  const q = diskQueue(t);
+  mkdirSync(q.folder, { recursive: true });
+  writeFileSync(join(q.folder, 'audio-saved.wav'), 'saved');
+  const jobs = ['saved', 'remote'].map(id => ({
+    id, kind: 'audio', boardId: 'board', input: { model: 'test' },
+    ...(id === 'saved' ? { status: 'failed', error: '保存中断，重试仅下载已生成的素材', failedAt: 1 } : { status: 'running' }),
+    pendingSave: { status: 'completed', audio: { id: 'audio-' + id, type: 'audio',
+      url: id === 'saved' ? 'https://expired.invalid/file' : 'data:audio/wav;base64,YXVkaW8=' } },
+  }));
+  q.ctx.writeConfig('generation-queue.json', { revision: 1, jobs });
+  service.videoQueue({}, q.ctx);
+  const saved = await q.wait('saved');
+  assert.equal(readFileSync(saved.audio.url, 'utf8'), 'saved');
+  assert.equal(saved.error, undefined);
+  assert.equal(saved.failedAt, undefined);
+  assert.equal(readFileSync((await q.wait('remote')).audio.url, 'utf8'), 'audio');
+  assert.equal(q.calls.length, 0);
+});
+
 test('下载期间轮询不误判重启，拒绝失效页面，重试只下载且忽略回执金额', async t => {
   const { createServer } = await import('node:http');
   const { readdirSync } = await import('node:fs');

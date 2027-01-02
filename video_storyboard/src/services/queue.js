@@ -257,10 +257,11 @@ function imageResults(run, job) {
   }));
 }
 
-// 工作流结束后宿主已移除运行标记，下载期间仍占用队列并发名额。
-const saving = new Set();
+// 工作流结束后宿主会移除运行标记。服务热重载时，旧实例的下载仍在进行。
+const saving = globalThis[Symbol.for('video_storyboard.saving')] ??= new Set();
+const saveKey = (ctx, job) => JSON.stringify([ctx.projectDir, job.boardId, job.id]);
 
-async function saveAsset(projectDir, boardId, asset) {
+async function saveAsset(projectDir, boardId, asset, recover = false) {
   if (!/^[\w-]{1,80}$/.test(boardId) || !/^[\w-]{1,160}$/.test(asset.id)) throw Error('无效的项目或素材 ID');
   const { join } = await import('node:path');
   const { mkdir, rename, rm, stat } = await import('node:fs/promises');
@@ -268,7 +269,6 @@ async function saveAsset(projectDir, boardId, asset) {
   const { pipeline } = await import('node:stream/promises');
   const folder = join(projectDir, 'data', 'storyboards', boardId, 'assets');
   await mkdir(folder, { recursive: true });
-  if (asset.url.startsWith(join(folder, asset.id + '.'))) return;
   let url = asset.url;
   if (url.startsWith('/static/uploads/')) {
     url = (process.env.HTTPS ? 'https' : 'http') + '://localhost:' + (process.env.PORT || 3100) + url;
@@ -278,15 +278,33 @@ async function saveAsset(projectDir, boardId, asset) {
     video: ['mp4', 'webm', 'mov', 'm4v'],
     audio: ['mp3', 'wav', 'ogg', 'aac', 'flac', 'm4a', 'opus'],
   }[asset.type];
+  // 只有完整文件才会从 .part 原子改名。重启时远端签名可能已过期，优先复用已落盘的原件。
+  if (recover) {
+    for (const ext of extensions) {
+      const path = join(folder, asset.id + '.' + ext);
+      const saved = await stat(path).catch(e => { if (e.code !== 'ENOENT') throw e; });
+      if (saved?.isFile() && saved.size > 0) {
+        asset.url = path;
+        return;
+      }
+    }
+  }
   const aliases = { 'image/jpeg': 'jpg', 'video/quicktime': 'mov', 'audio/mpeg': 'mp3',
     'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/x-wav': 'wav', 'audio/wave': 'wav' };
   const temp = join(folder, crypto.randomUUID() + '.part');
   for (let attempt = 0; ; attempt++) {
+    // 限制无进展时间，持续传输的大文件不受总时长限制。
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 120_000);
+    let retryAfter = 0;
     try {
-      const signal = AbortSignal.timeout(300_000);
+      const { signal } = controller;
       const response = await fetch(url, { signal });
       const mime = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-      if (!response.ok || !response.body || (mime && mime !== 'application/octet-stream' && !mime.startsWith(asset.type + '/'))) {
+      if (!response.ok || response.status === 206 || !response.body ||
+          (mime && mime !== 'application/octet-stream' && !mime.startsWith(asset.type + '/'))) {
+        const delay = response.headers.get('retry-after');
+        if (delay) retryAfter = /^\d+$/.test(delay) ? Number(delay) * 1000 : Date.parse(delay) - Date.now() || 0;
         await response.body?.cancel();
         throw Error('HTTP ' + response.status + ' ' + mime);
       }
@@ -294,16 +312,29 @@ async function saveAsset(projectDir, boardId, asset) {
       const format = aliases[mime] || mime.split('/')[1];
       const ext = [format, suffix].find(value => extensions.includes(value)) || extensions[0];
       const path = join(folder, asset.id + '.' + ext);
-      await pipeline(response.body, createWriteStream(temp, { flags: 'wx' }), { signal });
-      if (!(await stat(temp)).size) throw Error('文件为空');
+      await pipeline(response.body, async function* (chunks) {
+        for await (const chunk of chunks) {
+          timeout.refresh();
+          yield chunk;
+        }
+      }, createWriteStream(temp, { flags: 'wx' }), { signal });
+      const { size } = await stat(temp);
+      const expected = Number(response.headers.get('content-length'));
+      if (!size || (!response.headers.has('content-encoding') && expected > 0 && expected !== size))
+        throw Error('下载文件不完整');
       await rename(temp, path);
       asset.url = path;
       return;
     } catch (error) {
       await rm(temp, { force: true });
-      const transient = ['TypeError', 'TimeoutError'].includes(error.name) || /^HTTP (429|5\d\d)/.test(error.message);
-      if (!transient || attempt >= 2 || !/^https?:/i.test(url)) throw error;
-      await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
+      const transient = controller.signal.aborted || ['TypeError', 'TimeoutError', 'AbortError'].includes(error.name)
+        || ['ECONNRESET', 'ETIMEDOUT', 'EPIPE', 'ERR_STREAM_PREMATURE_CLOSE', 'UND_ERR_SOCKET'].includes(error.code)
+        || /^HTTP (206|408|425|429|5\d\d)\b/.test(error.message) || error.message === '下载文件不完整';
+      if (!transient || attempt >= 4 || !/^https?:/i.test(url)) throw error;
+      const wait = Math.min(30_000, Math.max(retryAfter, 500 * 2 ** attempt));
+      await new Promise(resolve => setTimeout(resolve, wait));
+    } finally {
+      clearTimeout(timeout);
     }
   }
 }
@@ -530,11 +561,20 @@ function advance(ctx, state, recover = true) {
   const start = [];
   let changed = false;
   for (const job of state.jobs) {
-    if (live && executing(job) && !live.has(job.id) && !saving.has(job.id)) {
-      const query = job.kind === 'video' && job.input?.plugin === 'libtv';
+    const interrupted = executing(job) || (job.pendingSave && job.status === 'failed' &&
+      job.error?.startsWith('保存中断，重试仅下载'));
+    if (live && interrupted && !live.has(job.id) && !saving.has(saveKey(ctx, job))) {
       delete job.queryOnly;
-      fail(state, job, job.pendingSave ? '保存中断，重试仅下载已生成的素材'
-        : query ? '服务已重启，请先回查视频，避免重复生成' : '服务已重启，请核对工作流记录后再重试');
+      if (job.pendingSave && ctx.projectDir) {
+        // 仅恢复已拿到结果的保存步骤，沿用并发限制，绝不重发工作流。
+        job.status = 'queued';
+        delete job.suspended;
+        delete job.failedAt;
+        delete job.error;
+      } else {
+        const query = job.kind === 'video' && job.input?.plugin === 'libtv';
+        fail(state, job, query ? '服务已重启，请先回查视频，避免重复生成' : '服务已重启，请核对工作流记录后再重试');
+      }
       changed = true;
     } else if (job.status === 'running' || job.status === 'pausing') {
       active[kind(job)]++;
@@ -545,7 +585,7 @@ function advance(ctx, state, recover = true) {
     const type = kind(job);
     if (!state.concurrency && active.image + active.video + active.audio) break;
     if (state.concurrency && active[type] >= (type === 'audio' ? 1 : state.concurrency[type])) continue;
-    if (job.dependsOn && !job.attached) {
+    if (!job.pendingSave && job.dependsOn && !job.attached) {
       const parent = state.jobs.find(j => j.id === job.dependsOn);
       if (parent && pending(parent)) continue;
       if (parent?.status !== 'completed' || !parent.images?.length) {
@@ -717,10 +757,10 @@ async function run(ctx, job) {
       if (videoTask) current.videoTask = videoTask;
       current.status = 'running';
       current.usage ??= usageFor(job, Date.now());
-      saving.add(job.id);
+      saving.add(saveKey(ctx, job));
       write(ctx, state);
       for (const asset of outcome.images || [outcome.audio || outcome.video]) {
-        await saveAsset(ctx.projectDir, job.boardId, asset);
+        await saveAsset(ctx.projectDir, job.boardId, asset, !!job.pendingSave);
         if (asset.type !== 'audio') {
           await saveThumbnail(ctx.projectDir, job.boardId, asset).catch(error => {
             console.warn('[video_storyboard] 缩略图生成失败，保留原件', asset.id, error.stderr?.trim() || error.message);
@@ -735,9 +775,9 @@ async function run(ctx, job) {
     }
   } catch (error) {
     const detail = error.cause?.message || error.message || String(error);
-    outcome = { status: 'failed', error: saving.has(job.id) ? '素材已生成，保存失败，重试仅下载：' + detail : detail };
+    outcome = { status: 'failed', error: partial ? '素材已生成，保存失败，重试仅下载：' + detail : detail };
   } finally {
-    saving.delete(job.id);
+    saving.delete(saveKey(ctx, job));
   }
   // 等待期间可能又入队了其他片段，不能写回早先的整个快照。
   const state = read(ctx);
